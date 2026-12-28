@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { runHarness } from '../run-harness';
-import { ladderV1 } from './fixtures/inputs';
+import { ladderV1, SCHEMAS } from './fixtures/inputs';
 
 const OPENAI = "import OpenAI from 'openai';\nconst client = new OpenAI();\n";
 
@@ -13,7 +13,7 @@ async function graphOf(files: Record<string, string>) {
   try {
     for (const [file, text] of Object.entries(files)) {
       await mkdir(path.dirname(path.join(root, file)), { recursive: true });
-      await writeFile(path.join(root, file), text);
+      await writeFile(path.join(root, file), `${text}${SCHEMAS}`);
     }
     const now = new Date('2026-12-24T00:00:00Z');
     return await runHarness({
@@ -141,6 +141,7 @@ export async function f(input) {
   ])('reads `qs.parse` by where `qs` comes from: %s', async (from, present) => {
     const graph = await graphOf({
       'a.ts': `import { qs } from '${from}';\n${OPENAI}const r = await client.responses.create({});\nqs.parse(r.output_text);`,
+      'schemas.ts': "import { z } from 'zod';\nexport const qs = z.object({});",
     });
     expect(graph.touchpoints[0].present).toEqual(present);
   });

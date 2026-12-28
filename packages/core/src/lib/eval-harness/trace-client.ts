@@ -10,7 +10,8 @@ import { PARSED_SDKS, type ParsedSdk } from '../stack/ai-rules';
 import { importsOf, oncePer, unwrap } from './ast';
 import { bindingOf, type Candidate, isLocalUrl } from './classify-provider';
 import { endpointIn } from './detect-signals';
-import { resolveImport } from './import-graph';
+import { filesByName, programName, resolveImport } from './import-graph';
+import { CODE_FILE } from './package-scripts';
 import { findOption, valueOf } from './options';
 
 export type Sources = ReadonlyMap<string, ts.SourceFile>;
@@ -68,18 +69,28 @@ function fieldValue(e: ts.PropertyAccessExpression): ts.Expression | null {
   return values?.length === 1 ? values[0] : null;
 }
 
-/** What a file exports by name: a `const` or a default value. */
+type Exported = ts.Expression | ts.FunctionDeclaration;
+/** What a file exports by name: a `const`, a function or a default value. */
 const exportsOf = oncePer((sf: ts.SourceFile) => {
-  const out = new Map<string, ts.Expression>();
-  const add = (name: string, value: ts.Expression | undefined) => {
+  const out = new Map<string, Exported>();
+  const add = (name: string, value: Exported | undefined) => {
     if (value && !out.has(name)) out.set(name, value);
   };
   for (const st of sf.statements) {
+    const has = (kind: ts.SyntaxKind) =>
+      ts.canHaveModifiers(st) && st.modifiers?.some((m) => m.kind === kind);
     if (ts.isExportAssignment(st) && !st.isExportEquals)
       add('default', st.expression);
+    if (ts.isFunctionDeclaration(st) && has(ts.SyntaxKind.ExportKeyword))
+      add(
+        has(ts.SyntaxKind.DefaultKeyword)
+          ? 'default'
+          : (st.name?.text ?? 'default'),
+        st
+      );
     if (
       ts.isVariableStatement(st) &&
-      st.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) &&
+      has(ts.SyntaxKind.ExportKeyword) &&
       st.declarationList.flags & ts.NodeFlags.Const
     )
       for (const d of st.declarationList.declarations)
@@ -117,24 +128,88 @@ export const specifierOf = (id: ts.Identifier): string | undefined =>
       r.named.some((n) => n.local === id.text)
   )?.specifier;
 
+const namesOf = oncePer((sources: Sources) => filesByName(sources.keys()));
+/** The one file that an alias may stand for: `src/lib/ai.ts` for `@/lib/ai`. */
+function aliased(specifier: string, sources: Sources): string | undefined {
+  if (isPackage(specifier) || specifier.startsWith('.')) return undefined;
+  const end = specifier.replace(/^(?:[@~]\/|#\/?)/, '/').replace(CODE_FILE, '');
+  const files = (namesOf(sources).get(programName(end)) ?? []).filter((f) =>
+    `/${f}`
+      .replace(CODE_FILE, '')
+      .replace(/\/index$/, '')
+      .endsWith(end.startsWith('/') ? end : `/${end}`)
+  );
+  return files.length === 1 ? files[0] : undefined;
+}
+/** The scanned file that `sf` names with `specifier`. */
+function fileOf(sf: ts.SourceFile, specifier: string, sources: Sources) {
+  const file =
+    resolveImport({ from: sf.fileName, specifier, files: sources }) ??
+    aliased(specifier, sources);
+  return file ? sources.get(file) : undefined;
+}
+
 interface Imported {
   id: ts.Identifier;
   sources: Sources;
 }
 /** The scanned file that an imported name comes from. */
 export function importedFile({ id, sources }: Imported) {
-  const sf = id.getSourceFile();
   const specifier = specifierOf(id);
-  const file =
-    specifier &&
-    resolveImport({ from: sf.fileName, specifier, files: sources });
-  return file ? sources.get(file) : undefined;
+  return specifier ? fileOf(id.getSourceFile(), specifier, sources) : undefined;
 }
-/** The value of an imported name, when a scanned file exports it. */
-export function importedValue(from: Imported): ts.Expression | undefined {
+
+/** What a file exports by name, also when another one passes it on. */
+function exportOf(first: ts.SourceFile, as: string, sources: Sources) {
+  const seen = new Set<string>();
+  const todo = [{ sf: first, name: as }];
+  for (let next = todo.pop(); next; next = todo.pop()) {
+    const { sf, name } = next;
+    const own = exportsOf(sf).get(name);
+    if (own) return own;
+    if (seen.has(`${sf.fileName} ${name}`)) continue;
+    seen.add(`${sf.fileName} ${name}`);
+    for (const st of sf.statements) {
+      if (!ts.isExportDeclaration(st) || !st.moduleSpecifier) continue;
+      const clause = st.exportClause;
+      const named =
+        clause &&
+        ts.isNamedExports(clause) &&
+        clause.elements.find((e) => e.name.text === name);
+      const file =
+        (named || !clause) &&
+        fileOf(sf, (st.moduleSpecifier as ts.StringLiteral).text, sources);
+      if (file)
+        todo.push({
+          sf: file,
+          name: named ? (named.propertyName ?? named.name).text : name,
+        });
+    }
+  }
+  return undefined;
+}
+/** What an imported name stands for, when a scanned file exports it. */
+export function importedAs(from: Imported): Exported | undefined {
   const file = importedFile(from);
   const as = importOf(from.id.getSourceFile(), from.id.text);
-  return file && as ? exportsOf(file).get(as.name) : undefined;
+  return file && as ? exportOf(file, as.name, from.sources) : undefined;
+}
+const valueIn = (x: Exported | undefined) =>
+  x && ts.isFunctionDeclaration(x) ? undefined : x;
+/** The same for a value only. */
+export const importedValue = (from: Imported): ts.Expression | undefined =>
+  valueIn(importedAs(from));
+/** The value of `all.name` after `import * as all from './x'`. */
+export function namespaceValue(
+  id: ts.Identifier,
+  name: string,
+  sources: Sources
+): ts.Expression | undefined {
+  const isWhole = importsOf(id.getSourceFile()).some(
+    (r) => r.namespace === id.text
+  );
+  const file = isWhole ? importedFile({ id, sources }) : undefined;
+  return file && valueIn(exportOf(file, name, sources));
 }
 
 /** Follows names to what they stand for; at most `hops` relative imports. */

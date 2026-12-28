@@ -6,40 +6,8 @@ import ts from 'typescript';
 
 import { enclosingFunction, oncePer, unwrap } from './ast';
 import { declarationOf } from './classify-provider';
-import { importOf, isPackage, specifierOf } from './trace-client';
+import { importOf, specifierOf } from './trace-client';
 import { isAssignment, readsAfter } from './variables';
-
-/** The methods of a schema that check a value. */
-export const SCHEMA_CHECKS = new Set([
-  'parse',
-  'safeParse',
-  'parseAsync',
-  'safeParseAsync',
-]);
-
-/** Their `parse` reads a format; it does not check a shape. */
-const FORMAT_PARSERS = new Set(
-  (
-    'JSON JSON5 json5 JSONC jsonc superjson SuperJSON devalue Date URL url path ' +
-    'qs querystring YAML yaml TOML toml Papa csv marked cheerio acorn'
-  ).split(' ')
-);
-/** By a package's or a global name: a `url` of this repository may be a
- * schema. */
-export function isFormatParse({ expression: e }: ts.PropertyAccessExpression) {
-  if (!ts.isIdentifier(e) || !FORMAT_PARSERS.has(e.text)) return false;
-  const d = declarationOf(e);
-  if (d === null) return false;
-  if (!d) {
-    const from = importOf(e.getSourceFile(), e.text)?.ref.specifier;
-    return from === undefined || isPackage(from);
-  }
-  const text = d.initializer?.getText().slice(0, 100) ?? '';
-  const from = /^[(\s]*(?:await\s+)?(?:require|import)\(\s*['"]([^'"]*)/.exec(
-    text
-  );
-  return !!from && isPackage(from[1]);
-}
 
 /** The last name of a function: `parse` for `S.parse`, and for `p` after
  * `import { parse as p }`. */
@@ -51,29 +19,11 @@ export function nameOf(f: ts.Expression): string {
   return name === 'default' ? e.text : name;
 }
 
-const VALIBOT = 'valibot';
-/** What a schema check gets: `S.parse(x)`, or `v.parse(S, x)` of valibot;
- * undefined for any other call. */
-export function checkedBy(call: ts.CallExpression): ts.Expression | undefined {
-  if (!SCHEMA_CHECKS.has(nameOf(call.expression))) return undefined;
-  const e = unwrap(call.expression);
-  const root = ts.isPropertyAccessExpression(e) ? unwrap(e.expression) : e;
-  if (
-    ts.isIdentifier(root) &&
-    declarationOf(root) === undefined &&
-    specifierOf(root) === VALIBOT
-  )
-    return call.arguments[1];
-  return ts.isPropertyAccessExpression(e) && !isFormatParse(e)
-    ? call.arguments[0]
-    : undefined;
-}
-
 /** Functions of the language that give what they got in another form. */
 export const KEEPS =
   /^(?:String|Number|Boolean|structuredClone|(?:JSON|Object|Array|Promise|Buffer)\.\w+)$/;
 /** `f` for `f(…)` and `a.f` for `a.f(…)`, when both are of the language. */
-export function globalName(call: ts.CallExpression): string {
+export function globalName(call: ts.CallExpression | ts.NewExpression): string {
   const e = unwrap(call.expression);
   const root = ts.isPropertyAccessExpression(e) ? e.expression : e;
   const isGlobal =

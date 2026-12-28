@@ -10,19 +10,19 @@ import {
   type Cover,
   coverOf,
   isError,
-  isFormatParse,
   isLog,
   isTested,
   isText,
   type Region,
   regionsOf,
-  SCHEMA_CHECKS,
 } from './checks';
 import type { Control } from './detect-controls';
 import { callAt } from './detect-direct-calls';
 import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
+import { checkedBy } from './schemas';
+import type { Sources } from './trace-client';
 import { isName } from './variables';
 
 /** The properties that lead from a value to the arguments; none left: the
@@ -89,7 +89,10 @@ function calleeName(e: ts.Expression): string | null {
 }
 
 /** What one function does with the arguments it gets. */
-export function readArguments({ fn, at, rest }: Handler): Reading {
+export function readArguments(
+  { fn, at, rest }: Handler,
+  sources: Sources
+): Reading {
   const names = new Map<string, Rest>();
   const checks: Region[] = [];
   let checked = false;
@@ -119,11 +122,7 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
   };
   const pass = (call: ts.CallExpression, i: number, left: Rest) => {
     const e = unwrap(call.expression);
-    const isCheck =
-      ts.isPropertyAccessExpression(e) &&
-      SCHEMA_CHECKS.has(e.name.text) &&
-      !isFormatParse(e);
-    if (isCheck && i === 0 && left.length === 0) {
+    if (checkedBy(call, sources) === call.arguments[i] && left.length === 0) {
       const regions = regionsOf(call);
       if (regions) checks.push(...regions);
       checked ||= regions !== null;
@@ -279,7 +278,7 @@ export function traceArguments({
     const key = [fn.getSourceFile().fileName, fn.pos, at, ...rest].join(' ');
     if (done.has(key)) continue;
     done.add(key);
-    const r = readArguments(handler);
+    const r = readArguments(handler, sources);
     const label = `${nameOf(fn)} ${placeOf(fn)}`;
     if (r.checked) checked.add(label);
     if (r.read) read.add(label);

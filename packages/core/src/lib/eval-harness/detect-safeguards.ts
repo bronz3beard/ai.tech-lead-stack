@@ -128,14 +128,16 @@ function goesOn({ catchClause }: ts.TryStatement): boolean {
  * retry only when a success ends it and a failure does not: a loop over data
  * goes on after both.
  */
-function loopRetry(call: ts.CallExpression): Found | null {
+function loopRetry(call: ts.CallExpression, sources: Sources): Found | null {
   let loop: ts.Node = call;
   while (!ts.isIterationStatement(loop, false)) {
     if (!loop.parent || ts.isFunctionLike(loop)) return null;
     loop = loop.parent;
   }
   const own = tryAround(call, loop);
-  const parse = own ? null : parseOfResult({ scope: loop.statement, call });
+  const parse = own
+    ? null
+    : parseOfResult({ scope: loop.statement, call, sources });
   const at = own ?? parse;
   if (!at) return null;
   const around = own ?? tryAround(at, loop);
@@ -156,7 +158,7 @@ export function detectSafeguards({
   sf,
   call,
   options = AI_SDK_INPUT,
-  sources,
+  sources = new Map(),
 }: {
   sf: ts.SourceFile;
   call: ts.CallExpression;
@@ -167,7 +169,7 @@ export function detectSafeguards({
   const repair = REPAIR_KEYS.find((k) => keys.includes(k));
   const retry = repair
     ? { form: repair, at: call, isSure: true }
-    : (retryWrapper(call) ?? loopRetry(call));
+    : (retryWrapper(call) ?? loopRetry(call, sources));
   const evidence = [
     retry && {
       safeguard: 'retry' as const,

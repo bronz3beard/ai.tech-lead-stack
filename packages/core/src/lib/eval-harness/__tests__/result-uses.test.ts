@@ -1,12 +1,13 @@
 import { callsOf, parseSource } from '../ast';
 import { useOfResult } from '../result-uses';
+import { SCHEMAS } from './fixtures/inputs';
 
 /** What a function does with the `text` of a model call. */
 const use = (body: string, call = 'const { text } = await ask(q);') => {
-  const text = `async function go(q) { ${call} ${body} }`;
+  const text = `async function go(q, save, del) { ${call} ${body} }${SCHEMAS}`;
   const sf = parseSource({ path: 'a.ts', text });
   const { node } = callsOf(sf).find((c) => c.callee === 'ask')!;
-  return useOfResult({ call: node }).use;
+  return useOfResult({ call: node, sources: new Map() }).use;
 };
 const DATA = 'const data = JSON.parse(text);';
 

@@ -11,6 +11,7 @@ import {
 import { importGraph } from '../import-graph';
 import type { TouchpointClass } from '../inventory-schema';
 import type { Manifest } from '../package-scripts';
+import { SCHEMAS } from './fixtures/inputs';
 
 const graph = importGraph(
   [
@@ -126,7 +127,7 @@ async function e(model) {
   class K { static { var w = 2; } }
   if (model) { var w = await generateText({ model }); }
   return Schema.parse(w);
-}`,
+}${SCHEMAS}`,
   });
   const sources = new Map([[sf.fileName, sf]]);
   const at = (line: number, patch: object = {}) => ({
@@ -174,7 +175,7 @@ describe('typeControls: what counts as a check of the shape', () => {
     const text = `async function f(model) {
   const r = await generateText({ model });
   ${after}
-}`;
+}${SCHEMAS}`;
     const file = 'src/p.ts';
     const call = {
       id: `${file}#generateText:1`,
@@ -194,6 +195,10 @@ describe('typeControls: what counts as a check of the shape', () => {
     'return JSON.parse(r.text);',
     'return new Date(Date.parse(r.text));',
     'return YAML.parse(r.text);',
+    'return z.string().parse(r.text);',
+    'return z.any().parse(JSON.parse(r.text));',
+    'return other.parse(JSON.parse(r.text));',
+    "const { url } = require('./schemas'); return url.parse(r.text);",
     'const data = JSON.parse(r.text); return data;',
     'return Schema.parse(JSON.parse(config));',
     'return Schema.parse(JSON.stringify(other));',
@@ -201,7 +206,6 @@ describe('typeControls: what counts as a check of the shape', () => {
     'const d = d.x; return Schema.parse(d);',
     'return Schema.parse(r.text && config);',
     'Schema.safeParse(r.text); return r.text;',
-    'const String = other; return Schema.parse(String(r.text));',
     'const ok = Schema.safeParse(r.text); return r.text;',
     "const yaml = require('yaml'); return yaml.parse(r.text);",
     "var qs = require('qs'); return qs.parse(r.text);",
@@ -219,8 +223,8 @@ describe('typeControls: what counts as a check of the shape', () => {
     'return Schema.parse(r.choices[0]!.message.content);',
     'return Schema.parse(JSON.parse(r.text.trim() as string));',
     'return Schema.parse(r.text && JSON.parse(r.text));',
-    'const url = z.string(); return url.parse(r.text);',
-    "const { url } = require('./schemas'); return url.parse(r.text);",
+    'const url = z.object({}); return url.parse(r.text);',
+    'const String = other; return Schema.parse(String(r.text));',
     'return Schema.parse(JSON.parse(String(r.text)));',
     'return Schema.parseAsync(JSON.parse(r.text));',
     'const a = await Schema.safeParseAsync(r.text); return a.data;',
@@ -467,7 +471,7 @@ describe('a root script that runs a package script with --filter', () => {
 describe('an agent command', () => {
   /** What is found for the command on line 2. */
   const found = (body: string) => {
-    const text = `import { execFileSync, spawn, spawnSync } from 'node:child_process';\n${body}`;
+    const text = `import { execFileSync, spawn, spawnSync } from 'node:child_process';\n${body}${SCHEMAS}`;
     const sf = parseSource({ path: 'a.ts', text });
     const of = {
       touchpoints: [
@@ -570,7 +574,7 @@ describe('an agent command', () => {
 describe('generated text', () => {
   /** The notes for the call on line 2. */
   const found = (body: string) => {
-    const text = `async function go(model, q) {\n  const { text } = await generateText({ model, prompt: q });\n  ${body}\n}`;
+    const text = `async function go(model, q) {\n  const { text } = await generateText({ model, prompt: q });\n  ${body}\n}${SCHEMAS}`;
     const sf = parseSource({ path: 'a.ts', text });
     const at = (file: string) => ({
       id: `${file}#generateText:1`,
@@ -596,7 +600,8 @@ describe('generated text', () => {
       "const t = text.trim();\n  return JSON.parse(t || '{}').id;",
       [],
     ],
-    ['read as YAML', 'return yaml.parse(text);', []],
+    ['read as JSON', 'return JSON.parse(text);', []],
+    ['read as YAML', 'return yaml.parse(text);', NOTE],
     ['another value read as JSON', 'JSON.parse(q);\n  return text;', NOTE],
     ['checked', 'return S.parse(JSON.parse(text));', []],
     [

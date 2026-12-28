@@ -41,3 +41,7 @@ export const ladderV1 = {
     rung('CL-HUMAN', 60, false),
   ],
 };
+
+/** The schemas that samples of code check with. */
+export const SCHEMAS =
+  "\nimport { z } from 'zod'; const S = z.object({ id: z.string() }); const Schema = S;";

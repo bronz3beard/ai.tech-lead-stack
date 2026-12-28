@@ -174,6 +174,10 @@ describe('the detector limits', () => {
     [
       'Answer checks',
       [
+        'a `.parse` whose schema is not traced to zod or valibot (ajv, yup and joi',
+        'a schema that takes anything (`z.any()`)',
+        'a check by hand (`Array.isArray`, `instanceof`',
+        'an answer given to another function of a package',
         'a function of the project between the answer and its check',
         'a raw answer that is also saved, returned or given to a function',
         'a failed check that is only logged',
@@ -206,7 +210,7 @@ describe('the detector limits', () => {
   ];
   const wrongTicks: [string, string[]][] = [
     ['Safeguards', ['a listed name that does not actually bound the input']],
-    ['Answer checks', ['a schema that takes anything (`z.any()`)']],
+    ['Answer checks', ['a schema that says little (`z.object({})`']],
     [
       'CI gate',
       ['the config of a runner is not read', 'a `branches` filter with `main`'],

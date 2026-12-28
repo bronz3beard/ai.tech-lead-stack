@@ -8,18 +8,19 @@ import ts from 'typescript';
 import { enclosingFunction, oncePer, unwrap } from './ast';
 import {
   askedBefore,
-  checkedBy,
   type Cover,
   coverOf,
   globalName,
   isError,
-  isFormatParse,
   isLog,
   KEEPS,
   nameOf,
   outerOf,
   regionsOf,
 } from './checks';
+import { GUARD, mayCheck, PASSES_ON } from './may-check';
+import { checkedBy } from './schemas';
+import type { Sources } from './trace-client';
 import { historyOf, isAssignment, isEmpty } from './variables';
 
 /** They run a function again and give what it gave. */
@@ -53,10 +54,6 @@ const GIVES = /^(?:then|map|flatMap|catch|finally|reduce)$/;
 /** Methods that ask their callback a question. */
 const ASKS =
   /^(?:filter|find|findLast|findIndex|some|every|sort|toSorted|forEach)$/;
-/** A function with such a name may be a check of its own. */
-const GUARD =
-  /^(?:(?:is|has|can)(?=[A-Z_])|assert|check|valid|verif|ensure|guard|parse|decode|expect|coerce|safe)/i;
-
 /** A place that holds the answer, or a part of it. */
 interface Value {
   at: ts.Node;
@@ -71,11 +68,13 @@ interface Value {
   isSure: boolean;
   /** After a check that may not have stopped bad data. */
   isMaybe: boolean;
+  /** Text that went through a function that may check it. */
+  isFiltered?: boolean;
 }
-/** `asked`: only tested; `kept`: put where it is not followed; `guarded`: given
- * to what may be a check. */
+/** `asked`: a part is only tested; `typed`: its type is asked for; `kept`: put
+ * where it is not followed; `guarded`: given to what may be a check. */
 interface Use extends Value {
-  how: 'read' | 'given' | 'asked' | 'kept' | 'guarded';
+  how: 'read' | 'given' | 'asked' | 'typed' | 'kept' | 'guarded';
 }
 interface Check extends Value {
   call: ts.CallExpression;
@@ -85,8 +84,10 @@ interface Check extends Value {
 interface Followed {
   checks: Check[];
   uses: Use[];
-  /** The parts of the answer that were read as data. */
+  /** The parts of the answer that were read as data, and whether that is sure
+   * to be data that nothing checked. */
   hasData: { tool: boolean; text: boolean };
+  isFiltered: { tool: boolean; text: boolean };
 }
 
 /** How many steps the calls of one file may take together. */
@@ -95,13 +96,16 @@ const stepsLeft = oncePer((_: ts.SourceFile) => ({ left: 2_000_000 }));
 const isWritten = (e: ts.Node): e is ts.ArrowFunction | ts.FunctionExpression =>
   ts.isArrowFunction(e) || ts.isFunctionExpression(e);
 
+/** Text readers of the language: they give data of any shape. */
+const READS_TEXT = /^(?:JSON|Date|URL)\.parse$/;
+
 /** A text, a number, nothing, or what a schema check gave. */
-function isHarmless(value: ts.Expression): boolean {
+function isHarmless(value: ts.Expression, sources: Sources): boolean {
   const e = unwrap(value);
   return (
     isEmpty(e) ||
     ts.isLiteralExpression(e) ||
-    (ts.isCallExpression(e) && checkedBy(e) !== undefined)
+    (ts.isCallExpression(e) && checkedBy(e, sources) !== undefined)
   );
 }
 
@@ -109,10 +113,12 @@ function isHarmless(value: ts.Expression): boolean {
  * which places come after a check: nothing is followed from there. */
 function follow({
   call,
+  sources,
   isAnswerData,
   cover,
 }: {
   call: ts.CallExpression;
+  sources: Sources;
   isAnswerData: boolean;
   cover: (v: Value, at: ts.Node) => Cover;
 }): Followed | null {
@@ -120,6 +126,7 @@ function follow({
     checks: [],
     uses: [],
     hasData: { tool: false, text: false },
+    isFiltered: { tool: false, text: false },
   };
   const steps = stepsLeft(call.getSourceFile());
   const done = new Set<ts.Node>();
@@ -135,12 +142,18 @@ function follow({
     },
   ];
   const add = (v: Value) => {
-    if (v.isData) out.hasData[v.isTool ? 'tool' : 'text'] = true;
+    const part = v.isTool ? 'tool' : 'text';
+    if (v.isData) out.hasData[part] = true;
+    if (v.isData && v.isFiltered) out.isFiltered[part] = true;
     todo.push(v);
   };
   const use = (v: Value, how: Use['how']) => void out.uses.push({ ...v, how });
   const ask = (v: Value) => {
     if (v.isData && v.isPart) use(v, 'asked');
+  };
+
+  const askType = (v: Value) => {
+    if (v.isData) use(v, 'typed');
   };
 
   /** `v.key`; null when that is none of the answer. */
@@ -162,7 +175,7 @@ function follow({
   /** The reads of a variable that gets `v`. */
   const hold = (name: ts.Identifier, v: Value): void => {
     const { read, values } = historyOf(name);
-    const isOnly = values.every((x) => x === v.at || isHarmless(x));
+    const isOnly = values.every((x) => x === v.at || isHarmless(x, sources));
     const home = enclosingFunction(name);
     for (const at of read)
       add({
@@ -221,27 +234,31 @@ function follow({
     const next = { ...v, at: p };
     // What goes back to the same model call is not used here.
     if (p === call || isLog(p)) return;
-    if (checkedBy(p) === e) {
+    if (checkedBy(p, sources, !v.isData) === e) {
       if (regionsOf(p)) out.checks.push({ ...v, call: p, isAsked: false });
       return;
     }
-    const method = nameOf(f);
+    const name = globalName(p);
+    if (READS_TEXT.test(name)) return add({ ...next, isData: true });
+    if (name === 'Array.isArray') return askType(v);
     if (ts.isPropertyAccessExpression(f)) {
-      if (method === 'parse' && isFormatParse(f))
-        return add({ ...next, isData: true });
       const list = unwrap(f.expression);
       if (
-        ADDS.test(method) &&
+        ADDS.test(nameOf(f)) &&
         ts.isIdentifier(list) &&
         historyOf(list).values.length > 0
       )
         return hold(list, { ...v, keys: [] });
     }
-    const name = globalName(p);
     if (KEEPS.test(name))
       return add({ ...next, isSure: v.isSure && !name.startsWith('Object.') });
     const isAsked = isQuestion(outerOf(p));
-    use(v, isAsked || GUARD.test(method) ? 'guarded' : 'given');
+    const isGuard = mayCheck(p, sources);
+    // `parse(repair(text))`: a text is not used before it is read as data.
+    const isLost = ts.isExpressionStatement(outerOf(p).parent);
+    if (!v.isData && !isAsked && !isLost && !PASSES_ON.test(nameOf(f)))
+      return add({ ...next, isFiltered: v.isFiltered || isGuard });
+    use(v, isAsked || isGuard ? 'guarded' : 'given');
     add({ ...next, isSure: false });
   };
 
@@ -276,7 +293,7 @@ function follow({
     } else if (ts.isCallExpression(p)) {
       give(v, p, e);
     } else if (ts.isNewExpression(p)) {
-      if (!isError(p)) use(v, 'given');
+      if (!isError(p)) use(v, mayCheck(p, sources) ? 'guarded' : 'given');
     } else if (
       ts.isAwaitExpression(p) ||
       ts.isSpreadElement(p) ||
@@ -310,8 +327,8 @@ function follow({
       (ts.isArrowFunction(p) && p.body === e)
     )
       giveBack(v, ts.isArrowFunction(p) ? e : p);
-    else if (ts.isTypeOfExpression(p)) {
-      if (v.isData) use(v, 'guarded');
+    else if (ts.isTypeOfExpression(p) || isInstance(p)) {
+      askType(v);
     } else if (isQuestion(e)) ask(v);
     else if (ts.isBinaryExpression(p) || ts.isConditionalExpression(p))
       add({ ...v, at: p });
@@ -332,6 +349,10 @@ function follow({
   }
   return out;
 }
+
+const isInstance = (p: ts.Node) =>
+  ts.isBinaryExpression(p) &&
+  p.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword;
 
 /** `v.length !== 1536`: which size it has, not whether there is any. */
 function asksSize({ parent: p }: ts.Node): boolean {
@@ -375,13 +396,15 @@ function useOf({
   checks,
   uses,
   hasData,
+  isFiltered,
 }: {
   checks: readonly Check[];
   uses: readonly Use[];
   hasData: boolean;
+  isFiltered: boolean;
 }): ResultUse {
   if (checks.length === 0) {
-    if (uses.some((u) => u.how === 'guarded' || u.how === 'kept'))
+    if (isFiltered || uses.some((u) => u.how !== 'read' && u.how !== 'given'))
       return 'unsure';
     return hasData ? 'read' : 'open';
   }
@@ -395,21 +418,23 @@ function useOf({
     return u.at.pos >= call.end && !isPart && !isAsked;
   };
   if (uses.some(isPlain)) return 'read';
-  return uses.length === 0 && checks.some((c) => c.isSure)
+  return uses.every((u) => u.how === 'typed') && checks.some((c) => c.isSure)
     ? 'checked'
     : 'unsure';
 }
 
 export function useOfResult({
   call,
+  sources,
   isData = false,
 }: {
   call: ts.CallExpression;
+  sources: Sources;
   /** The answer is data already, of any shape: it needs no `JSON.parse`. */
   isData?: boolean;
 }): { use: ResultUse; check: ts.CallExpression | null } {
   const lost = { use: 'unsure' as const, check: null };
-  const all = follow({ call, isAnswerData: isData, cover: nothing });
+  const all = follow({ call, sources, isAnswerData: isData, cover: nothing });
   if (!all) return lost;
   const coverFor = (isTool: boolean) =>
     coverOf(
@@ -425,6 +450,7 @@ export function useOfResult({
   const [text, tool] = [coverFor(false), coverFor(true)];
   const open = follow({
     call,
+    sources,
     isAnswerData: isData,
     cover: (v, at) => (v.isTool ? tool : text)(at),
   });
@@ -434,6 +460,7 @@ export function useOfResult({
       checks: all.checks.filter((c) => c.isTool === isTool),
       uses: open.uses.filter((u) => u.isTool === isTool),
       hasData: all.hasData[isTool ? 'tool' : 'text'],
+      isFiltered: all.isFiltered[isTool ? 'tool' : 'text'],
     })
   );
   const order: ResultUse[] = ['read', 'unsure', 'checked', 'open'];
@@ -454,11 +481,13 @@ const firstOf = (checks: readonly Check[]) =>
 export function parseOfResult({
   scope,
   call,
+  sources,
 }: {
   scope: ts.Node;
   call: ts.CallExpression;
+  sources: Sources;
 }): ts.CallExpression | null {
-  const all = follow({ call, isAnswerData: false, cover: nothing });
+  const all = follow({ call, sources, isAnswerData: false, cover: nothing });
   const home = enclosingFunction(call);
   return firstOf(
     (all?.checks ?? []).filter(

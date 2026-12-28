@@ -853,7 +853,7 @@ import { openai } from '@ai-sdk/openai';
 import { z } from 'zod';
 import * as v from 'valibot';
 import { safeParse as vSafe, parse } from 'valibot';
-const S = z.object({ id: z.string() }); const Other = z.any();
+const S = z.object({ id: z.string() }); const Other = z.object({ dir: z.string() });
 const V = v.object({ id: v.string() });
 export async function go(q: string, db: any, res: any, kind: string) {
 const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
@@ -1054,7 +1054,7 @@ return data.items.filter((x: any) => x.id).map((x: any) => S.parse(x));
 >>> unknown|gap: b6 new before check
 const data = JSON.parse(text);
 const o = new Order(data); S.parse(data); return o;
->>> gap: b7 new without check
+>>> unknown: b7 new without check (clear to a reader: gap)
 const data = JSON.parse(text);
 return new Order(data);
 >>> met: b8 isArray then check
@@ -1185,7 +1185,7 @@ counts[data.id] += 1; return S.parse(data);
 >>> gap|unknown: d38 as fn
 const data = JSON.parse(text);
 await tools[data.name](data.args); return S.parse(data);
->>> gap: d39 data name fn no check
+>>> unknown: d39 data name fn no check (clear to a reader: gap)
 const data = JSON.parse(text);
 return tools[data.name](data.args);
 >>> gap: d40 template sql
@@ -1237,7 +1237,7 @@ import { openai } from '@ai-sdk/openai';
 import { z } from 'zod';
 import * as v from 'valibot';
 import { safeParse as vSafe, parse } from 'valibot';
-const S = z.object({ id: z.string() }); const Other = z.any();
+const S = z.object({ id: z.string() }); const Other = z.object({ dir: z.string() });
 const V = v.object({ id: v.string() });
 export async function go(q: string, db: any, res: any, kind: string) {
 @@
@@ -1254,7 +1254,7 @@ const all = await Promise.all([...q].map(async (p) => { const { text } = await g
 const all = await Promise.all([...q].map(async (p) => { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: p }); return JSON.parse(text); })); return z.array(S).parse(all);
 >>> met: a11 agent loop checked
 const messages: any[] = [{ role: 'user', content: q }]; for (let i = 0; i < 5; i++) { const { toolCalls, text, response } = await generateText({ model: openai('gpt-4o-mini'), messages, tools: {} }); messages.push(...response.messages); if (!toolCalls.length) return text; for (const call of toolCalls) { const input = S.parse(call.input); messages.push({ role: 'tool', content: await db.run(input) }); } }
->>> gap: a12 agent loop raw
+>>> unknown: a12 agent loop raw (clear to a reader: gap)
 const messages: any[] = []; for (let i = 0; i < 5; i++) { const { toolCalls, text } = await generateText({ model: openai('gpt-4o-mini'), messages, tools: {} }); if (!toolCalls.length) return text; for (const call of toolCalls) { messages.push({ role: 'tool', content: await handlers[call.toolName](call.input) }); } }
 >>> met: a13 agent loop switch
 const { toolCalls, text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { rm: tool({ inputSchema: z.any() }) } });
@@ -1364,7 +1364,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 const client = new Anthropic();
 const S = z.object({ id: z.string() });
-const reg: Record<string, any> = {};
+const reg = { rm: { schema: S, run: (input: any) => input } };
 export async function go(messages: any[], tools: any[], db: any) {
 const msg = await client.messages.create({ model: 'claude-haiku-4-5', max_tokens: 1024, tools, messages });
 @@

@@ -1,12 +1,13 @@
 import { parseSource } from '../ast';
 import { detectSdkCalls } from '../detect-sdk-calls';
 import { detectSafeguards } from '../detect-safeguards';
+import { SCHEMAS } from './fixtures/inputs';
 
 /** Safeguards of the file's first `generateText` call. */
 const safeguards = (...lines: string[]) => {
   const sf = parseSource({
     path: 'src/a.ts',
-    text: ["import { generateText } from 'ai';", ...lines].join('\n'),
+    text: ["import { generateText } from 'ai';", ...lines, SCHEMAS].join('\n'),
   });
   return detectSafeguards({ sf, call: detectSdkCalls(sf)[0].call });
 };
@@ -78,7 +79,7 @@ describe('detectSafeguards: retry by loop', () => {
       [
         'while (true) {',
         '  const r = await generateText({});',
-        '  const ok = schema.safeParse(r.output); if (ok.success) break;',
+        '  const ok = Schema.safeParse(r.output); if (ok.success) break;',
         '}',
       ],
       'loop-parse@4',
@@ -88,7 +89,7 @@ describe('detectSafeguards: retry by loop', () => {
       [
         'do {',
         '  const { output } = await generateText({});',
-        '  if (schema.safeParse(output).success) return output;',
+        '  if (Schema.safeParse(output).success) return output;',
         '} while (again);',
       ],
       'loop-parse@4',
@@ -100,8 +101,8 @@ describe('detectSafeguards: retry by loop', () => {
   it('marks a loop that a failure ends, or a success does not', () => {
     const parse = 'const { output } = await generateText({});';
     for (const loop of [
-      `do { ${parse} schema.parse(output); } while (again);`,
-      `for (const f of files) { ${parse} out.push(schema.safeParse(output)); }`,
+      `do { ${parse} Schema.parse(output); } while (again);`,
+      `for (const f of files) { ${parse} out.push(Schema.safeParse(output)); }`,
     ])
       expect(safeguards(loop)).toMatchObject({
         hasRetry: false,
@@ -145,7 +146,7 @@ describe('detectSafeguards: retry by loop', () => {
       [
         'while (more) {',
         '  const r = await generateText({});',
-        '  later(() => schema.parse(r));',
+        '  later(() => Schema.parse(r));',
         '}',
       ],
     ],

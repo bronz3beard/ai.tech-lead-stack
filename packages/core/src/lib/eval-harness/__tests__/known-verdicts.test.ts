@@ -1,4 +1,5 @@
 import { type Files, type Verdict, verdictOf } from './fixtures/graph-of';
+import { SCHEMAS } from './fixtures/inputs';
 
 const BUDGET = 'LR7-context-budget';
 const prompt = (name: string) =>
@@ -9,7 +10,7 @@ const WF = '.github/workflows/ci.yml';
 const LOCAL =
   "import { createOpenAI } from '@ai-sdk/openai';\nexport const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });\n";
 const call = (body: string) =>
-  `import { generateText } from 'ai';\nimport { writeFile } from 'node:fs/promises';\nexport async function go(model, q, S) {\n${body}\n}\n`;
+  `import { generateText } from 'ai';\nimport { writeFile } from 'node:fs/promises';\nexport async function go(model, q) {\n${body}\n}\n${SCHEMAS}`;
 /** A call that asks for `output` and reads its answer. */
 const shaped = (output: string, body = '  return output.id;') =>
   call(
@@ -50,9 +51,9 @@ const CLAUDE = {
     'on: pull_request\njobs:\n  t:\n    steps:\n      - run: npm test\n      - run: npm run validate\n',
 };
 const mcp = (handler: string, head = '') =>
-  `import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n${head}server.setRequestHandler(CallToolRequestSchema, ${handler});\n`;
+  `import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n${head}server.setRequestHandler(CallToolRequestSchema, ${handler});\n${SCHEMAS}`;
 const agent = (body: string) =>
-  `import { spawnSync } from 'node:child_process';\nexport function go(q, S) {\n  const argv = ['codex', 'exec', q];\n${body}\n}\n`;
+  `import { spawnSync } from 'node:child_process';\nexport function go(q) {\n  const argv = ['codex', 'exec', q];\n${body}\n}\n${SCHEMAS}`;
 const RUN = '  const r = spawnSync(argv[0], argv.slice(1));\n';
 /** The same with one command by its name. */
 const named = (body: string) => agent(body).replace(/^ .*argv.*\n/m, '');
@@ -194,7 +195,7 @@ const CASES: Case[] = [
   ['D12', 'a step runs a check in a package that does not have it', { ...SKILLS, 'package.json': pkg({ lint: 'v .ai/skills' }), 'web/package.json': pkg({}), [WF]: `${CI.replace('npm test', 'npm run lint')}        working-directory: web\n` }, '.ai/skills/a.md', 'CL-GATE', 'gap'],
   ['D12', 'a step runs a check in the package that has it', { ...SKILLS, 'package.json': pkg({}), 'web/package.json': pkg({ lint: 'v ../.ai/skills' }), [WF]: `${CI.replace('npm test', 'npm run lint')}        working-directory: web\n` }, '.ai/skills/a.md', 'CL-GATE', 'met'],
   ['D5', 'the callback checks the arguments', { 's.ts': mcp('async (r) => run(S.parse(r.params.arguments))') }, 's.ts', 'CL-TYPE', 'met'],
-  ['D5', 'a handler in another file checks them', { 's.ts': mcp('async (r) => save(r.params.arguments)', "import { save } from './h';\n"), 'h.ts': 'export function save(args) {\n  return S.safeParse(args);\n}\n' }, 's.ts', 'CL-TYPE', 'met'],
+  ['D5', 'a handler in another file checks them', { 's.ts': mcp('async (r) => save(r.params.arguments)', "import { save } from './h';\n"), 'h.ts': `export function save(args) {\n  return S.safeParse(args);\n}\n${SCHEMAS}` }, 's.ts', 'CL-TYPE', 'met'],
   ['D5', 'one of two handlers only casts them', { 's.ts': mcp('async (r) => r.x ? save(r.params.arguments) : load(r.params.arguments)', "import { save, load } from './h';\n"), 'h.ts': 'export function save(args) {\n  return S.safeParse(args);\n}\nexport function load(args) {\n  return args.id as string;\n}\n' }, 's.ts', 'CL-TYPE', 'gap'],
   ['D5', 'the arguments are logged, then checked in each case', { 's.ts': mcp("async (r) => {\n  const args = r.params.arguments;\n  console.error('call', args);\n  switch (r.params.name) {\n    case 'a': {\n      return go(await S.parseAsync(args));\n    }\n  }\n}") }, 's.ts', 'CL-TYPE', 'met'],
   ['D5', 'the arguments are used before they are checked', { 's.ts': mcp('async (r) => {\n  unlinkSync(r.params.arguments.path);\n  return S.parse(r.params.arguments);\n}') }, 's.ts', 'CL-TYPE', 'gap'],

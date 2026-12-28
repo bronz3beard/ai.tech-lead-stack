@@ -4,10 +4,10 @@
  */
 import ts from 'typescript';
 
-import { callsOf, oncePer } from './ast';
+import { callsOf, oncePer, unwrap } from './ast';
 import { bindingOf, declaredAs } from './classify-provider';
 import { valueOf } from './options';
-import { importOf } from './trace-client';
+import { importedAs, importOf, type Sources } from './trace-client';
 import { isAssignment } from './variables';
 
 /** A function, or the expression that stands for one. */
@@ -71,7 +71,7 @@ const changedMaps = oncePer((sf: ts.SourceFile) => {
 
 /** Every value of a map written out in the file of its use; none when one of
  * them cannot be seen. */
-function valuesOf(e: ts.Expression): Callee[] {
+export function valuesOf(e: ts.Expression): Callee[] {
   const map = valueOf(e);
   if (!ts.isObjectLiteralExpression(map)) return [];
   if (changedMaps(map.getSourceFile()).has(map)) return [];
@@ -100,4 +100,30 @@ export function calleesIn(files: readonly ts.SourceFile[]) {
     const isElsewhere = from && !from.ref.specifier.startsWith('.');
     return isElsewhere ? [] : named(from?.name ?? e.text);
   };
+}
+
+/** The function of this repository that `e` names: one of this file, an
+ * imported one, or a method of the class around it. */
+export function functionBehind(
+  e: ts.Expression,
+  sources: Sources,
+  steps = 5
+): ts.FunctionLikeDeclaration | undefined {
+  const x = unwrap(e);
+  if (isFunction(x)) return x;
+  if (steps === 0) return undefined;
+  if (ts.isPropertyAccessExpression(x)) {
+    let owner: ts.Node | undefined = x;
+    if (x.expression.kind !== ts.SyntaxKind.ThisKeyword) return undefined;
+    while (owner && !ts.isClassLike(owner)) owner = owner.parent;
+    const own = owner?.members.find((m) => m.name?.getText() === x.name.text);
+    return own && isFunction(own) ? own : undefined;
+  }
+  if (!ts.isIdentifier(x)) return undefined;
+  const d = declaredAs(x) ?? importedAs({ id: x, sources });
+  if (d && isFunction(d)) return d;
+  const value = declaredAs(x) === undefined ? d : bindingOf(x);
+  return value && ts.isExpression(value)
+    ? functionBehind(value, sources, steps - 1)
+    : undefined;
 }

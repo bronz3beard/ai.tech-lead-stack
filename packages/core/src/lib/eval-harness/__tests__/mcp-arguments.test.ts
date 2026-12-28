@@ -6,14 +6,14 @@ import {
   readArguments,
   traceArguments,
 } from '../mcp-arguments';
-import { touchpoint } from './fixtures/inputs';
+import { SCHEMAS, touchpoint } from './fixtures/inputs';
 
 /** What a callback does with the arguments of the tool call. */
 const reading = (callback: string) => {
-  const text = `on(CallToolRequestSchema, ${callback});`;
+  const text = `on(CallToolRequestSchema, ${callback});${SCHEMAS}`;
   const sf = parseSource({ path: 's.ts', text });
   const { node } = callsOf(sf).find((c) => c.callee === 'on')!;
-  const r = readArguments(handlerOf(node)!);
+  const r = readArguments(handlerOf(node)!, new Map());
   return [
     ...(r.checked ? ['checked'] : []),
     ...(r.read ? ['read'] : []),
@@ -314,7 +314,7 @@ describe('the handlers in other files', () => {
     const imports = Object.keys(files).map((f) => `import './${f}';\n`);
     const text = `${imports.join('')}${server}\non(CallToolRequestSchema, ${callback});`;
     const parsed = Object.entries({ 's.ts': text, ...files }).map(
-      ([path, code]) => parseSource({ path, text: code })
+      ([path, code]) => parseSource({ path, text: `${code}${SCHEMAS}` })
     );
     const { node } = callsOf(parsed[0]).find((c) => c.callee === 'on')!;
     return traceArguments({
@@ -451,7 +451,7 @@ describe('what the checks and the notes say', () => {
   const found = (callback: string) => {
     const text = `import './h';\nserver.setRequestHandler(CallToolRequestSchema, ${callback});`;
     const parsed = Object.entries({ 's.ts': text, ...files }).map(
-      ([path, code]) => parseSource({ path, text: code })
+      ([path, code]) => parseSource({ path, text: `${code}${SCHEMAS}` })
     );
     const { controls, notes } = mcpArguments({
       touchpoints: [

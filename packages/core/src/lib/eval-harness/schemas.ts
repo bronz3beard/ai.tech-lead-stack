@@ -1,0 +1,198 @@
+/**
+ * Whether a value surely is a schema: built with zod, in this file or in one it
+ * imports, or typed as one. A `parse` of anything else may check nothing.
+ * TypeScript AST only, pure.
+ */
+import ts from 'typescript';
+
+import { oncePer, unwrap } from './ast';
+import { valuesOf } from './callees';
+import { nameOf } from './checks';
+import { declarationOf, namesIn } from './classify-provider';
+import { findOption } from './options';
+import {
+  importOf,
+  isPackage,
+  namespaceValue,
+  originOf,
+  type Sources,
+  specifierOf,
+} from './trace-client';
+import { writtenAt } from './variables';
+
+/** The methods of a schema that check a value. */
+export const SCHEMA_CHECKS = new Set([
+  'parse',
+  'safeParse',
+  'parseAsync',
+  'safeParseAsync',
+]);
+
+/** `zod`, `zod/v4`, `astro/zod`, `@hono/zod-openapi`, `drizzle-zod`. */
+const ZOD = /(?:^|[/-])zod(?:$|[/-])/;
+const VALIBOT = /^valibot$/;
+const isFrom = (library: RegExp, specifier = '') =>
+  library.test(specifier) && isPackage(specifier);
+/** They take any value. */
+const TAKES_ALL = /^(?:any|unknown|custom)$/;
+
+/** `z`, `z.coerce`: a name of the library, or a part of it. */
+function isOf(library: RegExp, e: ts.Expression): boolean {
+  let root = unwrap(e);
+  while (ts.isPropertyAccessExpression(root)) root = unwrap(root.expression);
+  return (
+    ts.isIdentifier(root) &&
+    declarationOf(root) === undefined &&
+    isFrom(library, specifierOf(root))
+  );
+}
+
+/** The type that a name is written with: of a variable or a parameter, or its
+ * part of `{ schema }: { schema: ZodType }`. */
+function typeOf(id: ts.Identifier): ts.TypeNode | undefined {
+  const name = writtenAt(id);
+  const owner = name?.parent;
+  const isTyped =
+    owner && (ts.isParameter(owner) || ts.isVariableDeclaration(owner));
+  if (!name || !isTyped || !owner.type) return undefined;
+  if (ts.isIdentifier(name)) return owner.type;
+  const part = name.elements.find(
+    (e) => ts.isBindingElement(e) && namesIn(e.name).includes(id.text)
+  ) as ts.BindingElement | undefined;
+  const key = (part?.propertyName ?? part?.name)?.getText();
+  const member =
+    ts.isTypeLiteralNode(owner.type) &&
+    owner.type.members.find((m) => m.name?.getText() === key);
+  return member && ts.isPropertySignature(member) ? member.type : undefined;
+}
+
+/** `z.ZodType<T>`, `ZodSchema`, and `S` of `<S extends z.ZodTypeAny>`. */
+function isSchemaType(type: ts.TypeNode | undefined): boolean {
+  if (!type || !ts.isTypeReferenceNode(type)) return false;
+  const { typeName: name } = type;
+  if (!ts.isIdentifier(name)) {
+    const { left, right } = name;
+    return (
+      ts.isIdentifier(left) &&
+      right.text.startsWith('Zod') &&
+      isFrom(ZOD, specifierOf(left))
+    );
+  }
+  for (let n: ts.Node | undefined = type; n; n = n.parent) {
+    const own =
+      ts.isFunctionLike(n) || ts.isClassLike(n) ? (n.typeParameters ?? []) : [];
+    const parameter = own.find((t) => t.name.text === name.text);
+    if (parameter) return isSchemaType(parameter.constraint);
+  }
+  const from = importOf(type.getSourceFile(), name.text);
+  return (
+    !!from && from.name.startsWith('Zod') && isFrom(ZOD, from.ref.specifier)
+  );
+}
+
+interface Asked {
+  e: ts.Expression;
+  sources: Sources;
+}
+
+/** What `e` stands for, through names, imports and the parts of an object. */
+function builtBy({ e, sources }: Asked): ts.Expression | undefined {
+  const node = unwrap(e);
+  const sf = node.getSourceFile();
+  const origin = originOf({ node, sf, sources, hops: 3 });
+  if (!origin || !('node' in origin)) return undefined;
+  const { node: x } = origin;
+  if (!ts.isPropertyAccessExpression(x)) return x;
+  const of = unwrap(x.expression);
+  return (
+    findOption(of, x.name.text).value ??
+    (ts.isIdentifier(of) ? namespaceValue(of, x.name.text, sources) : null) ??
+    x
+  );
+}
+
+/** `any`: it takes every value (`z.unknown().nullable()`); `text`: every text
+ * (`z.string()`); null: not known to be a schema. */
+type Kind = 'shape' | 'any' | 'text' | null;
+function kindOf(asked: Asked, steps = 8): Kind {
+  const x = unwrap(asked.e);
+  if (steps === 0) return null;
+  if (ts.isIdentifier(x) && isSchemaType(typeOf(x))) return 'shape';
+  const made = builtBy(asked);
+  if (!made) return null;
+  const next = (e: ts.Expression) => kindOf({ ...asked, e }, steps - 1);
+  /** The kind of all of them, when it is the same. */
+  const common = (all: readonly (ts.Node | undefined)[]): Kind => {
+    const kinds = new Set(
+      all.map((e) => (e && ts.isExpression(e) ? next(e) : null))
+    );
+    return kinds.size === 1 ? [...kinds][0] : null;
+  };
+  if (ts.isConditionalExpression(made))
+    return common([made.whenTrue, made.whenFalse]);
+  // `SCHEMAS[kind]`, `TOOLS[name].schema`, `S.shape.id`
+  if (ts.isElementAccessExpression(made))
+    return common(valuesOf(made.expression));
+  if (ts.isPropertyAccessExpression(made)) {
+    const map = builtBy({ ...asked, e: made.expression });
+    return map && ts.isElementAccessExpression(map)
+      ? common(
+          valuesOf(map.expression).map((v) =>
+            ts.isExpression(v) ? findOption(v, made.name.text).value : undefined
+          )
+        )
+      : next(made.expression);
+  }
+  if (!ts.isCallExpression(made)) return made === x ? null : next(made);
+  const f = unwrap(made.expression);
+  if (isOf(ZOD, f)) {
+    if (TAKES_ALL.test(nameOf(f))) return 'any';
+    return nameOf(f) === 'string' ? 'text' : 'shape';
+  }
+  if (!ts.isPropertyAccessExpression(f) || SCHEMA_CHECKS.has(f.name.text))
+    return null;
+  // `z.string().email()` asks for more than a text.
+  const kind = next(f.expression);
+  return kind === 'text' ? 'shape' : kind;
+}
+
+const known = oncePer((_: Sources) => new Map<ts.Node, Kind>());
+/** One schema may check many values: it is read once. */
+function kindOnce(asked: Asked): Kind {
+  const e = unwrap(asked.e);
+  const name = ts.isIdentifier(e) ? writtenAt(e) : undefined;
+  const at = name && ts.isIdentifier(name) ? name : e;
+  const kinds = known(asked.sources);
+  const kind = kinds.get(at) ?? kindOf(asked);
+  kinds.set(at, kind);
+  return kind;
+}
+
+/** A schema that takes every value: it checks nothing. */
+export const takesAll = (asked: Asked) => kindOnce(asked) === 'any';
+
+/** What a schema check gets: `S.parse(x)`, `v.parse(S, x)` of valibot or
+ * `z.parse(S, x)`; undefined where no schema surely checks it. `isText`: the
+ * value is a text, so that `z.string()` says nothing about it. */
+export function checkedBy(
+  call: ts.CallExpression,
+  sources: Sources,
+  isText = false
+): ts.Expression | undefined {
+  const f = unwrap(call.expression);
+  if (!SCHEMA_CHECKS.has(nameOf(f))) return undefined;
+  const [first, second] = call.arguments;
+  if (isOf(VALIBOT, f)) {
+    const made = first && builtBy({ e: first, sources });
+    const isAny =
+      made &&
+      ts.isCallExpression(made) &&
+      TAKES_ALL.test(nameOf(made.expression));
+    return isAny ? undefined : second;
+  }
+  const e = second && isOf(ZOD, f) ? first : null;
+  const schema = e ?? (ts.isPropertyAccessExpression(f) ? f.expression : null);
+  const kind = schema && kindOnce({ e: schema, sources });
+  if (kind !== 'shape' && (kind !== 'text' || isText)) return undefined;
+  return e ? second : first;
+}

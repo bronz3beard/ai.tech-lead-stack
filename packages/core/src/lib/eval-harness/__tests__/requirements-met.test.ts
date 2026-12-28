@@ -4,7 +4,7 @@ import { readLadderFile } from '../../control-ladder/ladder-file';
 import { touchpointClassSchema } from '../inventory-schema';
 import { requiredFor } from '../required-controls';
 import { type Files, graphOf } from './fixtures/graph-of';
-import { touchpoint } from './fixtures/inputs';
+import { SCHEMAS, touchpoint } from './fixtures/inputs';
 
 // prettier-ignore
 const LADDER = path.resolve(__dirname, '../../../../../../.ai/control-ladder.json');
@@ -35,7 +35,7 @@ export const tools = (q) => pRetry(async () => {
   const r = await generateText({ model, prompt, tools: T });
   return S.parse(r);
 });
-`,
+${SCHEMAS}`,
   'src/ai.test.ts': "import './ai';\nimport './server';\nimport './agent';\n",
   'src/agent.ts': `import { spawnSync } from 'node:child_process';
 export function agent(q) {
@@ -43,10 +43,10 @@ export function agent(q) {
   const r = spawnSync(argv[0], argv.slice(1));
   return S.parse(JSON.parse(r.stdout));
 }
-`,
+${SCHEMAS}`,
   'src/server.ts': `import { writeFile } from 'node:fs/promises';
 server.setRequestHandler(CallToolRequestSchema, async (r) => run(S.parse(r.params.arguments)));
-`,
+${SCHEMAS}`,
   'evals/run.ts': "import '../src/ai';\nread('.ai/skills', 'a.md');\n",
   'evals/judge.ts': `import { generateText } from 'ai';\nimport '../src/ai';\ngenerateText({ model: 'judge-1', prompt: 'p' });\n`,
   '.ai/skills/a.md':
