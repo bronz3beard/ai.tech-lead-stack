@@ -96,7 +96,9 @@ func Test${pascal(name)}(t *testing.T) {
       return 'There is no code here, because the go.mod with the name of this module was not found.';
     // Only code beside an `internal` folder can import what is in it.
     const [, beside = ''] = /^(?:(.*)\/)?internal\//.exec(place.file) ?? [];
-    const folder = path.posix.join(beside, 'evals', place.evalName);
+    // An import path has no other letters, and one bad folder stops `./...`.
+    const ownName = place.evalName.replace(/[^\w.-]/g, '');
+    const folder = path.posix.join(beside, 'evals', ownName);
     const alias = path.posix.basename(from) === own ? '' : `${own} `;
     return [
       {

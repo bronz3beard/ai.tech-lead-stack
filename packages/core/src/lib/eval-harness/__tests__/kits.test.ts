@@ -1,5 +1,6 @@
 import { parse as parseYaml } from 'yaml';
 
+import { go as goKit } from '../kits/go';
 import { evalName, kitPlace, packageOf, pascal, snake } from '../kits/kit';
 import { commentMark, lex } from '../lex';
 import { solutionFor } from '../solutions';
@@ -419,6 +420,20 @@ describe('the names a language can use', () => {
     });
     expect(place).toMatchObject({ file: 'a/ask.go', name: 'ask', unit: null });
     expect(packageOf(place)).toBe('');
+  });
+
+  it('gives a Go eval a folder that an import path can name', () => {
+    const file = 'ask/señal.go';
+    const sources = sourcesIn({
+      'go.mod': 'module example.com/shop\n',
+      [file]: 'package ask\n',
+    });
+    const place = kitPlace({ file, folder: '', marker: 'go.mod', sources });
+    const text = JSON.stringify(goKit.eval(place));
+    expect(text).toContain('"path":"evals/ask--seal-f8a6453a/main.go"');
+    expect(text).toContain('go run ./evals/ask--seal-f8a6453a\\n');
+    // Any file can have those letters.
+    expect(text).toContain('evals/ask--señal-f8a6453a.json');
   });
 
   it('gives each file an eval of its own, also as a word with no signs', () => {
