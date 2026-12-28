@@ -1,4 +1,5 @@
 import * as fs from 'fs/promises';
+import matter from 'gray-matter';
 import * as path from 'path';
 import { KiError, KiService, type KnowledgeItem } from 'knowledge-items';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
@@ -40,11 +41,10 @@ export class HookHandlers {
     private askUser: AskUser = async () => null,
     /** The loader's own lookup (SkillHandlers.findSkill): a launcher name such
      * as `changelog` loads a skill filed under another name. */
-    private findSkill: (
-      name: string
-    ) => Promise<{ resolvedName: string }> = async (name) => ({
-      resolvedName: name,
-    })
+    private findSkill: (name: string) => Promise<{
+      resolvedName: string;
+      skill: { content: string } | null;
+    }> = async (name) => ({ resolvedName: name, skill: null })
   ) {}
 
   setAskUser(askUser: AskUser) {
@@ -117,19 +117,22 @@ export class HookHandlers {
     // The loader refuses these arguments with the reason; nothing is loaded.
     if ('error' in read) return { allowed: true };
     const given = read.data;
-    const { resolvedName: safeSkillName } = await this.findSkill(read.file);
+    const { resolvedName: safeSkillName, skill } = await this.findSkill(
+      read.file
+    );
 
     const graph = await this.fsService.loadGraph();
-    if (!graph || !graph.nodes) return { allowed: true };
-
     // The generated graph names nodes by `name`; `id` is kept for older graphs.
-    const node = graph.nodes.find(
+    const node = graph?.nodes?.find(
       (n: any) => (n.name ?? n.id) === safeSkillName
     );
-    if (!node) return { allowed: true };
-
-    const phase = node.phase;
-    const kind = node.kind;
+    // The skill's own text decides first: the graph lists no HR, PM or project
+    // skill, and a project's own copy of the graph can be out of date.
+    // The `{}` turns off matter's cache, which answers a second read of broken
+    // frontmatter with "no phase" where the first one failed.
+    const declared = skill ? matter(skill.content, {}).data : {};
+    const phase = declared.phase ?? node?.phase;
+    const kind = declared.kind ?? node?.kind;
 
     const hooksDir = path.join(process.cwd(), '.ai', 'hooks');
     let guards: any[] = [];
@@ -190,11 +193,14 @@ export class HookHandlers {
       }
 
       if (cond.consumesApprovedKi) {
-        const consumes = graph.artifactFlow
-          ? graph.artifactFlow
-              .filter((f: any) => f.consumedBy?.includes(phase))
-              .map((f: any) => f.type)
-          : [];
+        // Only the graph says which items a skill reads, so a skill outside it
+        // reads none.
+        const consumes =
+          node && graph.artifactFlow
+            ? graph.artifactFlow
+                .filter((f: any) => f.consumedBy?.includes(phase))
+                .map((f: any) => f.type)
+            : [];
         for (const type of consumes) {
           if ((type === 'spec' || type === 'feature-spec') && given.story)
             continue;

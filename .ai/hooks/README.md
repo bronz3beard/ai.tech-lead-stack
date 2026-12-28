@@ -96,6 +96,10 @@ them is not checked.
   Of a list, only the first name is loaded. A launcher name (`changelog`) counts
   as the skill it loads (`changelog-generator`). A call whose arguments do not
   have the right shape loads nothing and is told which one is wrong.
+- **A skill's phase and kind** come from its own frontmatter, then from
+  `.ai/skills.graph.json`. So HR, PM and project skills, which the graph does
+  not list, are guarded too. `consumesApprovedKi` still covers only skills in
+  the graph, because only the graph says which items a skill reads.
 - **`.ai/control-ladder.json` has no guard here.** Its entries in
   `.github/CODEOWNERS` require a code-owner review, and
   `.github/workflows/control-ladder.yml` checks every pull request into `main`.

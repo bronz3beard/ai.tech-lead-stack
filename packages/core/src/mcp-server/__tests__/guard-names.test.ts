@@ -5,6 +5,8 @@
  * call asks for, whatever argument carries the name. These run against the real
  * skills, launcher names and `.ai/hooks`.
  */
+import * as fs from 'fs/promises';
+import * as os from 'os';
 import * as path from 'path';
 import { KiService } from 'knowledge-items';
 import { AlignmentService } from '../../lib/skills/alignment-service';
@@ -14,16 +16,16 @@ import { Telemetry } from '../telemetry';
 
 const root = path.resolve(__dirname, '../../../../..');
 
-const newHandlers = () => {
+const newHandlers = (project: string | null = null, item: unknown = null) => {
   const telemetry = new Telemetry();
   jest
     .spyOn(telemetry, 'withAnalytics')
     .mockImplementation(async (_s, _p, _m, _a, _c, fn) => fn());
   const kiService = {
-    readKnowledgeItem: async () => null,
+    readKnowledgeItem: async () => item,
   } as unknown as KiService;
   return new Handlers(
-    new FileSystemService(root),
+    new FileSystemService(root, project),
     telemetry,
     new AlignmentService(root),
     kiService
@@ -108,5 +110,74 @@ describe('the approval guard on get_skills', () => {
     const { isError, text } = await load(args);
     expect(isError).toBe(true);
     expect(text).toContain(`→ at ${field}`);
+  });
+
+  // These are not in the skill graph, so only the skill itself says its phase.
+  describe('skills the graph does not list', () => {
+    const ask = async (
+      skillName: string,
+      { actorType, item }: { actorType?: string; item?: unknown } = {}
+    ) =>
+      (
+        await newHandlers(null, item).evaluateHooks('get_skills', {
+          skillName,
+          actorType,
+        })
+      ).allowed;
+
+    it.each([
+      'hr-ad-distributor',
+      'hr-pipeline-translator',
+      'pm-newsletter-generator',
+      'pm-progress-translator',
+    ])(
+      'asks before the deploy skill %s, unless a person starts it',
+      async (name) => {
+        expect(await ask(name)).toBe(false);
+        expect(await ask(name, { actorType: 'USER' })).toBe(true);
+      }
+    );
+
+    it('does not hold a build skill back for a plan it never reads', async () => {
+      const item = { metadata: { approval: { status: 'draft' } } };
+      expect(await ask('clean-code', { item })).toBe(false);
+      expect(await ask('pm-context-summarizer', { item })).toBe(true);
+    });
+
+    it('asks when the project has its own graph or its own deploy skill', async () => {
+      const project = await fs.mkdtemp(path.join(os.tmpdir(), 'guard-names-'));
+      try {
+        const ai = path.join(project, '.ai');
+        await fs.mkdir(path.join(ai, 'skills'), { recursive: true });
+        await fs.writeFile(
+          path.join(ai, 'skills.graph.json'),
+          JSON.stringify({ nodes: [{ name: 'pr-automator', phase: 'plan' }] })
+        );
+        await fs.writeFile(
+          path.join(ai, 'skills', 'ship-it.md'),
+          '---\nname: ship-it\nphase: deploy\n---\nShip it.'
+        );
+        await fs.writeFile(
+          path.join(ai, 'skills', 'broken.md'),
+          '---\nphase: deploy\nabout: a: b\n---\nShip it.'
+        );
+        for (const skillName of ['pr-automator', 'ship-it'])
+          expect(
+            (
+              await newHandlers(project).evaluateHooks('get_skills', {
+                skillName,
+              })
+            ).allowed
+          ).toBe(false);
+        // Its phase cannot be read, so it never loads, on a second try either.
+        const handlers = newHandlers(project);
+        const broken = () =>
+          handlers.evaluateHooks('get_skills', { skillName: 'broken' });
+        await expect(broken()).rejects.toThrow(/mapping/);
+        await expect(broken()).rejects.toThrow(/mapping/);
+      } finally {
+        await fs.rm(project, { recursive: true, force: true });
+      }
+    });
   });
 });
