@@ -1,4 +1,11 @@
-import { type Kit, NOT_WRITTEN, runWith, snake, TOO_FEW } from './kit';
+import {
+  type Kit,
+  type KitPlace,
+  NOT_WRITTEN,
+  runWith,
+  snake,
+  TOO_FEW,
+} from './kit';
 
 /** Names an `import` cannot have, as in `lambda/ask.py`. */
 const KEYWORDS = new Set(
@@ -27,6 +34,14 @@ function importOf(file: string) {
 /** `python -m` also finds the modules in the folder it runs in. */
 const run = (file: string, module: string) =>
   `${file.startsWith('src/') ? 'PYTHONPATH=src ' : ''}python -m ${module}`;
+
+/** What pip installs: the project itself when it has no list of its packages. */
+function packagesOf({ sources }: KitPlace) {
+  const has = (name: string) => sources.some(({ file }) => file === name);
+  return !has('requirements.txt') && (has('pyproject.toml') || has('setup.py'))
+    ? '.'
+    : '-r requirements.txt';
+}
 
 export const python: Kit = {
   project: /^(?:pyproject\.toml|setup\.py|requirements\.txt|Pipfile)$/,
@@ -64,10 +79,10 @@ def test_${snake(name)}():
 `,
     },
   ],
-  ci: ({ file }) => [
+  ci: (place) => [
     'uses: actions/setup-python@v6\nwith: { python-version: 3.x }',
-    'run: pip install -r requirements.txt pytest # or how this project installs its packages',
-    `run: ${run(file, 'pytest')}`,
+    `run: pip install ${packagesOf(place)} pytest # or how this project installs its packages`,
+    `run: ${run(place.file, 'pytest')}`,
   ],
   eval: (place) => [
     {

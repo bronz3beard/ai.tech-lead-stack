@@ -67,6 +67,7 @@ ${indented('    ', CALL)}    # AFTER
       eval: 'evals/eval_ask.py',
       holds: [
         '# from app.ask import ask',
+        '- run: pip install -r requirements.txt pytest # or',
         '- run: python -m pytest',
         '# Run it with: python -m evals.eval_ask',
         'open("evals/ask.json"',
@@ -111,9 +112,18 @@ ${indented('    ', CALL)}    # AFTER
       eval: 'services/api/evals/eval_ask.py',
       holds: [
         '# from app.ask import ask',
+        '- run: pip install . pytest # or',
         'pytest\n        working-directory: services/api',
         'Run it in services/api with: python -m evals.eval_ask',
       ],
+    },
+    {
+      // Here pyproject.toml only sets up the tools.
+      file: 'app/ask.py',
+      project: { 'pyproject.toml': '[tool.ruff]\n', 'requirements.txt': '' },
+      test: 'tests/test_ask.py',
+      eval: 'evals/eval_ask.py',
+      holds: ['- run: pip install -r requirements.txt pytest # or'],
     },
   ],
 };
