@@ -34,7 +34,13 @@ import {
   type Sources,
   specifierOf,
 } from './trace-client';
-import { historyOf, isAssignment, isName, writtenAt } from './variables';
+import {
+  historyOf,
+  isAssignment,
+  isName,
+  isPartSet,
+  writtenAt,
+} from './variables';
 
 /** They cut what they get. */
 const LIMITS = new Set([
@@ -143,6 +149,7 @@ const fateOf = oncePer((reads: readonly ts.Node[]): Fate => {
       : ts.isCallExpression(e) && e === at;
     if (isSize && !out.doubt && (isAssignment(e.parent) || boundBy(e)))
       out.doubt = e;
+    out.isChanged ||= isPartSet(e);
     let p = e.parent;
     if (isResult) {
       if (ts.isAwaitExpression(p)) p = outerOf(p).parent;

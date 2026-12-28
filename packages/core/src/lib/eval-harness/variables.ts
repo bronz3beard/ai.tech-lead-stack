@@ -22,6 +22,24 @@ export const isAssignment = (n: ts.Node): n is ts.BinaryExpression =>
   n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
   n.operatorToken.kind <= ts.SyntaxKind.LastAssignment;
 
+/** Whether a variable gets a value here without an `=` of its own:
+ * `({ text } = await grow())`, `for (text of all)`. */
+export function isPartSet(id: ts.Node): boolean {
+  let n: ts.Node = id;
+  while (
+    ts.isObjectLiteralElement(n.parent) ||
+    ts.isObjectLiteralExpression(n.parent) ||
+    ts.isArrayLiteralExpression(n.parent) ||
+    ts.isSpreadElement(n.parent)
+  )
+    n = n.parent;
+  const p = n.parent;
+  return (
+    (isAssignment(p) && p.left === n) ||
+    (ts.isForOfStatement(p) && p.initializer === n)
+  );
+}
+
 interface Uses {
   read: ts.Identifier[];
   set: ts.Identifier[];
