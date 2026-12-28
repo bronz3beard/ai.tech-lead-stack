@@ -88,18 +88,15 @@ function oncePerKey<V>(compute: (key: string) => V) {
   };
 }
 
-/** The names that may lead to the AI calls of each file, also by the name of a
- * method alone. */
-function leadsOf({
-  names,
+/** The functions and classes with the AI calls of each file, as names. */
+function holdersOf({
   read,
   calls,
 }: {
-  names: PythonNames;
   read: ReadonlyMap<string, ReadFile>;
   calls: readonly Call[];
-}): Map<string, Set<string>> {
-  const from = new Map<string, string[]>();
+}): Map<string, string[]> {
+  const holders = new Map<string, string[]>();
   for (const file of new Set(calls.map((c) => c.file))) {
     const own = read.get(file);
     /** The block of each line. */
@@ -111,17 +108,22 @@ function leadsOf({
           holds.set(n, block.name);
       }
     const lines = calls.filter((c) => c.file === file).map((c) => c.line);
-    from.set(
+    holders.set(
       file,
       lines.map((n) => nameIn(file, holds.get(n) ?? WHOLE))
     );
   }
-  const graph = usersOf(names.maybe);
+  return holders;
+}
+/** The names that lead to the AI calls of each file in a graph: surely, or also
+ * by the name of a method alone. */
+function leadsOf(
+  names: PythonNames['maybe'],
+  holders: ReadonlyMap<string, readonly string[]>
+): Map<string, Set<string>> {
+  const graph = usersOf(names);
   return new Map(
-    [...from].map(([file, nodes]) => [
-      file,
-      reachedFrom({ graph, from: nodes }),
-    ])
+    [...holders].map(([file, from]) => [file, reachedFrom({ graph, from })])
   );
 }
 
@@ -183,7 +185,9 @@ export function pythonProofs({
     return [...seen];
   });
   const names = pythonNames({ files: read, isTest: isTestFile, loadedFor });
-  const leads = leadsOf({ names, read, calls });
+  const holders = holdersOf({ read, calls });
+  const leads = leadsOf(names.maybe, holders);
+  const surely = leadsOf(names.sure, holders);
   const mocksOf = oncePerKey((file) =>
     mocksIn({
       ...imports,
@@ -299,7 +303,13 @@ export function pythonProofs({
     const by = new Set(marks.split(' ').filter(Boolean));
     return leadingTo((n) => isLeftOut(by, marksIn(linesAt(n))));
   });
-  const ways = pythonWays({ files: read, leads, loadedFor, isTestSide });
+  const ways = pythonWays({
+    files: read,
+    leads,
+    surely,
+    loadedFor,
+    isTestSide,
+  });
   /** A test file or an eval, whatever starts it: what happens before each of
    * its tests, and the calls that these may prove something about. */
   const readFile = oncePerKey((key) => {

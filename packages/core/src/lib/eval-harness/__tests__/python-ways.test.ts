@@ -716,3 +716,47 @@ it.each<[string, string]>([
   );
   expect(time).toBeLessThan(8_000);
 });
+
+const TAKES = `${REPO[FILE]}
+
+def reply(q, ask=None):
+    ask = ask or Asker().ask
+    return ask(q)
+`;
+const TESTS = 'from app.ask import *\n\n\ndef test_a():\n';
+it.each<[string, string, string?]>([
+  ['calls in calls', `${TESTS}    ${big('reply(')}\n`],
+  ['arguments', `${TESTS}    reply(${big('a, ')})\n`],
+  ['arguments of its own', `${TESTS}${big('    reply("q", ask=a)\n')}`],
+  [
+    'classes with such a method',
+    `${big('class A:\n    def ask(self):\n        pass\n')}${TESTS}    reply(A())\n`,
+  ],
+  [
+    'parameters',
+    `${TESTS}    many(1)\n`,
+    `${TAKES}\ndef many(${Array.from({ length: 10_000 }, (_, i) => `a${i}=None`).join(', ')}):\n${big('    b = a1 or c\n')}`,
+  ],
+  [
+    'questions for a parameter',
+    `${TESTS}    many(1)\n`,
+    `${TAKES}\ndef many(a=None):\n${big('    if a is None:\n        b = c\n')}`,
+  ],
+  [
+    'functions that hand it on',
+    `${TESTS}    f0(1)\n`,
+    `${TAKES}${Array.from({ length: 10_000 }, (_, i) => `\ndef f${i}(a):\n    f${i + 1}(a)\n`).join('')}`,
+  ],
+])('stays fast on many %s where a stand-in may be', (_, text, more = TAKES) => {
+  const files = { [TEST]: `${text}    Asker().ask("q")\n`, [FILE]: more };
+  const time = timeOf(() =>
+    pythonTests({
+      texts: Object.entries(files).map(([file, text]) => ({ file, text })),
+      unread: [],
+      projects: [''],
+      calls: [{ file: FILE, line: 11 }],
+    }).proves(TEST)({ file: FILE, line: 11 })
+  );
+
+  expect(time).toBeLessThan(8_000);
+});

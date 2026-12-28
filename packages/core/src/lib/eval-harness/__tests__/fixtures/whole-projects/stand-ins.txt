@@ -1,0 +1,667 @@
+=== app/asker.py
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install -r requirements.txt
+      - run: pytest tests
+--- requirements.txt
+openai
+pytest
+--- pytest.ini
+[pytest]
+pythonpath = .
+--- app/__init__.py
+--- app/asker.py
+from openai import OpenAI
+
+class Asker:
+    def __init__(self, client=None):
+        self.client = client or OpenAI()
+
+    def ask(self, question):
+        res = self.client.responses.create(model="gpt-4o-mini", input=question)
+        return res.output_text
+--- app/desk.py
+from app.asker import Asker
+
+class Desk:
+    def __init__(self, asker=None, notes=None):
+        self.asker = asker if asker is not None else Asker()
+        self.notes = notes
+
+    def answer(self, question):
+        found = self.notes.search(question) if self.notes else ""
+        return self.asker.ask(f"{found} {question}")
+
+def reply(question, ask=None, on_done=None, client=None):
+    if ask is None:
+        ask = Asker(client).ask
+    text = ask(question)
+    if on_done:
+        on_done(text)
+    return text
+
+def reply_all(questions, *, ask=None):
+    return [reply(question, ask=ask) for question in questions]
+--- app/front.py
+from dataclasses import dataclass, field
+from app.asker import Asker
+
+class Front:
+    def __init__(self, asker: Asker):
+        self.asker = asker
+
+    def show(self, question):
+        return self.asker.ask(question)
+
+@dataclass
+class Card:
+    title: str
+    asker: Asker = field(default_factory=Asker)
+
+    def fill(self):
+        return self.asker.ask(self.title)
+
+def build(client=None):
+    return Front(Asker(client))
+>>> no eval tick: Python, a client of its own with the same methods
+--- evals/run_eval.py
+from app.asker import Asker
+
+class Replay:
+    def __init__(self, text):
+        self.output_text = text
+
+    @property
+    def responses(self):
+        return self
+
+    def create(self, **options):
+        return self
+
+assert "Paris" in Asker(Replay("Paris")).ask("What is the capital of France?")
+>>> no eval tick: Python, a client in pieces from a file beside it
+--- evals/run_eval.py
+from app.asker import Asker
+from evals.replay import client_for
+
+def main():
+    client = client_for("Paris")
+    asker = Asker(client=client)
+    assert "Paris" in asker.ask("What is the capital of France?")
+
+if __name__ == "__main__":
+    main()
+--- evals/replay.py
+class Answer:
+    def __init__(self, text):
+        self.output_text = text
+
+class Answers:
+    def __init__(self, text):
+        self.text = text
+
+    def create(self, **options):
+        return Answer(self.text)
+
+class Replay:
+    def __init__(self, text):
+        self.responses = Answers(text)
+
+def client_for(text):
+    return Replay(text)
+>>> no eval tick: Python, a client that is made of names
+--- evals/run_eval.py
+from types import SimpleNamespace
+
+from app.asker import Asker
+
+answer = SimpleNamespace(output_text="Paris")
+client = SimpleNamespace(responses=SimpleNamespace(create=lambda **options: answer))
+assert "Paris" in Asker(client).ask("What is the capital of France?")
+>>> no eval tick: Python, a client that answers to any name
+--- evals/run_eval.py
+from app.asker import Asker
+
+class Replay:
+    output_text = "Paris"
+
+    def __getattr__(self, name):
+        return lambda **options: self
+
+assert "Paris" in Asker(Replay()).ask("What is the capital of France?")
+>>> no eval tick: Python, a client with a class in it
+--- evals/run_eval.py
+from app.asker import Asker
+
+class Replay:
+    class responses:
+        output_text = "Paris"
+
+        @classmethod
+        def create(cls, **options):
+            return cls
+
+assert "Paris" in Asker(Replay).ask("What is the capital of France?")
+>>> no eval tick: Python, a client from a fixture
+--- evals/test_answers.py
+import pytest
+
+from app.asker import Asker
+
+class Replay:
+    output_text = "Paris"
+
+    def __init__(self):
+        self.responses = self
+
+    def create(self, **options):
+        return self
+
+@pytest.fixture
+def client():
+    return Replay()
+
+def test_answers(client):
+    assert "Paris" in Asker(client).ask("What is the capital of France?")
+>>> no eval tick: Python, an asker of its own
+--- evals/run_eval.py
+from app.desk import Desk
+
+class Canned:
+    def ask(self, question):
+        return "Paris"
+
+assert "Paris" in Desk(Canned()).answer("What is the capital of France?")
+>>> no eval tick: Python, a function of its own
+--- evals/run_eval.py
+from app.desk import reply
+
+def canned(question):
+    return "Paris"
+
+assert "Paris" in reply("What is the capital of France?", canned)
+>>> no eval tick: Python, a function without a name
+--- evals/run_eval.py
+from app.desk import reply_all
+
+answers = reply_all(["What is the capital of France?"], ask=lambda question: "Paris")
+assert "Paris" in answers[0]
+>>> eval tick: Python, a client of the SDK with options of its own
+--- evals/run_eval.py
+from openai import OpenAI
+
+from app.asker import Asker
+
+client = OpenAI(timeout=30, max_retries=5)
+assert "Paris" in Asker(client).ask("What is the capital of France?")
+>>> eval tick: Python, notes of its own
+--- evals/run_eval.py
+from app.desk import Desk
+
+class Notes:
+    def search(self, question):
+        return "France is a country in Europe."
+
+assert "Paris" in Desk(notes=Notes()).answer("What is the capital of France?")
+>>> eval tick: Python, a function that keeps the answers
+--- evals/run_eval.py
+from app.desk import reply
+
+seen = []
+
+def keep(text):
+    seen.append(text)
+
+reply("What is the capital of France?", on_done=keep)
+assert "Paris" in seen[0]
+>>> eval tick: Python, a function of its own that asks the model
+--- evals/run_eval.py
+import time
+
+from app.asker import Asker
+from app.desk import reply
+
+def timed(question):
+    start = time.time()
+    answer = Asker().ask(question)
+    print(time.time() - start)
+    return answer
+
+assert "Paris" in reply("What is the capital of France?", ask=timed)
+>>> eval tick: Python, a client that counts and passes on
+--- evals/run_eval.py
+from openai import OpenAI
+
+from app.asker import Asker
+
+class Counting:
+    def __init__(self, inner):
+        self.inner = inner
+        self.count = 0
+        self.responses = self
+
+    def create(self, **options):
+        self.count += 1
+        return self.inner.responses.create(**options)
+
+assert "Paris" in Asker(Counting(OpenAI())).ask("What is the capital of France?")
+>>> eval tick: Python, a class of its own with such a method
+--- evals/run_eval.py
+from app.asker import Asker
+
+class Suite:
+    def __init__(self, asker):
+        self.asker = asker
+
+    def ask(self, question, want):
+        return want in self.asker.ask(question)
+
+assert Suite(Asker()).ask("What is the capital of France?", "Paris")
+>>> eval tick: Python, a judge of its own with such a method
+--- evals/run_eval.py
+from app.desk import Desk
+
+class Judge:
+    def __init__(self, want):
+        self.want = want
+
+    def ask(self, text):
+        return self.want in text
+
+answer = Desk().answer("What is the capital of France?")
+assert Judge("Paris").ask(answer)
+>>> tick: Python, a test with a client of its own
+--- tests/test_asker.py
+from app.asker import Asker
+
+class Replay:
+    output_text = "Paris"
+
+    def __init__(self):
+        self.responses = self
+
+    def create(self, **options):
+        return self
+
+def test_ask():
+    assert Asker(Replay()).ask("q") == "Paris"
+>>> tick: Python, a test with a client that is made of names
+--- tests/test_desk.py
+from types import SimpleNamespace
+
+from app.desk import reply
+
+def test_reply():
+    answer = SimpleNamespace(output_text="Paris")
+    client = SimpleNamespace(responses=SimpleNamespace(create=lambda **options: answer))
+    assert reply("q", client=client) == "Paris"
+>>> tick: Python, a test with an asker that has a client of its own
+--- tests/test_desk.py
+import pytest
+
+from app.asker import Asker
+from app.desk import Desk
+
+class Replay:
+    output_text = "Paris"
+
+    def __init__(self):
+        self.responses = self
+
+    def create(self, **options):
+        return self
+
+@pytest.fixture
+def asker():
+    return Asker(client=Replay())
+
+def test_answer(asker):
+    assert Desk(asker).answer("q") == "Paris"
+>>> no test tick: Python, a test with an asker of its own
+--- tests/test_desk.py
+from app.desk import Desk
+
+class Canned:
+    def ask(self, question):
+        return "Paris"
+
+def test_answer():
+    assert Desk(asker=Canned()).answer("q") == "Paris"
+>>> no test tick: Python, a test with a function of its own
+--- tests/test_desk.py
+from app.desk import reply
+
+def test_reply():
+    assert reply("q", ask=lambda question: "Paris") == "Paris"
+>>> no test tick: Python, a test with a function that is handed on
+--- tests/test_desk.py
+from app.desk import reply_all
+
+def canned(question):
+    return "Paris"
+
+def test_reply():
+    assert reply_all(["q"], ask=canned) == ["Paris"]
+>>> tick: Python, a test with an asker of its own beside one of the real one
+--- tests/test_desk.py
+from app.asker import Asker
+from app.desk import Desk
+
+class Replay:
+    output_text = "Paris"
+
+    def __init__(self):
+        self.responses = self
+
+    def create(self, **options):
+        return self
+
+class Canned:
+    def ask(self, question):
+        return "Paris"
+
+def test_answer():
+    assert Desk(Canned()).answer("q") == "Paris"
+
+def test_ask():
+    assert Asker(Replay()).ask("q") == "Paris"
+>>> no test tick: Python, a test with an asker of its own that the product has to get
+--- tests/test_front.py
+from app.asker import Asker
+from app.front import Front
+
+class Canned:
+    def ask(self, question):
+        return "Paris"
+
+def test_a():
+    assert Front(Canned()).show("q") == "Paris"
+>>> test tick: Python, a test with the real asker that the product has to get
+--- tests/test_front.py
+from app.asker import Asker
+from app.front import Front
+
+class Replay:
+    output_text = "Paris"
+
+    def __init__(self):
+        self.responses = self
+
+    def create(self, **options):
+        return self
+
+def test_a():
+    assert Front(Asker(Replay())).show("q") == "Paris"
+>>> no test tick: Python, a test with an asker of its own for a record
+--- tests/test_front.py
+from app.front import Card
+
+class Canned:
+    def ask(self, question):
+        return "Paris"
+
+def test_a():
+    assert Card("q", Canned()).fill() == "Paris"
+>>> no test tick: Python, a test with an asker of its own for a record, by name
+--- tests/test_front.py
+from app.front import Card
+
+class Canned:
+    def ask(self, question):
+        return "Paris"
+
+def test_a():
+    assert Card(title="q", asker=Canned()).fill() == "Paris"
+>>> test tick: Python, a test of a record with the real asker
+--- tests/test_front.py
+from app.front import Card
+
+def test_a():
+    assert Card("q").fill() == "Paris"
+>>> no eval tick: Python, a client that is set before each test
+--- evals/test_run.py
+import unittest
+from app.asker import Asker
+
+class Replay:
+    output_text = "Paris"
+
+    def __init__(self):
+        self.responses = self
+
+    def create(self, **options):
+        return self
+
+class TestA(unittest.TestCase):
+    def setUp(self):
+        self.client = Replay()
+
+    def test_a(self):
+        self.assertIn("Paris", Asker(self.client).ask("q"))
+>>> no eval tick: Python, a client that is loaded
+--- evals/run_eval.py
+from app.asker import Asker
+
+class Replay:
+    output_text = "Paris"
+
+    def __init__(self):
+        self.responses = self
+
+    @classmethod
+    def load(cls, path):
+        return cls()
+
+    def create(self, **options):
+        return self
+
+assert "Paris" in Asker(Replay.load("a.json")).ask("q")
+>>> no eval tick: Python, a client for a function that makes the asker
+--- evals/run_eval.py
+from app.front import build
+
+class Replay:
+    output_text = "Paris"
+
+    def __init__(self):
+        self.responses = self
+
+    def create(self, **options):
+        return self
+
+assert "Paris" in build(client=Replay()).show("q")
+>>> eval tick: Python, a real client for a function that makes the asker
+--- evals/run_eval.py
+from openai import OpenAI
+from app.front import build
+
+assert "Paris" in build(client=OpenAI(timeout=3)).show("q")
+>>> no eval tick: Python, a client that is bound with partial
+--- evals/run_eval.py
+from functools import partial
+from app.desk import reply
+
+class Replay:
+    output_text = "Paris"
+
+    def __init__(self):
+        self.responses = self
+
+    def create(self, **options):
+        return self
+
+run = partial(reply, client=Replay())
+assert "Paris" in run("q")
+>>> no eval tick: Python, a function of its own that is bound with partial
+--- evals/run_eval.py
+from functools import partial
+from app.desk import reply
+
+def canned(q):
+    return "Paris"
+
+run = partial(reply, ask=canned)
+assert "Paris" in run("q")
+>>> eval tick: Python, a real one that is bound with partial
+--- evals/run_eval.py
+from functools import partial
+from app.asker import Asker
+from app.desk import reply
+
+run = partial(reply, ask=Asker().ask)
+assert "Paris" in run("q")
+>>> no eval tick: Python, a client from a with
+--- evals/run_eval.py
+from app.asker import Asker
+
+class Replay:
+    output_text = "Paris"
+
+    def __init__(self):
+        self.responses = self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        pass
+
+    def create(self, **options):
+        return self
+
+with Replay() as client:
+    assert "Paris" in Asker(client).ask("q")
+>>> no eval tick: Python, a client in the cases of a test
+--- evals/test_run.py
+import pytest
+from app.asker import Asker
+
+class Replay:
+    output_text = "Paris"
+
+    def __init__(self):
+        self.responses = self
+
+    def create(self, **options):
+        return self
+
+@pytest.mark.parametrize("client", [Replay()])
+def test_a(client):
+    assert "Paris" in Asker(client).ask("q")
+>>> no eval tick: Python, a client on the class of the tests
+--- evals/test_run.py
+from app.asker import Asker
+
+class Replay:
+    output_text = "Paris"
+
+    def __init__(self):
+        self.responses = self
+
+    def create(self, **options):
+        return self
+
+class TestA:
+    client = Replay()
+
+    def test_a(self):
+        assert "Paris" in Asker(self.client).ask("q")
+>>> no eval tick: Python, an asker that is set later
+--- evals/run_eval.py
+from app.desk import Desk
+
+class Canned:
+    def ask(self, question):
+        return "Paris"
+
+desk = Desk()
+desk.asker = Canned()
+assert "Paris" in desk.answer("q")
+>>> no eval tick: Python, a client in a list
+--- evals/run_eval.py
+from app.asker import Asker
+
+class Replay:
+    output_text = "Paris"
+
+    def __init__(self):
+        self.responses = self
+
+    def create(self, **options):
+        return self
+
+for client in [Replay()]:
+    assert "Paris" in Asker(client).ask("q")
+>>> no eval tick: Python, a client in the options
+--- evals/run_eval.py
+from app.asker import Asker
+
+class Replay:
+    output_text = "Paris"
+
+    def __init__(self):
+        self.responses = self
+
+    def create(self, **options):
+        return self
+
+options = {"client": Replay()}
+assert "Paris" in Asker(**options).ask("q")
+>>> eval tick: Python, a real client in the options
+--- evals/run_eval.py
+from openai import OpenAI
+from app.asker import Asker
+
+options = {"client": OpenAI()}
+assert "Paris" in Asker(**options).ask("q")
+>>> no eval tick: Python, an asker that extends the real one and does not ask it
+--- evals/run_eval.py
+from app.asker import Asker
+from app.desk import Desk
+
+class Quiet(Asker):
+    def ask(self, question):
+        return "Paris"
+
+assert "Paris" in Desk(Quiet()).answer("q")
+>>> eval tick: Python, an asker that extends the real one and asks it
+--- evals/run_eval.py
+from app.asker import Asker
+from app.desk import Desk
+
+class Loud(Asker):
+    def ask(self, question):
+        return super().ask(question).upper()
+
+assert "PARIS" in Desk(Loud()).answer("q")
+>>> eval tick: Python, a judge with the same method as the client
+--- evals/run_eval.py
+from openai import OpenAI
+from app.asker import Asker
+
+class Judge:
+    def create(self, answer):
+        return "Paris" in answer
+
+assert Judge().create(Asker().ask("q"))
+>>> no test tick: Python, a test with a function of its own that is bound with partial
+--- tests/test_front.py
+from functools import partial
+from app.desk import reply
+
+def canned(q):
+    return "Paris"
+
+def test_a():
+    run = partial(reply, ask=canned)
+    assert run("q") == "Paris"
+>>> no eval tick: Python, a client that is made with type
+--- evals/run_eval.py
+from app.asker import Asker
+
+client = type("C", (), {"responses": type("R", (), {"create": staticmethod(lambda **o: 1)})})
+assert "Paris" in Asker(client).ask("q")

@@ -10,7 +10,9 @@ import path from 'node:path';
 
 import { pythonAnswers } from './python-answers';
 import type { Block, Line } from './python-blocks';
+import { pythonCalled } from './python-called';
 import { type Followed, pythonFollow } from './python-follow';
+import { pythonStandIns } from './python-stand-ins';
 import { pythonImports } from './python-imports';
 import { IMPORT, nameIn, setBy } from './python-names';
 import {
@@ -26,7 +28,8 @@ import { type Flow, flowOf, usesIn, withoutTypes } from './python-uses';
 export interface Call {
   file: string;
   line: number;
-  /** `endpoint` for an address, which something else has to use. */
+  /** `chat.completions.create`; `endpoint` for an address, which something else
+   * has to use. */
   callee?: string;
 }
 /** A function that runs when something asks for its address or its name. */
@@ -136,12 +139,15 @@ function endsIn(address: string, route: string): boolean {
 export function pythonWays({
   files,
   leads,
+  surely,
   loadedFor,
   isTestSide,
 }: {
   files: ReadonlyMap<string, ReadFile>;
-  /** The names that may lead to the calls of a file. */
+  /** The names that may lead to the calls of a file, and those that surely
+   * do. */
   leads: ReadonlyMap<string, ReadonlySet<string>>;
+  surely: ReadonlyMap<string, ReadonlySet<string>>;
   /** The files whose names a file can use without naming them in an import. */
   loadedFor: (file: string) => readonly string[];
   /** Whether a file is there for the tests: only there are conditions read. */
@@ -151,6 +157,8 @@ export function pythonWays({
   const { partOf, partsFor, memberOf, textsIn, topOf, wholeOf } = parts;
   const follows = pythonFollow(parts);
   const judgesAnswer = pythonAnswers({ files, parts, follows });
+  const called = pythonCalled({ files: files.keys(), parts, isTestSide });
+  const handsOver = pythonStandIns({ parts, follows, called, isTestSide });
 
   /** `self.asker = …` anywhere: `self.asker("q")` calls what it holds, and
    * `show(self.asker)` gives on no method of that name. */
@@ -500,7 +508,7 @@ export function pythonWays({
     before: readonly { file: string; block: Block }[];
     /** Whether a person sees it when it ends with an error. */
     mayFail: boolean;
-    /** An eval has to judge the answer. */
+    /** An eval has to ask the model itself, and to judge the answer. */
     isEval: boolean;
   }) => {
     const at = {
@@ -551,7 +559,16 @@ export function pythonWays({
           : loadedFrom(file).has(call.file) &&
               flows(true).isSureAt(call.file).has(line.at);
       };
-      return (call) => comesTo(call) && judges(call.file);
+      return (call) =>
+        comesTo(call) &&
+        judges(call.file) &&
+        !handsOver({
+          ...asked,
+          leads: leads.get(call.file)!,
+          surely: surely.get(call.file)!,
+          callee: call.callee ?? '',
+          isEval,
+        });
     };
   };
 }
