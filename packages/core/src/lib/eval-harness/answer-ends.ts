@@ -7,13 +7,30 @@
  */
 import ts from 'typescript';
 
-import { enclosingFunction, unwrap } from './ast';
+import {
+  callsByLine,
+  enclosingFunction,
+  importsOf,
+  oncePer,
+  unwrap,
+} from './ast';
 import { functionBehind } from './callees';
 import { globalName, isLog, KEEPS } from './checks';
-import { givenIn, isAround, usesInFile } from './sure-uses';
+import { declaredAs } from './classify-provider';
+import { reachedFrom, usersOf } from './import-graph';
+import type { Touchpoint } from './inventory-schema';
+import {
+  givenIn,
+  isAround,
+  loadsModule,
+  textOf,
+  usesInFile,
+  valueNamesIn,
+} from './sure-uses';
 import { namesOf } from './test-files';
 import { importBehind } from './trace-client';
 import { isAssignment, readsOf } from './variables';
+import { isEvalFile, isTestPath } from './walk';
 
 /** Methods that compare a value with another one, or ask something of it. */
 const COMPARES =
@@ -155,4 +172,71 @@ export function mayJudge(
       return true;
   }
   return false;
+}
+
+/** Whether something may judge the answers that an eval gets: in its own file,
+ * or in the files of the repository that it asks through and the app does not
+ * use. */
+export function judgedEvals({
+  entries,
+  touchpoints,
+  sources,
+  graph,
+  targets,
+}: {
+  entries: readonly string[];
+  touchpoints: readonly Pick<Touchpoint, 'file' | 'line' | 'class'>[];
+  sources: ReadonlyMap<string, ts.SourceFile>;
+  /** Each file → the files that it may import. */
+  graph: ReadonlyMap<string, readonly string[]>;
+  targets: (from: string, specifier: string) => readonly string[];
+}): (entry: string) => boolean {
+  const calls = touchpoints.filter((t) => t.class !== 'prompt');
+  const from = calls.map((t) => t.file);
+  const leadHere = reachedFrom({ graph: usersOf(graph), from });
+  const ofEvals = reachedFrom({ graph, from: entries });
+  const others = [...sources.keys()].filter(
+    (f) => !ofEvals.has(f) && !isTestPath(f) && !isEvalFile(f)
+  );
+  const ofApp = reachedFrom({ graph, from: others });
+  /** Where a file asks for an answer. */
+  const asksIn = oncePer((sf: ts.SourceFile): ts.Node[] => {
+    const leads = (specifier: string) =>
+      targets(sf.fileName, specifier).some((f) => leadHere.has(f));
+    const names = new Set(
+      importsOf(sf)
+        .filter((i) => leads(i.specifier))
+        .flatMap((i) => [
+          i.defaultName,
+          i.namespace,
+          ...i.named.map((n) => n.local),
+        ])
+    );
+    const out: ts.Node[] = valueNamesIn(sf).filter(
+      (id) => names.has(id.text) && declaredAs(id) === undefined
+    );
+    // `const { ask } = await import('../src/a')`
+    const visit = (n: ts.Node): void => {
+      const loaded = loadsModule(n) && textOf(n.arguments[0]);
+      if (loaded && leads(loaded)) out.push(n);
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    return out;
+  });
+  return (entry) => {
+    const sf = sources.get(entry);
+    if (!sf) return true;
+    const files = [...reachedFrom({ graph, from: [entry] })];
+    const starts = [
+      ...calls
+        .filter((t) => t.file === entry)
+        .flatMap((t) => callsByLine(sf).get(t.line) ?? [])
+        .map((c) => c.node),
+      ...files
+        .filter((f) => f === entry || !ofApp.has(f))
+        .flatMap((f) => asksIn(sources.get(f)!)),
+    ];
+    return starts.length === 0 || mayJudge(starts, sources);
+  };
 }
