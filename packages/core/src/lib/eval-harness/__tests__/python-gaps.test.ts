@@ -311,7 +311,8 @@ describe('CL-GATE of a Python call', () => {
   it('ranks the gap above 0, as a lower bound', async () => {
     const { gap, t } = await gate({ ...OTHER, [WF]: CI('pytest') });
     expect(t.blast).toBe(2);
-    expect(gap!.priority).toBeGreaterThan(0);
+    // (1 + blast 2) × 1 × 1 × ¼: one of four requirements is known not to be met.
+    expect(gap!.priority).toBe(0.75);
     expect(gap!.lowerBound).toBe(true);
     expect(t.unknown).toEqual([
       'control:CL-TYPE',

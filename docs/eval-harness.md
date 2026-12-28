@@ -436,17 +436,19 @@ does not stand in for a type.
   high 3, medium 2, low 1, info 0.
 - `recurrence` = the number of joined retro entries.
 - `coverage` = met requirements ÷ requirements (1 with none).
-- `priority = blast × (1 + exposure) × (1 + recurrence) × (1 − coverage)`.
+- `priority = (1 + blast) × (1 + exposure) × (1 + recurrence) × (1 − coverage)`.
+  The 1 keeps a call with no blast radius above zero; a prompt counts as blast 0
+  here, because its blast is only the modes it lists.
 
 When a findings source is `invalid` or `not-run`, or the retro ledger is
 `partial`, that input is counted as 0; a requirement the script cannot see is
 counted as met (`control:<rung>`, `lr7:<check>`), and an unseen blast radius as
 what the path gives (`blast`). If it could raise the priority, the priority is a
 **lower bound**, printed `≥ n (unknown: exposure:<source>, …)`, never as a bare
-number; a priority with a known blast of 0, or coverage 1 with nothing unknown,
-cannot rise, so it is exact. Gaps are ranked by priority, then touchpoint id,
-then the rung's ladder order (LR7 checks last). The weights and tables are a
-proposal, changed only by a reviewed code change.
+number; a priority with coverage 1 and nothing unknown cannot rise, so it is
+exact. Gaps are ranked by priority, then touchpoint id, then the rung's ladder
+order (LR7 checks last). The weights and tables are a proposal, changed only by
+a reviewed code change.
 
 ## The report and the caps
 

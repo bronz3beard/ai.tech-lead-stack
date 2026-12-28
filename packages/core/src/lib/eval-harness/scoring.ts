@@ -1,6 +1,8 @@
 /**
  * Touchpoint priority (plan §6.4; weights are a proposal, E-D4):
- * `priority = blast × (1 + exposure) × (1 + recurrence) × (1 − coverage)`.
+ * `priority = (1 + blast) × (1 + exposure) × (1 + recurrence) × (1 − coverage)`.
+ * The 1 keeps a call that can do nothing else above zero: its answer still
+ * matters, so its gaps are ranked too.
  * An unknown input (a findings source invalid or not run, the retro ledger
  * partial) is counted as 0, a requirement the script cannot see as met, and
  * the result marked as a lower bound. A rung is
@@ -75,11 +77,12 @@ export function scoreTouchpoint(input: {
     0
   );
   const priority =
-    input.blast * (1 + exposure) * (1 + input.recurrence) * (1 - coverage);
+    (1 + input.blast) *
+    (1 + exposure) *
+    (1 + input.recurrence) *
+    (1 - coverage);
   const own = input.unknown ?? [];
-  const exact =
-    (input.blast === 0 && !own.includes('blast')) ||
-    (coverage === 1 && own.length === 0);
+  const exact = coverage === 1 && own.length === 0;
   const unknownInputs = exact ? [] : [...input.unknownInputs, ...own];
   return {
     coverage,

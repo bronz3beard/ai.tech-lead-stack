@@ -123,9 +123,9 @@ describe('renderReport', () => {
   });
 
   it('prints a lower-bound priority with its unknown inputs, never bare', () => {
-    expect(report).not.toMatch(/\| 4 \|/);
+    expect(report).not.toMatch(/\| 6 \|/);
     expect(
-      gapRows.every((l) => l.includes('≥ 4 (unknown: exposure:clean-code)'))
+      gapRows.every((l) => l.includes('≥ 6 (unknown: exposure:clean-code)'))
     ).toBe(true);
   });
 

@@ -131,8 +131,12 @@ describe('a repo in several languages', () => {
     expect(
       graph.touchpoints.map((t) => [t.id, t.present.join(), own(t)])
     ).toEqual([
-      ['svc/app.py#responses.create:1', '', ''],
-      ['svc/app.py#chat:1', '', ''],
+      ['svc/app.py#responses.create:1', '', 'control:CL-EVAL control:CL-JUDGE'],
+      [
+        'svc/app.py#chat:1',
+        '',
+        'control:CL-TYPE control:CL-EVAL control:CL-JUDGE lr7:context-budget lr7:retry lr7:schema-tools',
+      ],
       [
         'svc/auth/login.py#chat:1',
         'CL-GATE',
@@ -222,8 +226,8 @@ describe('a repo in several languages', () => {
       .find((l) => l.startsWith('| svc/app.py#chat:1 |'));
     expect(line).toContain('| CL-TYPE ? | CL-EVAL ? |');
     expect(line).toContain('LR7-retry ?');
-    // The blast of Python is read, so 0 is exact; that of Lua is not.
-    expect(line).toMatch(/\| 0 \|$/);
+    // Any of these may be missing, which would raise the priority.
+    expect(line).toMatch(/≥ 0 \(unknown: .*lr7:schema-tools\) \|$/);
     expect(report).toMatch(/\| tools\/ask\.lua#endpoint:1 .*≥ 0 \(unknown: /);
   });
 });

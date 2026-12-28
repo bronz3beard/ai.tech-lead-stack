@@ -77,7 +77,8 @@ export function scoreTouchpoints({
       maybe,
     });
     const score = scoreTouchpoint({
-      blast: touchpoint.blast,
+      // A prompt's blast is only the modes it lists, not something it does.
+      blast: touchpoint.class === 'prompt' ? 0 : touchpoint.blast,
       requirements,
       present,
       severities: findings.filter((f) => from.has(f.id)).map((f) => f.severity),

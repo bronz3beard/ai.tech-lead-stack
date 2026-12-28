@@ -30,12 +30,23 @@ describe('scoreTouchpoints', () => {
       ...over,
     })[0];
 
-  it('scores from same-rung controls and joined findings (2 × 4 × ¾ = 6)', () => {
+  it('scores from same-rung controls and joined findings (3 × 4 × ¾ = 9)', () => {
     expect(score({})).toMatchObject({
       present: ['CL-EVAL'],
       requirements: { required: ['CL-TYPE', 'CL-GATE', 'CL-EVAL', 'CL-JUDGE'] },
-      score: { exposure: 3, coverage: 0.25, priority: 6, lowerBound: false },
+      score: { exposure: 3, coverage: 0.25, priority: 9, lowerBound: false },
     });
+  });
+
+  it('takes no blast from the modes a prompt lists', () => {
+    const at = (blast: number) =>
+      score({
+        touchpoints: [{ ...chat, class: 'prompt', blast }],
+        controls: [],
+        edges: [],
+      }).score.priority;
+    expect(at(0)).toBeGreaterThan(0);
+    expect(at(3)).toBe(at(0));
   });
 
   it('multiplies by joined retro entries and carries unknown inputs', () => {
@@ -45,7 +56,7 @@ describe('scoreTouchpoints', () => {
       score({ edges, retroEntries, unknown: ['recurrence:retro'] }).score
     ).toMatchObject({
       recurrence: 2,
-      priority: 18,
+      priority: 27,
       lowerBound: true,
       unknownInputs: ['recurrence:retro'],
     });
@@ -98,7 +109,7 @@ describe('buildGraph', () => {
       { from: 'security-audit:f1', to: chat.id, kind: 'finding' },
     ]);
     expect(graph.touchpoints[0].score).toMatchObject({
-      priority: 6,
+      priority: 9,
       unknownInputs: ['exposure:clean-code'],
     });
     expect(graph.gaps.map((g) => g.requirement)).toEqual([
