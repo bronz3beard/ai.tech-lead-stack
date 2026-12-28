@@ -628,7 +628,9 @@ scans it again: the gap has to be closed. Where the developer has to write a
 part, such as the fields of a schema, the check in a new test, the cases of an
 eval or a run of the judge, the pasted files alone leave the gap open. The code
 is for TypeScript and JavaScript; for a place in another language the recipe
-says that there is no code yet.
+says that there is no code yet. A path with a quote, a backslash, a line break
+or a sign that does not show gets no code in any language, because it could turn
+into code of its own.
 
 | Missing              | Place                    | What to build                                                                         |
 | -------------------- | ------------------------ | ------------------------------------------------------------------------------------- |

@@ -565,7 +565,15 @@ export function recipeFor({
   return recipe;
 }
 
-/** The recipe with the files for `place`. */
+/** Signs in a path that could end the comment, the text or the line of code it
+ * is written into, and signs that do not show. */
+const BREAKS_OUT = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}'"`\\]/gu;
+const NO_CODE = `There is no code here: the path of this file has a quote, a backslash, a line break or a
+sign that does not show, and that could turn into code of its own. Rename the file or
+folder and ask again, or build it by hand.`;
+
+/** The recipe with the files for `place`, in any language: a path that could
+ * break out of code goes into none. */
 export function solutionFor({
   place,
   requirement,
@@ -574,6 +582,12 @@ export function solutionFor({
   requirement: string;
 }): Solution {
   const recipe = recipeFor({ cls: place.class, requirement });
+  const shown = place.file.replace(BREAKS_OUT, '?');
+  if (shown !== place.file)
+    return {
+      ...recipe,
+      files: [{ path: `${shown}:${place.line}`, code: NO_CODE }],
+    };
   // The judge is a program of its own: it reads marked answers, not this file.
   const isSame = place.class === 'prompt' || requirement === 'CL-JUDGE';
   const files =

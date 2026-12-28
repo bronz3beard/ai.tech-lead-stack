@@ -612,6 +612,32 @@ it('names the real file and line', () => {
   expect(files.map((f) => f.path)).toEqual(['src/f.ts:7']);
 });
 
+it.each(['\n', '\r', '\0', '\u2028', '\u2029', '\u202e', "'", '"', '`', '\\'])(
+  'gives no code for a path with %j in it, in any language',
+  (sign) => {
+    const name = `a${sign}LIVE`;
+    const own = ROWS.map((row) => ({
+      ...row,
+      file:
+        path.posix.basename(row.file) === 'SKILL.md'
+          ? `.claude/skills/${name}/SKILL.md`
+          : row.file.replace(/\w+(?=\.\w+$)/, () => name),
+    }));
+    const inGo = own
+      .filter((row) => row.cls !== 'prompt')
+      .map((row) => ({ ...row, file: `${name}.go` }));
+    for (const { cls, requirement, file } of [...own, ...inGo]) {
+      const place = { class: cls, file, line: 3 };
+      const { files } = solutionFor({ place, requirement });
+      expect(files.map((f) => f.path)).toEqual([
+        `${file.replace(sign, '?')}:3`,
+      ]);
+      expect(files[0].code).toContain('There is no code here');
+      expect(files[0].code).not.toContain('LIVE');
+    }
+  }
+);
+
 it('gives no TypeScript code for another language', () => {
   const place = {
     class: 'mcp-tool-surface',
