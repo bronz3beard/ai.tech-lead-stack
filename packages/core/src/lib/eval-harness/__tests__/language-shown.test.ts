@@ -73,6 +73,116 @@ describe.each(Object.entries(EVALS))(
   }
 );
 
+/** Per language: statements that take the answer apart, `†` for what asks. The
+ * first ones want a certain one, the others only show it. */
+const FORMS: Record<string, { judges: string[]; shows: string[] }> = {
+  Go: {
+    judges: [
+      'switch † {\n  case ask.Refund:\n    right++\n  default:\n    wrong++\n  }',
+    ],
+    shows: [
+      'switch a := †; a {\n  case ask.Refund:\n    fmt.Println("refund")\n  default:\n    fmt.Println(a)\n  }',
+    ],
+  },
+  Java: {
+    judges: [
+      'switch (†) {\n  case REFUND -> right++;\n  default -> wrong++;\n}',
+      'boolean ok = switch (†) {\n  case REFUND -> true;\n  default -> false;\n};\ncount(ok)',
+    ],
+    shows: [
+      'switch (†) {\n  case REFUND -> System.out.println("refund");\n  default -> System.out.println("other");\n}',
+    ],
+  },
+  Kotlin: {
+    judges: [
+      'when (†) {\n  Label.REFUND -> right++\n  else -> wrong++\n}',
+      'when (val a = †) {\n  is Label.Refund -> right += 1\n  else -> error("$a")\n}',
+    ],
+    shows: ['when (val a = †) {\n  null -> missing++\n  else -> println(a)\n}'],
+  },
+  'C#': {
+    judges: [
+      'switch (†) {\n  case Label.Refund:\n    right++;\n    break;\n  default:\n    wrong++;\n    break;\n}',
+      'right += † switch { Label.Refund => 1, _ => 0 }',
+    ],
+    shows: ['switch (†) {\n  case null:\n    missing++;\n    break;\n}'],
+  },
+  PHP: {
+    judges: [
+      'match (†) {\n  Label::Refund => $right++,\n  default => $wrong++,\n}',
+    ],
+    shows: [
+      "match (†) {\n  Label::Refund => print('refund'),\n  default => print('other'),\n}",
+    ],
+  },
+  Rust: {
+    judges: [
+      'match † {\n  Label::Refund => println!("ok"),\n  other => { wrong += 1; println!("{other:?}"); }\n}',
+      'match † {\n  Ok(Label::Refund) => right += 1,\n  _ => wrong += 1,\n}',
+      'if let Label::Refund = † { right += 1; }',
+      'let Label::Refund = † else { panic!("wrong") }',
+    ],
+    shows: [
+      'match † {\n  Ok(a) => println!("{a}"),\n  Err(Error::Timeout) => failed += 1,\n  Err(e) => eprintln!("{e}"),\n}',
+      'match † {\n  Ok(Answer { text, .. }) => { count += 1; println!("{text}"); }\n  Err(e) => eprintln!("{e}"),\n}',
+      'if let Some(a) = † { println!("{a}"); }',
+    ],
+  },
+  Swift: {
+    judges: [
+      'guard case .refund = † else { fatalError("wrong") }',
+      'if case .refund = † { right += 1 }',
+      'switch † {\ncase .refund: right += 1\ndefault: wrong += 1\n}',
+    ],
+    shows: [
+      'switch † {\ncase .success(let a): print(a)\ncase .failure(let e): failed += 1\n}',
+      'if case .success(let a) = † { print(a) }',
+    ],
+  },
+  Dart: {
+    judges: [
+      'switch (†) {\n  case Label.refund:\n    right++;\n  default:\n    wrong++;\n}',
+    ],
+    shows: ['switch (†) {\n  case null:\n    missing++;\n}'],
+  },
+  Elixir: {
+    judges: [
+      'assert {:ok, "Paris" <> _} = †',
+      'assert {:ok, ^want} = †',
+      '{:ok, :refund} = †',
+      '%{label: "refund"} = †',
+      'case † do\n  :refund -> exit(:normal)\n  _ -> exit(1)\nend',
+    ],
+    shows: [
+      '{:ok, a} = †\nIO.puts(a)',
+      'assert {:ok, a} = †\nIO.puts(a)',
+      'case † do\n  {:ok, a} -> IO.puts(a)\n  {:error, e} -> exit(e)\nend',
+    ],
+  },
+};
+describe.each(Object.entries(FORMS))(
+  'an eval that takes the answer apart: %s',
+  (name, { judges, shows }) => {
+    const c = CASES[name];
+    const [eval_, asks] = EVALS[name];
+    const judge = (does: string) => {
+      const own = does.replace('†', () => asks.replace('_ = ', ''));
+      const files = {
+        ...c.project,
+        [c.file]: c.code,
+        [c.eval[0]]: eval_.replace('…', () => own),
+      };
+      return verdictsOf({ files, file: c.file })['CL-EVAL'];
+    };
+    it.each(judges)('is confirmed when it wants a certain one: %s', (does) => {
+      expect(judge(does)).toBe(`present ${c.eval[0]}`);
+    });
+    it.each(shows)('is not confirmed when it takes any: %s', (does) => {
+      expect(judge(does)).toBe(`unknown ${c.eval[0]}`);
+    });
+  }
+);
+
 /** Per language: an eval with a list of cases, one of them, and what it does with
  * an answer: it judges it or shows it. */
 const LISTS: Record<string, [string, string, string, string]> = {

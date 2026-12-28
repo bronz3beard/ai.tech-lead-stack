@@ -82,7 +82,28 @@ const ASKS = new RegExp(`${COMPARES.source}|&&|\\|`);
 const LOOKS_AT = /_answer(?:\.\w+)*\.(?:is|has)[A-Z_]\w*/;
 const STOPS = /\b(?:throw|raise|panic|die|abort)\b/;
 const TAKES_APART =
-  /^(?:let\b[^=]*=\s*|return\s+)?(?:case|match|switch|when)\b/;
+  /^(?:let\b[^=]*=\s*|return\s+)?(?:case|match|switch|when)\b|\bswitch\s*(?:\{\}|$)/;
+/** A form that wants one certain answer: a written text, a number, a pinned name
+ * or one value of an enum, `Label::Refund`, `.refund`, `REFUND`, `:refund`. */
+const WANTS_TEXT = /["'`~]|(?<!\w)\d|\^\w/;
+const VALUES =
+  /(?:::|\.|(?<![\w:]):)\s?(\w+)|(?<![\w.:])(\p{Lu}\w*)(?!\w|\s*(?:\{|\.|::|\())/gu;
+/** Every answer has one of these. */
+const IS_PLAIN =
+  /^(?:some|ok|just|value|text|success\w*|none|nil|null|nothing)$/i;
+/** `Err(e)`, `.failure(let error)`: there is no answer. */
+const IS_FAILURE = /[eE]rr|fail|[eE]xception/i;
+const wantsOne = (form: string) =>
+  !IS_FAILURE.test(form) &&
+  (WANTS_TEXT.test(form) ||
+    [...form.matchAll(VALUES)].some((m) => !IS_PLAIN.test(m[1] ?? m[2])));
+/** What is done for one form is counted or ends the eval: not only shown. */
+const ACTS =
+  /\+\+|--|[-+]=|(?<![:=!<>])=(?![=>~])|\b(?:true|false|exit|record|\w*[fF]ail\w*|assert\w*|throw|panic|raise|abort)\b|(?:[-=]>|:)\s*[01]\b/;
+/** `guard case .refund = answer`, `if let Label::Refund = answer`,
+ * `assert {:ok, "Paris"} = answer` */
+const MUST_BE =
+  /^(?:(?:else\s+)?(?:if|guard|while)\s+(?:case|let)\b|let\b(?=[\s\S]*\belse\b)|assert\b|(?=[{%[:"^]))([^=]*[^=!<>])=(?![=~>])\s*(?:(?:try[?!]?|await)\s+)*_answer/;
 /** Nothing is done with it, or it is only made: `String answer;` */
 const IS_ALONE =
   /^(?:(?:await|try[?!]?|_\s*=|new|\()\s*)*_answer(?:[\w.?!;)\],]|\s*\{\})*$/;
@@ -366,6 +387,8 @@ export function onlyShows({
     const next = statements[last + 1];
     return next?.parent !== parent || text.slice(end, next.at).includes('}');
   };
+  const blockOf = ({ statements, text }: Code, i: number) =>
+    text.slice(statements[i + 1]?.at, statements[i].end);
   const isArm = ({ statements }: Code, i: number) =>
     TAKES_APART.test(statements[statements[i].parent]?.text ?? '');
   /** The head of a loop or a condition and what it runs on the same line, or
@@ -384,8 +407,10 @@ export function onlyShows({
         : null;
     if (block && !hasAnswer(block[1])) return [block[2].trim()];
     if (!isArm(code, i)) return [text];
-    const [form, guard = ''] =
-      /^[\s\S]*?(\b(?:if|when)\b[\s\S]*?)?[=-]>\s*/.exec(text) ?? [''];
+    const [form, guard = ''] = (/^(?:case|default)\b(?![^:]*[=-]>)/.test(text)
+      ? /^[\s\S]*?(\bwhere\b[\s\S]*?)?:(?![\w:])\s*/
+      : /^[\s\S]*?(\b(?:if|when)\b[\s\S]*?)?[=-]>\s*/
+    ).exec(text) ?? [''];
     return [guard, text.slice(form.length)];
   };
   /** Takes the forms apart that an answer may have, unless they say more than
@@ -395,10 +420,12 @@ export function onlyShows({
     const forms = statements
       .slice(i + 1, statements[i].last + 1)
       .filter((s) => s.parent === i)
-      .map((s) => /^[\s\S]*?(?=[=-]>|:(?!\w))/.exec(s.text)?.[0] ?? '');
-    if (syntax === 'ruby' || forms.some((f) => /["'`~\d]/.test(f)))
+      .map((s) => /^[\s\S]*?(?=[=-]>|:(?![\w:]))/.exec(s.text)?.[0] ?? '')
+      .filter((form) => !IS_FAILURE.test(form));
+    if (syntax === 'ruby' || forms.some((f) => WANTS_TEXT.test(f)))
       return false;
-    for (const form of forms.filter((f) => !/[eE]rr|fail/.test(f)))
+    if (forms.some(wantsOne) && ACTS.test(blockOf(own.code, i))) return false;
+    for (const form of forms)
       for (const name of pathsIn(form.replace(/:\w+/g, ' ')))
         add(own.held, name);
     return true;
@@ -429,6 +456,8 @@ export function onlyShows({
     if (SHOWS_NEXT.test(text)) return false;
     const { text: written } = statements[i];
     if (TAKES_APART.test(text) && !own.gives.has(i)) return !takesApart(own, i);
+    const form = MUST_BE.exec(text)?.[1];
+    if (form && wantsOne(form)) return true;
     // `if let answer = ask(q)`, `if answer, err := ask(q); err == nil`
     if (
       /^(?:else\s+)?(?:if|unless|elsif|while|until|guard)\b/.test(text) &&
