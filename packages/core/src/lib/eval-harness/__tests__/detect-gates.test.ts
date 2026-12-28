@@ -250,4 +250,30 @@ describe('checkProgramNotes', () => {
   ])('%s', (_label, input, expected) => {
     expect(notes(input)).toEqual(expected);
   });
+
+  const GATE = (file: string) => [
+    `a CL-TYPE unknown ${file}`,
+    `a CL-GATE unknown ${file}`,
+  ];
+  it.each<[string, string, string[]]>([
+    ['node tools/v.ts', '', BOTH],
+    ['npx tsx tools/v.ts --check', '', BOTH],
+    ['pnpm exec tsx@4 ./tools/v.ts', '', BOTH],
+    ['bun tools/v.ts', '', BOTH],
+    ['deno run -A tools/v.ts', '', BOTH],
+    ['cd tools && node v.ts', '', BOTH],
+    ['node ${{ github.workspace }}/tools/v.ts', '', BOTH],
+    ['bash v.sh', 'npx tsx tools/v.ts', BOTH],
+    [
+      'bash v.sh',
+      'for f in .ai/skills/*.md; do head -1 $f; done',
+      GATE('v.sh'),
+    ],
+    ['node tools/w.ts .ai/skills', '', GATE('ci.yml')],
+    ['npx prettier --check tools/v.ts', '', []],
+    ['ls .ai/skills', '', []],
+    ['node tools/w.ts', '', []],
+  ])('a step that runs %s', (run, shell, expected) => {
+    expect(notes({ script: 'jest', run, shell })).toEqual(expected);
+  });
 });

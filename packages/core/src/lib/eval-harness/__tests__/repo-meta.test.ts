@@ -113,6 +113,26 @@ describe('readRepoMeta', () => {
     expect([...meta.shellTexts]).toEqual([['scripts/v.sh', 'ls .ai/skills\n']]);
   });
 
+  it('reads the shell files pull requests run', async () => {
+    const files = {
+      '.github/workflows/w.yml':
+        'on: pull_request\njobs:\n  t:\n    steps:\n      - run: ./go.sh\n        working-directory: tools\n',
+      '.github/workflows/x.yml':
+        'on: push\njobs:\n  t:\n    steps:\n      - run: bash other.sh\n',
+      'tools/go.sh': 'bash in.sh\n',
+      'tools/in.sh': 'node v.mjs\n',
+      'other.sh': 'ls\n',
+    };
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'eh-step-'));
+    for (const [file, text] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
+      await writeFile(path.join(dir, file), text);
+    }
+    const meta = await readRepoMeta({ root: dir, manifestFiles: [] });
+    await rm(dir, { recursive: true, force: true });
+    expect([...meta.shellTexts.keys()]).toEqual(['tools/go.sh', 'tools/in.sh']);
+  });
+
   it('reads the calibration and its labels', async () => {
     const meta = await readRepoMeta({
       root,

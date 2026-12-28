@@ -157,7 +157,7 @@ export async function readRepoMeta({
         `${file}: CI config not read (only .github/workflows is), so its gates are not detected`
       );
     }
-  const shellTexts = await readShells(root, manifests);
+  const shellTexts = await readShells({ root, manifests, workflows });
   const calibration = await readCalibration(root, problems);
   const labels = new Map<string, LabelRow[] | null>();
   for (const file of [...new Set(calibration.map((r) => r.labelsFile))].sort())
@@ -174,16 +174,34 @@ export async function readRepoMeta({
   };
 }
 
-/** The `.sh` files that scripts call, and those that these call in turn. */
-async function readShells(root: string, manifests: readonly Manifest[]) {
+/** The `.sh` files that scripts and pull requests call, and those that these
+ * call in turn. */
+async function readShells({
+  root,
+  manifests,
+  workflows,
+}: {
+  root: string;
+  manifests: readonly Manifest[];
+  workflows: readonly Workflow[];
+}) {
   const shellTexts = new Map<string, string>();
   const seen = new Set<string>();
-  let calls = manifests.flatMap(({ dir, scripts }) =>
-    Object.values(scripts).flatMap((text) =>
-      shellFiles({ dir, text: expandAlias({ manifests, dir, text }) }).map(
-        (file) => ({ dir, file })
-      )
-    )
+  const scripts = [
+    ...manifests.flatMap(({ dir, scripts: own }) =>
+      Object.values(own).map((text) => ({
+        dir,
+        text: expandAlias({ manifests, dir, text }),
+      }))
+    ),
+    ...workflows.flatMap((wf) =>
+      'error' in wf || !wf.pullRequest
+        ? []
+        : wf.steps.map(({ dir, run: text }) => ({ dir, text }))
+    ),
+  ];
+  let calls = scripts.flatMap(({ dir, text }) =>
+    shellFiles({ dir, text }).map((file) => ({ dir, file }))
   );
   while (calls.length > 0) {
     const next = calls.filter(({ dir, file }) => !seen.has(`${dir} ${file}`));

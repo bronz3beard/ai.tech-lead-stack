@@ -20,6 +20,7 @@ import {
   codeFiles,
   expandAlias,
   type Manifest,
+  programWords,
   scriptParts,
   wordsOf,
 } from './package-scripts';
@@ -335,7 +336,9 @@ const selected = (manifests: readonly Manifest[], filter: string | null) =>
 /** A `validate*`, `lint*` or `check*` script may check a prompt when a program
  * it runs, also through a `.sh` file, names the prompt or its folder. That is
  * no proof, so `CL-TYPE` is unknown, and `CL-GATE` when a pull request runs
- * the script. */
+ * the script. A step of a pull request that runs such a program itself has no
+ * key to tell a check by: both are unknown, also when only its command or the
+ * `.sh` file names the prompt. */
 export function checkProgramNotes({
   touchpoints,
   workflows,
@@ -357,7 +360,35 @@ export function checkProgramNotes({
       .flatMap(aliasCalls)
       .map((c) => `${selected(manifests, c.filter)?.dir} ${c.name}`)
   );
-  const programs = manifests.flatMap(({ dir, scripts }) =>
+  const programsAt = (files: readonly string[], isGate: boolean) =>
+    [...new Set(files)]
+      .filter((file) => sources.has(file))
+      .map((file) => ({
+        file,
+        isGate,
+        names: namesIn(sources.get(file), sources),
+      }));
+  const inSteps = workflows.flatMap((wf) =>
+    'error' in wf || !wf.pullRequest
+      ? []
+      : wf.steps.flatMap(({ run: text, dir }) =>
+          // Its aliases are the package scripts, read below by their keys.
+          scriptParts({ manifests: [], dir, text, shellTexts }).flatMap(
+            (part) => [
+              {
+                file: part.from ?? wf.file,
+                isGate: true,
+                names: (part.from ? wordsOf : programWords)(part.text),
+              },
+              ...programsAt(
+                codeFiles({ dir, ...part, words: programWords }),
+                true
+              ),
+            ]
+          )
+        )
+  );
+  const inScripts = manifests.flatMap(({ dir, scripts }) =>
     Object.keys(scripts)
       .filter((key) => CHECK_KEY.test(key))
       .flatMap((key) => {
@@ -365,15 +396,10 @@ export function checkProgramNotes({
         const files = scriptParts({ manifests, dir, text, shellTexts }).flatMap(
           (part) => codeFiles({ dir, ...part })
         );
-        return [...new Set(files)]
-          .filter((file) => sources.has(file))
-          .map((file) => ({
-            file,
-            isGate: inCi.has(`${dir} ${key}`),
-            names: namesIn(sources.get(file), sources),
-          }));
+        return programsAt(files, inCi.has(`${dir} ${key}`));
       })
   );
+  const programs = [...inScripts, ...inSteps];
   return touchpoints
     .filter((t) => t.class === 'prompt')
     .flatMap((t) => {

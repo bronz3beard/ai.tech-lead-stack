@@ -113,10 +113,10 @@ const withoutVariable = (word: string) =>
   word.startsWith('$') ? word.slice(word.indexOf('/') + 1) : word;
 
 /** The commands of a script as words, without its comment lines;
- * `$(dirname "$0")` counts as a variable. */
+ * `$(dirname "$0")` and `${{ … }}` count as a variable. */
 const commandsOf = (text: string): string[][] =>
   text
-    .replace(/\$\(dirname [^()\n]{0,80}\)/g, '$HERE')
+    .replace(/\$\(dirname [^()\n]{0,80}\)|\$\{\{[^{}\n]{0,80}\}\}/g, '$HERE')
     .split('\n')
     .filter((line) => !line.trimStart().startsWith('#'))
     .flatMap((line) => line.split(/[;|&]+/))
@@ -124,6 +124,14 @@ const commandsOf = (text: string): string[][] =>
 
 /** The words of a script, without its comment lines. */
 export const wordsOf = (text: string) => commandsOf(text).flat();
+
+const PROGRAM = /(?:^|\/)(?:node|tsx|ts-node|bun|deno)(?:@[^/]*)?$/;
+
+/** The words of the commands that run a JavaScript or TypeScript program. */
+export const programWords = (text: string) =>
+  commandsOf(text)
+    .filter((words) => words.some((w) => PROGRAM.test(w)))
+    .flat();
 
 /** How many folders of `cd` a script is read with. */
 const MAX_FOLDERS = 20;
@@ -163,13 +171,19 @@ export function shellFiles(script: ScriptText & { dir: string }): string[] {
   return inFolders(foldersOf(script), files);
 }
 
-/** The code files a script names, comment lines left out, wherever they may
- * be. A leading `$VAR/` stands for one of the folders. */
-export function codeFiles(script: ScriptText & { dir: string }): string[] {
-  const words = wordsOf(script.text)
+/** The code files a script names in its `words`, wherever they may be. A
+ * leading `$VAR/` stands for one of the folders. */
+export function codeFiles({
+  words = wordsOf,
+  ...script
+}: ScriptText & {
+  dir: string;
+  words?: (text: string) => string[];
+}): string[] {
+  const files = words(script.text)
     .map(withoutVariable)
     .filter((w) => CODE_FILE.test(w) && !w.includes('*'));
-  return inFolders([...new Set([...foldersOf(script), ''])], words);
+  return inFolders([...new Set([...foldersOf(script), ''])], files);
 }
 
 /** A script with one alias level, and the `.sh` files it calls, also through
