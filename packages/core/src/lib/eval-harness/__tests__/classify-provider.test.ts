@@ -149,19 +149,21 @@ generateText({ model: ${model} });`,
       modelId: modelIdOf({ sf, call }),
     };
   };
-  const NOTE = '(left out: it looks like a secret)';
-
   it.each([
-    ['a known factory', `createOpenAI({ apiKey: '${SECRET}' })('gpt-4')`, NOTE],
+    [
+      'a known factory',
+      `createOpenAI({ apiKey: '${SECRET}' })('gpt-4')`,
+      "createOpenAI({ apiKey: '…' })('gpt-4')",
+    ],
     [
       'another function',
       `makeModel({ apiKey: '${SECRET}' })`,
-      `model built elsewhere: ${NOTE}`,
+      "model built elsewhere: makeModel({ apiKey: '…' })",
     ],
     [
       'a key that the cut would end in the middle',
       `createOpenAI({ baseURL: '${'x'.repeat(75)}', apiKey: '${SECRET}' })('a')`,
-      NOTE,
+      `createOpenAI({ baseURL: '${'x'.repeat(75)}', apiKey: '…' })('a`,
     ],
   ])('is not copied from %s', (_label, model, expected) => {
     expect(first(model).evidence).toBe(expected);
@@ -169,7 +171,7 @@ generateText({ model: ${model} });`,
 
   it('is known by its name, and a variable is not one', () => {
     expect(first(`make({ clientSecret: '${SECRET}' })`).evidence).toBe(
-      `model built elsewhere: ${NOTE}`
+      "model built elsewhere: make({ clientSecret: '…' })"
     );
     expect(first('make({ token: process.env.API_TOKEN })').evidence).toBe(
       'model built elsewhere: make({ token: process.env.API_TOKEN })'

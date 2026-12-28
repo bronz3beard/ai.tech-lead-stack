@@ -173,14 +173,14 @@ describe('codeAround', () => {
     expect(shown(call, begin, ...key)).toEqual(Array(63).fill('…'));
   });
 
-  it('leaves out a value by its name, not the line that only reads it', () => {
+  it('blanks a value by its name, and keeps the line and every other one', () => {
     const text = [
       'const jwtSecret = `zzMADEUPzz0007`;',
       'const token = process.env.API_TOKEN;',
       'const answer = await ask(token);',
     ];
     expect(codeAround({ text: text.join('\n'), line: 3 }).text).toBe(
-      ['[line left out: it looks like a secret]', ...text.slice(1)].join('\n')
+      ['const jwtSecret = `…`;', ...text.slice(1)].join('\n')
     );
   });
 
@@ -479,8 +479,7 @@ describe('passErrors on a verdict', () => {
     ]);
   });
 
-  it('rejects a quote of the note that stands for a left out line', () => {
-    const note = '[line left out: it looks like a secret]';
+  it('takes a quote as the prompt shows it, with a blanked value', () => {
     const own: CodeOf = new Map([
       [a, { text: `${quote}\nconst password = 'zzMADEUPzz0001';\n` }],
     ]);
@@ -493,11 +492,10 @@ describe('passErrors on a verdict', () => {
         code: own,
         file: pass(a, { promptSha256, verdict: 'false', quote: words }),
       }).errors;
-    for (const words of [note, 'it looks like a secret'])
-      expect(check(words)).toEqual([
-        'quote is not in src/a.ts, in the lines the prompt shows',
-      ]);
-    expect(check(quote)).toEqual([]);
+    expect(check("const password = '…';")).toEqual([]);
+    expect(check("const password = 'zzMADEUPzz0001';")).toEqual([
+      'quote is not in src/a.ts, in the lines the prompt shows',
+    ]);
   });
 
   it('accepts only unsure when no code was shown', () => {

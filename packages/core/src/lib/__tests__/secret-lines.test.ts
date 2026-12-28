@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { blankSecrets, findSecrets, mayHoldSecret } from '../secret-lines';
+import { blankSecrets, findSecrets } from '../secret-lines';
 
 // Every value is made up. The known forms are put together here, so that no
 // secret scanner takes them for real ones.
@@ -21,8 +21,9 @@ const KNOWN: [string, string][] = [
   ['a URL with only a password', `redis://:${S}@host:6379`],
 ];
 
-/** Lines that only the wider question finds. */
-const NAMED: [string, string][] = [
+/** Lines whose value only its name gives away, and what is shown when that is
+ * not the line with `…` for the value. */
+const NAMED: [string, string, string?][] = [
   ['a constant', `const JWT_SECRET = "${S}";`],
   ['a constant with a type', `const apiKey: string = "${S}";`],
   ['single quotes', `DB_PASSWORD = '${S}'`],
@@ -33,17 +34,33 @@ const NAMED: [string, string][] = [
   ['a numbered name', `API_KEY_2 = "${S}"`],
   ['a backtick string', `const jwtSecret = \`${S}\`;`],
   ['a string that goes on', `const jwtSecret = "${S}" +`],
-  ['JSON inside a string', `"{\\"password\\": \\"${S}\\"}"`],
+  [
+    'JSON inside a string',
+    `"{\\"password\\": \\"${S}\\"}"`,
+    '"{\\"password\\": …"',
+  ],
   ['a Go assignment', `dbPassword := "${S}"`],
   ['an arrow of Ruby or PHP', `'password' => '${S}',`],
   ['a comparison', `if (token === '${S}') return true;`],
   ['an environment line', `CLIENT_SECRET=${S}`],
   ['a YAML line', `  password: ${S}`],
-  ['a connection string', `"Server=db;User=me;Password=${S};Pool=5"`],
-  ['an account key', `AccountName=a;AccountKey=${S}==;Suffix=b`],
+  [
+    'a connection string',
+    `"Server=db;User=me;Password=${S};Pool=5"`,
+    '"Server=db;User=me;Password=…"',
+  ],
+  [
+    'an account key',
+    `AccountName=a;AccountKey=${S}==;Suffix=b`,
+    'AccountName=a;AccountKey=…;Suffix=b',
+  ],
   ['a query', `curl https://host/v1?api_key=${S}&n=1`],
-  ['a bearer header', `Authorization: 'Bearer ${S}'`],
-  ['a basic header', `-H "Authorization: Basic ${long(16)}"`],
+  ['a bearer header', `Authorization: 'Bearer ${S}'`, "Authorization: '…'"],
+  [
+    'a basic header',
+    `-H "Authorization: Basic ${long(16)}"`,
+    '-H "Authorization: Basic …"',
+  ],
   ['a header by its name', `'Ocp-Apim-Subscription-Key': '${S}'`],
   ['a header that is set', `req.setHeader('x-api-key', '${S}');`],
   ['a header by index', `headers['x-api-key'] = '${S}';`],
@@ -51,11 +68,44 @@ const NAMED: [string, string][] = [
   ['a fallback after or', `token = os.getenv("TOKEN") or "${S}"`],
   ['a fallback of process.env', `process.env.API_TOKEN || '${S}'`],
   ['a fallback after ??', `process.env['API_TOKEN'] ?? '${S}'`],
-  ['a fallback in a shell', `"password": "\${DB_PASSWORD:-${S}}"`],
+  [
+    'a fallback in a shell',
+    `"password": "\${DB_PASSWORD:-${S}}"`,
+    '"password": "…"',
+  ],
   ['a mail password', `auth: { user, pass: '${S}' },`],
   ['a flag', `tool --api-key ${S} run`],
   ['a flag with =', `tool --token=${S}`],
-  ['a flag with a short value', 'tool --token abc'],
+  ['a name with something behind it', `API_KEY_PROD = '${S}'`],
+  ['a key of one vendor', `const groqKey = '${S}';`],
+  ['a credential', `credentials: "${S}",`],
+  ['a cookie', `cookie: "sid=${S}"`, 'cookie: "…"'],
+  ['a type with brackets', `const token: Record<string, X> = f("${S}");`],
+  ['a call', `const apiKey = decode("${S}", 'utf8');`],
+  ['two strings', `const secret = '${S}' + '${S}';`],
+  [
+    'several words',
+    "const password = 'correct horse battery';",
+    "const password = '…';",
+  ],
+  ['an apostrophe before it', `// don't: password = "${S}"`],
+  ['a value on the next line', `const apiKey =\n  '${S}';`],
+  ['a call over three lines', `const token = decode(\n  '${S}'\n);`],
+  ['an entry of a YAML list', `- name: API_KEY\n  value: ${S}`],
+  [
+    'a block of YAML',
+    `password: >-\n  ${S}\n  two words\nmodel: gpt-5.2`,
+    'password: >-\n  …\n  …\nmodel: gpt-5.2',
+  ],
+  ['a flag before a line break', `tool --api-key \\\n  ${S}`],
+  ['curl -u', `curl -u me:${S} https://host/v1`],
+  [
+    'a name and a value in one string',
+    `run("password=${S}&model=x")`,
+    'run("password=…")',
+  ],
+  ['a default of Python', `def f(token: str = "${S}"):`],
+  ['a flag with a short value', 'tool --token abc', 'tool --token …'],
 ];
 
 const PLAIN: [string, string][] = [
@@ -84,46 +134,81 @@ const PLAIN: [string, string][] = [
   ['a schema', 'password: z.string().min(8),'],
   ['a type', 'function login(user: string, password: string) {'],
   ['an optional type', 'token: string | undefined;'],
-  ['a check of the type', "if (typeof token !== 'undefined') return;"],
-  ['a local label', "createOpenAI({ baseURL, apiKey: 'ollama' })('m')"],
-  ['a bearer variable', 'Authorization: `Bearer ${token}`,'],
-  ['bearer in a sentence', '// uses bearer authentication'],
-  ['tokenizer', "const tokenizer = 'o200k_base_model';"],
   ['maxTokens', 'maxTokens: 4096000,'],
   ['max_tokens', 'max_tokens = 128000000'],
-  ['tokenCount', "const tokenCount = 'number_of_tokens';"],
-  ['a token budget', "const TOKEN_BUDGET = '4000 per call';"],
-  ['a cache key', "const cacheKey = 'user-settings';"],
+  ['a number with underscores', 'const TOKEN_LIMIT = 1_000_000;'],
+  ['a name before a model', "apiKey,\nmodel: openai('gpt-5.2-codex'),"],
+  ['bearer in a sentence', '// uses bearer authentication'],
+  ['an apostrophe', "// the user's token isn't read here"],
+  ['a name in a string', "headers['x-api-key'] = config.openaiKey;"],
+  ['the name of a variable', "requireEnv('OPENAI_API_KEY', 'AI_MODEL_NAME');"],
   ['a flag without a value', 'tool --token --verbose'],
-  ['a flag from standard input', 'docker login --password-stdin registry'],
   ['a flag with a variable', 'tool --token "$API_TOKEN" --api-key ${KEY}'],
+];
+
+/** Harmless too: only the text of a string is lost, or the word after a flag. */
+const ONLY_TEXT: [string, string][] = [
+  [
+    "if (typeof token !== 'undefined') return;",
+    "if (typeof token !== '…') return;",
+  ],
+  [
+    "createOpenAI({ baseURL, apiKey: 'ollama' })('m')",
+    "createOpenAI({ baseURL, apiKey: '…' })('m')",
+  ],
+  ['Authorization: `Bearer ${token}`,', 'Authorization: `…${token}`,'],
+  ['f"Bearer {api_key}", token=token)', 'f"Bearer {api_key}", token=token)'],
+  [
+    'headers={"Authorization": f"Bearer {api_key}"}',
+    'headers={"Authorization": f"…{api_key}"}',
+  ],
+  ["const tokenizer = 'o200k_base_model';", "const tokenizer = '…';"],
+  ["const tokenCount = 'number_of_tokens';", "const tokenCount = '…';"],
+  ["const cacheKey = 'user-settings';", "const cacheKey = '…';"],
+  ["const TOKEN_BUDGET = '4000 per call';", "const TOKEN_BUDGET = '…';"],
+  [
+    "if (!token) throw new Error('missing token');",
+    "if (!token) throw new Error('…');",
+  ],
+  ['docker login --password-stdin registry', 'docker login --password-stdin …'],
 ];
 
 describe('findSecrets', () => {
   it.each(KNOWN)('knows %s', (_label, line) => {
     expect(findSecrets(`one\n${line}`)).toMatchObject([{ line: 2 }]);
-    expect(mayHoldSecret(line)).toBe(true);
   });
 
   // `continuity` blocks a file on a hit, so it asks for known forms only.
   it.each(NAMED)('is not wider than before for %s', (_label, line) => {
     const before =
       /\b(?:password|passwd|secret|token|api[_-]?key)\b["']?\s*[:=]\s*["'][^"'\s]{8,}["']/i;
-    expect(findSecrets(line).length > 0).toBe(before.test(line));
+    const lines = line.split('\n');
+    expect(findSecrets(line).length > 0).toBe(
+      lines.some((l) => before.test(l))
+    );
   });
 });
 
-describe('mayHoldSecret', () => {
-  it.each(NAMED)('finds %s', (_label, line) => {
-    expect(mayHoldSecret(line)).toBe(true);
+describe('blankSecrets: a value under its name', () => {
+  it.each(NAMED)('blanks %s', (...[, line, shown]) => {
+    expect(blankSecrets(line)).toBe(shown ?? line.replaceAll(S, '…'));
   });
 
   it.each(PLAIN)('leaves %s alone', (_label, line) => {
-    expect(mayHoldSecret(line)).toBe(false);
+    expect(blankSecrets(line)).toBe(line);
+  });
+
+  it.each(ONLY_TEXT)('keeps the code of %s', (line, shown) => {
+    expect(blankSecrets(line)).toBe(shown);
+  });
+
+  it('keeps the lines, whatever ends them', () => {
+    const text = `const apiKey =\r\n  '${S}';\r\n\r\nask(apiKey);`;
+    expect(blankSecrets(text)).toBe("const apiKey =\n  '…';\n\nask(apiKey);");
   });
 });
 
-describe('blankSecrets', () => {
+describe('blankSecrets: a value by its form', () => {
   it.each(KNOWN.slice(1))('blanks %s and keeps the line', (_label, line) => {
     const blank = blankSecrets(`one\n${line} // two`);
     expect(blank).toMatch(/^one\n.*….* \/\/ two$/);
@@ -213,14 +298,21 @@ describe('a very long line', () => {
     'A ',
     '"',
     'token="',
+    'a=',
+    "'",
+    '(',
+    '\\',
+    '${',
+    'token(',
+    '-u a:',
+    'aA1',
   ])('of %s is quick', (part) => {
     const line = part.repeat(Math.ceil(100_000 / part.length));
     const start = Date.now();
     findSecrets(line);
     blankSecrets(line);
     blankSecrets(`-----BEGIN PRIVATE KEY-----${line}`);
-    mayHoldSecret(line);
-    mayHoldSecret(`-----BEGIN ${line}`);
+    blankSecrets(`token = "${line}`);
     expect(Date.now() - start).toBeLessThan(500);
   });
 });

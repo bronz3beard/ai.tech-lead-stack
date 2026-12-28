@@ -1,6 +1,8 @@
 /**
- * Which lines of a text look like a key or a password. Pure, with no process or
- * file access, so eval-harness can ask it before code goes into a prompt.
+ * Keys and passwords in a text. `findSecrets` names the lines with a known form;
+ * `blankSecrets` also blanks what stands behind a name such as `apiKey`. Pure,
+ * with no process or file access, so eval-harness can use it on code that goes
+ * into a prompt.
  *
  * No pattern here may read a long line again and again: each starts only where
  * a word starts, or reads a limited number of characters.
@@ -82,115 +84,127 @@ const isRandom = (run: string) =>
     );
   });
 
-/** The text with `…` for each value that may be a secret; the same number of
- * lines. It blanks more than `findSecrets` finds, for a reader that needs the
- * code around a value and not the value. */
-export function blankSecrets(text: string): string {
-  const noKeys = text.replace(KEY_BLOCK, (key) =>
-    key.replace(/[^\r\n]+/g, HIDDEN)
-  );
-  return KNOWN.reduce((t, form) => t.replace(form, HIDDEN), noKeys).replace(
-    /[\w+/~-]{16,}={0,2}/g,
-    (run) => (isRandom(run) ? HIDDEN : run)
-  );
-}
+const SECRET_WORD =
+  /^(?:auth|pass|pwd)$|authoriz|cookie|credential|mnemonic|passphrase|passw|secret|token|(?:key|salt)s?$/i;
 
-/** `accessToken` → access, token; `AWS_SECRET_ACCESS_KEY` → its four words. */
-const partsOf = (name: string) =>
+/** Whether a word of the name says that its value is a secret: `accessToken`,
+ * `API_KEY_PROD`, `groqKey`. Wrong for `cacheKey`, at the price of one string. */
+const isSecretName = (name: string) =>
   name
-    .split(/[_-]+|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/)
-    .map((part) => part.toLowerCase())
-    .filter((part) => part !== '' && !/^\d+$/.test(part));
+    .split(/[_-]|(?<=[a-z\d])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/)
+    .some((word) => SECRET_WORD.test(word));
 
-const KEY_OF =
-  /^(?:api|access|secret|private|account|subscription|auth|encryption|signing|master|shared|openai|azure|anthropic|gemini)$/;
+const secretNames = (text: string) =>
+  [...text.matchAll(/[\w-]{2,80}/g)].filter((m) => isSecretName(m[0]));
 
-/** Whether the last word of a name says that its value is a secret. So
- * `tokenizer`, `maxTokens` and `tokenCount` are no such names. */
-function isSecretName(name: string): boolean {
-  const parts = partsOf(name);
-  const last = parts.at(-1) ?? '';
-  return (
-    /(?:password|passwd|passphrase|secret|token|apikey)$/.test(last) ||
-    /^(?:pass|pwd)$/.test(last) ||
-    (last === 'key' &&
-      (KEY_OF.test(parts.at(-2) ?? '') || /^[A-Z\d_]+$/.test(name)))
+/** A plain word, a path, a number or `$KEY`: in code that is no secret. */
+const CODE =
+  /^[!-]*(?:[A-Za-z_]+|[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)+|\$\w*|[\d_]*)[!?:]?$/;
+const QUOTE = String.raw`(?:\\{0,4}["'\`])?`;
+/** A name with its sign, and what may stand before the value: `&a` and `!!str`
+ * in YAML, `Bearer` in a header. */
+const NAMED = String.raw`(?<![\w-])([\w-]{1,80})${QUOTE}[)\]]{0,2}\s{0,99}(?::?=|:)\s{0,99}(?:(?:!!\S{1,40}|&\S{1,40}|Bearer|Basic|Token)\s{1,9})?`;
+const VALUE = String.raw`([^\s"'\`,;()[\]{}<>|&\\]{1,400})(?![\w.([])`;
+
+const NAME_AND_SIGN = new RegExp(NAMED, 'g');
+const ASSIGNED = new RegExp(`(${NAMED}${QUOTE})${VALUE}`, 'g');
+const ALONE = new RegExp(String.raw`^(\s*)${VALUE}(?=[\s,;)\\]*$)`);
+/** Also `curl -u name:<value>`. */
+const FLAG = new RegExp(
+  String.raw`((?<![\w-])--?(?:u\s{0,9}[\w.@-]{1,80}:|([\w-]{1,80})(?:=|\s{1,9})))(?![-$<…])${VALUE}`,
+  'g'
+);
+/** A string, also one that goes on after the line. An apostrophe in a word such
+ * as `don't` starts none; the `f` of Python's `f'…'` may stand before one. */
+const STRING =
+  /(?:(?<=(?<![A-Za-z\d])[bBfFrRuU]{0,2})|(?=\\{0,4}["`]))(\\{0,4}["'`])((?:\\[^]|[^])*?)(\1|$)/g;
+const ENV_NAME = /^[A-Z][A-Z\d]*(?:_[A-Z\d]+)+$/;
+/** Code in a string: `${token}`, `${{ secrets.KEY }}`, `$KEY`, `{api_key}`. */
+const CODE_IN_STRING = /(\$\{\{?[\w.!?\s]*\}\}?|\$[A-Z_]+|\{[A-Za-z_][\w.]*\})/;
+
+const hide = (text: string) =>
+  text
+    .split(CODE_IN_STRING)
+    .map((part, i) => (i % 2 || !part ? part : HIDDEN))
+    .join('');
+
+/** The text with what stands behind its first secret name blanked, up to the end. */
+function blankBehindName(text: string): string {
+  const name = [...text.matchAll(NAME_AND_SIGN)].find((m) =>
+    isSecretName(m[1])
   );
+  const start = name ? name.index + name[0].length : text.length;
+  const value = text.slice(start);
+  return value.length < 6 ? text : text.slice(0, start) + hide(value);
 }
 
-/** Shorter values are mostly labels, such as `apiKey: 'ollama'`. */
-const MIN_VALUE = 7;
-/** Characters of a value that are read. */
-const MAX_VALUE = 200;
-const NO_VALUE =
-  /^(?:undefined|unknown|boolean|required|optional|SecretStr|SecretString)$/i;
+const isValue = (value: string) => value.length > 5 && !CODE.test(value);
 
-/** `config.apiKey`, `settings.E2E_KEY!`. A word with a digit before a letter may
- * be a value, unless it is in capitals. */
-const WORD =
-  '(?:[A-Z][A-Z\\d_]*(?![\\w$])|[A-Za-z_$](?:(?!\\d[A-Za-z])[\\w$])*)';
-const PATH = new RegExp(`^!*${WORD}(?:\\??\\.${WORD})+!?$`);
+/** The text with each value that is no string blanked, when its name says so or
+ * the line before does. An address may hold names of its own, after its `?`. */
+const blankBare = (text: string, isNext: boolean): string =>
+  text.replace(ASSIGNED, (all, before, name, value) => {
+    if (!isNext && !isSecretName(name)) return before + blankBare(value, false);
+    return isValue(value) ? before + HIDDEN : all;
+  });
 
-/** A value that names where the secret is: a path, `$API_KEY`, or a variable
- * such as `authToken` and `claudeKey`. */
-const isReference = (value: string) =>
-  NO_VALUE.test(value) ||
-  PATH.test(value) ||
-  /^\$[A-Z_][A-Z\d_]*$/.test(value) ||
-  (/^!*[A-Za-z_]+$/.test(value) &&
-    (isSecretName(value) || partsOf(value).at(-1) === 'key'));
-
-/** What a string that starts at `text` holds, or null. It may go on after the
- * line, or after the part that is read. */
-function quotedValue(text: string): string | null {
-  const open = /^[@$bBfFrRuU]{0,2}\\?(["'`])/.exec(text);
-  if (!open) return null;
-  const rest = text.slice(open[0].length);
-  const end = rest.indexOf(open[1]);
-  return (end < 0 ? rest : rest.slice(0, end)).replace(/\\$/, '');
+/** One line of code. `isNext`: the name of its value ends the line before. */
+function blankLine(line: string, isNext: boolean): string {
+  const bare = blankBare(line, isNext)
+    .replace(ALONE, (all, before, value) =>
+      isNext && isValue(value) ? before + HIDDEN : all
+    )
+    // A flag says what its value is, however short that is.
+    .replace(FLAG, (all, before, name, value) =>
+      (!name || isSecretName(name)) && !/^[\d_]+$/.test(value)
+        ? before + HIDDEN
+        : all
+    );
+  let isAfter = isNext;
+  let from = 0;
+  const blank = bare.replace(STRING, (all, open, body, close, at) => {
+    isAfter ||= secretNames(bare.slice(from, at)).length > 0;
+    from = at + all.length;
+    if (isAfter)
+      return body.length < 6 || ENV_NAME.test(body)
+        ? all
+        : open + hide(body) + close;
+    isAfter = secretNames(body).length > 0;
+    return open + blankBehindName(body) + close;
+  });
+  return KNOWN.reduce(
+    (text, form) => text.replace(form, HIDDEN),
+    blank
+  ).replace(/[\w+/~-]{16,}={0,2}/g, (run) => (isRandom(run) ? HIDDEN : run));
 }
 
-/** The word at `text` when it ends like a value; null for code, such as a call
- * or an index. */
-const bareValue = (text: string) =>
-  /^[^\s"'`,;()[\]{}<>|&]+(?=[\s"'`,;|&)}\]>\\]|$)/.exec(text)?.[0] ?? null;
-
-/** A name, what may close it (`'name'] `, `"name")`), and what comes before its
- * value. A type may stand between: `apiKey: string = `. */
-const NAME_BEFORE_VALUE =
-  /(?<![\w-])([\w-]{1,80})(?![\w-])(\\?["'`])?[)\]]{0,2}\s{0,9}(:\s{0,9}[\w.]{1,40}\s{0,9}=(?![=>])|:=|=>|[=!]={1,2}|[:=]|\|\||\?\?|or\b|,)\s{0,9}/g;
-/** These also stand before a value that is not a string. */
-const ASSIGNS = /[^=!]=$|^[:=]$/;
-
-const FLAG = /(?<![\w-])--([\w-]{1,80})(?![\w-])(?:=|\s{1,9})(?!-)/g;
-
-const AUTH_HEADER = /\b(?:Bearer|Basic)\s{1,9}(?![a-z]+\b)[\w.~+/=-]{8}/i;
-
-/** Whether a line may hold a secret: a known form, or a value under a name that
- * says so. It is wrong more often than `findSecrets`, so it is only for a reader
- * that leaves the line out. Where a secret is only read, the answer is no: that
- * line shows how the code gets it. */
-export function mayHoldSecret(line: string): boolean {
-  if (findSecrets(line).length > 0 || AUTH_HEADER.test(line)) return true;
-  const valueAt = (at: number) => line.slice(at, at + MAX_VALUE);
-  for (const m of line.matchAll(NAME_BEFORE_VALUE)) {
-    const [all, name, quote, sign] = m;
-    if (!isSecretName(name) || (sign === ',' && !quote)) continue;
-    const text = valueAt(m.index + all.length);
-    const quoted = quotedValue(text);
-    // `pass` alone is also an ordinary word.
-    const mayBeBare = ASSIGNS.test(sign) && name !== 'pass';
-    const value = quoted ?? (mayBeBare ? bareValue(text) : null);
-    if (!value || value.length < MIN_VALUE) continue;
-    if (quoted === null ? !isReference(value) : !NO_VALUE.test(value))
-      return true;
-  }
-  // A flag says what its value is, however short that is.
-  for (const m of line.matchAll(FLAG)) {
-    if (!isSecretName(m[1])) continue;
-    const text = valueAt(m.index + m[0].length);
-    const value = quotedValue(text) ?? bareValue(text);
-    if (value && !/^(?:…|\$.*)$/.test(value)) return true;
-  }
-  return false;
+/** The text with `…` for each value that may be a secret; the same number of
+ * lines. It blanks more than `findSecrets` finds: a wrong guess costs the text
+ * of a string, not a line of code. */
+export function blankSecrets(text: string): string {
+  let isNext = false;
+  /** The indent of a YAML name whose value is the block below it. */
+  let block = Infinity;
+  const lines = text
+    .replace(KEY_BLOCK, (key) => key.replace(/[^\r\n]+/g, HIDDEN))
+    .split(/\r?\n/)
+    .map((line) => {
+      const indent = line.search(/\S/);
+      if (indent < 0) return line;
+      if (indent > block) {
+        isNext = false;
+        return line.slice(0, indent) + HIDDEN;
+      }
+      const blank = blankLine(line, isNext);
+      const name = secretNames(line).at(-1);
+      const rest = name ? line.slice(name.index + name[0].length) : '';
+      // Nothing but a sign, a bracket or a type comes after the name.
+      isNext =
+        name !== undefined &&
+        rest.length < 60 &&
+        /(?:^|[=(:]|^["'`],)[^\w;{},]*$/.test(rest);
+      block = isNext && /:\s*[|>][-+\d]*\s*$/.test(rest) ? indent : Infinity;
+      return blank;
+    });
+  return lines.join('\n');
 }

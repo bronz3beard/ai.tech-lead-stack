@@ -95,10 +95,11 @@ to run `eval-harness run` again.
 
 `graph.json` and the report hold names from your project (files, functions,
 packages, scripts, models) and short pieces of your code, at most 120 characters
-each, that name a model or a command. In such a piece `…` stands for what looks
-like a key, and the note `(left out: it looks like a secret)` for a piece with a
-password under its name. A file that does not parse is named with "not JSON", or
-for YAML the error's code and line; no part of the file is copied.
+each, that name a model or a command. In such a piece `…` stands for the text of
+what may be a secret, by the rules under
+[Model passes](#model-passes-full-mode). A file that does not parse is named
+with "not JSON", or for YAML the error's code and line; no part of the file is
+copied.
 
 ## Touchpoints
 
@@ -804,14 +805,16 @@ because `merge` exits 2 with no pass files. Per place:
    itself. It does not read a list that `core.excludesFile` in your git settings
    names, nor one under your own `XDG_CONFIG_HOME`. If you use one of those, put
    the file in the project's own `.gitignore`, or run without full mode
-   (`--model-class small`). In the code that is shown, `…` stands for each key
-   or token of a known form, each run of 16 or more letters and digits that
-   looks random, and each line of a private key. A line is left out when it
-   holds a value under a name that ends like `password`, `secret`, `token` or
-   `apiKey`, or a `Bearer` value. A line that only reads one, such as
-   `process.env.API_KEY`, stays. This is a help, not a promise: a secret in
-   another form, or the second line of one split over two lines, can still be
-   shown. So keep secrets out of your code.
+   (`--model-class small`). In the code that is shown, `…` stands for each
+   string of six characters or more behind a name such as `password`, `apiKey`
+   or `authorization`, on the same line or the next one, and for a value without
+   quotes there. It also stands for each key of a known form, each run of 16 or
+   more letters and digits that looks random, and each line of a private key;
+   the code around it stays, and so does what only reads a secret, such as
+   `process.env.API_KEY`. This is a help, not a promise: what still shows is a
+   short key that nothing names (`new Client('…')`, `mytool -p …`), one behind a
+   name with no `=` or `:` (`ENV KEY …`, `.netrc`, an XML tag), and one without
+   quotes that is all letters or all digits. So keep secrets out of your code.
 2. A model answers it as a **plain completion with no tools** and the answer is
    saved as `<slug>.answer.txt`. `ollama run <model> < <prompt> > <answer>` has
    no tool interface, so it proves this (LR5); on any other host the report says
@@ -828,20 +831,19 @@ does the check, and `unsure` that these lines do not decide it. `true` and
 prompt shows.
 
 `merge` checks each pass: the shape above and no other field; no HTML comment
-marker in the quote; the quote stands in the lines the prompt shows, and is not
-the note for a line that was left out; the file name and the SHA-256 match the
-script's prompt, so a changed file needs a new `pass-prompt`; the touchpoint is
-one of the first places. The first invalid result for a file fails the merge
-(exit 1, nothing merged, counted in `passes/attempts.json`); a second invalid
-result drops that file. A file of an earlier run that day, for a place this run
-does not ask about, is removed at once and listed apart from those refused
-twice. Each valid verdict stands in `report.md` right under its entry, with the
-one file and line it checked; what the model wrote is between
-`<!-- model:<touchpointId> -->` and `<!-- /model -->`. "Model checks (full
-mode)", further down, says what the verdicts mean and which answers were left
-out. They are advice: the entries, their order and their priorities are those of
-the script-only report. On `false`, look at the quoted line before you build
-anything.
+marker in the quote; the quote stands in the lines the prompt shows, `…`
+included; the file name and the SHA-256 match the script's prompt, so a changed
+file needs a new `pass-prompt`; the touchpoint is one of the first places. The
+first invalid result for a file fails the merge (exit 1, nothing merged, counted
+in `passes/attempts.json`); a second invalid result drops that file. A file of
+an earlier run that day, for a place this run does not ask about, is removed at
+once and listed apart from those refused twice. Each valid verdict stands in
+`report.md` right under its entry, with the one file and line it checked; what
+the model wrote is between `<!-- model:<touchpointId> -->` and
+`<!-- /model -->`. "Model checks (full mode)", further down, says what the
+verdicts mean and which answers were left out. They are advice: the entries,
+their order and their priorities are those of the script-only report. On
+`false`, look at the quoted line before you build anything.
 
 ## Local models
 

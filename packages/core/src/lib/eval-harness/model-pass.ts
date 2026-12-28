@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 
 import { z } from 'zod';
 
-import { blankSecrets, mayHoldSecret } from '../secret-lines';
+import { blankSecrets } from '../secret-lines';
 import { topEntries } from './gap-groups';
 import type { GraphFile } from './graph-schema';
 import type { Touchpoint } from './inventory-schema';
@@ -77,23 +77,14 @@ const firstBytes = (text: string, max: number) =>
     }
   );
 
-const LEFT_OUT = '[line left out: it looks like a secret]';
-/** Lines `from` to `to`, those that look like a secret left out. */
-const withoutSecrets = (lines: string[], from: number, to: number) =>
-  lines.slice(from, to + 1).map((line) =>
-    // No more of a line than the prompt can show, and enough to know a key by.
-    mayHoldSecret(line.slice(0, PROMPT_CODE_BYTES + 200)) ? LEFT_OUT : line
-  );
-
-/** The lines around `line` that fit the byte cap, the nearest ones first. A
- * single line over the cap is cut. */
+/** The lines around `line` that fit the byte cap, the nearest ones first, with
+ * `…` for what may be a secret. A single line over the cap is cut. */
 export function codeAround({ text, line }: { text: string; line: number }) {
   // The whole text: a private key may begin above the lines that are shown.
-  const lines = blankSecrets(text).split(/\r?\n/);
+  const lines = blankSecrets(text).split('\n');
   const at = Math.min(line, lines.length) - 1;
   let from = Math.max(0, at - LINES_AROUND);
   let to = Math.min(lines.length - 1, at + LINES_AROUND);
-  lines.splice(from, to - from + 1, ...withoutSecrets(lines, from, to));
   const shown = () => lines.slice(from, to + 1).join('\n');
   while (from < to && Buffer.byteLength(shown()) > PROMPT_CODE_BYTES)
     if (at - from > to - at) from += 1;
@@ -262,9 +253,7 @@ export function passErrors({
     );
   const place = graph.touchpoints.find((t) => t.id === id)!;
   const { quote: words } = pass;
-  // The note for a left out line is not code: it shows nothing.
-  const lines = shownText(place, code).split('\n');
-  if (words && !lines.some((l) => l !== LEFT_OUT && l.includes(words)))
+  if (words && !shownText(place, code).includes(words))
     errors.push(`quote is not in ${place.file}, in the lines the prompt shows`);
   return errors.length ? { errors } : { pass, errors };
 }
