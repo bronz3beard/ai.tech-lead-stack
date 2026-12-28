@@ -31,3 +31,10 @@ it('each statement is asked once for a skip', () => {
   expect(sf.statements.every(isRun)).toBe(true);
   expect(maySkip).toHaveBeenCalledTimes(100);
 });
+
+it('what stands before a skip still runs', () => {
+  const sf = parseSource({ path: 'a.test.ts', text: 'ask(); skip(); ask();' });
+  const isSkip = (s: ts.Statement) => s.getText() === 'skip();';
+  const { isRun } = checkReader(() => false, isSkip);
+  expect(sf.statements.map(isRun)).toEqual([true, true, false]);
+});
