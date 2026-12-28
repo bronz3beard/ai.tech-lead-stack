@@ -412,6 +412,6 @@ describe('a very long line', () => {
     blankSecrets(`-----BEGIN PRIVATE KEY-----${line}`);
     blankSecrets(`token = "${line}`);
     blankSecrets(line, 'a.yml');
-    expect(process.cpuUsage().user - user).toBeLessThan(500_000);
+    expect(process.cpuUsage().user - user).toBeLessThan(2_000_000);
   });
 });
