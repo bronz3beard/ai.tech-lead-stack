@@ -37,7 +37,7 @@ export const tools = (q) => pRetry(async () => {
 });
 ${SCHEMAS}`,
   'src/ai.test.ts':
-    "import './ai';\nimport './server';\nimport './agent';\nit('x', () => {});\n",
+    "import { all, tools } from './ai';\nimport './server';\nimport { agent } from './agent';\nit('x', () => { all(); tools(); agent(); });\n",
   'src/agent.ts': `import { spawnSync } from 'node:child_process';
 export function agent(q) {
   const argv = ['codex', 'exec', q];
@@ -48,7 +48,8 @@ ${SCHEMAS}`,
   'src/server.ts': `import { writeFile } from 'node:fs/promises';
 server.setRequestHandler(CallToolRequestSchema, async (r) => run(S.parse(r.params.arguments)));
 ${SCHEMAS}`,
-  'evals/run.ts': "import '../src/ai';\nread('.ai/skills', 'a.md');\n",
+  'evals/run.ts':
+    "import { all, tools } from '../src/ai';\nall();\ntools();\nread('.ai/skills', 'a.md');\n",
   'evals/judge.ts': `import { generateText } from 'ai';\nimport '../src/ai';\ngenerateText({ model: 'judge-1', prompt: 'p' });\n`,
   '.ai/skills/a.md':
     '---\nname: a\nmodes: [mcp]\ntargets: [local]\n---\nDo it.\n',

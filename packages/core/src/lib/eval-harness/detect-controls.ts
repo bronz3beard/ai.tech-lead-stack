@@ -8,7 +8,7 @@ import { nameOf } from './checks';
 import { callAt } from './detect-direct-calls';
 import { agentCommandsOf } from './detect-other';
 import type { EvalDoubt, EvalRun } from './eval-runs';
-import { reachedFrom, reaches } from './import-graph';
+import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
 import { type Manifest, scriptParts, wordsOf } from './package-scripts';
@@ -19,6 +19,7 @@ import { takesAll } from './schemas';
 import { hasTest } from './test-files';
 import { Mocks } from './test-mocks';
 import { Sources } from './trace-client';
+import { type Place, surelyRuns } from './way-to-call';
 
 export interface Control {
   id: string;
@@ -30,8 +31,7 @@ export interface Control {
   attachedTo: string[];
 }
 
-type Target = Pick<Touchpoint, 'id' | 'file' | 'class'> &
-  Partial<Pick<Touchpoint, 'line'>>;
+type Target = Pick<Touchpoint, 'id' | 'class'> & Place;
 type Graph = ReadonlyMap<string, readonly string[]>;
 
 export const manifestFile = (dir: string) =>
@@ -39,9 +39,10 @@ export const manifestFile = (dir: string) =>
 const codeTargets = (ts: readonly Target[]) =>
   ts.filter((t) => t.class !== 'prompt');
 
-/** One `CL-TEST` per test file that has a test and reaches at least one
- * touchpoint file by files that it does not mock. One that is not parsed is
- * given only with its tests, and `proves` says what it does for a call. */
+/** One `CL-TEST` per test file that has a test and surely runs something on the
+ * way to at least one touchpoint, by files that it does not mock. One that is
+ * not parsed is given only with its tests, and `proves` says what it does for a
+ * call. */
 export function testControls({
   touchpoints,
   graph,
@@ -61,19 +62,14 @@ export function testControls({
     const sf = sources.get(test);
     return !sf || hasTest(sf);
   };
+  const leads = surelyRuns({ graph, sources });
   return tests
     .filter(runs)
     .sort()
     .flatMap((test) => {
+      const without = mocks.get(test)?.some;
       const hit = codeTargets(touchpoints)
-        .filter((t) =>
-          reaches({
-            graph,
-            from: test,
-            to: t.file,
-            without: mocks.get(test)?.some,
-          })
-        )
+        .filter((t) => leads({ from: test, to: t, without }))
         .filter(proves(test));
       if (hit.length === 0) return [];
       const files = [...new Set(hit.map((t) => t.file))].sort();
@@ -90,8 +86,8 @@ export function testControls({
 }
 
 /** One `CL-EVAL` per eval script that runs a file. It covers the code
- * touchpoints that the file reaches (never one inside the file itself) and the
- * prompts that its strings, or those it imports, name. */
+ * touchpoints that the file surely leads to (never one inside the file itself)
+ * and the prompts that its strings, or those it imports, name. */
 export function evalControls({
   touchpoints,
   graph,
@@ -107,6 +103,7 @@ export function evalControls({
   mocks?: ReadonlyMap<string, Mocks>;
 }): Control[] {
   const found = evals.filter(({ entries }) => entries.length > 0);
+  const leads = surelyRuns({ graph, sources });
   return found.map(({ dir, key, entries }) => {
     const names = entries.map((e) => namesIn(sources.get(e), sources));
     const hit = touchpoints.filter((t) =>
@@ -115,12 +112,7 @@ export function evalControls({
         : entries.some(
             (from) =>
               from !== t.file &&
-              reaches({
-                graph,
-                from,
-                to: t.file,
-                without: mocks?.get(from)?.some,
-              })
+              leads({ from, to: t, without: mocks?.get(from)?.some })
           )
     );
     return {

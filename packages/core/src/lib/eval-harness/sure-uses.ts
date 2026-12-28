@@ -1,0 +1,321 @@
+/**
+ * What a test or an eval surely runs of the code that it imports. An import that
+ * nothing calls proves nothing about the code behind it, nor does a call that a
+ * `return`, a skip or a condition above it may leave out. Every form that is not
+ * known here counts as one that may leave it out. Syntax only, no file access.
+ */
+import ts from 'typescript';
+
+import { oncePer } from './ast';
+import { bindingOf, declaredAs } from './classify-provider';
+import { isSkip, lastName, namesOf, runsCode } from './test-files';
+
+/** A part of a module that surely runs: its exported name, `*` for all. */
+export interface Use {
+  specifier: string;
+  name: string;
+}
+
+/** A name where it stands for its value, not where it is given, nor in a type. */
+const namesUsedIn = oncePer((sf: ts.SourceFile) => {
+  const out = new Map<string, ts.Identifier[]>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node)) return;
+    if (ts.isHeritageClause(node)) {
+      if (node.token === ts.SyntaxKind.ImplementsKeyword) return;
+    } else if (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node))
+      return;
+    if (ts.isIdentifier(node)) {
+      const { name, propertyName } = node.parent as {
+        name?: ts.Node;
+        propertyName?: ts.Node;
+      };
+      const isGiven = name === node || propertyName === node;
+      if (!isGiven || ts.isShorthandPropertyAssignment(node.parent)) {
+        const all = out.get(node.text);
+        if (all) all.push(node);
+        else out.set(node.text, [node]);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return out;
+});
+
+/** Where a file uses the variable or the function that is declared so: null for
+ * a class, undefined for an import. */
+const usesOfName = (
+  name: ts.Identifier,
+  declared: ReturnType<typeof declaredAs>
+) =>
+  (namesUsedIn(name.getSourceFile()).get(name.text) ?? []).filter(
+    (id) => declaredAs(id) === declared
+  );
+
+/** `(x)`, `await x`, `x!`, `x as T` */
+const isAround = (n: ts.Node) =>
+  ts.isParenthesizedExpression(n) ||
+  ts.isAwaitExpression(n) ||
+  ts.isNonNullExpression(n) ||
+  ts.isAsExpression(n) ||
+  ts.isSatisfiesExpression(n);
+
+/** Whether it ends the program without a failure: `process.exit(0)`. */
+const isGoodEnd = ({ expression, arguments: [code] }: ts.CallExpression) =>
+  /^(?:process\.)?exit$/.test(expression.getText()) &&
+  !(code && /^[1-9]/.test(code.getText()));
+/** `process.exitCode = 1` */
+const FAILS_AT_END = /\bprocess\.exitCode\s*=\s*[1-9]/;
+
+/** Whether what comes after a statement may not run. A branch that only throws
+ * or fails is no way out. */
+const mayLeave = oncePer((statement: ts.Statement): boolean => {
+  if (ts.isThrowStatement(statement)) return true;
+  const visit = (node: ts.Node, inside: 'loop' | 'switch' | null): boolean => {
+    if (ts.isFunctionLike(node) || ts.isClassLike(node)) return false;
+    if (ts.isReturnStatement(node))
+      return !FAILS_AT_END.test(node.parent.getText());
+    if (ts.isContinueStatement(node)) return !!node.label || inside !== 'loop';
+    if (ts.isBreakStatement(node)) return !!node.label || inside === null;
+    if (ts.isCallExpression(node) && (isSkip(node) || isGoodEnd(node)))
+      return true;
+    const own = ts.isIterationStatement(node, false)
+      ? 'loop'
+      : ts.isSwitchStatement(node)
+        ? (inside ?? 'switch')
+        : inside;
+    return ts.forEachChild(node, (n) => visit(n, own)) ?? false;
+  };
+  return visit(statement, null) || skipsBefore(statement);
+});
+
+/** `beforeEach((ctx) => { if (!key) ctx.skip(); })` */
+function skipsBefore(statement: ts.Statement): boolean {
+  const some = (node: ts.Node): boolean =>
+    (ts.isCallExpression(node) && isSkip(node)) ||
+    (ts.forEachChild(node, some) ?? false);
+  return /^(?:\w+\.)?before(?:Each|All)?\(/.test(statement.getText())
+    ? some(statement)
+    : false;
+}
+
+/** It holds in a pull request, or in a program that is started and not imported. */
+const HOLDS =
+  /^(?:process\.env\.CI|[^!|]*(?:\bimport\.meta\.(?:url|main|filename)\b|\brequire\.main\b|\bprocess\.argv\[1\])[^!|]*)$/;
+const MAY_STOP = new Set([
+  ts.SyntaxKind.AmpersandAmpersandToken,
+  ts.SyntaxKind.BarBarToken,
+  ts.SyntaxKind.QuestionQuestionToken,
+  ts.SyntaxKind.AmpersandAmpersandEqualsToken,
+  ts.SyntaxKind.BarBarEqualsToken,
+  ts.SyntaxKind.QuestionQuestionEqualsToken,
+]);
+
+/** Whether `node` runs whenever `parent` does. */
+function runsWith(node: ts.Node, parent: ts.Node): boolean {
+  if (ts.isBlock(parent) || ts.isSourceFile(parent))
+    return !parent.statements.some((s) => s.end <= node.pos && mayLeave(s));
+  if (ts.isIfStatement(parent)) {
+    const { expression: asked, thenStatement } = parent;
+    const given = ts.isIdentifier(asked) ? bindingOf(asked) : null;
+    return (
+      node === asked ||
+      (node === thenStatement && HOLDS.test((given ?? asked).getText()))
+    );
+  }
+  if (ts.isConditionalExpression(parent)) return node === parent.condition;
+  if (ts.isBinaryExpression(parent))
+    return node === parent.left || !MAY_STOP.has(parent.operatorToken.kind);
+  // What a test gets that is left out: `it.skipIf(!key)('x', slow(() => …))`.
+  if (ts.isCallExpression(parent) && node !== parent.expression)
+    return runsCode(parent);
+  return !ts.isCaseOrDefaultClause(parent) && !ts.isCatchClause(parent);
+}
+
+/** They look at a value or replace it, and do not call it. */
+const LOOKS_ONLY =
+  /^(?:expect|assert|console|vi|vitest|jest|sinon|mock|Object|JSON|String|Boolean|Array)$/;
+/** They call it later, or only after a failure. */
+const RUNS_LATER = /^(?:on|once|catch|addEventListener|addListener|mock\w*)$/;
+
+/** Whether a call surely calls the functions that it gets. */
+function callsItsValues(call: ts.CallExpression | ts.NewExpression): boolean {
+  if (ts.isNewExpression(call)) return true;
+  const names = namesOf(call.expression).map((n) => n.text);
+  if (LOOKS_ONLY.test(names[0] ?? '')) {
+    let whole: ts.Node = call;
+    while (
+      ts.isPropertyAccessExpression(whole.parent) ||
+      (ts.isCallExpression(whole.parent) && whole.parent.expression === whole)
+    )
+      whole = whole.parent;
+    // `expect(ask).toThrow()`, `assert.rejects(ask)`, `vi.waitFor(ask)`
+    return namesOf(whole as ts.Expression).some((n) =>
+      /throw|reject|resolve|wait|poll|isolate/i.test(n.text)
+    );
+  }
+  return !RUNS_LATER.test(lastName(call)) && runsCode(call);
+}
+
+const known = new WeakMap<ts.Node, boolean>();
+/** Whether the value of a variable, a function, or the class or the object that
+ * a method is in, is surely used. */
+function isCalled(code: ts.Node): boolean {
+  const before = known.get(code);
+  if (before !== undefined) return before;
+  // That a function calls itself is no reason that it runs.
+  known.set(code, false);
+  let answer: boolean;
+  if (ts.isVariableDeclaration(code) || ts.isFunctionDeclaration(code))
+    answer = givenIn(code.name).some((n) => usesOfName(n, code).some(isUsed));
+  else if (ts.isClassDeclaration(code))
+    answer = givenIn(code.name).some((n) => usesOfName(n, null).some(isUsed));
+  else answer = isUsed(code);
+  known.set(code, answer);
+  return answer;
+}
+
+/** Whether `node` surely runs when its file is loaded; what is in a test, when
+ * the tests run. */
+export function isRun(node: ts.Node): boolean {
+  if (ts.isSourceFile(node)) return true;
+  if (ts.isClassElement(node)) return isCalled(node.parent);
+  if (ts.isFunctionLike(node)) return isCalled(node);
+  return runsWith(node, node.parent) && isRun(node.parent);
+}
+
+/** The names that a declaration or an assignment gives to a value. */
+const givenIn = (name: ts.Node | undefined): ts.Identifier[] => {
+  if (!name) return [];
+  if (ts.isIdentifier(name)) return [name];
+  if (ts.isShorthandPropertyAssignment(name)) return [name.name];
+  if (ts.isPropertyAssignment(name)) return givenIn(name.initializer);
+  if (ts.isBindingElement(name)) return givenIn(name.name);
+  if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name))
+    return name.elements.flatMap(givenIn);
+  return ts.isObjectLiteralExpression(name)
+    ? name.properties.flatMap(givenIn)
+    : [];
+};
+/** The names of a value that is given in `parent`; null when it is not. */
+function namesGiven(e: ts.Node): ts.Identifier[] | null {
+  const { parent } = e;
+  if (ts.isVariableDeclaration(parent)) return givenIn(parent.name);
+  const isAssigned =
+    ts.isBinaryExpression(parent) &&
+    parent.right === e &&
+    parent.operatorToken.kind === ts.SyntaxKind.EqualsToken;
+  return isAssigned ? givenIn(unwrapped(parent.left)) : null;
+}
+const unwrapped = (e: ts.Expression): ts.Expression =>
+  ts.isParenthesizedExpression(e) ? unwrapped(e.expression) : e;
+
+/** Whether the value of `e` is surely called, or handed to code that calls it. */
+export function isUsed(e: ts.Node): boolean {
+  const { parent } = e;
+  if (ts.isCallExpression(parent) || ts.isNewExpression(parent))
+    return (parent.expression === e || callsItsValues(parent)) && isRun(parent);
+  if (ts.isTaggedTemplateExpression(parent) || ts.isJsxElement(parent))
+    return isRun(parent);
+  if (ts.isJsxOpeningElement(parent) || ts.isJsxSelfClosingElement(parent))
+    return isRun(parent);
+  if (ts.isPropertyAccessExpression(parent))
+    return !/^(?:name|length)$/.test(parent.name.text) && isUsed(parent);
+  const given = namesGiven(e);
+  if (given)
+    return (
+      isRun(parent) && given.some((name) => isCalled(declaredAs(name) ?? name))
+    );
+  // The caller gets it.
+  if (ts.isReturnStatement(parent) || ts.isArrowFunction(parent))
+    return isRun(parent);
+  if (ts.isExpressionWithTypeArguments(parent))
+    return isCalled(parent.parent.parent);
+  const isHeld =
+    isAround(parent) ||
+    ts.isElementAccessExpression(parent) ||
+    ts.isObjectLiteralExpression(parent) ||
+    ts.isArrayLiteralExpression(parent) ||
+    ts.isObjectLiteralElementLike(parent) ||
+    ts.isSpreadElement(parent) ||
+    ts.isJsxAttributeLike(parent) ||
+    ts.isJsxAttributes(parent) ||
+    ts.isJsxExpression(parent);
+  return isHeld && isUsed(parent);
+}
+
+interface Part {
+  name: string;
+  /** Where the file uses it. */
+  node: ts.Node;
+}
+/** The parts that a file takes of a module that is the value of `e`: `ask` in
+ * `(await import('./a')).ask`, in `const { ask } = require('./a')` and in
+ * `m.ask()` after `m = await import('./a')`. */
+function partsOf(e: ts.Node, seen = new Set<ts.Node>()): Part[] {
+  const { parent } = e;
+  // `a = b; b = a`
+  if (seen.has(e)) return [];
+  seen.add(e);
+  if (isAround(parent)) return partsOf(parent, seen);
+  if (ts.isPropertyAccessExpression(parent))
+    return [{ name: parent.name.text, node: parent }];
+  const isPattern =
+    ts.isVariableDeclaration(parent) && ts.isObjectBindingPattern(parent.name);
+  if (isPattern)
+    return parent.name.elements.flatMap((el) =>
+      givenIn(el).flatMap((given) =>
+        usesOfName(given, declaredAs(given)).map((node) => ({
+          name: (el.propertyName ?? el.name).getText(),
+          node,
+        }))
+      )
+    );
+  const given = namesGiven(e);
+  return given
+    ? given.flatMap((name) =>
+        usesOfName(name, declaredAs(name)).flatMap((n) => partsOf(n, seen))
+      )
+    : [{ name: '*', node: e }];
+}
+
+/** What the names of an import stand for. */
+function partsOfImport({ importClause }: ts.ImportDeclaration): Part[] {
+  const used = (local: ts.Identifier, name: string) =>
+    usesOfName(local, undefined).map((node) => ({ name, node }));
+  const bindings = importClause?.namedBindings;
+  return [
+    ...(importClause?.name ? used(importClause.name, 'default') : []),
+    ...(!bindings
+      ? []
+      : ts.isNamespaceImport(bindings)
+        ? usesOfName(bindings.name, undefined).flatMap((n) => partsOf(n))
+        : bindings.elements.flatMap((e) =>
+            used(e.name, (e.propertyName ?? e.name).text)
+          )),
+  ];
+}
+
+/** The parts of other modules that surely run when the file is loaded. */
+export const sureUses = oncePer((sf: ts.SourceFile): Use[] => {
+  const out: Use[] = [];
+  const add = (from: ts.Expression | undefined, parts: Part[]) => {
+    if (!from || !ts.isStringLiteralLike(from)) return;
+    for (const { name, node } of parts)
+      if (isUsed(node)) out.push({ specifier: from.text, name });
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node))
+      add(node.moduleSpecifier, partsOfImport(node));
+    else if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        node.expression.getText() === 'require')
+    )
+      add(node.arguments[0], partsOf(node));
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return out;
+});

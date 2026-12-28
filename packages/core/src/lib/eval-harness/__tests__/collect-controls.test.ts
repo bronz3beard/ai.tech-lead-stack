@@ -108,7 +108,7 @@ const files = {
   'src/chat.ts':
     "import { generateText } from 'ai';\nexport const go = generateText;\n",
   'src/chat.test.ts': "import { go } from './chat';\nit('x', go);\n",
-  'scripts/judge.ts': "import { go } from '../src/chat';\ngo;\n",
+  'scripts/judge.ts': "import { go } from '../src/chat';\ngo();\n",
 };
 const sources = new Map(
   Object.entries(files).map(([path, text]) => [

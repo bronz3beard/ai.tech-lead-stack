@@ -16,7 +16,7 @@ import { declaredAs } from './classify-provider';
 
 /** The names of a callee, from the left: `it`, `each` for `it.each(rows)(…)`
  * and `` it.each`…`(…) ``; none for another form. */
-function namesOf(e: ts.Expression): ts.Identifier[] {
+export function namesOf(e: ts.Expression): ts.Identifier[] {
   if (ts.isIdentifier(e)) return [e];
   if (ts.isCallExpression(e)) return namesOf(e.expression);
   if (ts.isTaggedTemplateExpression(e)) return namesOf(e.tag);
@@ -25,7 +25,7 @@ function namesOf(e: ts.Expression): ts.Identifier[] {
   return before.length > 0 ? [...before, e.name] : [];
 }
 /** `skip` for `test.skip(…)` and `forEach` for `['a'].forEach(…)`. */
-const lastName = ({ expression: e }: ts.CallExpression) =>
+export const lastName = ({ expression: e }: ts.CallExpression) =>
   ts.isPropertyAccessExpression(e) ? e.name.text : e.getText();
 
 const isFunction = (e: ts.Node) =>
@@ -80,11 +80,19 @@ function kindOf(call: ts.CallExpression): 'test' | 'group' | null {
   return isRun ? (test ? 'test' : 'group') : null;
 }
 
-/** `t.skip()`, `test.skip(!key, 'needs a key')`; not `it.skip('x', …)`. */
-const isSkip = (call: ts.CallExpression) =>
-  /^(?:skip|fixme|todo|pending)$/.test(lastName(call)) &&
-  !call.arguments.slice(1).some(isFunction) &&
-  !(call.arguments[0] && ts.isStringLiteralLike(call.arguments[0]));
+/** `it`, `xit`, `describe` */
+const TEST = /^[xf]?(?:it|test|specify|describe|context|suite)$/;
+/** `t.skip('no key')`, `test.skip(!key, 'needs a key')`; not `it.skip('x', …)`,
+ * which is another test. */
+export function isSkip(call: ts.CallExpression): boolean {
+  if (!/^(?:skip|fixme|todo|pending)$/.test(lastName(call))) return false;
+  const [first, ...others] = call.arguments;
+  const isTest =
+    TEST.test(namesOf(call.expression)[0]?.text ?? '') &&
+    !!first &&
+    ts.isStringLiteralLike(first);
+  return !isTest && !others.some(isFunction);
+}
 
 /** Whether what comes after a statement may not run. */
 const mayLeave = (s: ts.Statement): boolean =>
@@ -130,6 +138,26 @@ function isReached(node: ts.Node, seen: readonly ts.Node[] = []): boolean {
         isReached(c.node, [...seen, parent])
     )
   );
+}
+
+/** What a runner calls beside its tests: `beforeEach`, `test.step`; and the rows
+ * of `it.each`. */
+const AROUND_TESTS = /^(?:(?:before|after)(?:Each|All)?|step|extend|each|for)$/;
+/** Whether a call surely runs the function that it gets, by what is known of
+ * test runners: `it.skip('x', …)` and `it.skipIf(!key)('x', …)` need not. */
+export function runsCode(call: ts.CallExpression): boolean {
+  const names = namesOf(call.expression).map((n) => n.text);
+  const at = names.findIndex((n) => TEST.test(n));
+  if (at < 0 || AROUND_TESTS.test(names.at(-1)!)) return true;
+  const kind = kindOf(call);
+  // `t.test('x', …)` in a test
+  const isInner = at > 0 && names[0] !== 'Deno' && names[0] !== 'QUnit';
+  return isInner
+    ? names.slice(at + 1).every((n) => RUNS.test(n)) &&
+        !call.arguments.some(
+          (a) => ts.isObjectLiteralExpression(a) && leavesOut(a)
+        )
+    : kind === 'group' || (kind === 'test' && isReached(call));
 }
 
 /** Whether a file has no tests of the runner of Node, which then runs the file

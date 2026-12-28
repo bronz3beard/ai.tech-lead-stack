@@ -452,38 +452,44 @@ lists are no such import. The same holds for a test file without one test that
 surely runs: all are skipped (`it.skip`, `xit`, `describe.skip`, `it.todo`,
 `{ skip: true }`), depend on a condition (`it.skipIf`, `if (key) it(…)`,
 `const live = key ? describe : describe.skip`) or have another name than `it`,
-`test`, `specify` or `Deno.test`. A file that a test mocks is no way from that
-test to the code behind it. When the whole file is replaced
-(`jest.mock('./llm')`, `vi.mock('./llm', () => ({ … }))` at the top) and nothing
-else leads there, the gate is absent. It is unknown when the real code may still
-run: the mock asks for it (`requireActual`, `importOriginal`, `{ spy: true }`),
-is set or taken away later (`doMock`, `unmock`), names the file by an alias,
-only replaces a function (`spyOn(llm, 'ask')`), or is in a helper or in a file
-for all tests (`jest.setup.ts`). A test that names a code file by a relative
-path in any other call may load it, so that is unknown too. So is the gate of
-every code file when a pull request runs a test that hides what it runs, itself
-or in a helper for tests: it asks the running app by an address, loads what a
-variable or a pattern names, or starts a program that is not written there, as
-for an eval below. The code that a test imports is not looked at for this. The
-settings of the runner are read as well: `jest.config.*` (from the runner's
-folder up to the nearest `package.json`) or `jest` in that `package.json`,
-`vitest.config.*` or `vite.config.*`, `playwright.config.*`, and the file after
-`--config`. A test is run only when the runner takes its name and each key that
-chooses files (`testMatch`, `testRegex`, `testPathIgnorePatterns`, `roots`,
-`rootDir`, `include`, `exclude`, `dir`, `testDir`, `testIgnore`) is plain text
-and takes it. In settings with another form (`projects`, a list that depends on
-a condition, settings from a package), or when a key leaves the test out, the
-gate is unknown. For `mocha`, `ava`, `bun test` and `deno test` a key that
-chooses files makes it unknown. `CL-EVAL` is unknown where something looks like
-an eval and is not followed. That holds for every touchpoint when a script or a
-workflow with a name for evals (`evals`, `evaluate`) runs a program that is not
-on the list of the ladder table below (`evalite`, `promptfoo eval`,
-`braintrust eval`, `make eval`), a file that was not scanned (`dist/eval.js`),
-or a test runner with a config of its own; and when any other script or step
-runs a program with `eval` in its name or arguments. The same holds when an eval
-is in a file that is not parsed: a program in another language or a notebook
-with the name of an eval (`evals/run.py`, `evals/chat.ipynb`), the settings of
-promptfoo (`promptfooconfig.yaml`), or a `Makefile`, `justfile`, `Taskfile.yml`,
+`test`, `specify` or `Deno.test`. And it holds for a test, or for an eval with
+`CL-EVAL`, that surely runs nothing of what it imports on the way to the call:
+it never calls it, only looks at it (`typeof ask`, `expect(ask).toBeDefined()`),
+or a `return`, a skip (`ctx.skip()`), a `process.exit(0)`, a condition or a
+`case` above may leave it out. A branch that only fails (`throw`,
+`process.exit(1)`), a loop over cases and `if (process.env.CI)` leave nothing
+out. A file that a test mocks is no way from that test to the code behind it.
+When the whole file is replaced (`jest.mock('./llm')`,
+`vi.mock('./llm', () => ({ … }))` at the top) and nothing else leads there, the
+gate is absent. It is unknown when the real code may still run: the mock asks
+for it (`requireActual`, `importOriginal`, `{ spy: true }`), is set or taken
+away later (`doMock`, `unmock`), names the file by an alias, only replaces a
+function (`spyOn(llm, 'ask')`), or is in a helper or in a file for all tests
+(`jest.setup.ts`). A test that names a code file by a relative path in any other
+call may load it, so that is unknown too. So is the gate of every code file when
+a pull request runs a test that hides what it runs, itself or in a helper for
+tests: it asks the running app by an address, loads what a variable or a pattern
+names, or starts a program that is not written there, as for an eval below. The
+code that a test imports is not looked at for this. The settings of the runner
+are read as well: `jest.config.*` (from the runner's folder up to the nearest
+`package.json`) or `jest` in that `package.json`, `vitest.config.*` or
+`vite.config.*`, `playwright.config.*`, and the file after `--config`. A test is
+run only when the runner takes its name and each key that chooses files
+(`testMatch`, `testRegex`, `testPathIgnorePatterns`, `roots`, `rootDir`,
+`include`, `exclude`, `dir`, `testDir`, `testIgnore`) is plain text and takes
+it. In settings with another form (`projects`, a list that depends on a
+condition, settings from a package), or when a key leaves the test out, the gate
+is unknown. For `mocha`, `ava`, `bun test` and `deno test` a key that chooses
+files makes it unknown. `CL-EVAL` is unknown where something looks like an eval
+and is not followed. That holds for every touchpoint when a script or a workflow
+with a name for evals (`evals`, `evaluate`) runs a program that is not on the
+list of the ladder table below (`evalite`, `promptfoo eval`, `braintrust eval`,
+`make eval`), a file that was not scanned (`dist/eval.js`), or a test runner
+with a config of its own; and when any other script or step runs a program with
+`eval` in its name or arguments. The same holds when an eval is in a file that
+is not parsed: a program in another language or a notebook with the name of an
+eval (`evals/run.py`, `evals/chat.ipynb`), the settings of promptfoo
+(`promptfooconfig.yaml`), or a `Makefile`, `justfile`, `Taskfile.yml`,
 `deno.json` or `project.json` whose text runs one (`eval:`). A shell file for
 evals is read, whatever starts it. For the touchpoints that a file leads to it
 holds when such a script only may run that file or gets it as an argument, when
@@ -631,7 +637,7 @@ where a person still has to write something, and the program stops at that line
 | `CL-TYPE`  | structured output or an embedding with a schema key, or a `.parse`/`.safeParse` of a schema built with zod (in the project, or the type of a parameter) or valibot that gets the call's whole result in the same function or a callback written in it (the whole file for a top-level call), always runs and comes before every other use of the result but a log, an error or a test for emptiness; an MCP server when every function that takes the tool arguments gives them whole to such a check before it reads them (followed through the files it imports); the check may also be `.parseAsync`/`.safeParseAsync`, and it counts only where bad data cannot pass it: a promise needs `await`, a `catch` must not go on, and one that does not throw needs a test of its answer; `JSON.parse` checks no shape, and any other `parse` is no proof                                                                                                                                                                                                                                                      | a `validate*`, `lint*` or `check*` script whose text (one alias level, plus the `.sh` files it calls) names the prompt's folder                                                                                                                                                                                           |
 | `CL-TEST`  | a test file with a test that surely runs reaches the touchpoint's file through relative imports, `import` or `require` with a written path, and mocks no file on the way (in Python, a test that [surely runs and comes to the call](#python-tests-and-gates))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | —                                                                                                                                                                                                                                                                                                                         |
 | `CL-GATE`  | a `.ai/hooks/*.json` hook whose `diffContains` glob matches the file and whose `action` is not `require-human-approve`; or the touchpoint has `CL-TEST` and a `pull_request` workflow step surely runs one of its tests: with a test runner (`jest`, `vitest`, `mocha`, `ava`, `node --test`, `playwright test`, `react-scripts test`, `bun test`, `deno test`) in a folder above the test that names no other tests and has no settings that may leave this one out, itself or through `.sh` files and the scripts of the package it runs in: the nearest `package.json`, the one it selects (`--filter`, `-w`, `-C`, `cd`) or each one with that script (`-r`, `--workspaces`, `turbo run`); a script that the package does not have runs nothing; for Python, `pytest` or `python -m unittest` instead (the latter only when every test is a `TestCase` in a `test*.py` file, every test folder has an `__init__.py` and there is no `conftest.py`), in a step that always runs, can fail the workflow and runs at the root or in a folder above the file; neither language's runner counts for the other | a `pull_request` workflow step runs that `CL-TYPE` script                                                                                                                                                                                                                                                                 |
-| `CL-EVAL`  | a file that a script for evals runs reaches the touchpoint's file by import; the script's key has the word `eval` or `evals` (`eval:local`, `test:eval`, `eval-summary`), and it runs the file with `node`, `tsx`, `ts-node`, `vite-node`, `bun`, `deno` or the like, or as a test that it names (`jest evals`; for `node --test` and `mocha` any file, `evals/*.eval.ts`), itself or through other scripts and `.sh` files; a way through a file that the eval mocks does not count, and a touchpoint inside such a file itself gets none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | the strings of an eval entry file (its own, joined when they follow each other in one call, or of a `const` it imports by name from a file here) name the prompt's folder and, as a whole part of a path, its file name with or without `.md`; one that names only the folder gives `?`, a path to another prompt nothing |
+| `CL-EVAL`  | a file that a script for evals runs surely runs something that it imports, and reaches the touchpoint's file from there; the script's key has the word `eval` or `evals` (`eval:local`, `test:eval`, `eval-summary`), and it runs the file with `node`, `tsx`, `ts-node`, `vite-node`, `bun`, `deno` or the like, or as a test that it names (`jest evals`; for `node --test` and `mocha` any file, `evals/*.eval.ts`), itself or through other scripts and `.sh` files; a way through a file that the eval mocks does not count, and a touchpoint inside such a file itself gets none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | the strings of an eval entry file (its own, joined when they follow each other in one call, or of a `const` it imports by name from a file here) name the prompt's folder and, as a whole part of a path, its file name with or without `.md`; one that names only the folder gives `?`, a path to another prompt nothing |
 | `CL-JUDGE` | the judge rule below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | —                                                                                                                                                                                                                                                                                                                         |
 | `CL-HUMAN` | a hook with `require-human-approve` whose `diffContains` glob matches the file                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | —                                                                                                                                                                                                                                                                                                                         |
 
