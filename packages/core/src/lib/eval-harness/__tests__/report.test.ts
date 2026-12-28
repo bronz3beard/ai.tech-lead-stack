@@ -188,7 +188,21 @@ describe('renderReport', () => {
     expect(stack).toContain('| Python | 2 | no manifest | SDK rules |');
     expect(stack).toContain('| Go | 0 | `manifests: go.mod` | SDK rules |');
     expect(stack).toContain(
-      'Not parsed: Python (2 files). Places there are found by fixed rules. A check marked ? could not be told: it may be there.'
+      '\n\nIn Python (2 files) the script confirms the checks that it can follow. Where it cannot, it says "could not tell" and names the file.\n\n'
+    );
+    const lua = {
+      ...graph.stack[0],
+      id: 'other-code',
+      label: 'Other code',
+      files: 1,
+      coverage: 'signals' as const,
+    };
+    const go = { ...graph.stack[2], files: 3 };
+    const more = { ...graph, stack: [...graph.stack.slice(0, 2), go, lua] };
+    const text = renderReport({ graph: more, kinds });
+    expect(text).toContain('\n\nIn Python (2 files), Go (3 files) the script');
+    expect(text).toContain(
+      ' In Other code (1 file) it only looks for the addresses of AI providers and for agent commands.\n\n'
     );
     const bare = buildGraph({
       ...input,

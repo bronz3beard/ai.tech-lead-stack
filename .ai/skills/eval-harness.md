@@ -80,8 +80,8 @@ step. Phase 0 below comes first.
 1. **Phase 1: Run**: Run `./.ai/rtk-run run eval-harness run` (in this repo:
    `bash scripts/eval-harness.sh run`) and follow the `mode:` line it prints.
    Repeat the `stack:` line it prints and name every language that is not
-   `parsed`: its controls are unknown. Stop with the script's message on any
-   non-zero exit (`4`: no code file here).
+   `parsed`: the script confirms only the checks there that it can follow. Stop
+   with the script's message on any non-zero exit (`4`: no code file here).
 
 2. **Phase 2 (mode `full` only)**: a model checks at most five gaps against the
    code: one prompt per fresh context with no tool calls, `pass-wrap`, then
@@ -104,10 +104,10 @@ step. Phase 0 below comes first.
   same summary on stderr as
   `stack: <language> <n> files (parsed|SDK rules|provider hosts only), …`.
 - **MANDATORY Guardrail:** repeat the `stack:` line before the report and name
-  every language that is not `parsed`: its places come from fixed rules, and its
-  checks marked `?` in the report are unknown, not absent, so they have no
-  ranked gap. Only a `✗` is a gap there. Never fill in a `?` by reading the
-  code.
+  every language that is not `parsed`. In a language read by `SDK rules`, such
+  as Go, the script confirms the checks that it can follow. Where it cannot, it
+  says "could not tell" and names the file. A check marked `?` is unknown, not
+  missing, and has no ranked gap. Never fill that in by reading the code.
 - **Command:** every step below uses `./.ai/rtk-run run eval-harness …`, which
   works in a project set up from npm or from a clone. In two cases, use
   `npx -y tech-lead-stack@latest tool eval-harness …` for every step instead. It

@@ -182,6 +182,14 @@ its maker runs that model (`gpt-5`, `claude-opus-5-5`).
 | SDK rules           | Python, Go, Rust, JVM, .NET, Ruby, PHP, Swift, Dart, Elixir                                                             | calls of the SDKs in [`ai-rules.ts`](../packages/core/src/lib/stack/ai-rules.ts), provider hosts, agent CLIs |
 | provider hosts only | code outside the table (shell, C, C++, Lua, R, …; the list is in [`stack.ts`](../packages/core/src/lib/stack/stack.ts)) | provider hosts, agent CLIs                                                                                   |
 
+TypeScript and JavaScript get every check. In a language of the second row the
+script confirms the checks that it can follow
+([which ones](#checks-in-other-languages)). Where it cannot, it says "could not
+tell" and names the file. In a language of the third row it only looks for
+addresses and commands. The code for a missing check comes in TypeScript,
+JavaScript, Python, Go, Java, Kotlin, C#, Ruby, PHP and Rust; for any other
+language the report gives the steps in words.
+
 - **SDK rules** apply to a file that imports the SDK, or names its module in
   Elixir. The id is `<file>#<call>:<n>` (`svc/app.py#responses.create:1`).
   Comments and strings are skipped by a small lexer (`lex.ts`), not a parser.
@@ -1231,9 +1239,8 @@ own list.
 Then come:
 
 1. **Stack**: when and in which mode the report was made, and a table of each
-   discovered language with its files, manifests and how it is read, then "Not
-   parsed: <languages> (<n> files). Touchpoints there are found by fixed rules,
-   and the controls marked ? are unknown, not absent." when any are.
+   discovered language with its files, manifests and how it is read, then what
+   the script can and cannot do in each language that is not parsed.
 2. **Evals to add**, only when there is something to list: **every** place that
    lacks an eval and is not ranked above, one row each, then every place whose
    eval was not proven, with the file to open. Nothing here is folded into a

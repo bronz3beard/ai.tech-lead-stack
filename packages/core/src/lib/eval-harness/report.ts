@@ -32,7 +32,7 @@ import {
 import { nameSpan, printable, withUnseen } from './printable';
 import type { ProjectFiles } from './project-files';
 import type { Gap } from './scoring';
-import { COVERAGE_TEXT, manifestText } from '../stack/stack';
+import { type Coverage, COVERAGE_TEXT, manifestText } from '../stack/stack';
 
 export const KINDS = [
   'computational-guide',
@@ -670,10 +670,18 @@ export function renderReport({
     return [id, status, from ? nameSpan(from) : ''];
   });
   const ai = graph.aiImpact;
-  const unparsed = graph.stack.filter(
-    (l) => l.coverage !== 'parsed' && l.files > 0
-  );
-  const unparsedFiles = unparsed.reduce((n, l) => n + l.files, 0);
+  const readBy = (coverage: Coverage) =>
+    graph.stack
+      .filter((l) => l.coverage === coverage && l.files > 0)
+      .map((l) => `${l.label} (${count(l.files, 'file')})`)
+      .join(', ');
+  const [byRules, bySignals] = [readBy('rules'), readBy('signals')];
+  const notParsed = [
+    byRules &&
+      `In ${byRules} the script confirms the checks that it can follow. Where it cannot, it says "could not tell" and names the file.`,
+    bySignals &&
+      `In ${bySignals} it only looks for the addresses of AI providers and for agent commands.`,
+  ].filter(Boolean);
   return [
     '# eval-harness report',
     '',
@@ -702,12 +710,7 @@ export function renderReport({
           ])
         )
       : ['No code files or manifests found.']),
-    ...(unparsed.length
-      ? [
-          '',
-          `Not parsed: ${unparsed.map((l) => l.label).join(', ')} (${unparsedFiles} files). Places there are found by fixed rules. A check marked ? could not be told: it may be there.`,
-        ]
-      : []),
+    ...(notParsed.length ? ['', notParsed.join(' ')] : []),
     '',
     ...evalLines(graph, link),
     ...couldNotTell(graph, link),
