@@ -712,6 +712,10 @@ it.each<[string, string]>([
     'questions for an answer',
     `${ASKED}    a = ask(q)\n${big('    if not a:\n        continue\n')}`,
   ],
+  [
+    'signs in one word',
+    `${ASKED}    a = ask(q)\n    ${'b'.repeat(200_000)}\n    f = open("a")\n    f.write(a)\n`,
+  ],
 ])('stays fast on an eval with many %s', (_, text) => {
   const files = { 'evals/run.py': text, [FILE]: REPO[FILE] };
   const time = timeOf(() =>
@@ -739,6 +743,10 @@ it.each<[string, string, string?]>([
   [
     'classes with such a method',
     `${big('class A:\n    def ask(self):\n        pass\n')}${TESTS}    reply(A())\n`,
+  ],
+  [
+    'classes inside each other',
+    `${Array.from({ length: 1_300 }, (_, i) => `${' '.repeat(i)}class A:\n`).join('')}${' '.repeat(1_300)}def ask(self): pass\n${TESTS}    reply(A())\n`,
   ],
   [
     'parameters',
@@ -838,6 +846,16 @@ it.each<[string, string, string]>([
     'requests that send nothing',
     `${EMPTY}${big('    a.post("/a", json={"a": ""})\n')}`,
     `${REPO[FILE]}${Array.from({ length: 2_000 }, (_, i) => `\n@app.post("/b${i}")\ndef f${i}(a):\n    ask(a)\n`).join('')}`,
+  ],
+  [
+    'values that are nothing in one request',
+    `${EMPTY}    a.post("/a", json={${Array.from({ length: 40_000 }, (_, i) => `"a${i}": "", `).join('')}})\n`,
+    `${REPO[FILE]}\n@app.post("/a")\ndef a(a):\n    ask(a)\n`,
+  ],
+  [
+    'questions inside each other',
+    `${EMPTY}    reply("")\n`,
+    `${GUARD}${Array.from({ length: 1_300 }, (_, i) => `${' '.repeat(i + 4)}if a:\n`).join('')}${' '.repeat(1_304)}return ask(q)\n`,
   ],
   [
     'settings',

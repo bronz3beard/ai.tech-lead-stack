@@ -43,6 +43,8 @@ export function splitLine(line: Line): { word: string; parts: Line[] } {
   const rest = { at: at + end, text: text.slice(end) };
   return { word, parts: [{ at, text: text.slice(0, end) }, rest] };
 }
+/** Python itself takes no more blocks inside each other. */
+const MAX_OPEN = 100;
 export function treeOf(lines: readonly Line[]): Statement[] {
   const root: Statement[] = [];
   const open = [{ indent: -1, body: root }];
@@ -53,8 +55,8 @@ export function treeOf(lines: readonly Line[]): Statement[] {
     const own: Statement = { word, line: parts[0], body: [] };
     open.at(-1)!.body.push(own);
     if (!word) continue;
-    open.push({ indent, body: own.body });
     if (parts[1]) own.body.push({ word: '', line: parts[1], body: [] });
+    if (open.length <= MAX_OPEN) open.push({ indent, body: own.body });
   }
   return root;
 }

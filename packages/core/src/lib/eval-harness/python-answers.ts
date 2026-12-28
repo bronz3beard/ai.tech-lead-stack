@@ -18,7 +18,7 @@ import {
 import { namesIn } from './python-uses';
 
 const FILE_NAME = /[\w-]\.[a-z]\w{1,7}$/;
-const SETS = /^\s*(\w+)[^=(]*=(?!=)|\bas\s+(\w+)/g;
+const SETS = /^\s*(\w+)\b[^=(]*=(?!=)|\bas\s+(\w+)/g;
 
 /** More names in one line, or more values for one name, no person wrote. */
 const MAX_NAMES = 50;

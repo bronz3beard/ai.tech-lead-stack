@@ -131,12 +131,13 @@ export function pythonGiven({
     const { valueOf } = readIn(part);
     const values: Values = new Map();
     let at = from.index + from[0].length + 1;
+    let next = 0;
     for (const piece of insideOf(text, at - 1).split(/(?<=,)/)) {
       const [key] = /^\s*["'][^"']*["']\s*:/.exec(piece) ?? [];
       const value = key && valueOf(piece.slice(key.length).replace(/,$/, ''));
       if (/\S/.test(piece) && !value) return null;
-      const name = texts.find((t) => t.at >= line.at + at)?.text;
-      if (value) values.set(name!, value);
+      while (texts[next]?.at < line.at + at) next++;
+      if (value) values.set(texts[next].text, value);
       at += piece.length;
     }
     return values;
