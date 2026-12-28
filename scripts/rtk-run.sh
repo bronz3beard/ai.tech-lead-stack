@@ -19,6 +19,11 @@ SCRIPT_PATH="${BASH_SOURCE[0]}"
 if [ -z "$SCRIPT_PATH" ]; then
     SCRIPT_PATH=$(realpath "$0" 2>/dev/null || echo "$0")
 fi
+while [ -L "$SCRIPT_PATH" ]; do
+    SCRIPT_DIR=$(cd -P "$(dirname "$SCRIPT_PATH")" && pwd)
+    SCRIPT_PATH=$(readlink "$SCRIPT_PATH")
+    case "$SCRIPT_PATH" in /*) ;; *) SCRIPT_PATH="$SCRIPT_DIR/$SCRIPT_PATH" ;; esac
+done
 SCRIPT_DIR=$(cd "$(dirname "$SCRIPT_PATH")" && pwd)
 STACK_PKG="$SCRIPT_DIR/../package.json"
 
@@ -31,6 +36,12 @@ CHECK_FILE=".tls/mission-alignment.json"
 NEEDS_ALIGNMENT=true
 case "$1 ${2:-}" in
     "list "*|"run --help"|"run -h"|"--help "*|"-h "*|"help "*) NEEDS_ALIGNMENT=false ;;
+esac
+# The toolbox's own checkout can hold no record: verify_mission_alignment
+# refuses to write one there, because every linked project shares the folder.
+STACK_ROOT=$(cd "$SCRIPT_DIR/.." && pwd -P)
+case "$(pwd -P)/" in
+    "$STACK_ROOT"/*) NEEDS_ALIGNMENT=false ;;
 esac
 if [[ "$NEEDS_ALIGNMENT" == true && ! -f "$CHECK_FILE" ]]; then
     echo "ℹ️  Mission alignment not recorded yet — skipping this tool run."

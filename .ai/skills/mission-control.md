@@ -63,6 +63,7 @@ this skill's own: the sections below set out each step.
 - **Positive (GO):** Found `.tls/mission-alignment.json` in the project with a
   valid timestamp and agent signature.
 - **Negative (ABORT):** Missing or expired alignment token.
+- **Exception:** The toolbox's own checkout holds none and needs none.
 - **Action:** MANDATORY call to MCP tool `verify_mission_alignment`. Block all
   `rtk` CLI tools until resolved (`rtk-run.sh` refuses `run <tool>`; `list` and
   help still work).

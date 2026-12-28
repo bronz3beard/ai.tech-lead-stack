@@ -547,7 +547,7 @@
       "fetchName": "mission-control",
       "skill": "mission-control",
       "cost": "~1050 tokens",
-      "costTokens": 1058,
+      "costTokens": 1076,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Master Setup",
