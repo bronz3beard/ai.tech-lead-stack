@@ -7,6 +7,7 @@
  */
 import ts from 'typescript';
 
+import { oncePer } from './ast';
 import { functionBehind, isFunction } from './callees';
 import { namedAs, placesIn, usesOf } from './callers';
 import { outerOf } from './checks';
@@ -19,9 +20,11 @@ import {
   type Value,
   valuesGiven,
 } from './given-values';
+import { isAround } from './sure-uses';
 import { namesOf } from './test-files';
 import type { Sources } from './trace-client';
 import { writtenAt } from './variables';
+import { isGivenBy, type Wanted, wantedOf } from './wanted-answers';
 
 /** So many ways to one place are told apart, through so many functions, and so
  * many steps are taken for one call: beyond that it is not known. */
@@ -37,6 +40,39 @@ function isGivenOn(e: ts.Node): boolean {
   return (
     ts.isExportAssignment(n) || /^(?:module\.)?exports\b/.test(n.getText())
   );
+}
+
+type Out = ts.ReturnStatement | ts.ThrowStatement | ts.Expression;
+const endsIn = oncePer((fn: ts.FunctionLikeDeclaration): Out[] => {
+  const out: Out[] = [];
+  const todo: ts.Node[] = [fn.body ?? fn];
+  for (let n = todo.pop(); n; n = todo.pop()) {
+    if (ts.isReturnStatement(n) || ts.isThrowStatement(n)) out.push(n);
+    ts.forEachChild(n, (c) => {
+      if (!ts.isFunctionLike(c)) todo.push(c);
+    });
+  }
+  return out;
+});
+/** What a function gives without coming to a place in it: it leaves before, or
+ * goes another way. */
+function outsOf(fn: ts.FunctionLikeDeclaration, place: ts.Node): Out[] {
+  const out = endsIn(fn).filter((o) => o.end <= place.pos);
+  for (let n = place; n !== fn.body && out.length <= MAX_WAYS; n = n.parent) {
+    const { parent: p } = n;
+    if (ts.isConditionalExpression(p) && n !== p.condition)
+      out.push(n === p.whenTrue ? p.whenFalse : p.whenTrue);
+    if (ts.isIfStatement(p) && n !== p.expression)
+      out.push(...endsIn(fn).filter((o) => o.pos >= n.end));
+  }
+  return out;
+}
+/** `return ask(text)`, `(text) => ask(text)` */
+function isGivenBack(call: ts.Node): boolean {
+  const { parent: p } = call;
+  return isAround(p)
+    ? isGivenBack(p)
+    : ts.isReturnStatement(p) || isFunction(p);
 }
 
 export function waysOut(sources: Sources) {
@@ -103,8 +139,31 @@ export function waysOut(sources: Sources) {
       return null;
     };
 
+    /** What the test says of the answer, for the values of its own call. */
+    const said = new Map<Scope, readonly Wanted[]>();
+    /** Whether the code comes to a place of the function with these values. */
+    const mayCome = (n: ts.Node, fn: Fn, scope: Scope): boolean =>
+      n === fn.body ||
+      (goOn(n, scope).length > 0 && mayCome(n.parent, fn, scope));
+    /** Whether the test may only see what the function gives without coming to
+     * `place`: a condition before it is not known. */
+    function isOnlyOut(fn: Fn, place: ts.Node, scope: Scope): boolean {
+      const wanted = said.get(scope) ?? [];
+      const outs = wanted.length > 0 ? outsOf(fn, place) : [];
+      const read = (e: ts.Expression | undefined, part?: string) =>
+        e ? valueOf(e, scope, part) : undefined;
+      return (
+        outs.length <= MAX_WAYS &&
+        outs.some(
+          (out) =>
+            mayCome(out, fn, scope) &&
+            wanted.every((w) => isGivenBy(out, w, read))
+        )
+      );
+    }
+
     /** The values around the body of a function, for each way to it. */
-    function waysInto(fn: Fn): Scope[] {
+    function waysInto(fn: Fn, place: ts.Node): Scope[] {
       const before = known.get(fn);
       if (before) return before;
       // What it gets from itself is not known.
@@ -114,7 +173,7 @@ export function waysOut(sources: Sources) {
       const outer = outerOf(fn);
       const by = outer.parent;
       const isGiven = ts.isCallExpression(by) && by.expression !== outer;
-      const ways = isGiven ? waysByItem(by, fn) : waysByUse(fn);
+      const ways = isGiven ? waysByItem(by, fn) : waysByUse(fn, place);
       depth -= 1;
       const some = ways.length > MAX_WAYS ? [NOTHING] : ways;
       known.set(fn, some);
@@ -166,7 +225,7 @@ export function waysOut(sources: Sources) {
           !isGivenOn(e) && (e.getSourceFile().fileName !== check || isRun(e))
       );
     }
-    function waysByUse(fn: Fn): Scope[] {
+    function waysByUse(fn: Fn, place: ts.Node): Scope[] {
       const own = usesHere(fn);
       if (own.length === 0) return isUsed(fn) ? [NOTHING] : [];
       return own.flatMap((use) => {
@@ -175,12 +234,20 @@ export function waysOut(sources: Sources) {
         const ways = waysTo(e);
         if (!ts.isCallExpression(p) || p.expression !== e)
           return ways.length > 0 ? [NOTHING] : [];
-        return ways.map((scope) => {
+        const isOwn = e.getSourceFile().fileName === check;
+        return ways.flatMap((scope) => {
           const isOpen = p.arguments.some(ts.isSpreadElement);
           const given = p.arguments.map((a) =>
             isOpen ? UNKNOWN : valueOf(a, scope)
           );
-          return bound({ fn, given, scope });
+          const inside = bound({ fn, given, scope });
+          const wanted = isOwn
+            ? wantedOf(p, (a) => valueOf(a, scope))
+            : isGivenBack(p) && said.get(scope);
+          if (wanted) said.set(inside, wanted);
+          const isOut = isOnlyOut(fn, place, inside);
+          hasLeft ||= isOut;
+          return isOut ? [] : [inside];
         });
       });
     }
@@ -219,13 +286,13 @@ export function waysOut(sources: Sources) {
     }
     /** The values around a place, for each way to it that does not leave
      * before. */
-    function waysTo(n: ts.Node): Scope[] {
+    function waysTo(n: ts.Node, place = n): Scope[] {
       const { parent: p } = n;
       if (ts.isSourceFile(p)) return [NOTHING];
       if (ts.isFunctionLike(p))
-        return isFunction(p) && n === p.body ? waysInto(p) : waysTo(p);
+        return isFunction(p) && n === p.body ? waysInto(p, place) : waysTo(p);
       if (isCut()) return [NOTHING];
-      const ways = waysTo(p).flatMap((scope) => {
+      const ways = waysTo(p, place).flatMap((scope) => {
         const next = goOn(n, scope);
         hasLeft ||= next.length === 0;
         return next;
@@ -237,6 +304,7 @@ export function waysOut(sources: Sources) {
       steps = 0;
       hasLeft = false;
       known.clear();
+      said.clear();
       return waysTo(call).length > 0 || !hasLeft || steps > MAX_STEPS;
     };
   };
