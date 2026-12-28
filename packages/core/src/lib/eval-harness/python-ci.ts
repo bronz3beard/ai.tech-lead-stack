@@ -39,26 +39,37 @@ const MANAGERS = new Set(['npm', 'pnpm', 'yarn']);
 /** `pytest` that lists tests or prints help runs none. */
 const RUNS_NOTHING = /\s(?:--version|--help|-h|--collect-only|--co)\b/;
 
-function kindOf(command: string, scripts: Scripts): Kind {
-  let c = command
+/** A command without its settings (`A=b`) and launcher (`uv run`, `sudo`); null
+ * when the shell runs another one first: `echo $(pytest)`. */
+export function bareCommand(command: string): string | null {
+  const c = command
     .trim()
     .replace(/^(?:\w+=\S*\s+)+/, '')
     .replace(/\s+/g, ' ');
-  if (c === '') return 'other';
-  // The shell runs what is inside first: `echo $(pytest)`.
-  if (/\$\(|`/.test(c)) return 'unknown';
-  c = `${c} `
+  if (/\$\(|`/.test(c)) return null;
+  return `${c} `
     .replace(LAUNCHERS, '')
     .replace(/^(?:sudo|time) /, '')
     .trim();
+}
+/** Whether a bare command surely runs no Python test. */
+export function isHarmless(command: string): boolean {
+  const [word, next = ''] = command.split(' ', 2);
+  return HARMLESS.has(word) || (INSTALLS.get(word)?.test(next) ?? false);
+}
+
+function kindOf(command: string, scripts: Scripts): Kind {
+  let c = bareCommand(command);
+  if (c === '') return 'other';
+  if (c === null) return 'unknown';
   c = c.replace(/^python[\d.]* -m /, '-m ').replace(/^pip3 /, 'pip ');
   c = c.replace(/^(?:-m )?coverage run (?:-\S+ )*?-m /, '-m ');
   const runner = /^(?:(?:-m )?(pytest|py\.test)|-m unittest)(?: |$)/.exec(c);
   if (runner && RUNS_NOTHING.test(c)) return 'other';
   if (runner) return runner[1] ? 'pytest' : 'unittest';
   c = c.replace(/^-m /, '');
+  if (isHarmless(c)) return 'other';
   const [word, next = ''] = c.split(' ');
-  if (HARMLESS.has(word) || INSTALLS.get(word)?.test(next)) return 'other';
   if (word === 'node' && next === '--test') return 'other';
   if (!MANAGERS.has(word)) return 'unknown';
   return overall(scripts(c) ?? ['unknown']);
@@ -75,12 +86,21 @@ const NOT_PLAIN =
 /** `[ … ] && pytest`: a condition before a command. */
 const CONDITION = /^\s*(?:\[|!|test\s)/;
 
-/** One kind per command of a step. A test run counts only where its failure
- * surely stops the step: a plain command on its own line, or in the `&&` list
- * that ends the step. Anywhere else, and in text over several lines (a heredoc,
- * an open quote), it cannot be told. `stops` is false for a package script,
- * which goes on after a failed command. */
-function stepKinds(text: string, scripts: Scripts, stops = true): Kind[] {
+/** The commands of a step, each with what `read` says it does. One counts only
+ * where its failure surely stops the step: a plain command on its own line, or
+ * in the `&&` list that ends the step. Text over several lines (a heredoc, an
+ * open quote) cannot be told. `stops` is false for a package script, which goes
+ * on after a failed command. */
+export function commandsOf<K extends string>({
+  text,
+  read,
+  stops = true,
+}: {
+  text: string;
+  /** `moved`: after a `cd` in the same step. */
+  read: (command: string, moved: boolean) => K;
+  stops?: boolean;
+}): { kind: K | 'unknown'; counts: boolean }[] {
   const plain = text
     .replace(/\\\r?\n/g, ' ')
     .replace(/\$\{\{[^}]{0,500}\}\}|\$\{\w{1,99}\}/g, 'EXPR')
@@ -89,12 +109,9 @@ function stepKinds(text: string, scripts: Scripts, stops = true): Kind[] {
     )
     .replace(/(^|\s)#[^\n]*/g, '$1')
     .replace(/(&&|\|)(?:[ \t]{0,9}\r?\n){1,9}/g, '$1 ');
-  if (/["']|<</.test(plain)) return ['unknown'];
+  if (/["']|<</.test(plain)) return [{ kind: 'unknown', counts: false }];
   const isPlain = !NOT_PLAIN.test(plain);
-  // After a `cd`, `npm test` may run another package's script.
-  const own: Scripts = /(?:^|[\s;&|(])(?:cd|pushd)\s/.test(plain)
-    ? () => null
-    : scripts;
+  const moved = /(?:^|[\s;&|(])(?:cd|pushd)\s/.test(plain);
   const lines = plain
     .replace(/\d?>{1,2}\s?(?:&\d|[^\s;&|]+)/g, ' ')
     .split(/[\r\n;]+/)
@@ -108,11 +125,18 @@ function stepKinds(text: string, scripts: Scripts, stops = true): Kind[] {
       !parts.some((p) => /^(?:\|\|?|&)$/.test(p) || CONDITION.test(p));
     return parts
       .filter((_, j) => j % 2 === 0)
-      .map((part) => {
-        const kind = kindOf(part, own);
-        return !counts && isTests(kind) ? 'unknown' : kind;
-      });
+      .map((part) => ({ kind: read(part, moved), counts }));
   });
+}
+
+/** One kind per command of a step; tests that do not count cannot be told. */
+function stepKinds(text: string, scripts: Scripts, stops = true): Kind[] {
+  return commandsOf<Kind>({
+    text,
+    // After a `cd`, `npm test` may run another package's script.
+    read: (command, moved) => kindOf(command, moved ? () => null : scripts),
+    stops,
+  }).map(({ kind, counts }) => (!counts && isTests(kind) ? 'unknown' : kind));
 }
 
 /** Runs a script of every package, or of one that is not looked up. */
