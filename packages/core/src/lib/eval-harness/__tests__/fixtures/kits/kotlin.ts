@@ -8,6 +8,12 @@ const FILE = 'core/src/main/kotlin/shop/Ask.kt';
 const TEST = 'core/src/test/java/shop/AskTest.java';
 const EVAL = 'core/src/test/java/shop/AskEval.java';
 
+const testsIn = (folder: string) =>
+  `<project><build>
+  <testSourceDirectory>${folder}</testSourceDirectory>
+</build></project>
+`;
+
 export const kotlin: KitRows = {
   language: 'kotlin',
   file: FILE,
@@ -124,6 +130,40 @@ fun ask(prompt: String): String {
       test: 'src/test/java/shop/AskTest.java',
       eval: 'src/test/java/shop/AskEval.java',
       holds: ['// String text = Ask.ask(', '// return Ask.ask('],
+    },
+    {
+      // start.spring.io writes this pom. Maven then looks in no other folder.
+      file: 'src/main/kotlin/shop/Ask.kt',
+      code: 'package shop\n\nfun ask(prompt: String) = prompt\n',
+      project: {
+        'pom.xml': testsIn('${project.basedir}/src/test/kotlin'),
+      },
+      test: 'src/test/kotlin/shop/AskTest.java',
+      eval: 'src/test/kotlin/shop/AskEval.java',
+      holds: ['- run: mvn -B test', '"evals/Ask.json"'],
+    },
+    {
+      // A module takes the folder from the pom above it, and can have its own.
+      file: 'shop/core/src/main/kotlin/shop/Ask.kt',
+      code: 'package shop\n\nfun ask(prompt: String) = prompt\n',
+      project: {
+        'pom.xml': testsIn('src/test/java'),
+        'shop/pom.xml': testsIn('src/test/kotlin/'),
+        'shop/core/pom.xml':
+          '<!-- <testSourceDirectory>a</testSourceDirectory> -->',
+        'web/pom.xml': testsIn('tests'),
+      },
+      test: 'shop/core/src/test/kotlin/shop/AskTest.java',
+      eval: 'shop/core/src/test/kotlin/shop/AskEval.java',
+      holds: ['-pl shop/core -am', 'new File("../../evals/Ask.json")'],
+    },
+    {
+      file: 'src/main/kotlin/shop/Ask.kt',
+      code: 'package shop\n\nfun ask(prompt: String) = prompt\n',
+      project: { 'pom.xml': testsIn('${tests.folder}') },
+      test: 'src/main/kotlin/shop/Ask.kt:1',
+      eval: 'src/main/kotlin/shop/Ask.kt:1',
+      holds: ['testSourceDirectory', 'same answer', '- run: mvn -B test'],
     },
     {
       // Only its build knows where the tests of such a project are.

@@ -11,18 +11,44 @@ import {
   TOO_FEW,
 } from './kit';
 
-/** The folder of a module, and where its tests go: beside its code, in the same
- * package. Null when the file is not where Gradle and Maven look for code, or
- * when its text is not at hand. */
+/** Where a module has its Java tests. Maven runs only those in the folder that
+ * its pom names, or else a pom above it. Null when that name cannot be read. */
+function testFolder({ marker, sources }: KitPlace, module: string) {
+  const [folder = 'src/test/java'] = sources
+    .map(({ file, text }) => ({ ...path.posix.parse(file), text }))
+    .filter(
+      ({ base, dir }) =>
+        marker === 'pom.xml' &&
+        base === marker &&
+        (!dir || `${module}/`.startsWith(`${dir}/`))
+    )
+    .sort((a, b) => b.dir.length - a.dir.length)
+    .flatMap(({ text }) => {
+      const pom = text.replace(/<!--[\s\S]*?-->/g, '');
+      return /<testSourceDirectory>([^<]*)</.exec(pom)?.[1] ?? [];
+    })
+    .map((name) => name.trim().replace(/^\$\{(?:project\.)?basedir\}\//, ''));
+  return /^(?!\/|.*\.\.)[\w./-]+$/.test(folder) ? folder : null;
+}
+
+const NO_MODULE =
+  'There is no code here, because this file is not in src/main or its package is not known.';
+const NO_FOLDER =
+  'There is no code here, because the folder of the tests, <testSourceDirectory> in the pom.xml, cannot be read.';
+
+/** The folder of a module, and where its tests go: in the same package as its
+ * code. A sentence when that is not known. */
 function moduleOf(place: KitPlace) {
   const found = /^(?:(.+)\/)?src\/main\/\w+\//.exec(place.file);
-  if (!found || !place.unit) return null;
+  if (!found || !place.unit) return NO_MODULE;
   const [, module = ''] = found;
+  const folder = testFolder(place, module);
+  if (!folder) return NO_FOLDER;
   const own = packageOf(place);
   return {
     module,
     own,
-    tests: path.posix.join(module, 'src/test/java', own.replaceAll('.', '/')),
+    tests: path.posix.join(module, folder, own.replaceAll('.', '/')),
   };
 }
 
@@ -38,12 +64,9 @@ const plainCall = ({ unit }: KitPlace) =>
     ? '// Java cannot call a suspend function: call a plain one here that puts runBlocking around it.\n'
     : '';
 
-const NO_MODULE =
-  'There is no code here, because this file is not in src/main or its package is not known.';
-
 const test: Kit['test'] = (place) => {
   const at = moduleOf(place);
-  if (!at) return NO_MODULE;
+  if (typeof at === 'string') return at;
   const name = `${pascal(place.name)}Test`;
   return [
     {
@@ -95,7 +118,7 @@ function runOne({
 
 const evalOf: Kit['eval'] = (place) => {
   const at = moduleOf(place);
-  if (!at) return NO_MODULE;
+  if (typeof at === 'string') return at;
   const name = `${pascal(place.name)}Eval`;
   // Both tools run the tests of a module in its folder.
   const cases = path.posix.relative(at.module, place.cases);

@@ -15,10 +15,10 @@ const TESTS = /\W?(?:Unit|Integration)?Tests?$/i;
 
 /** The project that holds the tests of a file, and the commands that make it
  * when there is none; null when the project of the file is not known. */
-function testsOf({ file, files, marker }: KitPlace) {
-  const projects = files
-    .filter((f) => f.endsWith('.csproj'))
-    .map((f) => path.posix.parse(f));
+function testsOf({ file, sources, marker }: KitPlace) {
+  const projects = sources
+    .filter((s) => s.file.endsWith('.csproj'))
+    .map((s) => path.posix.parse(s.file));
   const [own] = projects
     .filter(
       ({ dir, name }) =>

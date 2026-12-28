@@ -820,16 +820,16 @@ version it was tried with. What a language has no code for is told in steps, as
 a comment in that language, and an eval also gets its cases file,
 `evals/<name>.json`, which is the same everywhere (`language-solutions.ts`).
 
-| Language | Test tool      | Told in steps                                                                         |
-| -------- | -------------- | ------------------------------------------------------------------------------------- |
-| Python   | pytest         | -                                                                                     |
-| Go       | `go test`      | the eval for `package main` or without `go.mod`; the test when the package is unknown |
-| Java     | JUnit          | the test and the eval when the file is not in `src/main`                              |
-| Kotlin   | JUnit, in Java | as for Java                                                                           |
-| C#       | xUnit          | the test and the eval when the `.csproj` is not found or the code is in no class      |
-| PHP      | PHPUnit   | -             |
-| Ruby     | RSpec     | -             |
-| Rust     | `cargo test` | the test and the eval of code in a program (`src/main.rs`, `src/bin/`) or without `Cargo.toml` |
+| Language | Test tool      | Told in steps                                                                                                                |
+| -------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Python   | pytest         | -                                                                                                                            |
+| Go       | `go test`      | the eval for `package main` or without `go.mod`; the test when the package is unknown                                        |
+| Java     | JUnit          | the test and the eval when the file is not in `src/main`, or when the pom names its test folder in a way the kit cannot read |
+| Kotlin   | JUnit, in Java | as for Java                                                                                                                  |
+| C#       | xUnit          | the test and the eval when the `.csproj` is not found or the code is in no class                                             |
+| PHP      | PHPUnit        | -                                                                                                                            |
+| Ruby     | RSpec          | -                                                                                                                            |
+| Rust     | `cargo test`   | the test and the eval of code in a program (`src/main.rs`, `src/bin/`) or without `Cargo.toml`                               |
 
 `solutionFor` can get the `package.json` files of the project. With them the
 pull request job runs in the folder of the package that holds the file, whose
