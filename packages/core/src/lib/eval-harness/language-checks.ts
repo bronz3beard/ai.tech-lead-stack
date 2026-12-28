@@ -13,8 +13,10 @@ import { DOTNET_MARK } from './dotnet-marks';
 import type { Touchpoint } from './inventory-schema';
 import { lex } from './lex';
 import type { Note } from './note';
+import { isUnwritten } from './not-written';
 import type { Manifest } from './package-scripts';
 import { bareCommand, commandsOf, isHarmless } from './python-ci';
+import { isAllOpen } from './python-open';
 import { isParsed } from './required-controls';
 
 interface Text {
@@ -47,6 +49,18 @@ export const isNamedEval = (file: string) =>
 /** Text for an agent, such as `.claude/commands/eval-harness.md`. */
 const isAgentText = (file: string) => /^\.[^/]+\/.*\.mdc?$/.test(file);
 
+/** The files that a person still has to write, so they are not there yet. A
+ * Python file with a written case beside an open one is there. */
+export const openFiles = (texts: readonly Text[]): ReadonlySet<string> =>
+  new Set(
+    texts
+      .filter((t) => isUnwritten(t.text))
+      .filter(
+        (t) => !t.file.endsWith('.py') || isAllOpen({ ...t, lexed: lex(t) })
+      )
+      .map((t) => t.file)
+  );
+
 /** What may be an eval, sorted: files by name, package scripts by their key,
  * and files that name an eval tool outside a comment. */
 export function evalEvidence({
@@ -78,7 +92,8 @@ export function evalEvidence({
       )
       .map((m) => path.posix.join(m.dir, 'package.json')),
   ];
-  return [...new Set(found)].sort();
+  const open = openFiles(texts);
+  return [...new Set(found)].filter((f) => !open.has(f)).sort();
 }
 
 /** The commands that run a language's tests, by its id in `stack.ts`. */

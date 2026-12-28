@@ -105,3 +105,35 @@ export function blocksOf(lexed: Pick<Lexed, 'code' | 'strings'>): Block[] {
   }
   return blocks;
 }
+
+export const has = (block: Block, pattern: RegExp) =>
+  block.lines.some((l) => pattern.test(l.text));
+/** Whether pytest or `unittest` takes the tests in a block. */
+function isCollected(block: Block, made: ReadonlySet<Block | null>): boolean {
+  if (block.kind !== 'class' || !block.parent) return block.kind === 'file';
+  const isTestClass =
+    has(block, /^\s*class\b[^:]*TestCase\b/) ||
+    (/^Test/.test(block.name) && !made.has(block));
+  return isTestClass && block.isPlain && isCollected(block.parent, made);
+}
+/** The classes around a block. */
+export const classesOf = ({ parent }: Block): Block[] =>
+  parent?.kind === 'class' ? [parent, ...classesOf(parent)] : [];
+/** The tests that a runner finds in a file. */
+export function testsIn(blocks: readonly Block[]): Block[] {
+  // pytest takes no class that has one.
+  const made = new Set(
+    blocks.filter((b) => b.name === '__init__').map((b) => b.parent)
+  );
+  const tests = blocks.filter(
+    (b) =>
+      b.kind === 'def' &&
+      /^test/.test(b.name) &&
+      b.isPlain &&
+      isCollected(b.parent!, made) &&
+      !has(b, /^\s*@[^(]*\bfixture\b/)
+  );
+  const nameOf = (t: Block) => [t, ...classesOf(t)].map((b) => b.name).join();
+  // One with the name of another takes its place.
+  return [...new Map(tests.map((t) => [nameOf(t), t])).values()];
+}

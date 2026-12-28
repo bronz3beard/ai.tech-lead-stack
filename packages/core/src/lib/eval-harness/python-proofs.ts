@@ -7,7 +7,14 @@ import path from 'node:path';
 
 import { reachedFrom, usersOf } from './import-graph';
 import type { Lexed } from './lex';
-import { type Block, blocksOf, stringsIn } from './python-blocks';
+import {
+  type Block,
+  blocksOf,
+  classesOf,
+  has,
+  stringsIn,
+  testsIn,
+} from './python-blocks';
 import type { Bound, PythonGraph } from './python-imports';
 import {
   allLeftOut,
@@ -25,6 +32,7 @@ import {
   TOP,
   WHOLE,
 } from './python-names';
+import { isOpenLine } from './python-open';
 import { type ReadFile } from './python-parts';
 import { settingsLeaveOut, type TestRun } from './python-settings';
 import { type Call, pythonWays } from './python-ways';
@@ -62,37 +70,6 @@ const isTestFile = (file: string) =>
 const fileOf = (node: string) =>
   node.slice(0, Math.max(0, node.lastIndexOf('#')));
 
-const has = (block: Block, pattern: RegExp) =>
-  block.lines.some((l) => pattern.test(l.text));
-/** Whether pytest or `unittest` takes the tests in a block. */
-function isCollected(block: Block, made: ReadonlySet<Block | null>): boolean {
-  if (block.kind !== 'class' || !block.parent) return block.kind === 'file';
-  const isTestClass =
-    has(block, /^\s*class\b[^:]*TestCase\b/) ||
-    (/^Test/.test(block.name) && !made.has(block));
-  return isTestClass && block.isPlain && isCollected(block.parent, made);
-}
-/** The classes around a block. */
-const classesOf = ({ parent }: Block): Block[] =>
-  parent?.kind === 'class' ? [parent, ...classesOf(parent)] : [];
-/** The tests that a runner finds in a file. */
-function testsIn(blocks: readonly Block[]): Block[] {
-  // pytest takes no class that has one.
-  const made = new Set(
-    blocks.filter((b) => b.name === '__init__').map((b) => b.parent)
-  );
-  const tests = blocks.filter(
-    (b) =>
-      b.kind === 'def' &&
-      /^test/.test(b.name) &&
-      b.isPlain &&
-      isCollected(b.parent!, made) &&
-      !has(b, /^\s*@[^(]*\bfixture\b/)
-  );
-  const nameOf = (t: Block) => [t, ...classesOf(t)].map((b) => b.name).join();
-  // One with the name of another takes its place.
-  return [...new Map(tests.map((t) => [nameOf(t), t])).values()];
-}
 /** Whether it runs before each test of its file, or below its folder. */
 const isForAll = (b: Block) =>
   b.kind === 'def' &&
@@ -226,6 +203,9 @@ export function pythonProofs({
     reachedFrom({ graph: users, from: inTests.filter(does) });
   const skipping = leadingTo((n) => isLineAt(n, MAY_SKIP));
   const leaving = leadingTo((n) => isLineAt(n, SKIPS));
+  const unfinished = leadingTo((n) =>
+    linesAt(n).some((l) => isOpenLine(read.get(fileOf(n))!.lexed, l))
+  );
   const noTests = leadingTo((n) => isLineAt(n, NO_TEST));
   const dropping = leadingTo((n) =>
     linesAt(n).some((l) => mayLeaveOut(l, MAY_SKIP))
@@ -312,18 +292,20 @@ export function pythonProofs({
         ({ file: to }) =>
           to !== file && reached.has(to) && !isReplaced(to, nodes)
       ),
-      isOut: isEval
-        ? isLineAt(tops[0], IS_OFF)
-        : tops.some((n) => skipping.has(n)) ||
-          isLineAt(tops[0], NO_TEST) ||
-          [file, ...above].some((f) =>
-            RENAMES_SKIP.test(read.get(f)!.lexed.code)
-          ) ||
-          above.some((f) =>
-            linesAt(nameIn(f, TOP)).some((line) =>
-              isIgnoredBy({ line, lexed: read.get(f)!.lexed, file })
-            )
-          ),
+      isOut:
+        nodes.some((n) => unfinished.has(n)) ||
+        (isEval
+          ? isLineAt(tops[0], IS_OFF)
+          : tops.some((n) => skipping.has(n)) ||
+            isLineAt(tops[0], NO_TEST) ||
+            [file, ...above].some((f) =>
+              RENAMES_SKIP.test(read.get(f)!.lexed.code)
+            ) ||
+            above.some((f) =>
+              linesAt(nameIn(f, TOP)).some((line) =>
+                isIgnoredBy({ line, lexed: read.get(f)!.lexed, file })
+              )
+            )),
       tests: (isScript
         ? [own.blocks.slice(0, 1)]
         : found.map((t) => [t, ...classesOf(t)])
@@ -335,12 +317,14 @@ export function pythonProofs({
         return {
           names: blocks.map((b) => b.name).reverse(),
           nodes: by,
-          isOut: isEval
-            ? by.some((n) => isLineAt(n, IS_OFF) || leaving.has(n))
-            : by.some((n) => skipping.has(n)) ||
-              // A class takes it over from the class that it extends.
-              by.slice(1).some((n) => noTests.has(n)) ||
-              (!hasAsync && has(blocks[0], /^\s*async\b/)),
+          isOut:
+            by.some((n) => unfinished.has(n)) ||
+            (isEval
+              ? by.some((n) => isLineAt(n, IS_OFF) || leaving.has(n))
+              : by.some((n) => skipping.has(n)) ||
+                // A class takes it over from the class that it extends.
+                by.slice(1).some((n) => noTests.has(n)) ||
+                (!hasAsync && has(blocks[0], /^\s*async\b/))),
           proves: (call: Call) =>
             (comesTo ??= comesFrom(blocks))(call) && !isReplaced(call.file, by),
         };

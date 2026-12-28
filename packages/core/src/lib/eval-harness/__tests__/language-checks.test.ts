@@ -448,6 +448,15 @@ describe('evalEvidence', () => {
     expect(inText('ask.go', '// TODO: try promptfoo one day\n')).toEqual([]);
     expect(inText('ask.rb', '# ragas looks nice\n')).toEqual([]);
   });
+  it('takes one that is not written yet for none', () => {
+    const go = (line: string) =>
+      inText(
+        'evals/ask_test.go',
+        `func TestAsk(t *testing.T) {\n\t${line}\n}\n`
+      );
+    expect(go('t.Fatal("Not written yet")')).toEqual([]);
+    expect(go('ask("q")')).toEqual(['evals/ask_test.go']);
+  });
   it('stays fast on hostile 1 MB files', () => {
     for (const part of [
       '\n',

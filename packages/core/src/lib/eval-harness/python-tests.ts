@@ -8,6 +8,7 @@ import path from 'node:path';
 import { reachedFrom } from './import-graph';
 import { lex } from './lex';
 import { type PythonFile, pythonGraph } from './python-imports';
+import { isAllOpen } from './python-open';
 import { type Proves, pythonProofs } from './python-proofs';
 import type { TestRun } from './python-settings';
 import type { Call } from './python-ways';
@@ -109,7 +110,10 @@ export function pythonTests({
 }): PythonTests {
   const files = texts
     .filter((t) => isPython(t.file))
-    .map((t) => ({ file: t.file, lexed: lex(t) }));
+    .map((t) => ({ ...t, lexed: lex(t) }))
+    // With nothing but open tests it counts as not there.
+    .filter((t) => !(isCollected(t.file) && isAllOpen(t)))
+    .map(({ file, lexed }) => ({ file, lexed }));
   const missing = unread.filter(isPython);
   const settings = [
     ...configs.texts,

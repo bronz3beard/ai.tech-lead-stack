@@ -621,6 +621,12 @@ An eval has to come to the call in the same way. It may stop with an error first
 skip mark with a condition, as a person starts it with a key. One that is always
 skipped, or calls `pytest.skip()` above the call, is no proof.
 
+`raise NotImplementedError("Not written yet")` marks a part that a person still
+has to write (`python-open.ts`). A test or an eval that comes to such a line,
+also in a helper, a fixture or a set-up that it uses, proves nothing: the
+written ones beside it count. A file with nothing but open cases counts as not
+there.
+
 A Python call's missing `CL-GATE` is **absent**, and so a ranked gap, only when
 all of this holds:
 

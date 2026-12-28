@@ -26,7 +26,7 @@ import {
 import { reaches } from './import-graph';
 import { buildInventory } from './inventory';
 import type { InventoryFile, Touchpoint } from './inventory-schema';
-import { evalEvidence, judgeNotes } from './language-checks';
+import { evalEvidence, judgeNotes, openFiles } from './language-checks';
 import { languageOf } from './language-links';
 import { isProjectFile } from './language-runs';
 import { controlsOf, languageVerdicts, notesOf } from './language-verdicts';
@@ -85,6 +85,7 @@ export async function runHarness({
     manifests: meta.manifests,
   });
   const texts = [...others.code, ...others.tests];
+  const open = openFiles(texts);
   const configs = await readCapped({ root, files: walked.pythonConfigs });
   const python = pythonTests({
     texts,
@@ -116,7 +117,7 @@ export async function runHarness({
       ...tasks.texts
         .filter((t) => runsEval(t.text))
         .map(({ file }) => ({ file })),
-    ],
+    ].filter(({ file }) => !open.has(file)),
   });
   const findings = await readFindingsSources(root);
   const aiImpact = await readAiImpact(root);
