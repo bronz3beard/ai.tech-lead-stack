@@ -9,9 +9,10 @@ import { type Code, closing, split } from './language-statements';
 import { LEAVES } from './language-ways';
 
 /** No person writes more of them: signs before the call in one function, signs
- * of its arguments. */
+ * of its arguments, values of one name or calls of one helper. */
 const MAX_SIZE = 20_000;
 const MAX_ARGS = 4_000;
+const MAX_VALUES = 50;
 
 /** Nothing at all, or a text or a list with nothing in it. */
 type Kind = 'none' | 'blank';
@@ -263,7 +264,102 @@ const LABEL = /^(\w+)\s*(?::(?!:)|=(?!=))\s*/;
 /** What kind of nothing a written value is; null for all else. */
 function kindOf(value: string): Kind | null {
   if (NONE.test(value)) return 'none';
-  return BLANK.test(value) ? 'blank' : null;
+  if (BLANK.test(value)) return 'blank';
+  // `Request(text: "")`
+  const [, list] =
+    /^(?:new\s+|&)?[\w.<>]+\s*[({]([\s\S]*)[)}]$/.exec(value) ?? [];
+  const kinds = list
+    ? split(list).map((part) => kindOf(part.replace(LABEL, '')))
+    : [];
+  return kinds.includes('blank') && !kinds.includes(null) ? 'blank' : null;
+}
+
+/** What was found for a name in a file: a test file asks again and again. */
+const once = <T>(find: (code: Code, name: string) => T) => {
+  const files = new WeakMap<Code, Map<string, T>>();
+  return (code: Code, name: string): T => {
+    const known = files.get(code) ?? new Map<string, T>();
+    files.set(code, known);
+    const found = known.get(name) ?? find(code, name);
+    known.set(name, found);
+    return found;
+  };
+};
+/** Where a file calls something by its name. */
+const callsOf = once((code, name) =>
+  [
+    ...code.text.matchAll(new RegExp(`(?<!\\w)${name}(?=\\s{0,9}\\()`, 'g')),
+  ].map((m) => m.index)
+);
+/** The values that a file may give to a name, as they are written. */
+const valuesOf = once(({ lexed: { uncommented: source } }, name) => {
+  const LIST = '[^\\n]{0,20}?(?:\\[\\][\\w.]+)?([\\[({][^\\n]{0,200}[\\])}])';
+  const out: string[] = [];
+  const all = (pattern: string) => source.matchAll(new RegExp(pattern, 'gm'));
+  // `text = ""`, `text := ""`, `val text: String = ""`, `let(:text) { "" }`
+  for (const [, a, b] of all(
+    `(?<![\\w.])${name}\\s*(?::[^=\\n;(]{1,60})?(?::=|=(?![=>~]))(?!\\s*range\\b)\\s*([^\\n;]{0,300})|\\blet!?\\(:${name}\\)\\s*\\{([^{}\\n]{0,300})\\}`
+  ))
+    out.push((a ?? b).trim());
+  // `for text in ["", " "]`, `["", nil].each do |text|`, `listOf("").forEach { it`
+  for (const [, a, b, c] of all(
+    `\\bfor\\b[^;\\n]{0,40}?\\b${name}\\)?\\s*(?::=\\s*range|in|:|of|<-)\\s${LIST}|([[(][^\\n]{0,200}[\\])])\\.\\w*[eE]ach\\w*[\\s({]*(?:do\\s*)?\\|?${name === 'it' ? '' : `${name}\\b`}|\\beach\\(([[(][^\\n]{0,200}[\\])]),\\s*fn\\s+${name}\\b`
+  )) {
+    const list = a ?? b ?? c;
+    out.push(...split(list.slice(1, closing(list, 0))));
+  }
+  return out.slice(0, MAX_VALUES);
+});
+/** What marks a test with the values it is run with. */
+const DATA =
+  /(?:\b(?:ValueSource|InlineData|TestCase|Values?|arguments:|case))\s*[([][^\n]*/g;
+const ANY_SOURCE =
+  /@\w*Source\b|\bMemberData\b|\bClassData\b|\bTestCaseSource\b/g;
+function givenBy(marks: string): string[] {
+  const texts = [...marks.matchAll(DATA)].flatMap(
+    ([data]) =>
+      data.match(/(["'])(?:(?!\1)[^\\\n]|\\.)*\1|\b(?:null|nil|None)\b/g) ?? [
+        '?',
+      ]
+  );
+  for (const [source] of marks.matchAll(ANY_SOURCE))
+    if (/Null|Empty/.test(source)) texts.push('""');
+    else if (!source.endsWith('ValueSource')) texts.push('?');
+  return texts;
+}
+/** What kinds of nothing a test gives for an argument; null when it may give
+ * something. */
+function kindsIn(
+  { code, at }: Pick<Asked, 'code' | 'at'>,
+  value: string,
+  depth = 0
+): Kind[] | null {
+  const { statements, heads, lexed, text } = code;
+  const own = kindOf(value);
+  if (own) return [own];
+  const name = /^[&$@]?(\w+)$/.exec(value)?.[1];
+  if (!name || depth > 3) return null;
+  const i = statementAt(code, at);
+  const fn = [i, ...around(statements, i)].find((n) => heads.has(n)) ?? -1;
+  const head = heads.get(fn);
+  const index = head?.params.findIndex((p) => p.name === name) ?? -1;
+  const values: (Kind | null)[] = [];
+  if (head && index >= 0) {
+    const header = text.indexOf(head.name, statements[fn].at);
+    const from = Math.max(statements[fn].at, header - MAX_ARGS);
+    values.push(...givenBy(lexed.uncommented.slice(from, header)).map(kindOf));
+    // What the tests give to a helper of theirs.
+    const calls = callsOf(code, head.name);
+    if (calls.length > MAX_VALUES) return null;
+    for (const place of calls) {
+      if (place === header) continue;
+      const given = argumentsAt({ code, at: place, name: head.name })[index];
+      const kinds = kindsIn({ code, at: place }, given ?? '?', depth + 1);
+      values.push(...(kinds ?? [null]));
+    }
+  } else values.push(...valuesOf(code, name).map(kindOf));
+  const kinds = values.filter((k) => k !== null);
+  return kinds.length > 0 && kinds.length === values.length ? kinds : null;
 }
 
 /** The argument for a parameter, by its name or its place; '' without one. */
@@ -280,10 +376,7 @@ function valueOf(
 /** Whether what is asked gets only empty values with which it may end. */
 export function getsNothing(
   { stops, code, ...at }: Open<Asked>,
-  kindsOf = (value: string) => {
-    const kind = kindOf(value);
-    return kind && [kind];
-  }
+  kindsOf = (value: string) => code && kindsIn({ code, ...at }, value)
 ): boolean {
   const all = code && stops.length > 0 ? argumentsAt({ code, ...at }) : [];
   return stops.some(({ index, name, names }) => {

@@ -1,4 +1,4 @@
-import { stopsOf } from '../language-empty';
+import { getsNothing, stopsOf } from '../language-empty';
 import { unitsOf } from '../language-links';
 import { codeOf } from '../language-statements';
 import { ABOVE } from './fixtures/functions-above';
@@ -254,4 +254,23 @@ it.each([
   const at = text.lastIndexOf('q(x)');
   const stops = () => stopsOf({ code: codeFor(file, text), at });
   expect(timeOf(stops)).toBeLessThan(8_000);
+});
+it.each([
+  ['t.rb', 'for x in ['],
+  ['t.rb', 'def h(x)\n ask(x)\nend\nh(x)\n'],
+  ['t.rb', 'let(:x) {'],
+  ['t.go', 'ask(ask('],
+  ['t.go', 'x := '],
+  ['t.go', '['],
+  ['t.java', '@Source '],
+  ['t.exs', '"" |> ask()\n'],
+])('stays fast on a hostile test: %s, %j', (file, part) => {
+  const text = `ask(x)\n${fill(part)}`;
+  const code = codeFor(file, text);
+  const names = ['x'];
+  const stops = [{ index: 0, name: 'x', names, kind: 'blank' as const }];
+  const all = [...text.matchAll(/ask/g)].slice(0, 2_000);
+  const ask = ({ index: at }: { index: number }) =>
+    getsNothing({ code, at, name: 'ask', stops });
+  expect(timeOf(() => all.filter(ask))).toBeLessThan(8_000);
 });

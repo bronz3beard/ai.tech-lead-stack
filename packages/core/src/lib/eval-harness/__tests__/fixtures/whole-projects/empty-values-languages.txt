@@ -67,6 +67,20 @@ class SummarizerTest {
         assertThat(summarizer.summarize("   ")).isEmpty();
     }
 }
+>>> no test tick: Java, a list of empty values
+--- src/test/java/shop/SummarizerTest.java
+package shop;
+
+class SummarizerTest {
+    private final Summarizer summarizer = new Summarizer(mock(OpenAIClient.class));
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "\t"})
+    void givesNothingForNoText(String text) {
+        assertThat(summarizer.summarize(text)).isEmpty();
+    }
+}
 >>> test tick: Java, a list with a text
 --- src/test/java/shop/SummarizerTest.java
 package shop;
@@ -78,6 +92,23 @@ class SummarizerTest {
     @ValueSource(strings = {"", "A long text"})
     void summarizes(String text) {
         assertThat(summarizer.summarize(text)).isNotNull();
+    }
+}
+>>> no test tick: Java, an empty text in a variable and through a helper
+--- src/test/java/shop/SummarizerTest.java
+package shop;
+
+class SummarizerTest {
+    private final Summarizer summarizer = new Summarizer(mock(OpenAIClient.class));
+
+    @Test
+    void givesNothingForNoText() {
+        String text = "";
+        assertEquals("", run(text));
+    }
+
+    private String run(String text) {
+        return summarizer.summarize(text);
     }
 }
 >>> test tick: Java, a text of another file in a variable
@@ -157,6 +188,19 @@ func TestTriage(t *testing.T) {
 		t.Fatal(got, err)
 	}
 }
+>>> no test tick: Go, a loop over empty texts
+--- triage/triage_test.go
+package triage
+
+import "testing"
+
+func TestEmpty(t *testing.T) {
+	for _, ticket := range []string{"", "  "} {
+		if _, err := New(fake).Triage(ctx, ticket, nil); err == nil {
+			t.Errorf("no error for %q", ticket)
+		}
+	}
+}
 >>> test tick: Go, a loop over a text and an empty one
 --- triage/triage_test.go
 package triage
@@ -190,6 +234,28 @@ class Replier
   def ask(messages)
     response = @client.chat(parameters: { model: "gpt-4o-mini", messages: messages })
     response.dig("choices", 0, "message", "content")
+  end
+end
+>>> no test tick: Ruby, a let that is empty
+--- spec/replier_spec.rb
+require "replier"
+
+RSpec.describe Replier do
+  let(:message) { "" }
+
+  it "gives nothing" do
+    expect(Replier.new(client: double).reply(message)).to eq ""
+  end
+end
+>>> no test tick: Ruby, each empty value
+--- spec/replier_spec.rb
+require "replier"
+
+RSpec.describe Replier do
+  [nil, "", " "].each do |message|
+    it "gives nothing" do
+      expect(Replier.new(client: double).reply(message)).to eq ""
+    end
   end
 end
 >>> test tick: Ruby, no history
@@ -231,6 +297,18 @@ class TitlesTest {
         assertEquals("Untitled", titles.titleOf(text = ""))
     }
 }
+>>> no test tick: Kotlin, a loop over empty texts
+--- src/test/kotlin/shop/TitlesTest.kt
+package shop
+
+class TitlesTest {
+    private val titles = Titles(mockk())
+
+    @Test
+    fun `gives a name to no text`() {
+        listOf("", " ").forEach { assertEquals("Untitled", titles.titleOf(it)) }
+    }
+}
 >>> test tick: Kotlin, a text
 --- src/test/kotlin/shop/TitlesTest.kt
 package shop
@@ -263,6 +341,21 @@ public class Triage(ChatClient client)
 }
 --- tests/Shop.Tests.csproj
 <Project Sdk="Microsoft.NET.Sdk" />
+>>> no test tick: C#, inline data that is empty
+--- tests/TriageTests.cs
+using Shop;
+
+public class TriageTests
+{
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData(null)]
+    public async Task RefusesNoTicket(string ticket)
+    {
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => new Triage(fake).RunAsync(ticket));
+    }
+}
 >>> test tick: C#, inline data with a ticket
 --- tests/TriageTests.cs
 using Shop;
@@ -317,6 +410,16 @@ mod tests {
         assert_eq!(ask(&fake(), "Hello").await.unwrap(), "Hi");
     }
 }
+>>> no test tick: Rust, an empty text in the folder of tests
+--- tests/ask.rs
+use shop::ask::ask;
+
+#[tokio::test]
+async fn gives_nothing() {
+    for text in ["", "  "] {
+        assert_eq!(ask(&fake(), text).await.unwrap(), "");
+    }
+}
 === lib/shop/ask.ex
 --- lib/shop/ask.ex
 defmodule Shop.Ask do
@@ -354,6 +457,15 @@ struct Asker {
         return try JSONDecoder().decode(Reply.self, from: data).text
     }
 }
+>>> no test tick: Swift, an empty text
+--- Tests/AppTests/AskerTests.swift
+@testable import App
+import Testing
+
+@Test(arguments: ["", ""])
+func givesNothing(text: String) async throws {
+    #expect(try await Asker(session: .shared).ask(about: text) == "")
+}
 >>> test tick: Swift, no history
 --- Tests/AppTests/AskerTests.swift
 @testable import App
@@ -381,6 +493,18 @@ class Asker {
     );
     return jsonDecode(res.body)['output_text'] as String;
   }
+}
+>>> no test tick: Dart, a loop over empty texts
+--- test/asker_test.dart
+import 'package:shop/asker.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('gives nothing', () async {
+    for (final text in ['', '  ']) {
+      expect(await Asker(fake).ask(text), '');
+    }
+  });
 }
 >>> test tick: Dart, no history
 --- test/asker_test.dart
