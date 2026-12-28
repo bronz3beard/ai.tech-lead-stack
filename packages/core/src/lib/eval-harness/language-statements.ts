@@ -351,7 +351,12 @@ function finished(out: Read[], sign: string): Statement[] {
     out[p].last = Math.max(out[p].last, out[i].last);
     out[p].end = Math.max(out[p].end, out[i].end);
   }
-  for (const s of out) s.text = s.parts.join(sign).trim();
+  // A blank string or comment of 100 KB would slow down every later search.
+  for (const s of out)
+    s.text = s.parts
+      .join(sign)
+      .trim()
+      .replace(/\s{9,}/g, (all) => (all.includes('\n') ? '\n' : ' ').padEnd(8));
   return out;
 }
 
@@ -510,7 +515,7 @@ const DEF: Partial<Record<Syntax, RegExp>> = {
 };
 /** `Task<Answer> Ask(`, `static String ask(`, a constructor `Ask(`. */
 const TYPED_DEF = new RegExp(
-  `^(?:@[\\w.]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?\\s*|\\[[^\\]]*\\]\\s*)*(?:[\\w<>\\[\\],.?]+(?:\\([^()]*\\)[>?\\[\\]]*)?\\s+|\\([^()]*\\)\\s+){0,12}(?:[\\w.]+\\.)?(${NAME})\\s*(?:<[^()]{0,200}>)?\\s*(?=\\()`,
+  `^(?:@[\\w.]+(?![\\w.])(?:\\((?:[^()]|\\([^()]*\\))*\\))?\\s*|\\[[^\\]]*\\]\\s*)*(?:[\\w<>\\[\\],.?]+(?:\\([^()]*\\)[>?\\[\\]]*)?\\s+|\\([^()]*\\)\\s+){0,12}(?:[\\w.]+\\.)?(${NAME})\\s*(?:<[^()]{0,200}>)?\\s*(?=\\()`,
   'u'
 );
 const NO_DEF =

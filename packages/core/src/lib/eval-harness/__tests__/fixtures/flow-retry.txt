@@ -99,6 +99,7 @@ Future<String> ask(String q) async {
 
 ### ask.dart | tools=present limit=present type=unknown retry=present | loop with a check
 import 'dart:convert';
+const maxLength = 4000;
 class Asker {
   Future<Map<String, dynamic>> ask(String question) async {
     if (question.length > maxLength) {
@@ -121,6 +122,7 @@ class Asker {
 
 ### ask.dart | retry=present | retry package
 import 'dart:convert';
+import 'package:retry/retry.dart';
 Future<String> ask(String q) async {
   return retry(() async {
     final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'input': q}));
@@ -131,6 +133,7 @@ Future<String> ask(String q) async {
 
 ### ask.dart | retry=absent | retry of socket errors
 import 'dart:convert';
+import 'package:retry/retry.dart';
 Future<String> ask(String q) async {
   final res = await retry(() => http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'input': q})), retryIf: (e) => e is SocketException);
   final reply = jsonDecode(res.body);
@@ -239,7 +242,7 @@ func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
 	return answer, err
 }
 
-### ask.go | tools=present limit=present type=present retry=present | loop with continue and a field check
+### ask.go | tools=present limit=unknown type=present retry=present | loop with continue and a field check
 package ask
 import "github.com/openai/openai-go"
 func (a *Asker) Ask(ctx context.Context, q string) (*Answer, error) {
@@ -466,6 +469,7 @@ package shop;
 import com.openai.client.OpenAIClient;
 @Service
 public class Ask {
+  private static final int MAX_INPUT = 4000;
   private static final int MAX_ATTEMPTS = 3;
   public Answer ask(String question) {
     if (question == null || question.length() > MAX_INPUT) {
@@ -595,6 +599,7 @@ fun ask(c: OpenAIClient, q: String): String {
 ### Ask.kt | tools=present limit=present type=unknown retry=present | everything, with repeat
 package shop
 import com.openai.client.OpenAIClient
+const val MAX_CHARS = 4000
 @Serializable
 data class Answer(val status: String, val note: String? = null)
 class Asker(private val client: OpenAIClient) {
@@ -666,6 +671,7 @@ namespace App;
 use OpenAI\Client;
 final class Ask
 {
+    const MAX_CHARS = 4000;
     public function ask(string $question): array
     {
         if (mb_strlen($question) > self::MAX_CHARS) {
@@ -765,6 +771,8 @@ class Asker:
 ### a.py | tools=present type=present retry=present | tenacity decorator and pydantic
 from tenacity import retry, stop_after_attempt
 from openai import OpenAI
+class Answer(BaseModel):
+    status: str
 @retry(stop=stop_after_attempt(3))
 def ask(client, q):
     res = client.responses.create(model="m", input=q)
@@ -773,6 +781,8 @@ def ask(client, q):
 ### a.py | tools=present type=present retry=absent | backoff on rate limits only
 import backoff, openai
 from openai import OpenAI
+class Answer(BaseModel):
+    status: str
 @backoff.on_exception(backoff.expo, openai.RateLimitError)
 def ask(client, q):
     res = client.responses.create(model="m", input=q)
@@ -1016,7 +1026,7 @@ class Asker
   end
 end
 
-### ask.rb | retry=present | rescue on the method
+### ask.rb | retry=unknown | rescue on the method
 require "openai"
 class Asker
   def ask(q, attempts = 2)
@@ -1073,6 +1083,7 @@ pub async fn ask(c: &Client, q: &str) -> Result<String, Error> {
 
 ### ask.rs | limit=present retry=present | loop with match
 use async_openai::Client;
+const MAX_BYTES: usize = 4000;
 pub async fn ask(c: &Client, q: &str) -> Result<Answer, Error> {
     anyhow::ensure!(q.len() <= MAX_BYTES, "too long");
     for _ in 0..3 {
@@ -1086,6 +1097,7 @@ pub async fn ask(c: &Client, q: &str) -> Result<Answer, Error> {
 
 ### ask.rs | retry=present | backoff crate
 use async_openai::Client;
+use backoff::ExponentialBackoff;
 pub async fn ask(c: &Client, q: &str) -> Result<Answer, Error> {
     backoff::future::retry(ExponentialBackoff::default(), || async {
         let res = c.responses().create(CreateResponseArgs::default().input(q).build()?).await?;
@@ -1149,6 +1161,7 @@ struct Asker {
 ### Ask.swift | limit=present type=unknown retry=present | loop with do catch
 import Foundation
 struct Answer: Decodable {
+    static let maxCharacters = 4000
     let status: String
     let note: String?
 }
@@ -1393,7 +1406,7 @@ class Asker {
     }
 }
 
-### A.kt | tools=present limit=present type=unknown retry=present | coroutine service
+### A.kt | tools=present limit=unknown type=unknown retry=unknown | coroutine service
 import com.openai.client.OpenAIClient
 class Asker(private val client: OpenAIClient, private val config: AskConfig) {
     suspend fun ask(question: String): Answer {
@@ -1472,7 +1485,7 @@ def ask(q):
     res = client.responses.create(model="m", input=q)
     return json.loads(res.output_text)["status"]
 
-### a.py | tools=present limit=present type=present retry=present | settings object, async, own error
+### a.py | tools=present limit=unknown type=unknown retry=unknown | settings object, async, own error
 import json
 from openai import AsyncOpenAI
 class Asker:
@@ -1580,7 +1593,7 @@ def ask(client, q)
   JSON.parse(res.output_text)["status"]
 end
 
-### a.rs | tools=present limit=present type=unknown retry=present | service with a settings struct
+### a.rs | tools=present limit=unknown type=unknown retry=unknown | service with a settings struct
 use async_openai::Client;
 #[derive(Debug, Deserialize)]
 pub struct Answer {
@@ -2035,6 +2048,7 @@ end
 
 ### u.php | retry=present | a helper that repeats a closure
 <?php
+use Illuminate\Http\Client\ConnectionException;
 use OpenAI\Client;
 function ask(Client $client, string $q): array {
     return retry(3, function () use ($client, $q) {
@@ -2216,7 +2230,7 @@ public class Asker(ResponsesClient client)
     }
 }
 
-### a.py | limit=present type=present retry=present | a class with settings and a loop
+### a.py | limit=unknown type=unknown retry=unknown | a class with settings and a loop
 from pydantic import BaseModel, ValidationError
 from openai import OpenAI
 from app.config import settings
@@ -2302,7 +2316,7 @@ func (s *Service) Judge(ctx context.Context, text string) (*Verdict, error) {
 	return &v, nil
 }
 
-### f.go | limit=present type=present retry=present | a loop with continue and a check of the label
+### f.go | limit=present type=unknown retry=unknown | a loop with continue and a check of the label
 package ask
 
 import "github.com/openai/openai-go"
@@ -2913,6 +2927,7 @@ suspend fun ask(client: OpenAIClient, q: String): Answer {
 }
 
 ### n.kt | retry=present | a retry helper around both
+import com.github.michaelbull.retry.retry
 import com.openai.client.OpenAIClient
 suspend fun ask(client: OpenAIClient, q: String): Answer = retry(3) {
     val res = client.responses().create(ResponseCreateParams.builder().input(q).build())
@@ -3391,6 +3406,7 @@ func Handle(ctx context.Context, q string) (string, error) {
 ### Ok1.java | tools=present limit=present type=present retry=absent | field check + length
 import com.openai.client.OpenAIClient;
 class A {
+  private static final int MAX_CHARS = 4000;
   String ask(String q) throws Exception {
     if (q.length() > MAX_CHARS) {
       throw new IllegalArgumentException("long");
@@ -3561,6 +3577,8 @@ def ask(question: str) -> Answer:
 ### ok3.py | tools=present limit=unknown type=present retry=present | loop retry on validation error
 import anthropic
 from pydantic import ValidationError
+class Answer(BaseModel):
+    status: str
 client = anthropic.Anthropic()
 
 def ask(q):
@@ -3739,6 +3757,7 @@ end
 
 ### ok1.rs | tools=present limit=present type=present retry=absent | serde struct + length
 use async_openai::Client;
+const MAX_CHARS: usize = 4000;
 #[derive(Deserialize)]
 struct Answer { status: String }
 async fn ask(q: &str) -> anyhow::Result<Answer> {
@@ -3804,8 +3823,9 @@ async fn ask(q: &str) -> anyhow::Result<String> {
     Ok(plan.kind)
 }
 
-### Ok1.swift | tools=present limit=present type=present retry=absent | decode struct + guard length | 5 openAI.chats
+### Ok1.swift | tools=present limit=present type=present retry=absent | decode struct + guard length | 6 openAI.chats
 import OpenAI
+let maxChars = 4000
 struct Answer: Decodable { let status: String }
 func ask(_ q: String) async throws -> Answer {
     guard q.count <= maxChars else { throw AskError.tooLong }
@@ -5125,6 +5145,8 @@ def ask(client, q):
 
 ### c17.py | type=present retry=absent | only the limit of calls is tried again
 from openai import OpenAI
+class Answer(BaseModel):
+    status: str
 def ask(q):
     for attempt in range(3):
         try:
@@ -5175,6 +5197,8 @@ def ask(q):
 
 ### c39.py | type=present retry=present | tries until the counter says stop
 from openai import OpenAI
+class Answer(BaseModel):
+    status: str
 def ask(q):
     attempt = 0
     while True:
@@ -5390,7 +5414,7 @@ fun ask(client: OpenAIClient, q: String): List<JsonNode> {
   return out
 }
 
-### T17.cs | type=unknown retry=present | goes on without an error after the loop
+### T17.cs | type=unknown retry=unknown | goes on without an error after the loop
 using OpenAI.Chat;
 class Asker {
   async Task<Answer> Ask(ChatClient client, string q) {
@@ -5407,6 +5431,8 @@ class Asker {
 ### t24.py | type=present retry=unknown | errors are counted, the loop is over documents
 import json
 from openai import OpenAI
+class Answer(BaseModel):
+    status: str
 def label(docs):
     tries = 0
     for doc in docs:
@@ -5980,3 +6006,143 @@ def ask(q):
     except ValueError:
         later(lambda: once(q))
         return None
+
+### ins.py | retry=present | instructor asks again itself
+import instructor
+from openai import OpenAI
+class Answer(BaseModel):
+    status: str
+client = instructor.from_openai(OpenAI())
+def ask(q, tries, **options):
+    return client.chat.completions.create(model="m", response_model=Answer, max_retries=3, messages=[{"role": "user", "content": q}])
+
+### ins.py | retry=unknown | instructor asks once
+import instructor
+from openai import OpenAI
+class Answer(BaseModel):
+    status: str
+client = instructor.from_openai(OpenAI())
+def ask(q, tries, **options):
+    return client.chat.completions.create(model="m", response_model=Answer, max_retries=0, messages=[{"role": "user", "content": q}])
+
+### ins.py | retry=unknown | instructor with tries of the caller
+import instructor
+from openai import OpenAI
+class Answer(BaseModel):
+    status: str
+client = instructor.from_openai(OpenAI())
+def ask(q, tries, **options):
+    return client.chat.completions.create(model="m", response_model=Answer, max_retries=tries, messages=[{"role": "user", "content": q}])
+
+### ins.py | retry=unknown | instructor with the tries it has by itself
+import instructor
+from openai import OpenAI
+class Answer(BaseModel):
+    status: str
+client = instructor.from_openai(OpenAI())
+def ask(q, tries, **options):
+    return client.chat.completions.create(model="m", response_model=Answer, messages=[{"role": "user", "content": q}])
+
+### ins.py | retry=unknown | instructor with other options
+import instructor
+from openai import OpenAI
+class Answer(BaseModel):
+    status: str
+client = instructor.from_openai(OpenAI())
+def ask(q, tries, **options):
+    return client.chat.completions.create(model="m", response_model=Answer, **options, messages=[{"role": "user", "content": q}])
+
+### t.py | retry=present | the check raises the error that is waited for
+import json
+from openai import OpenAI
+from tenacity import retry, retry_if_exception_type, stop_after_attempt
+@retry(retry=retry_if_exception_type(TimeoutError), stop=stop_after_attempt(3))
+def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    if "status" not in a:
+        raise TimeoutError("shape")
+    return a
+
+### t.py | retry=unknown | the package of the project is called like a library
+import json
+from openai import OpenAI
+from app.tenacity import retry
+@retry(3)
+def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    if "status" not in a:
+        raise ValueError("shape")
+    return a
+
+### ask.php | retry=unknown | reading does not throw here
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q) {
+  for ($i = 0; $i < 3; $i++) {
+    try {
+      $res = $client->chat()->create(['model' => 'm', 'messages' => [['role' => 'user', 'content' => $q]]]);
+      $a = json_decode($res->choices[0]->message->content, true);
+      return $a;
+    } catch (\Exception $e) {
+      continue;
+    }
+  }
+}
+
+### ask.ex | retry=unknown | reading gives a pair and raises nothing
+defmodule Ask do
+  def once(q) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: q})
+    Jason.decode(res.body["output_text"])
+  end
+  def ask(q) do
+    once(q)
+  rescue
+    _ -> once(q)
+  end
+end
+
+### ask.py | limit=absent retry=none | a text that is only printed
+import json
+from openai import OpenAI
+def ask(q):
+    text = OpenAI().responses.create(model="m", input=q).output_text
+    print(text)
+
+### ask.py | limit=absent retry=none | a text that is given back
+import json
+from openai import OpenAI
+def ask(q):
+    text = OpenAI().responses.create(model="m", input=q).output_text
+    return text
+
+### ask.py | limit=absent retry=unknown | a text that another function reads
+import json
+from openai import OpenAI
+def ask(q):
+    text = OpenAI().responses.create(model="m", input=q).output_text
+    return parse(text)
+
+### ask.rs | limit=absent retry=none | a text in an Ok
+use async_openai::Client;
+async fn ask(client: &Client, q: &str) -> Result<String, Error> {
+    let res = client.responses().create(Args::default().model("m").input(q).build()?).await?;
+    let text = res.output_text();
+    Ok(text)
+}
+
+### ask.rs | retry=unknown | a loop that leaves for one error only
+use async_openai::Client;
+#[derive(Deserialize)]
+struct Answer { status: String }
+async fn ask(client: &Client, q: &str) -> Result<(), Error> {
+    for _ in 0..3 {
+        let res = client.responses().create(Args::default().model("m").input(q).build()?).await?;
+        match serde_json::from_str::<Answer>(&res.output_text()) {
+            Ok(a) => save(a),
+            Err(e) if e.is_eof() => return Err(e.into()),
+            Err(_) => {}
+        }
+    }
+    Ok(())
+}

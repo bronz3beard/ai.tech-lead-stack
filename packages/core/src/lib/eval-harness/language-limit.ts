@@ -15,6 +15,8 @@ import {
   childrenOf,
   conditionOf,
   LOGS,
+  numberIn,
+  numbersIn,
   pathsIn,
   raises,
   rebinds,
@@ -27,26 +29,11 @@ import { type Code, type Fn, split } from './language-statements';
 
 /* ---------- the listed forms ---------- */
 
-const P = '[$@]*([\\w.$@]+)';
-const SIZE_NAME = /max|limit|budget|cap(?![a-z])|tokens?|window|threshold/i;
-const CONSTANT = /(?<!\w)[A-Z][A-Z_\d]+\s*$/;
-/** A number of 50 or more, or the name of a limit; no length of something else,
- * and no place in the text: `q[:end]`. */
-const isSize = (text: string): boolean => {
-  // `min(len(q), 4000)`
-  const least = /\bmin\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*$/i.exec(text);
-  if (least) return split(least[1]).some(isSize);
-  const digits = /^\s*(\d[\d_]*)/.exec(text)?.[1];
-  if (measures(text)) return false;
-  const size = Number(digits?.replace(/_/g, ''));
-  if (digits) return size >= 50 && size < 10_000_000;
-  return (
-    pathsIn(text).length <= 1 && (SIZE_NAME.test(text) || CONSTANT.test(text))
-  );
-};
-/** A limit that limits nothing. */
-const ENDLESS =
-  /\bInt\.max\b|MaxInt|maxsize|MAX_VALUE|MaxValue|(?<![\w.])1 ?<< ?\d|\binf\b|\*\* ?\d|(?<![\w.])\d(?:_?\d){7}/;
+const P = '(?<![\\w.$@])([\\w.$@]+)';
+/** The least that is a limit for a text, not for a number of items. */
+const LEAST = 50;
+/** Tells a limit that limits something. */
+type IsSize = (text: string) => boolean;
 /** `q[:MAX]`, `q[0, MAX]`, `q[..MAX]`, `q[-MAX:]`. */
 const SLICE = new RegExp(
   `${P}\\s?\\[\\s*(?:(?:0\\s*)?(?::|\\.\\.[.=<]?|,)\\s*([^[\\]:]+)|-\\s*([^[\\]:]+?)\\s*:)\\s*\\]`,
@@ -59,9 +46,11 @@ const CUTS_ITSELF =
 const CUTS_FIRST =
   /^\\?(?:mb_substr|substr|mb_strcut|mb_strimwidth|textwrap\.shorten|String\.slice|Str::limit|StringUtils\.(?:left|truncate|abbreviate))$/;
 
+/** `limit=4000`, `limit: 4000`, but not `Limits::MAX`. */
+const withoutLabel = (arg: string) => arg.replace(/^\w+\s*(?:=|:(?!:))\s*/, '');
 /** The value a call cuts to a listed size, or null. */
-function cutBy(call: Call): string | null {
-  const args = split(call.args).map((a) => a.replace(/^\w+\s*[=:]\s*/, ''));
+function cutBy(call: Call, isSize: IsSize): string | null {
+  const args = split(call.args).map(withoutLabel);
   const value = CUTS_FIRST.test(call.path)
     ? args.shift()
     : CUTS_ITSELF.exec(call.path)?.[1];
@@ -72,6 +61,9 @@ function cutBy(call: Call): string | null {
   return value && isFromStart && isSize(args.at(-1)!) ? value.trim() : null;
 }
 
+/** One item less in a list: `q.pop(0)`, `q.remove(0)`. */
+const DROPS_ONE =
+  '\\.(?:pop\\w*\\(|(?:remove|(?:r|R)emoveAt)\\(0\\)|removeFirst\\()';
 const COUNTS =
   /(?:count|num|estimate|calculate)\w*[tT]okens?\w*\s*\(|[tT]oken(?:_?[cC]ount|s_?[iI]n|_?[lL]en)\w*\s*\(|\.encode\s*\(/;
 const MEASURES =
@@ -80,7 +72,7 @@ const measures = (text: string) => MEASURES.test(text) || COUNTS.test(text);
 
 /** `len(q) / 4 > MAX`: the text it measures, and whether it holds for one that
  * is too long. */
-function sizeIn(part: string) {
+function sizeIn(part: string, isSize: IsSize) {
   const m = /^([^<>]*[^<>=!-])([<>])=?([^<>]*)$/.exec(part);
   if (!m) return null;
   const isLeft = measures(m[1]);
@@ -88,7 +80,10 @@ function sizeIn(part: string) {
   const names = pathsIn(
     value.replace(/\b(?:utf8|enc\w*|tokenizer|String)\b\.?/g, '')
   );
-  if (!measures(value) || names.length !== 1 || !isSize(other)) return null;
+  // `len(q) / 1024 > 4000`: some millions.
+  const isScaled = /\d[\d_]/.test(value);
+  if (!measures(value) || isScaled || names.length !== 1 || !isSize(other))
+    return null;
   return {
     name: names[0],
     isOver: (m[2] === '>') === isLeft,
@@ -101,6 +96,7 @@ const TEXT_TYPE =
 const NO_TEXT_TYPE =
   /^(?:\*|&)*(?:u?int\d*|[iu](?:32|64|size)|float\d*|f32|f64|double|Double|bool(?:ean)?|Int|Boolean|context\.Context|CancellationToken)\b/;
 /** Names of a text where no type says it. */
+const UNTYPED = /^(?:python|ruby|elixir|php)$/;
 const TEXT_NAME =
   /^(?:[a-z]|txt|str|doc)$|query|question|prompt|text|content|message|msg|body|input|document|clipped|trimmed|safe|article|summary|note|email/i;
 /** The name may be that of a list, whose length counts its items. */
@@ -130,6 +126,9 @@ interface Piece {
   depth: number;
 }
 
+/** They put more into what they are called on. */
+const ADDS =
+  /^(?:append|push|add|extend|insert|concat|prepend|unshift|write|update|put|set|merge)\w*!?$/i;
 /** Calls that change a text and never its length much, or that read one. */
 const HARMLESS =
   /^(?:join\w*|implode|[rR]eplace\w*|gsub|sub|str_replace|\w*(?:[lL]ower|[uU]pper)\w*|get\w*|now|today|read\w*|open|append|push|add)$/;
@@ -137,7 +136,6 @@ const HARMLESS =
 /** The statement that proves the limit, `unseen` when a function of another
  * file has a hand in what is sent, or null. */
 export function limitOf(sent: Sent): number | 'unseen' | null {
-  if (writtenIn(sent.code).isEndless) return null;
   const { isLimited, isUnseen, proof } = reader(sent, 0).read(sent);
   return isLimited ? proof : isUnseen ? 'unseen' : null;
 }
@@ -157,11 +155,26 @@ function reader({ code, fn, at }: Place, level: number) {
     outer.includes(statements[i].parent) || statements[i].parent === start;
   const params = new Map(fn?.params.map((p) => [p.name, p.type]));
 
+  /** The caller may give a parameter any value. Those of a helper were looked
+   * at where it is called. */
+  const sizeOf = (name: string) => {
+    const size = numbersIn(code).get(name);
+    if (!params.has(name)) return size;
+    return level > 0 ? (size ?? LEAST) : undefined;
+  };
+  const isSize: IsSize = (text) => {
+    // `min(len(q), 4000)`
+    const least = /\bmin\s*\(((?:[^()]|\([^()]*\))*)\)\s*$/i.exec(text)?.[1];
+    if (least) return split(least).some(isSize);
+    const size = numberIn(text, sizeOf);
+    return size >= LEAST && size < 10_000_000;
+  };
+
   const isText = (name: string) => {
     const type = params.get(name);
     return type
       ? TEXT_TYPE.test(type)
-      : TEXT_NAME.test(name) && !MAY_BE_LIST.test(name);
+      : UNTYPED.test(syntax) && TEXT_NAME.test(name) && !MAY_BE_LIST.test(name);
   };
   /** Puts what a name was set to in its place: `n` in `n > MAX`. */
   const spelled = (part: string, i: number) => {
@@ -190,14 +203,14 @@ function reader({ code, fn, at }: Place, level: number) {
     if (!c || (c.isIf ? /&&|\band\b/ : /\|\||\bor\b/).test(c.test))
       return false;
     return c.test.split(AND_OR).some((part) => {
-      const size = sizeIn(spelled(part.trim(), i));
+      const size = sizeIn(spelled(part.trim(), i), isSize);
       if (size?.name !== name || size.isOver !== c.isIf) return false;
       if (!size.isTokens && !isText(name)) return false;
       if (/^while\b/.test(text))
         return (
           size.isTokens &&
           c.branch.some((s) =>
-            new RegExp(`(?<!\\w)${name}\\.pop\\w*\\(`).test(s)
+            new RegExp(`(?<!\\w)${name}${DROPS_ONE}`).test(s)
           )
         );
       return c.branch.some((s) => {
@@ -207,7 +220,7 @@ function reader({ code, fn, at }: Place, level: number) {
         // `if … { q := q[:MAX] }`: another variable, only in the branch.
         if (syntax === 'elixir' || OWN_NAME.test(s)) return false;
         const { rest } = cutsIn(set.right);
-        return pathsIn(rest.replace(/\w+\.decode\(/, '(')).length === 0;
+        return pathsIn(rest.replace(/(?<!\w)\w+\.decode\(/, '(')).length === 0;
       });
     });
   };
@@ -217,7 +230,7 @@ function reader({ code, fn, at }: Place, level: number) {
   const helperOf = (c: Call) => {
     const named = code.named.get(c.name) ?? [];
     const [f] = named;
-    const args = split(c.args).map((a) => a.replace(/^\w+\s*[=:]\s*/, ''));
+    const args = split(c.args).map(withoutLabel);
     const isGood =
       named.length === 1 &&
       level < MAX_LEVEL &&
@@ -282,7 +295,7 @@ function reader({ code, fn, at }: Place, level: number) {
       drop(all, name, isSize(size ?? end))
     );
     for (const c of callsIn(text, code)) {
-      const name = cutBy(c);
+      const name = cutBy(c, isSize);
       if (name)
         rest =
           rest.slice(0, c.from) +
@@ -319,7 +332,7 @@ function reader({ code, fn, at }: Place, level: number) {
       }
     // `q.length > MAX ? q.substring(0, MAX) : q`
     for (const part of text.split(/[?:]|\belse\b/)) {
-      const size = sizeIn(part);
+      const size = sizeIn(part, isSize);
       if (!size) continue;
       const whole = new RegExp(`(?<![\\w.])${size.name}(?![\\w.])`, 'g');
       // The whole text may only stand where it is short enough.
@@ -339,7 +352,7 @@ function reader({ code, fn, at }: Place, level: number) {
   const isBound = (name: string, i: number, depth: number): boolean => {
     if (depth > MAX_DEPTH) return false;
     const root = rootOf(name);
-    if (rebinds(statements[i].text, root)) return false;
+    if (rebinds(statements[i].text, root) || isShared(root)) return false;
     for (let n = i - 1; n > start; n--) {
       const s = statements[n];
       // `if n > MAX` with `n = count_tokens(q)` does not name `q`.
@@ -360,23 +373,48 @@ function reader({ code, fn, at }: Place, level: number) {
     // `question.text`: the type of `question` may declare a limit.
     isUnseen ||= !!type && name !== root && !declares(code, type);
     if (type !== undefined) return NO_TEXT_TYPE.test(type);
-    return !!writtenIn(code).constants.get(name);
+    return !!writtenIn(code).get(name);
   };
-  /** The statement sets the variable, or hands it to something unknown. */
-  const setsIt = (n: number, root: string) => {
+  /** Another name holds the same value, and the value is changed:
+   * `last = messages[-1]`, `last["content"] = doc`. */
+  const isShared = (root: string) => {
+    const isIt = new RegExp(
+      `^[\\s&*$@]*(?:mut\\s+)?${root}(?![\\w(])[^(+:,]*$`
+    );
+    const names = new Set<string>();
+    for (let n = start + 1; n < at; n++) {
+      if ([...names].some((x) => changes(n, x))) return true;
+      const set = assignmentIn(statements[n].text);
+      if (set && !set.adds && isIt.test(set.right))
+        for (const x of [root, ...set.names]) names.add(rootOf(x));
+    }
+    return false;
+  };
+  /** The statement adds to the value of the variable, puts something into it or
+   * hands it to something unknown. */
+  const changes = (n: number, root: string) => {
     const { text } = statements[n];
+    const isIt = (x: string | undefined) => rootOf(x ?? '') === root;
     const set = assignmentIn(text);
-    const names = [...(set?.names ?? []), ...boundIn(text, syntax)];
-    if (names.some((x) => rootOf(x) === root)) return true;
-    if (set || outer.includes(n) || conditionOf(code, n) || LOGS.test(text))
-      return false;
+    if (set?.adds && set.names.some(isIt)) return true;
+    const isPlain =
+      !set && !outer.includes(n) && !conditionOf(code, n) && !LOGS.test(text);
     const gets = callsIn(text, code).filter((c) =>
-      [c.path, split(c.args)[0] ?? ''].some(
-        (x) => rootOf(pathsIn(x)[0] ?? '') === root
-      )
+      isIt(pathsIn(c.path)[0])
+        ? isPlain || ADDS.test(c.name)
+        : isPlain && split(c.args).some((a) => isIt(pathsIn(a)[0]))
     );
     isUnseen ||= gets.some(isElsewhere);
     return gets.length > 0;
+  };
+  /** The same, or it sets the variable. */
+  const setsIt = (n: number, root: string) => {
+    const { text } = statements[n];
+    const names = [
+      ...(assignmentIn(text)?.names ?? []),
+      ...boundIn(text, syntax),
+    ];
+    return names.some((x) => rootOf(x) === root) || changes(n, root);
   };
 
   const read = ({ from, to }: Pick<Sent, 'from' | 'to'>) => {
@@ -409,14 +447,9 @@ function returnsOf(code: Code, { index }: Fn): number[] {
   return out.filter((i) => !raises(statements[i].text, code));
 }
 
-interface Written {
-  /** The names that a file sets once, to a written text or something else. */
-  constants: Map<string, boolean>;
-  isEndless: boolean;
-}
-const written = new WeakMap<Code, Written>();
-/** What a whole file says about texts and limits, read once. */
-function writtenIn(code: Code): Written {
+const written = new WeakMap<Code, ReadonlyMap<string, boolean>>();
+/** The names that a file sets once, to a written text or something else. */
+function writtenIn(code: Code): ReadonlyMap<string, boolean> {
   const known = written.get(code);
   if (known) return known;
   const constants = new Map<string, boolean>();
@@ -432,9 +465,8 @@ function writtenIn(code: Code): Written {
     for (const name of attribute ? [attribute] : (set?.names ?? []))
       constants.set(name, isWritten && !constants.has(name) && i > end);
   }
-  const out = { constants, isEndless: ENDLESS.test(code.text) };
-  written.set(code, out);
-  return out;
+  written.set(code, constants);
+  return constants;
 }
 
 /** Words of a limit, in code that comes before the call. */

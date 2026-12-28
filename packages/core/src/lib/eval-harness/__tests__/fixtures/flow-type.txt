@@ -138,6 +138,7 @@ func Ask(ctx context.Context, c openai.Client, q string) {
 ### ask.go | type=present | validator on the struct
 package ask
 import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
 func Ask(ctx context.Context, c openai.Client, q string) (*Answer, error) {
 	res, err := c.Responses.New(ctx, openai.Params{Input: q})
 	if err != nil {
@@ -235,6 +236,7 @@ class Ask {
 ### src/Ask.java | type=present | violations are looked at
 package shop;
 import com.openai.client.OpenAIClient;
+import jakarta.validation.Validator;
 public class Ask {
   public Answer ask(String q) throws Exception {
     Response res = client.responses().create(ResponseCreateParams.builder().input(q).build());
@@ -1328,6 +1330,7 @@ func Ask(ctx context.Context, c openai.Client, q string) (*types.Answer, error) 
 ### o.go | type=present | validator with tags
 package ask
 import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
 type Answer struct {
 	Status string `json:"status" validate:"required"`
 }
@@ -1451,6 +1454,7 @@ public sealed class Answer
 
 ### U.java | type=present | bean validation
 import com.openai.client.OpenAIClient;
+import jakarta.validation.Validator;
 class Asker {
     private final Validator validator;
     Answer ask(OpenAIClient client, String q) throws Exception {
@@ -1545,6 +1549,7 @@ class Asker {
 ### Ok1.cs | tools=present limit=present type=present | TryGetProperty + length
 using OpenAI.Chat;
 class A {
+  private const int MaxChars = 4000;
   public string Ask(string q) {
     if (q.Length > MaxChars) throw new ArgumentException("long");
     ChatCompletion res = client.CompleteChat(new UserChatMessage(q));
@@ -1760,8 +1765,10 @@ end
 package a
 
 import (
+	"github.com/go-playground/validator/v10"
 	openai "github.com/sashabaranov/go-openai"
 )
+const maxChars = 4000
 
 func Ask(ctx context.Context, q string) (*Answer, error) {
 	if len(q) > maxChars {
@@ -1784,6 +1791,7 @@ func Ask(ctx context.Context, q string) (*Answer, error) {
 ### ok2.go | type=present | validator err assigned then tested
 package a
 
+import "github.com/go-playground/validator/v10"
 import openai "github.com/sashabaranov/go-openai"
 
 func Ask(ctx context.Context, q string) (*Answer, error) {
@@ -1908,6 +1916,7 @@ func Ask(ctx context.Context, q string) error {
 
 ### Ok2.java | type=present | bean validation
 import com.openai.client.OpenAIClient;
+import jakarta.validation.Validator;
 class A {
   Answer ask(String q) throws Exception {
     ChatCompletion res = client.chat().completions().create(ChatCompletionCreateParams.builder().addUserMessage(q).model(ChatModel.GPT_4O).build());
@@ -1969,6 +1978,7 @@ class A {
 
 ### Ok1.kt | tools=present limit=present type=present | require field + length
 import com.openai.client.OpenAIClient
+const val MAX_CHARS = 4000
 suspend fun ask(q: String): String {
     require(q.length <= MAX_CHARS) { "too long" }
     val res = client.chat().completions().create(ChatCompletionCreateParams.builder().addUserMessage(q).model(ChatModel.GPT_4O).build())
@@ -2044,6 +2054,7 @@ suspend fun ask(q: String) {
 ### ok1.php | tools=present limit=present type=present | isset + strlen
 <?php
 use OpenAI\Client;
+const MAX_CHARS = 4000;
 function ask(string $q): string {
     if (strlen($q) > MAX_CHARS) {
         throw new InvalidArgumentException('long');
@@ -2272,6 +2283,7 @@ def ask(q):
 
 ### ok2.rb | limit=present type=present | length raise + is_a
 require "openai"
+MAX_CHARS = 4000
 def ask(q)
   raise ArgumentError, "too long" if q.length > MAX_CHARS
   res = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: q }] })
@@ -2670,6 +2682,7 @@ func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
 ### ask.go | type=present | a validator on a type with rules
 package ask
 import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
 type Answer struct {
 	Status string `json:"status" validate:"required"`
 }
@@ -3261,6 +3274,8 @@ def ask(q):
 ### d11.py | type=present | a TypeAdapter
 from openai import OpenAI
 from pydantic import TypeAdapter
+class Answer(BaseModel):
+    status: str
 def ask(q):
     res = OpenAI().responses.create(model="m", input=q)
     return TypeAdapter(Answer).validate_json(res.output_text)
@@ -3438,6 +3453,7 @@ class A {
 
 ### f2.java | type=present | the violations stop the answer
 import com.openai.client.OpenAIClient;
+import jakarta.validation.Validator;
 class A {
   record Answer(@NotNull String status) {}
   Answer ask(OpenAIClient client, String q) throws Exception {
@@ -3770,6 +3786,8 @@ def ask(q):
 ### a7.py | type=present | marshmallow raises
 import json
 from openai import OpenAI
+class AnswerSchema(Schema):
+    status = fields.Str(required=True)
 def ask(q):
     data = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
     return AnswerSchema().load(data)
@@ -4922,6 +4940,7 @@ func once(ctx context.Context, c openai.Client, q string) (Answer, error) {
 ### w8.go | type=present | validated
 package ask
 import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
 type Answer struct { Status string `validate:"required"` }
 func once(ctx context.Context, c openai.Client, q string) (Answer, error) {
 	var a Answer
@@ -5739,3 +5758,523 @@ def ask(q):
     text = OpenAI().responses.create(model="m", input=q).output_text
     read = lambda: Answer.model_validate_json(text)
     return text, read
+
+
+### f3.java | type=unknown | a validator of an unknown kind
+import com.openai.client.OpenAIClient;
+class A {
+  record Answer(@NotNull String status) {}
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    var res = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    Answer a = mapper.readValue(res.outputText(), Answer.class);
+    var problems = validator.validate(a);
+    if (!problems.isEmpty()) throw new ConstraintViolationException(problems);
+    return a;
+  }
+}
+
+
+### w9.go | type=unknown | validated by a package that is not known
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string `validate:"required"` }
+func once(ctx context.Context, c openai.Client, q string) (Answer, error) {
+	var a Answer
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil { return a, err }
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil { return a, err }
+	if err := validate.Struct(&a); err != nil { return a, fmt.Errorf("shape: %w", err) }
+	return a, nil
+}
+
+### a7b.py | type=unknown | a marshmallow schema of another file
+import json
+from openai import OpenAI
+def ask(q):
+    data = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    return AnswerSchema().load(data)
+
+### web.py | type=present | the text is taken out of the reply where it is read
+import json
+import requests
+URL = "https://api.openai.com/v1/responses"
+def ask(q):
+    res = requests.post(URL, json={"model": "m", "input": q})
+    a = json.loads(res.json()["choices"][0]["message"]["content"])
+    if "status" not in a:
+        raise ValueError("shape")
+    return a
+
+### web.py | type=present | the reply has a name of its own
+import json
+import requests
+URL = "https://api.openai.com/v1/responses"
+def ask(q):
+    res = requests.post(URL, json={"model": "m", "input": q})
+    reply = res.json()
+    a = json.loads(reply["output_text"])
+    if "status" not in a:
+        raise ValueError("shape")
+    return a
+
+### web.py | type=present | the text has a name, after a look at the status
+import json
+import requests
+URL = "https://api.openai.com/v1/responses"
+def ask(q):
+    res = requests.post(URL, json={"model": "m", "input": q})
+    res.raise_for_status()
+    text = res.json()["output_text"]
+    a = json.loads(text)
+    if "status" not in a:
+        raise ValueError("shape")
+    return a
+
+### web.py | type=absent | a check of the reply around the answer
+import json
+import requests
+URL = "https://api.openai.com/v1/responses"
+def ask(q):
+    res = requests.post(URL, json={"model": "m", "input": q})
+    a = res.json()
+    if "output_text" not in a:
+        raise ValueError("no answer")
+    return json.loads(a["output_text"])["status"]
+
+### own.go | type=unknown | a type that reads itself
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string `json:"status"` }
+func (a *Answer) UnmarshalJSON(b []byte) error { return check(b, a) }
+func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
+	var a Answer
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil { return a, err }
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil { return a, err }
+	return a, nil
+}
+
+### own.rs | type=unknown | a type that reads itself
+use async_openai::Client;
+pub struct Answer { status: String }
+impl<'de> Deserialize<'de> for Answer {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> { Ok(loose(d)) }
+}
+pub async fn ask(c: &Client, q: &str) -> Result<Answer, Error> {
+    let res = c.responses().create(CreateResponseArgs::default().input(q).build()?).await?;
+    let answer: Answer = serde_json::from_str(&res.output_text())?;
+    Ok(answer)
+}
+
+### Own.swift | type=unknown | a type that reads itself
+import OpenAI
+struct Answer { let status: String }
+extension Answer: Decodable {
+    init(from decoder: Decoder) { status = "open" }
+}
+func ask(_ q: String) async throws -> Answer {
+    var req = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+    req.httpBody = try JSONEncoder().encode(["model": "m", "input": q])
+    let (data, _) = try await URLSession.shared.data(for: req)
+    let reply = try JSONDecoder().decode(Reply.self, from: data)
+    return try JSONDecoder().decode(Answer.self, from: Data(reply.outputText.utf8))
+}
+
+### Own.cs | type=unknown | a converter of the file reads the type
+using OpenAI.Chat;
+record Answer(string Status);
+class Strict : JsonConverter<Answer> { }
+class Asker {
+  async Task<Answer> Ask(ChatClient client, string q) {
+    var res = await client.CompleteChatAsync(q);
+    return JsonSerializer.Deserialize<Answer>(res.Value.Content[0].Text, options);
+  }
+}
+
+### Own.java | type=unknown | a StdDeserializer of the file reads the type
+import com.openai.client.OpenAIClient;
+class Asker {
+  record Answer(String status) {}
+  static class Strict extends StdDeserializer<Answer> { }
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    var res = client.responses().create(Params.builder().model("m").input(q).build());
+    return mapper.readValue(res.outputText(), Answer.class);
+  }
+}
+
+### Own.java | type=unknown | a JsonDeserializer of the file reads the type
+import com.openai.client.OpenAIClient;
+class Asker {
+  record Answer(String status) {}
+  static class Strict extends JsonDeserializer<Answer> { }
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    var res = client.responses().create(Params.builder().model("m").input(q).build());
+    return mapper.readValue(res.outputText(), Answer.class);
+  }
+}
+
+### Own.kt | type=unknown | a serializer of the file reads the type
+import com.openai.client.OpenAIClient
+data class Answer(val status: String)
+object Loose : KSerializer<Answer> { }
+fun ask(client: OpenAIClient, q: String): Answer {
+  val res = client.responses().create(Params.builder().model("m").input(q).build())
+  return Json.decodeFromString<Answer>(res.outputText())
+}
+
+### m.py | type=unknown | a model without fields of its own
+import json
+from openai import OpenAI
+class Answer(BaseModel):
+    pass
+def ask(q):
+    return Answer.model_validate_json(OpenAI().responses.create(model="m", input=q).output_text)
+
+### Web.cs | type=present | a web request, with a look at its status
+class Asker {
+  async Task<string> Ask(HttpClient http, string q) {
+    var res = await http.PostAsJsonAsync("https://api.openai.com/v1/responses", new { model = "m", input = q });
+    res.EnsureSuccessStatusCode();
+    using var reply = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+    using var answer = JsonDocument.Parse(reply.RootElement.GetProperty("output_text").GetString()!);
+    if (!answer.RootElement.TryGetProperty("status", out var status)) throw new InvalidOperationException("shape");
+    return status.GetString()!;
+  }
+}
+
+### ask.go | type=absent | the check is on a value with the same member
+package ask
+import "github.com/openai/openai-go"
+func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil { return "", err }
+	var a map[string]string
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil { return "", err }
+	if req.a["status"] == "" { return "", errShape }
+	return a["status"], nil
+}
+
+### ask.rs | type=unknown | an unwrap that is written on its own
+use async_openai::Client;
+#[derive(Deserialize)]
+struct Answer { status: String }
+async fn ask(client: &Client, q: &str) -> Answer {
+    let res = client.responses().create(Args::default().model("m").input(q).build().unwrap()).await.unwrap();
+    let a = serde_json::from_str::<Answer>(&res.output_text());
+    a.unwrap()
+}
+
+### ask.rs | type=unknown | nothing is given back for a bad answer
+use async_openai::Client;
+#[derive(Deserialize)]
+struct Answer { status: String }
+async fn ask(client: &Client, q: &str) -> Option<Answer> {
+    let res = client.responses().create(Args::default().model("m").input(q).build().ok()?).await.ok()?;
+    let a = serde_json::from_str::<Answer>(&res.output_text()).ok()?;
+    Some(a)
+}
+
+### Ask.cs | type=unknown | a missing key is an error in the arm around
+using OpenAI.Chat;
+class Asker {
+  async Task<string> Ask(ChatClient client, string q) {
+    var res = await client.CompleteChatAsync(q);
+    var a = JsonSerializer.Deserialize<Dictionary<string, string>>(res.Value.Content[0].Text);
+    try { return a["status"]; }
+    catch (KeyNotFoundException e) { throw new BadShape(e); }
+  }
+}
+
+### Ask.cs | type=unknown | a name that begins like a keyword
+using OpenAI.Chat;
+record Answer(string Status);
+class Asker {
+  async Task<string> Ask(ChatClient client, string q) {
+    var res = await client.CompleteChatAsync(q);
+    var a = JsonSerializer.Deserialize<Answer>(res.Value.Content[0].Text);
+    return a.Status ?? throwaway;
+  }
+}
+
+### ask.py | type=present retry=unknown | a mark that only sounds like a library
+from openai import OpenAI
+from tenacity import retry
+import json
+@retry_log
+def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    if "status" not in a: raise ValueError("shape")
+    return a
+
+### ask.kt | type=unknown | a block that may drop the error
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): JsonNode {
+  foreground {
+    val a = mapper.readTree(client.responses().create(Params.builder().model("m").input(q).build()).outputText())
+    if (!a.hasNonNull("status")) throw BadShape()
+    return a
+  }
+}
+
+### ask.kt | type=unknown | another function around the call
+import com.openai.client.OpenAIClient
+suspend fun ask(client: OpenAIClient, q: String): JsonNode? =
+  withContextOrNull(IO) {
+    val a = mapper.readTree(client.responses().create(Params.builder().model("m").input(q).build()).outputText())
+    if (!a.hasNonNull("status")) throw BadShape()
+    a
+  }
+
+### ask.rs | type=unknown | a closure that owns what it reads
+use async_openai::Client;
+#[derive(Deserialize)]
+struct Answer { status: String }
+async fn ask(client: &Client, q: &str) -> Result<String, Error> {
+    let res = client.responses().create(Args::default().model("m").input(q).build()?).await?;
+    let read = move || Ok(serde_json::from_str::<Answer>(&res.output_text())?);
+    Ok(run(read))
+}
+
+### ask.py | type=unknown | an async with that hides the error
+import json
+from openai import OpenAI
+async def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    async with ignoring(ValueError):
+        if "status" not in a: raise ValueError("shape")
+    return a
+
+### ask.py | type=unknown | not of two tests in brackets
+import json
+from openai import OpenAI
+def ask(q, lax):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    if not ("status" in a or lax): raise ValueError("shape")
+    return a
+
+### ask.rb | type=unknown | another function looks at it
+require "openai"
+def ask(client, q)
+  a = JSON.parse(client.chat(parameters: { model: "m", messages: [{ role: "user", content: q }] }).dig("choices", 0, "message", "content"))
+  raise "shape" if notice(a.key?("status"))
+  a
+end
+
+### ask.py | type=present | a name with a word of two tests in it
+import json
+from openai import OpenAI
+def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    if a.get("status") not in standard: raise ValueError("shape")
+    return a
+
+### ask.py | type=unknown | only the last answer of a loop is checked
+import json
+from openai import OpenAI
+def ask(qs):
+    for q in qs:
+        a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+        print(a["status"])
+    if "status" not in a: raise ValueError("shape")
+
+### ask.py | type=unknown | saved first, then checked under another name
+import json
+from openai import OpenAI
+def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    save(a)
+    b = a
+    if "status" not in b: raise ValueError("shape")
+    return b
+
+### ask.py | type=unknown retry=unknown | a limit with the word retries
+import json
+from openai import OpenAI
+def ask(q):
+    for _ in range(max_retries):
+        a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+        if "status" in a: return a
+    raise ValueError("shape")
+
+### ask.py | type=unknown retry=unknown | a constant with the word retries
+import json
+from openai import OpenAI
+def ask(q):
+    for _ in range(MAX_RETRIES):
+        a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+        if "status" in a: return a
+    raise ValueError("shape")
+
+### ask.py | type=unknown retry=unknown | a constant that counts entries
+import json
+from openai import OpenAI
+def ask(q):
+    for _ in range(MAX_ENTRIES):
+        a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+        if "status" in a: return a
+    raise ValueError("shape")
+
+### ask.py | type=unknown retry=present | a counter with the word count
+import json
+from openai import OpenAI
+def ask(q):
+    try_count = 0
+    while try_count < 3:
+        a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+        if "status" in a: return a
+    raise ValueError("shape")
+
+### ask.py | type=unknown retry=unknown | a hundred rounds
+import json
+from openai import OpenAI
+def ask(q):
+    for _ in range(100):
+        a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+        if "status" in a: return a
+    raise ValueError("shape")
+
+### ask.py | type=unknown retry=unknown | five dozen rounds
+import json
+from openai import OpenAI
+def ask(q):
+    for _ in range(60):
+        a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+        if "status" in a: return a
+    raise ValueError("shape")
+
+### ask.py | type=unknown | the list of fields may be empty
+import json
+from openai import OpenAI
+def ask(q, required):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    for key in [*required]:
+        if key not in a: raise ValueError("shape")
+    return a
+
+### ask.py | type=unknown retry=unknown | a test of the number of tries is no loop
+import json
+from openai import OpenAI
+def ask(q, tries):
+    if tries < 3:
+        try:
+            a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+            if "status" not in a: raise ValueError("shape")
+            return a
+        except ValueError:
+            pass
+    return give_up()
+
+### ask.py | type=absent | the check of the code after the function
+import json
+from openai import OpenAI
+def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    print(a["status"])
+a = load()
+if "status" not in a: raise ValueError("shape")
+
+### ask.rs | type=unknown | any JSON is given back in an Ok
+use async_openai::Client;
+async fn ask(client: &Client, q: &str) -> Result<Value, Error> {
+    let res = client.responses().create(Args::default().model("m").input(q).build()?).await?;
+    let a: Value = serde_json::from_str(&res.output_text())?;
+    Ok(a)
+}
+
+### ask.rs | type=unknown | an unwrap where it is used
+use async_openai::Client;
+#[derive(Deserialize)]
+struct Answer { status: String }
+async fn ask(client: &Client, q: &str) {
+    let res = client.responses().create(Args::default().model("m").input(q).build().unwrap()).await.unwrap();
+    let a = serde_json::from_str::<Answer>(&res.output_text());
+    println!("{}", a.unwrap().status);
+}
+
+### ask.rb | type=unknown | two fields at once, and one is a flag
+require "openai"
+def ask(client, q)
+  a = JSON.parse(client.chat(parameters: { model: "m", messages: [{ role: "user", content: q }] }).dig("choices", 0, "message", "content"))
+  status, done = a["status"], a["done"]
+  raise "shape" if !done
+  a
+end
+
+### Ask.java | type=unknown retry=unknown | a name that begins like next
+import com.openai.client.OpenAIClient;
+class Asker {
+  JsonNode ask(OpenAIClient client, String q) {
+    for (int i = 0; i < 3; i++) {
+      JsonNode a = mapper.readTree(client.responses().create(Params.builder().model("m").input(q).build()).outputText());
+      if (!a.hasNonNull("status")) nextModel();
+      save(a);
+    }
+    throw new BadShape();
+  }
+}
+
+### ask.kt | type=unknown retry=unknown | a name that begins like repeat
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): JsonNode {
+  repeatEvery(5.seconds) {
+    val a = mapper.readTree(client.responses().create(Params.builder().model("m").input(q).build()).outputText())
+    if (a.hasNonNull("status")) return a
+  }
+  throw BadShape()
+}
+
+### ask.kt | type=unknown retry=present | a repeat
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): JsonNode {
+  repeat(3) {
+    val a = mapper.readTree(client.responses().create(Params.builder().model("m").input(q).build()).outputText())
+    if (a.hasNonNull("status")) return a
+  }
+  throw BadShape()
+}
+
+### ask.kt | type=unknown | a block in brackets for another function
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String) = safely({
+  val a = mapper.readTree(client.responses().create(Params.builder().model("m").input(q).build()).outputText())
+  if (!a.hasNonNull("status")) throw BadShape()
+  a
+})
+
+### Ask.cs | type=unknown retry=present | a name with a word of two tests in it
+using OpenAI.Chat;
+record Answer(string Status);
+class Asker {
+  async Task<Answer> Ask(ChatClient client, string q) {
+    for (var i = 0; i < 3; i++) {
+      var res = await client.CompleteChatAsync(q);
+      var a = JsonSerializer.Deserialize<Answer>(res.Value.Content[0].Text);
+      if (a.Status is string color) return a;
+    }
+    throw new BadShape();
+  }
+}
+
+### ask.py | type=present | a web request to chat completions
+import json, requests
+def ask(q):
+    res = requests.post("https://api.openai.com/v1/chat/completions", json={"model": "m", "messages": q})
+    a = json.loads(res.json()["choices"][0]["message"]["content"])
+    if "status" not in a: raise ValueError("shape")
+    return a
+
+### ask.py | type=present | a web request to messages
+import json, requests
+def ask(q):
+    res = requests.post("https://api.anthropic.com/v1/messages", json={"model": "m", "messages": q})
+    a = json.loads(res.json()["content"][0]["text"])
+    if "status" not in a: raise ValueError("shape")
+    return a
+
+### ask.py | type=present | a web request to generateContent
+import json, requests
+def ask(q):
+    res = requests.post("https://generativelanguage.googleapis.com/v1beta/models/m:generateContent", json={"model": "m", "contents": q})
+    a = json.loads(res.json()["candidates"][0]["content"]["parts"][0]["text"])
+    if "status" not in a: raise ValueError("shape")
+    return a

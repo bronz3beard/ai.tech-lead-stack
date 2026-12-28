@@ -135,6 +135,8 @@ class Asker {
 
 === LOOP a.py
 from openai import OpenAI
+limit = 3
+MAX_ATTEMPTS = 3
 def ask(client, q, docs):
     CHECK
         try:
@@ -156,6 +158,7 @@ end
 
 === LOOP a.kt
 import com.openai.client.OpenAIClient
+const val MAX = 3
 fun ask(client: OpenAIClient, q: String): JsonNode {
   CHECK
     try {
@@ -170,6 +173,7 @@ fun ask(client: OpenAIClient, q: String): JsonNode {
 === LOOP a.go
 package ask
 import "github.com/openai/openai-go"
+const maxTries = 3
 type Answer struct { Status string }
 func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
 	CHECK

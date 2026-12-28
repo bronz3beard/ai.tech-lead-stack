@@ -34,7 +34,8 @@ export type FlowCheck =
   'CL-TYPE' | 'LR7-context-budget' | 'LR7-retry' | 'LR7-schema-tools';
 export interface FlowAnswer {
   state: 'present' | 'absent' | 'unknown';
-  /** `file:line` of what shows it, or what to open: a place or a file. */
+  /** `file:line` of what shows it, or what to open: a place or a file. Behind
+   * a comma it may say why. */
   evidence: string;
 }
 /** `LR7-retry` is left out when the answer is not read as data. */
@@ -265,12 +266,16 @@ function answerOf(p: Place, f: Followed): FlowAnswer {
     });
     if (other) return unsure(other.where);
   }
-  return none(p, f.read);
+  const gap = none(p, f.read);
+  // Something reads it into a type, and that proves nothing.
+  if (f.kind === 'lax')
+    gap.evidence += `, ${f.type} accepts an answer without its fields`;
+  return gap;
 }
 
 /** Limits in a declaration that a framework holds the input to, and options
  * that make the service or the library cut the input. */
-const DECLARES_LIMIT = /StringLength|\blength:\s*\{|\bmax\s*[:=]\s*\d{3}/i;
+const DECLARES_LIMIT = /StringLength|\blength:\s*\{|\bmax\s*[:=]\s*\d{3}/;
 const CUTS_ELSEWHERE = /num_?ctx/i;
 
 const MAKES = ['__init__', 'initialize', '__construct'];
@@ -319,12 +324,15 @@ function budgetOf(p: Place): FlowAnswer {
 }
 
 /** `instructor` asks again when the answer does not fit its model. */
-const ASKS_FOR_MODEL =
-  /^(?=[\s\S]*\bresponse_model\s*=)[\s\S]*\bmax_retries\s*=\s*[1-9]/;
+const FOR_MODEL = /\bresponse_?model\b/i;
+const RETRIES = /\bmax_?retries\b(?:\s*[:=]\s*(\d+))?/i;
 
 function retryOf(p: Place, { shows }: Followed): FlowAnswer {
   const { fn, at, args, call } = p;
-  if (ASKS_FOR_MODEL.test(args)) return found(p, at);
+  const { text } = p.options;
+  const tries = RETRIES.exec(args) ?? RETRIES.exec(text);
+  if (FOR_MODEL.test(text) && tries?.[1] !== '0')
+    return tries?.[1] ? found(p, at) : unsure(here(p, at));
   const own = {
     code: p.file.code,
     fn,
@@ -352,8 +360,15 @@ function retryOf(p: Place, { shows }: Followed): FlowAnswer {
 }
 
 function toolsOf(p: Place): FlowAnswer {
-  const { options, at } = p;
+  const { options, at, call } = p;
   const shape = shapeOf(options);
+  // `chat.with_tool(…).with_schema(…).ask(q)`, `ask<Answer>(q, options)`
+  const text = p.file.code.statements[at].text;
+  const chain = call ? call.path + text.slice(call.close) : '';
+  const isElsewhere =
+    /tool|function|schema|structured|entity|format/i.test(chain) ||
+    (!!call?.type && asksForTools(options));
+  if (isElsewhere) return unsure(here(p, at));
   if (asksForTools(options) && shape !== 'none')
     return options.isMixed || shape === 'unseen'
       ? unsure(here(p, at))
@@ -382,7 +397,9 @@ export function flowOf(q: FlowQuery): Flow {
     sender < 0 ||
     own.some((s) => /^#(?:if|\[cfg)\b/.test(s.text)) ||
     own.length > MAX_STATEMENTS ||
-    own.some((s) => s.text.length > MAX_TEXT)
+    own.some(
+      (s, i) => Math.min(s.end, own[i + 1]?.at ?? s.end) - s.at > MAX_TEXT
+    )
   ) {
     const open = unsure(`${source.file}:${lineOf(code, at)}`);
     return {

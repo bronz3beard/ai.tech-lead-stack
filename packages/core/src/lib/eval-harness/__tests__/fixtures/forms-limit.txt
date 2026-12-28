@@ -1,5 +1,6 @@
 === INPUT a.py
 from openai import OpenAI
+limit = 4000
 SYSTEM = "You help."
 def ask(q: str, n: int):
     CHECK
@@ -7,6 +8,7 @@ def ask(q: str, n: int):
 
 === INPUT a.rb
 require "openai"
+MAX = 4000
 def ask(q)
   CHECK
   client.chat(parameters: { model: "m", messages: [{ role: "user", content: q }] })
@@ -14,6 +16,7 @@ end
 
 === INPUT a.ex
 defmodule Ask do
+  @max 4000
   def ask(q) do
     CHECK
     Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: q})
@@ -23,6 +26,7 @@ end
 === INPUT a.go
 package ask
 import "github.com/openai/openai-go"
+const maxChars = 4000
 func Ask(ctx context.Context, c openai.Client, q string) error {
 	CHECK
 	_, err := c.Responses.New(ctx, openai.Params{Input: q})
@@ -32,6 +36,7 @@ func Ask(ctx context.Context, c openai.Client, q string) error {
 === INPUT A.java
 import com.openai.client.OpenAIClient;
 class Asker {
+  static final int MAX = 4000;
   Response ask(OpenAIClient client, String q) {
     CHECK
     return client.responses().create(Params.builder().model("m").input(q).build());
@@ -40,6 +45,7 @@ class Asker {
 
 === INPUT a.kt
 import com.openai.client.OpenAIClient
+const val MAX = 4000
 fun ask(client: OpenAIClient, q: String): Response {
   CHECK
   return client.responses().create(Params.builder().model("m").input(q).build())
@@ -48,6 +54,7 @@ fun ask(client: OpenAIClient, q: String): Response {
 === INPUT A.cs
 using OpenAI.Chat;
 class Asker {
+  const int Max = 4000;
   Task<ChatCompletion> Ask(ChatClient client, string q) {
     CHECK
     return client.CompleteChatAsync(q);
@@ -57,6 +64,7 @@ class Asker {
 === INPUT a.php
 <?php
 use OpenAI\Client;
+const MAX = 4000;
 function ask(Client $client, string $q) {
   CHECK
   return $client->chat()->create(['model' => 'm', 'messages' => [['role' => 'user', 'content' => $q]]]);
@@ -64,12 +72,14 @@ function ask(Client $client, string $q) {
 
 === INPUT a.rs
 use async_openai::Client;
+const MAX: usize = 4000;
 async fn ask(client: &Client, q: &str) -> Result<Response, Error> {
     CHECK
     client.responses().create(Args::default().model("m").input(q).build()?).await
 }
 
 === INPUT a.swift
+let limit = 4000
 func ask(_ q: String) async throws -> Data {
   CHECK
   var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
@@ -79,6 +89,7 @@ func ask(_ q: String) async throws -> Data {
 
 === INPUT a.dart
 import 'package:dart_openai/dart_openai.dart';
+const limit = 4000;
 Future<Object> ask(String q) async {
   CHECK
   return http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': q}));
@@ -317,6 +328,119 @@ defmodule Ask do
   end
 end
 
+=== SIZE a.py
+from openai import OpenAI
+CHECK
+def ask(q: str):
+    if len(q) > limit: raise ValueError("long")
+    return OpenAI().responses.create(model="m", input=q)
+
+=== SIZE a.ex
+defmodule Ask do
+  CHECK
+  def ask(q) do
+    if byte_size(q) > @max, do: raise("long")
+    Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: q})
+  end
+end
+
+=== SIZE a.go
+package ask
+import "github.com/openai/openai-go"
+CHECK
+func Ask(ctx context.Context, c openai.Client, q string) error {
+	if len(q) > limit { return errLong }
+	_, err := c.Responses.New(ctx, openai.Params{Input: q})
+	return err
+}
+
+=== SIZE A.java
+import com.openai.client.OpenAIClient;
+class Asker {
+  CHECK
+  Response ask(OpenAIClient client, String q) {
+    if (q.length() > limit) throw new TooLong();
+    return client.responses().create(Params.builder().model("m").input(q).build());
+  }
+}
+
+=== SIZE a.kt
+import com.openai.client.OpenAIClient
+CHECK
+fun ask(client: OpenAIClient, q: String): Response {
+  require(q.length <= limit) { "long" }
+  return client.responses().create(Params.builder().model("m").input(q).build())
+}
+
+=== SIZE a.rs
+use async_openai::Client;
+CHECK
+async fn ask(client: &Client, q: &str) -> Result<Response, Error> {
+    if q.len() > limit { return Err(Error::Long); }
+    client.responses().create(Args::default().model("m").input(q).build()?).await
+}
+
+=== SIZE a.swift
+CHECK
+func ask(_ q: String) async throws -> Data {
+  guard q.count <= limit else { throw Bad.long }
+  var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+  request.httpBody = try JSONSerialization.data(withJSONObject: ["model": "m", "input": q])
+  return try await URLSession.shared.data(for: request).0
+}
+
+=== TOP a.py
+from openai import OpenAI
+limit = 4000
+def ask(q: str):
+    if CHECK: raise ValueError("long")
+    return OpenAI().responses.create(model="m", input=q)
+
+## TOP limit=present
+py: len(q) > limit
+py: len(q) > limit * 4
+py: len(q) / 4 > limit
+py: len(q) > 4_000
+py: len(q) > min(limit, 90_000_000)
+## TOP limit=unknown
+py: len(q) > 49
+py: len(q) > 10_000_000
+py: len(q) > limit * limit
+py: len(q) / 1_000 > limit
+py: len(q) > 4000 + extra
+py: len(q) > settings.max_chars
+py: len(q) > MAX_CHARS
+## SIZE limit=present
+py: limit = 4000
+py: limit: int = 4000
+py: limit: Final[int] = 4000
+py: limit = 4 * 1024
+py: tokens = 1000\nlimit = tokens * 4
+py: limit = 4000\nlimit = 8000
+ex: @max 4000
+go: const limit = 4000
+go: const limit int = 4000
+go: const (\n\tlimit = 4000\n)
+java: static final int limit = 4000;
+java: static final long limit = 4000L;
+kt: const val limit: Int = 4000
+rs: const limit: usize = 4000;
+rs: const limit: u32 = 4000;
+rs: const limit: usize = 4000usize;
+swift: let limit: Int = 4000
+swift: let limit: UInt = 4000
+## SIZE limit=unknown
+py: limit = int(os.environ["LIMIT"])
+py: limit = 4000\nlimit = load()
+py: limit = 4000\nlimit *= 10_000
+py: limit = 20
+py: limit = 1024 * 1024 * 1024
+py: limit = sys.maxsize
+py: limit = 10 ** 9
+py: class A:\n    limit = 4000\n    def __init__(self, limit): self.limit = limit
+java: static final int limit = Integer.MAX_VALUE;
+java: @Value("${limit}") int limit;
+
 ## INPUT limit=present
 py: if len(q) > 4000: raise ValueError("long")
 py: if len(q) / 4 > limit: raise ValueError("long")
@@ -384,7 +508,6 @@ swift: let q = String(q.suffix(4000))
 dart: if (q.length > limit) throw ArgumentError('long');
 dart: q = q.length > limit ? q.substring(0, limit) : q;
 py: if WORD(q) > limit: raise ValueError("long")   << count_tokens | num_tokens | estimate_tokens | calculate_tokens | token_count | tokens_in | token_len
-py: if len(q) > WORD: raise ValueError("long")   << max_chars | limit | budget | cap | max_len | size_max | tokens | window | threshold | LONGEST
 kt: val q = q.WORD(4000)   << take | takeLast
 
 ## INPUT limit=absent

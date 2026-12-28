@@ -27,6 +27,7 @@ import {
   PLAIN,
   rootOf,
   topOf,
+  withNumbers,
 } from './language-expressions';
 import { isWrap } from './language-options';
 import { closing, type Code, type Fn } from './language-statements';
@@ -52,7 +53,7 @@ const OF_NETWORK =
   /^(?:(?:API|OpenAI|Anthropic|Http|HTTP|Socket|URL|Faraday|Request|Client)\w*|\w*(?:Rate_?Limit|Time_?[oO]ut|Connect(?:ion)?)\w*)$/;
 /** The names of errors; `Faraday::Error` is a `FaradayError`. */
 const errorsIn = (text: string): string[] =>
-  [...text.matchAll(/\b(?:(\w+)::)*([A-Z]\w*[a-z]\w*)/g)]
+  [...text.matchAll(/(?<![\w:])(?:(\w+)::)*([A-Z]\w*[a-z]\w*)/g)]
     .map(([, of = '', name]) => (name === 'Error' ? of + name : name))
     .filter((name) => name !== 'Err');
 
@@ -150,6 +151,15 @@ function goesRound(code: Code, scope: number, show: Show): boolean {
     const { text } = statements[next];
     return goesRound(code, scope, { ...show, i: next, error: text });
   }
+  // `if attempt == 0: raise`: the first error leaves.
+  const isAtOnce = childrenOf(statements, arm).some((n) => {
+    const c = conditionOf(code, n);
+    return (
+      !!c?.branch.some((s) => LEAVES.test(s)) &&
+      !/(?:==|>=?)\s*[1-9]/.test(withNumbers(c.test, code))
+    );
+  });
+  if (isAtOnce) return false;
   const again = bodyOf(code, arm);
   if (again.some((s) => NEXT.test(s))) return true;
   return !again.some((s) => LEAVES.test(s)) && !isOut(arm);
@@ -165,7 +175,10 @@ function getsOut({ statements }: Code, scope: number, { i, does }: Show) {
   );
 }
 
-const IMPORTS = /^\s*(?:from|import)\b.*\b(?:tenacity|backoff)\b/m;
+/** A bare `retry` may be anybody's. The head of the file says whose. */
+const MAX_HEAD = 5_000;
+const IMPORTS =
+  /^(?:from|import|use) (?:\w+, ){0,9}(?:tenacity|backoff|com\.github\.michaelbull|Illuminate|OpenAI\\Laravel)\b|package:retry\/|\/retry-go\b/m;
 /** Options that ask for more than the type of the error, or turn it around. */
 const PICKS =
   /result|!|\bname\s*=|not_|exclude|ignore|abort|no_?retry|predicate|condition|give_?up|_?if(?!_exception_type|: \(e\) => e is \w+$)|\bretry\s*=(?!\s*(?:\w+\.)?retry_if)/i;
@@ -179,21 +192,22 @@ function library(code: Code, i: number, shows: readonly Show[]) {
   const m = LIBRARY.exec(text);
   if (!m) return null;
   // A function of this file or of another one with the name of a library.
-  const isOwn =
-    code.named.has(m[0].split(/\W/).at(-1)!) ||
-    (code.syntax === 'python' &&
-      !/Retrying$/.test(m[0]) &&
-      !IMPORTS.test(code.lexed.code));
-  if (isOwn) return 'maybe';
+  const isKnown =
+    /[A-Z]|::/.test(m[0]) ||
+    IMPORTS.test(code.lexed.uncommented.slice(0, MAX_HEAD));
+  if (!isKnown || code.named.has(m[0].split(/\W/).at(-1)!)) return 'maybe';
   const rest = text.slice(m.index + m[0].length).trimStart();
   const args = rest.slice(0, closing(rest, 0));
   const types = errorsIn(args).filter((t) => /Err|Exc|Time_?[oO]ut/.test(t));
-  if (isNetwork(types)) return 'network';
   const raised = shows.flatMap((s) => errorsIn(s.error));
+  const isRaised = types.some((t) => raised.includes(t));
+  if (isNetwork(types) && !isRaised) return 'network';
   const isAll =
     (types.length === 0 && !NAMES_ERRORS.test(args)) ||
-    types.some((t) => OF_ANSWER.test(t) || raised.includes(t));
-  const isMore = !PICKS.test(args) && !ONCE.test(m[0] + rest);
+    isRaised ||
+    types.some((t) => OF_ANSWER.test(t));
+  const isMore =
+    !PICKS.test(args) && !ONCE.test(withNumbers(m[0] + rest, code));
   return isAll && isMore ? 'all' : 'maybe';
 }
 
@@ -227,7 +241,9 @@ export function askedAgain(q: Asked): number | null {
     for (const arm of armsOf(code, i, start)) {
       if (!hears(code, arm, error)) continue;
       const again = bodyOf(code, arm);
-      const isTold = again.some((b) => /^retry\s+if\b.*[<>]/.test(b));
+      const isTold = again.some((b) =>
+        /^retry\s+if\b.*[<>]=?\s*(?:[2-9]|10)\b/.test(withNumbers(b, code))
+      );
       if (isTold && isSame(q, statements[arm].parent)) return arm;
       if (again.some(asksSame)) return arm;
     }
@@ -255,8 +271,8 @@ const WORDS =
   /retr(?:y|ies)|attempt|back_?off|\bagain\b|resilien|polly|failsafe|polic(?:y|ies)|pipeline|\btries\b|\bredo\b/i;
 /** An option of the client, which asks again for errors of the network. */
 const OF_CLIENT =
-  /\w*(?:max|with|num)_?(?:max)?_?retries\w*\s*(?:[=:]\s*\w+)?/gi;
-const ROUND = /^while\b|^for\b[^:]*;/;
+  /(?<!\w)\w*(?:max|with|num)_?(?:max)?_?retries\w*\s*(?:[=:]\s*\w+)?/gi;
+const ROUND = /^(?:while|repeat|loop)\b|^for\b[^:]*;|\.times\b/;
 
 /** Something around the call looks as if it asks again. */
 export function looksRetried(q: Asked): boolean {

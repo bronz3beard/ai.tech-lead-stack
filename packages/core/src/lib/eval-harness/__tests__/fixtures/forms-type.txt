@@ -1,6 +1,8 @@
 === ANSWER a.py
 import json
 from openai import OpenAI
+class Answer(BaseModel):
+    status: str
 def ask(q):
     res = OpenAI().responses.create(model="m", input=q)
     a = json.loads(res.output_text)
@@ -29,6 +31,7 @@ end
 === ANSWER a.go
 package ask
 import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
 type Answer struct { Status string `validate:"required"` }
 type Plain struct { Status string }
 func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
@@ -42,6 +45,7 @@ func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
 
 === ANSWER A.java
 import com.openai.client.OpenAIClient;
+import jakarta.validation.Validator;
 class Asker {
   String ask(OpenAIClient client, String q) throws Exception {
     var res = client.responses().create(Params.builder().model("m").input(q).build());
@@ -115,6 +119,8 @@ Future<String> ask(String q) async {
 === READ a.py
 import json
 from openai import OpenAI
+class Answer(BaseModel):
+    status: str
 def ask(q):
     res = OpenAI().responses.create(model="m", input=q)
     CHECK
@@ -254,7 +260,6 @@ py: if a.get("status") not in ("open", "done"): raise ValueError("shape")
 py: a = Answer.model_validate(a)
 py: jsonschema.validate(a, SCHEMA)
 py: a = Answer.parse_obj(a)
-py: a = AnswerSchema().load(a)
 py: for key in ("status", "id"):\n        if key not in a: raise ValueError("shape")
 rb: raise "shape" unless a.key?("status")
 rb: raise "shape" if a["status"].nil?
@@ -457,7 +462,7 @@ java: Map<String, String> a = mapper.readValue(res.outputText(), new TypeReferen
 cs: var a = JsonSerializer.Deserialize<WORD>(res.Value.Content[0].Text);   << JsonElement | IDictionary<string, string>
 
 ## READ type=present
-py: a = WORD(res.output_text)   << Answer.model_validate_json | Answer.parse_raw | TypeAdapter(Answer).validate_json
+py: a = WORD(res.output_text)   << Answer.model_validate_json | Answer.parse_raw | TypeAdapter(Answer).validate_json | TypeAdapter(list[Answer]).validate_json
 py: a = TypeAdapter(Answer).validate_python(json.loads(res.output_text))
 
 ## FIELD type=present
@@ -467,10 +472,11 @@ kt: val mapper = jacksonObjectMapper().enable(DeserializationFeature.FAIL_ON_NUL
 swift: struct Answer: Decodable { let status: String }
 
 ## FIELD type=absent
-java: configure(DeserializationFeature.WORD, false)   << FAIL_ON_NULL_CREATOR_PROPERTIES | FAIL_ON_UNKNOWN_PROPERTIES
+java: configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
 kt: data class Answer(val n: WORD)   << Int | Long | Double | Float | Boolean
 
 ## FIELD type=unknown
+java: configure(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES, false)
 kt: data class Answer(val status: String, val n: WORD)   << String? | String = "" | Int
 kt: val mapper = jacksonObjectMapper().enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)\ndata class Answer(val s: String, val n: WORD)   << Int? | Int = 0
 kt: @Serializable class Reply(val status: String)

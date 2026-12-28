@@ -17,10 +17,17 @@ import {
   LOGS,
   PLAIN,
   raises,
+  withNumbers,
   wordsOf,
 } from './language-expressions';
-import { type Kind, readBy, shownIn } from './language-shapes';
-import { type Code, type Fn, split, type Syntax } from './language-statements';
+import { canBeEmpty, type Kind, readBy } from './language-shapes';
+import {
+  closing,
+  type Code,
+  type Fn,
+  split,
+  type Syntax,
+} from './language-statements';
 
 /** What a name holds, with the sign that stands for it in the patterns below:
  * the text of the answer, all of its data, one field, the verdict of a
@@ -97,11 +104,26 @@ const KEEPS = /^(?:Ok|get\w*|byte)$/;
 /** They print, keep or send on what they are given, and check nothing. */
 const USES =
   /^(?:e?[pP]rint\w*!?|info|debug|warn\w*|describe|\w*(?:[sS]erialize|dumps)\w*|(?:write|save|store|persist|insert|put|send|emit|publish|append|push|add|update|upsert|cache|set|render|show|display|create|post|file_put|Save|Store|Add|Write|Insert|Send)\w*!?)$/;
+/** They only look at what they are given, or put it into another form. */
+const LOOKS_AT =
+  /^(?:isset|empty|isinstance|is_?[a-zA-Z]\w*\??|\w*key\w*\??|IsNull\w+|len|length|size|type|str|repr|String|dumps|\w*[eE]ncode!?|\w*[sS]erialize|to_\w+)$/;
+/** They say something of the reply and nothing of the answer. */
+const LOOKS_AT_STATUS = /\.(?:raise_for_status|EnsureSuccessStatusCode)\(\)$/;
 /** Words of a check. */
 const CHECKS =
   /(?<!in)valid|verif|\w\(\*\*|assert|is_a\?|instanceof|ontains_?[kK]ey|hasNonNull|\.key\?|\bcheck|\bensure|not in\b|ok_or|\bfetch\b|\bas[!?]|\bas (?:String|int|num)|§.*\.(?:unwrap\(|expect)|§\s?!!|§\s?!$|§(?!\w)[^;]*\?[?:]|§\s*\{\}|\b(?:case|switch|when|match)\b|\bwith\b.*<-/i;
 /** Errors of an answer without a field, in an arm around. */
 const MISSES = /KeyError|KeyNotFound|TypeError|Null(?:Pointer|Reference)/;
+/** An assignment that makes a variable, where a language tells. */
+const DECLARES: Partial<Record<Syntax, RegExp>> = {
+  go: /:=|^var\b/,
+  rust: /\blet\b/,
+  swift: /\b(?:let|var)\b/,
+  kotlin: /\b(?:val|var)\b/,
+  java: /[\w>\]]\s+\w+\s*=/,
+  csharp: /[\w>\])?]\s+\w+\s*=|\)\s*=/,
+  dart: /[\w>?]\s+\w+\s*=/,
+};
 /** Names of the answer inside the reply of a web request. */
 const ENVELOPE = /output|choices|candidates|content/i;
 
@@ -120,6 +142,7 @@ export interface Followed {
   /** Where the answer is read as data, and into what. */
   read?: number;
   kind?: Kind;
+  type?: string;
   /** The listed check, on the way of every answer. */
   proof?: number;
   /** Something that looks like a check. */
@@ -169,14 +192,25 @@ export const isKept = (text: string, syntax: Syntax): boolean =>
 /** `with suppress(ValueError):` */
 const SWALLOWS =
   /^(?:async\s+)?with\b.*(?:suppress|ignor|swallow|silen|safe|catch|handl|guard)/i;
-/** Reading something else than JSON stops here with an error. */
+/** The libraries of these validators, in the head of a file. */
+const VALIDATORS =
+  /^[ \t]*(?:import\b.*|"[^"\n]*)(?:\w\.validation\b|networknt|everit|playground\/validator|jsonschema)/m;
+/** Reading something else than JSON stops here with an error; the others of
+ * these languages give the error as a value. */
 const RAISES_READ: Partial<Record<Syntax, RegExp>> = {
   php: /JSON_THROW_ON_ERROR/,
   elixir: /decode!/,
-  // Rust and Go give the error as a value.
-  rust: /\?\s*[;)]*$|\.(?:unwrap|expect)\(/,
   go: /^return\b/,
 };
+/** `source` is the statement of a read, `rest` what stands behind the read. */
+function canRaise(source: string, rest: string, syntax: Syntax): boolean {
+  if (syntax !== 'rust') return RAISES_READ[syntax]?.test(source) ?? true;
+  // The same error with more to say; any other call may replace it.
+  const more = /^\s*\.(?:map_err|context|with_context)(?=\()/.exec(rest)?.[0];
+  return more
+    ? canRaise(source, rest.slice(closing(rest, more.length) + 1), syntax)
+    : /^\s*(?:\?|\.unwrap\(|\.expect\()/.test(rest);
+}
 
 /** Whether a test holds for a wrong answer, or only for a right one. */
 function sideOf(test: string): 'bad' | 'good' | null {
@@ -190,7 +224,9 @@ function sideOf(test: string): 'bad' | 'good' | null {
         return /^\(*\s*(?:!(?!=)|not\b)/.test(part) ? 'bad' : 'good';
       return /§e\s*!=\s*nil/.test(part) ? 'bad' : null;
     });
-  if (!/&&|\band\b/.test(test) && says.includes('bad')) return 'bad';
+  // Swift: `if data["status"] == nil, isStrict`
+  const isAnd = /&&|\band\b/.test(test) || split(test).length > 1;
+  if (!isAnd && says.includes('bad')) return 'bad';
   return !/\|\||\bor\b/.test(test) && says.includes('good') ? 'good' : null;
 }
 
@@ -252,6 +288,21 @@ export function follow(q: {
     return (done + text.slice(from)).replace(/(§\w?)\s+\./g, '$1.');
   };
 
+  /** From here on a name holds something else: what was proven is gone. */
+  const lose = (name: string, i: number) => {
+    if (out.proof === undefined || marks.get(name) !== 'data') return;
+    delete out.proof;
+    out.maybe ??= i;
+  };
+  /** All of the data goes to a function that may keep it. */
+  const handsOver = (text: string) =>
+    callsIn(text, code).some(
+      (x) =>
+        !KEEPS.test(x.name) &&
+        !LOOKS_AT.test(x.name) &&
+        /§d/.test(marked(x.args))
+    );
+
   /** Puts names for what the readers and validators in a text give, and keeps
    * in mind what the text sets. */
   const read = (source: string, i: number) => {
@@ -272,24 +323,29 @@ export function follow(q: {
         if (JUDGES[syntax]?.test(c.path)) {
           // A type without a rule: nothing is checked.
           by =
-            isMixed || out.kind === 'lax' || shownIn(code).canBeEmpty
+            isMixed ||
+            out.kind === 'lax' ||
+            canBeEmpty(code, i, c) ||
+            (syntax !== 'php' &&
+              !VALIDATORS.test(code.lexed.uncommented.slice(0, 5_000)))
               ? '_nothing'
               : '_verdict';
           return true;
         }
-        const found = readBy({ code, fn, call: c, text });
+        const found = readBy({ code, fn, call: c, i, text });
+        if (!found) return false;
         if (isReply && !ENVELOPE.test(c.args)) by = ANSWER;
-        else kind = found ?? kind;
+        else ({ kind, type: out.type } = found);
         // `… ?? Answer("")`, `try? …`
         const isReplaced =
           isMixed ||
           isKept(text.slice(0, c.from), syntax) ||
           DROPS_ERROR.test(text.slice(c.close + 1, c.close + 40)) ||
           /\btry\?\s*$/.test(text.slice(0, c.from));
-        if (found && isReplaced) out.maybe ??= i;
+        if (isReplaced) out.maybe ??= i;
         canFail ||=
-          !!found && !isReplaced && (RAISES_READ[syntax]?.test(source) ?? true);
-        return !!found;
+          !isReplaced && canRaise(source, text.slice(c.close + 1), syntax);
+        return true;
       });
       if (!call) break;
       if (by === ANSWER) isReply = false;
@@ -300,6 +356,7 @@ export function follow(q: {
         !JUDGES.go!.test(call.path) &&
         /&([\w.]+)/.exec(call.args)?.[1];
       if (filled) {
+        lose(filled, i);
         marks.set(filled, by === ANSWER ? 'text' : 'data');
         by = '_error';
       }
@@ -316,6 +373,7 @@ export function follow(q: {
       (m) => right.includes(SIGN[m])
     );
     const sign = marked(text);
+    const isHanded = handsOver(text);
     const names = [...(set?.names ?? []), ...boundIn(text, syntax)];
     // `{"status": "", **data}`: from here on it is not the answer alone.
     isStopped ||=
@@ -325,11 +383,13 @@ export function follow(q: {
     for (const [n, name] of names.entries()) {
       // Go: `status, ok := data["status"].(string)`, `res, err := …`
       const isSecond = n > 0 && syntax === 'go';
+      if (set ? !set.adds : /^(?:await\s+)?for/.test(text)) lose(name, i);
       if (mark === 'field' && isSecond) marks.set(name, 'ok');
       else if (mark && !(isSecond && /err$/i.test(name))) marks.set(name, mark);
       else if (isOnWay(i)) marks.delete(name);
     }
-    return { text: sign, calls: callsIn(text, code), kind, isProven, canFail };
+    const calls = callsIn(text, code);
+    return { text: sign, calls, isHanded, kind, isProven, canFail };
   };
 
   const show = (i: number, does: Show['does'], more: Partial<Show> = {}) =>
@@ -370,7 +430,13 @@ export function follow(q: {
       parts.some((p) => p.isProven) ||
       (!!stop && !isKept(text.slice(0, stop.index), syntax));
     if (ENVELOPE.test(own)) isReply = false;
-    const inner = marked(c?.branch.join('\n') ?? '');
+    // An error or a log line may name the answer.
+    const inner = marked(
+      (c?.branch ?? [])
+        .filter((b) => !raises(b, code) && !LOGS.test(b))
+        .join('\n')
+    );
+    const isUsed = /§(?!e)/.test(inner) || parts.some((p) => p.isHanded);
     if (!(text + inner).includes('§')) continue;
     if (parts.some((p) => p.canFail)) show(i, 'raises');
     // Go: `return a, err` in a test of a field gives back an old error.
@@ -383,7 +449,7 @@ export function follow(q: {
       const goesRound =
         c.branch.some((b) => /^(?:continue|next)\b/.test(b)) &&
         outer.some((p) => isCounted(code, p));
-      isProven ||= isBad && isAnswer && (!!error || goesRound);
+      isProven ||= isBad && isAnswer && !isUsed && (!!error || goesRound);
       show(i, isBad ? 'bad' : 'good', { branch: c.branch });
     }
     if (/^(?:let\s.*=\s*)?match\b/.test(own))
@@ -418,11 +484,17 @@ export function follow(q: {
     out.leaves ||=
       /§d/.test(text) && !isGiven && (/^return\b/.test(own) || i === end);
     const set = assignmentIn(own);
-    // `self.last = data`, `CACHE[q] = data`
-    const keeps = set?.adds || set?.names.some((n) => n.includes('.'));
+    // `self.last = data`, `CACHE[q] = data`; `last = data` may be a field.
+    const keeps =
+      set?.adds ||
+      set?.names.some((n) => n.includes('.')) ||
+      (/§d/.test(text) && DECLARES[syntax]?.test(own) === false);
     const isNeutral = c
-      ? !!error || !/§(?!e)/.test(inner)
-      : LOGS.test(own) || raises(own, code) || (!!set && !keeps);
+      ? !isUsed
+      : LOGS.test(own) ||
+        LOOKS_AT_STATUS.test(own) ||
+        raises(own, code) ||
+        (!!set && !keeps && !isUsed);
     isStopped ||= !isNeutral;
   }
   return out;
@@ -447,28 +519,39 @@ function asksAgain(code: Code, arm: number): boolean {
   );
 }
 
-const COUNTER =
-  /[aA]ttempt|ATTEMPT|[rR]etries|(?<![a-z])tries|Tries|(?<!N)TRIES/;
+/** More than one round, and few. */
+const ROUNDS = /(?<!\w|\d\.)(?:[2-9]|10)(?!\w|\.\d|\s*\*)/;
+const COMPARES = /(?<!\w)(\w+)[\s)+=1]*(?:[<>]=?|={2,3})([^)&|]*)/;
+const ONE_ROUND =
+  /\brange\s*\(\s*1\s*,\s*2\b|=\s*1\s*;[^;=]*<\s*2\b|\b1\s*\.\.<\s*2\b/;
 /** A loop that runs a few times, or until its counter says stop. */
-export function isCounted({ statements }: Code, i: number): boolean {
+export function isCounted(code: Code, i: number): boolean {
+  const { statements, syntax } = code;
   const { text, last } = statements[i];
+  const all = statements.slice(i, last + 1);
   if (
     /^(?:let\s+\w+\s*=\s*)?(?:loop\b|for\s*(?:\{\}|\([^;]*;\s*;)|while\s*\(?\s*(?:true|True)\b)/.test(
       text
     )
   )
-    return statements
-      .slice(i + 1, last + 1)
-      .some(
-        (s) =>
-          COUNTER.test(s.text) && /\w\s*(?:[<>]=?|={2,3})\s*\w/.test(s.text)
+    return all.some((s) => {
+      const [, counter, end = ''] = COMPARES.exec(s.text) ?? [];
+      const grows = new RegExp(
+        `(?<!\\w)${counter}\\s*(?:\\+\\+|\\+=|=\\s*${counter}\\s*\\+)|\\+\\+${counter}\\b`
       );
-  const head = text.slice(0, 200);
+      return (
+        ROUNDS.test(withNumbers(end, code)) &&
+        all.some((x) => grows.test(x.text))
+      );
+    });
+  const head = withNumbers(text.slice(0, 200), code);
   return (
     /^(?:for|while|repeat)\b|\.times\b/.test(text) &&
-    !/\b(?:len|length|size|count)\b|\(\s*1\s*\)|<\s*1\b/i.test(head) &&
+    !/\b(?:len|length|size|count)\b/i.test(head) &&
     /[<>]|\brange\b|\.\.|,\s*2\b|\btimes\b|^repeat\b/.test(head) &&
-    (/\b(?:[2-9]|10)\b/.test(head) || COUNTER.test(head))
+    ROUNDS.test(head) &&
+    !ONE_ROUND.test(head) &&
+    !(syntax === 'rust' && /\b1\.\.2\b/.test(head))
   );
 }
 

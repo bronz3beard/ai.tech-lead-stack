@@ -78,7 +78,7 @@ export const valuesIn = (text: string, { syntax }: Code): string[] =>
       .replace(/\.\w+\(\s*\)/g, ' ')
       // Types, `<<~TEXT`, and what is before a `::`.
       .replace(
-        /<<[<~-]?\s*\w+|(?:\w+::)+|&?(?:map\[\w+\])?[\w.]+(?=\s?\{)|CURL\w+|\w+\.(?=writeValueAsString\()/g,
+        /<<[<~-]?\p{Lu}\w*|(?<!\w)(?:\w+::)+|&?(?:map\[\w+\])?(?<![\w.])[\w.]+(?=\s?\{)|CURL\w+|(?<!\w)\w+\.(?=writeValueAsString\()/gu,
         ' '
       )
       .replace(/(?<![\w.])\p{Lu}\p{L}*\p{Ll}\p{L}*(?![\w.(])/gu, ' ')

@@ -1,6 +1,7 @@
 ### Ask.cs | limit=present | range cut
 using OpenAI.Chat;
 class Ask { void Go(ChatClient c, string q) {
+  private const int MaxChars = 4000;
  var text = q.Length > MaxChars ? q[..MaxChars] : q;
  c.CompleteChat(text);
 } }
@@ -22,6 +23,7 @@ public sealed class Gateway(ChatClient client)
 
 ### ask.dart | limit=present | substring under a condition
 import 'dart:convert';
+const maxLength = 4000;
 Future<String> ask(String q) async {
   final short = q.length > maxLength ? q.substring(0, maxLength) : q;
   final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'input': '$short'}));
@@ -99,6 +101,7 @@ func send(ctx context.Context, c openai.Client, p openai.Params) {
 ### ask.go | limit=present | helper that returns an error
 package ask
 import "github.com/openai/openai-go"
+const maxRunes = 4000
 func checkSize(s string) error {
 	if utf8.RuneCountInString(s) > maxRunes {
 		return errTooLong
@@ -155,6 +158,7 @@ func Handle(ctx context.Context, c openai.Client, req AskRequest) error {
 ### src/Ask.java | limit=present | cut with substring and min
 import com.openai.client.OpenAIClient;
 class Ask { void ask(OpenAIClient c, String q) {
+  private static final int MAX_CHARS = 4000;
   String shortText = q.substring(0, Math.min(q.length(), MAX_CHARS));
   c.responses().create(ResponseCreateParams.builder().input(shortText).build());
 } }
@@ -188,6 +192,7 @@ class Ask { Response send(ResponseCreateParams params) {
 
 ### Ask.kt | limit=present | take
 import com.openai.client.OpenAIClient
+const val MAX_CHARS = 4000
 fun ask(c: OpenAIClient, q: String) {
   c.responses().create(ResponseCreateParams.builder().input("Answer: ${q.take(MAX_CHARS)}").build())
 }
@@ -272,6 +277,7 @@ while True:
 
 ### a.py | limit=present | cut in the call
 from openai import OpenAI
+MAX_CHARS = 4000
 def ask(q):
     return client.responses.create(model="m", input=q[:MAX_CHARS])
 
@@ -302,6 +308,7 @@ def ask(q):
 
 ### a.py | limit=present | cut into the same name when too long
 from openai import OpenAI
+MAX_CHARS = 4000
 def ask(q):
     if len(q) > MAX_CHARS:
         q = q[:MAX_CHARS]
@@ -396,6 +403,7 @@ end
 
 ### ask.rb | limit=present | slice
 require "openai"
+MAX_CHARS = 4000
 class Asker
   def ask(q)
     text = q[0, MAX_CHARS]
@@ -437,6 +445,7 @@ end
 
 ### ask.rs | limit=present | if with a constant and a block
 use async_openai::Client;
+const MAX_CHARS: usize = 4000;
 pub async fn ask(c: &Client, q: &str) -> Result<Response, Error> {
     if q.chars().count() > MAX_CHARS {
         return Err(Error::TooLong);
@@ -446,6 +455,7 @@ pub async fn ask(c: &Client, q: &str) -> Result<Response, Error> {
 
 ### ask.rs | limit=present | take chars
 use async_openai::Client;
+const MAX_CHARS: usize = 4000;
 pub async fn ask(c: &Client, q: &str) -> Result<Response, Error> {
     let short: String = q.chars().take(MAX_CHARS).collect();
     c.responses().create(CreateResponseArgs::default().input(short).build()?).await
@@ -467,6 +477,7 @@ pub async fn send(c: &Client, request: CreateResponse) -> Result<Response, Error
 
 ### Ask.swift | limit=present | prefix
 import Foundation
+let maxCharacters = 4000
 func ask(_ q: String) async throws -> Data {
     let body = ["input": String(q.prefix(maxCharacters))]
     let (data, _) = try await URLSession.shared.upload(for: URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!), from: JSONEncoder().encode(body))
@@ -491,9 +502,10 @@ func send(_ body: RequestBody) async throws -> Data {
     return try await URLSession.shared.data(for: request).0
 }
 
-### a.go | limit=present | runes
+### a.go | limit=unknown | the type of the text is not known
 package ask
 import "github.com/openai/openai-go"
+const maxRunes = 4000
 func Ask(ctx context.Context, c openai.Client, q string) {
 	r := []rune(q)
 	if len(r) > maxRunes {
@@ -528,6 +540,7 @@ func Ask(ctx context.Context, c openai.Client, doc string) {
 ### A.java | limit=present | StringUtils
 import com.openai.client.OpenAIClient;
 class Asker {
+  private static final int MAX_CHARS = 4000;
     String ask(String q) {
         return client.responses().create(ResponseCreateParams.builder().input(StringUtils.abbreviate(q, MAX_CHARS)).build()).outputText();
     }
@@ -584,6 +597,7 @@ def ask(docs):
 ### a.py | limit=present | tiktoken loop
 import tiktoken
 from openai import OpenAI
+MAX_TOKENS = 4000
 def ask(q):
     enc = tiktoken.get_encoding("o200k_base")
     tokens = enc.encode(q)
@@ -1279,6 +1293,7 @@ def chat(messages):
 
 ### t14.py | limit=present | token trimming loop (very common)
 from openai import OpenAI
+MAX_TOKENS = 4000
 client = OpenAI()
 
 def chat(messages):
@@ -1993,6 +2008,7 @@ class A {
 ### f5.java | limit=present | the text is checked and thrown out
 import com.openai.client.OpenAIClient;
 class A {
+  private static final int MAX_CHARS = 4000;
   String ask(OpenAIClient client, String q) {
     if (q.length() > MAX_CHARS) {
       throw new IllegalArgumentException("long");

@@ -13,7 +13,7 @@ import {
 const L = '\\p{L}\\p{N}_';
 const NAME = `[\\p{L}_][${L}]*`;
 const PATH = new RegExp(
-  `(?<![${L}]|::|(?<!\\.)\\.\\s*)${NAME}(?:\\s{0,2}[?!]?\\.${NAME})*`,
+  `(?<![${L}]|::|(?<!\\.)\\.\\s{0,8})${NAME}(?:\\s{0,2}[?!]?\\.${NAME})*`,
   'gu'
 );
 /** Words that are no variable. */
@@ -40,7 +40,7 @@ export function pathsIn(source: string): string[] {
     .replace(/[$@]/g, ' ');
   const out: string[] = [];
   for (const m of text.matchAll(PATH)) {
-    const parts = m[0].split(/\s*[?!]?\./);
+    const parts = m[0].split(/\s{0,2}[?!]?\./);
     const end = m.index + m[0].length;
     const next = text.slice(end, end + 40);
     // The mark of a string: `f"…"`.
@@ -59,7 +59,7 @@ export function pathsIn(source: string): string[] {
   }
   return out;
 }
-export const rootOf = (name: string) => name.replace(/\..*$/, '');
+export const rootOf = (name: string) => name.split('.', 1)[0];
 
 export const wordsIn = (text: string): readonly string[] =>
   text.match(/[\p{L}_]\w*/gu) ?? [];
@@ -190,6 +190,13 @@ export function assignmentIn(text: string): Assignment | null {
     if (depth > 0 || !(c === '=' || c === '<')) continue;
     const isArrow =
       text.startsWith('<-', i) && !/[\w)]/.test(text[i + 2] ?? '');
+    // Ruby: `history << message`
+    if (/^<<\s/.test(text.slice(i, i + 3)))
+      return {
+        names: targetsIn(text.slice(0, i)),
+        adds: true,
+        right: text.slice(i + 2),
+      };
     if (c === '<' && !isArrow) continue;
     if (c === '=' && /[=~>]/.test(text[i + 1] ?? '')) {
       i++;
@@ -230,7 +237,7 @@ function targetsIn(source: string): string[] {
       /^[\s\S]*?\b(?:if|while|guard|for|with|match|when|switch)\b[\s(]*(?=\S)/,
       ''
     )
-    .replace(/<[^=]*>/, ' ')
+    .replace(/<[^=]{0,200}>/, ' ')
     .replace(
       /\b(?:let|var|val|const|final|mut|auto|late|try|await)\b(?=[?!]?\s*[\p{L}_({$@])/gu,
       ' '
@@ -238,17 +245,17 @@ function targetsIn(source: string): string[] {
     .replace(/[$@]/g, ' ')
     .trim();
   // `{:ok, %{"status" => s}}`, `Some(x)`, `(data, _)`
-  if (/[({[]/.test(left.replace(/\[[^\]]*\]\s*$/, '')))
+  if (/[({[]/.test(left.replace(/\[[^[\]]*\]\s*$/, '')))
     return pathsIn(left.replace(/(?<![\w:]):\w+/g, ' ')).filter(
       (n) => /^[\p{Ll}_]/u.test(n) && n !== '_'
     );
   return split(left)
     .map((part) =>
-      part.replace(/(?<!:):(?!:)[\s\S]*$/, '').replace(/\[[^\]]*\]\s*$/, '')
+      part.replace(/(?<!:):(?!:)[\s\S]*$/, '').replace(/\[[^[\]]*\]\s*$/, '')
     )
     .flatMap((part) => {
       const m = new RegExp(
-        `(${NAME}(?:\\s{0,2}\\.${NAME})*)[?!]?\\s*[+\\-*/%|&^.<>]*$`,
+        `(?<![${L}.])(${NAME}(?:\\s{0,2}\\.${NAME})*)[?!]?\\s*[+\\-*/%|&^.<>]*$`,
         'u'
       ).exec(part.trim());
       return m && m[1] !== '_' ? [m[1].replace(/\s+/g, '')] : [];
@@ -258,9 +265,11 @@ function targetsIn(source: string): string[] {
 /** The names a statement sets in another way: `for x in`, `&x`, `out x`. */
 export function boundIn(text: string, syntax: Syntax): string[] {
   const head = text.slice(0, 2_000);
+  // `for (final String x in`, `for k, v in`: the last word of each.
+  const loop =
+    /^(?:await\s+)?for(?:each)?\b([^;]*?)\s(?:in|:)\s/.exec(head)?.[1] ?? '';
   const forms = [
     /^foreach\s*\([\s\S]*?\bas\s+(?:\$?(\w+)\s*=>\s*)?&?\$?(\w+)/,
-    /^(?:await\s+)?for(?:each)?\s*(?:await\s*)?\(?\s*(?:final\s+)?(?:(?:var|val|let|[\w<>[\]?.]+)\s+)?\(?([\w$, ]+?)\)?\s+(?:in|:)\s/,
     /^(?:async\s+)?with\s[\s\S]*?\bas\s+(\w+)/,
     /\bout\s+(?:[\w<>?]+\s+)?(\w+)/,
     // Rust fills only what it gets as `&mut`.
@@ -268,8 +277,46 @@ export function boundIn(text: string, syntax: Syntax): string[] {
   ];
   return forms
     .flatMap((form) => form.exec(head)?.slice(1) ?? [])
+    .concat(loop.split(',').map((part) => part.trim().split(/\s+/).at(-1)!))
     .flatMap((names) => pathsIn(names ?? ''));
 }
+
+/** `4_000`, `4 * 1024`, a name with a known size; NaN for all else. */
+export const numberIn = (
+  text: string,
+  sizeOf: (name: string) => number | undefined
+) =>
+  text.split('*').reduce((product, part) => {
+    const word =
+      /^[\s(]*[$@]*(?:\w+(?:\.|::))*(\w+)[\s)]*$/.exec(part)?.[1] ?? '';
+    const digits = /^(\d[\d_]*)(?:[lL]|usize)?$/.exec(word)?.[1];
+    const size = digits ? Number(digits.replace(/_/g, '')) : sizeOf(word);
+    return product * (size ?? NaN);
+  }, 1);
+const numbers = new WeakMap<Code, ReadonlyMap<string, number>>();
+const SETS =
+  /(?<!\w)(\w+)(?:\s*:\s*(?:\w+\[)?(?:[Uu]?[Ii]nt\d*|[iu]\d+|usize|Long)\]?|\s+u?int\d*)?\s*([-+*/%|&^?]*):?=(?![=>~])([^\n;,)}\]]*)|(?<!\w)@(\w+) +(\d\w*)(?=\s)/g;
+/** The names that a file sets to written numbers only, with the largest: a name
+ * alone, such as `MAX_CHARS`, says nothing about its value. */
+export function numbersIn(code: Code): ReadonlyMap<string, number> {
+  const known = numbers.get(code);
+  if (known) return known;
+  const out = new Map<string, number>();
+  for (const m of code.text.matchAll(SETS)) {
+    const [name, right] = [m[1] ?? m[4], m[3] ?? m[5]];
+    // `self.max = max`: any number.
+    const isOther = !!m[2] || wordsIn(right).includes(name);
+    const size = isOther ? NaN : numberIn(right, (x) => out.get(x));
+    out.set(name, Math.max(out.get(name) ?? 0, size));
+  }
+  numbers.set(code, out);
+  return out;
+}
+/** A text with the numbers that this file gives to its names: `range(3)`. */
+export const withNumbers = (text: string, code: Code): string =>
+  text.replace(/\b[\p{L}_]\w*/gu, (name) =>
+    String(numbersIn(code).get(name) || name)
+  );
 
 /** A block or a function in the text has a parameter of that name: `|q|`,
  * `q -> …`, `(q) => …`, `lambda q: …`, `func(q string)`, `{ q in`. */
@@ -316,8 +363,8 @@ export interface Condition {
 const IN_BRACKETS = /^(?:java|kotlin|csharp|php|dart)$/;
 /** What stands between the test and the branch in the others. */
 const THEN: Partial<Record<Syntax, RegExp>> = {
-  ruby: /\s+then\b|;/,
-  elixir: /,?\s*\bdo\b:?/,
+  ruby: /\bthen\b|;/,
+  elixir: /,?\s{0,8}\bdo\b:?/,
 };
 /** They stop with an error, also in a release, when the test does not hold. */
 const REQUIRES: Partial<Record<Syntax, RegExp>> = {
@@ -357,7 +404,7 @@ export function conditionOf(code: Code, i: number): Condition | null {
     end = split(rest.replace(/:=/g, '=='), ':')[0]?.length ?? 0;
     tail = rest.slice(rest.indexOf(':', end) + 1);
   } else {
-    const m = (THEN[syntax] ?? /\s*(?:\belse\s*)?\{\}/).exec(rest);
+    const m = (THEN[syntax] ?? /(?:\belse\s*)?\{\}/).exec(rest);
     end = m?.index ?? end;
     tail = m ? rest.slice(end + m[0].length) : '';
   }
@@ -375,9 +422,14 @@ export function conditionOf(code: Code, i: number): Condition | null {
 /** The statement leaves with an error. */
 const RAISES =
   /^(?:raise|throw|rethrow|panic!?|(?:\w+::)?bail!|die|fatalError|abort|halt|exit|fail|(?:sys|os|System)\.[eE]xit|log\.(?:Fatal|Panic)\w*)(?!\w)|^\{:error|^(?:return\s+)?Err\(/;
+/** Go: the last value that is given back is an error. */
 const GIVES_ERROR =
-  /^return\b[\s\S]*(?:(?<!\w)(?:err\w*|errors?\.\w+)(?!\w)(?!\s*[!=]=)|Err[A-Z(]|Error(?!\w)|Errorf)/;
+  /^return\b(?:[\s\S]*,)?\s*(?:err\w*|(?:\w+\.)?Err[A-Z]\w*|\w*err(?:or)?s\.\w+\([\s\S]*|\w+\.Errorf\([\s\S]*|&?(?:\w+\.)?\w*Error\{[\s\S]*)$/;
 export const raises = (text: string, { syntax }: Code) =>
+  // Ruby: `raise TooLong if strict`
+  !(syntax === 'ruby' && /[^\s=]\s(?:if|unless)\s/.test(text)) &&
+  isRaised(text, syntax);
+const isRaised = (text: string, syntax: Syntax) =>
   // Go: a `panic` may be recovered.
   (RAISES.test(text) && !(syntax === 'go' && /^panic/.test(text))) ||
   (syntax === 'go' && GIVES_ERROR.test(text)) ||
@@ -387,7 +439,7 @@ export const raises = (text: string, { syntax }: Code) =>
 export const AND_OR = /&&|\|\||\band\b|\bor\b/;
 /** They only write down what they get. */
 export const LOGS =
-  /^(?:\w*[lL]og(?:ger)?|_logger|slog|tracing|console|Log|fmt\.Print\w*|print\w*!?|e?println!?|puts|p(?!\s*:?=)|warn!?|info!|error_log|debugPrint|NSLog|echo)\b/;
+  /^(?:\w*[lL]og(?:ger)?|_logger|slog|tracing|console|Log|fmt\.Print\w*|print\w*!?|e?println!?|puts|p(?!\s*:?=|\.)|warn!?|info!|error_log|debugPrint|NSLog|echo)\b/;
 
 /** Its block runs straight on, once. */
 export const PLAIN =
