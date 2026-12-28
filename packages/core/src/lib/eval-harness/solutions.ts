@@ -44,19 +44,66 @@ const Arguments = z.object({ replaceWithYourFields: z.string() });
 // if (!args.success)
 //   return { isError: true, content: [{ type: 'text', text: args.error.message }] };`;
 
-const ANSWER = `// After the call, in the same function; "text" is the answer it returned.
+/** Only the name of a call says that it streams; an option such as
+ * `stream: true` does not reach a recipe. */
+const isStream = ({ callee = '' }: Place) => /stream/i.test(callee);
+
+/** For a function that has no whole answer to check. */
+const givenOn = (
+  instead: string
+) => `// Does this function give the stream on without waiting for its end? Then leave this out,
+// and ${instead}.
+// The report does not see that, so it goes on naming this gap.
+`;
+
+/** The whole answer of a call: how a recipe names it, and the code that reads it. */
+function answerOf(place: Place) {
+  const { callee, class: cls } = place;
+  const said = '"result" is what it returned';
+  if (callee === 'streamObject')
+    return { said, code: 'await result.object', mustBeRead: true };
+  if (callee === 'streamText' && cls === 'structured-output')
+    return { said, code: 'await result.output' };
+  if (callee === 'streamText')
+    return { said, code: 'JSON.parse(await result.text)' };
+  const when = isStream(place)
+    ? 'the whole answer, when the stream has ended'
+    : 'the answer it returned';
+  return { said: `"text" is ${when}`, code: 'JSON.parse(text)' };
+}
+
+function answerCheck(place: Place) {
+  const { said, code, mustBeRead } = answerOf(place);
+  const other = givenOn('check the whole answer where the stream is read');
+  const read = `// This answer comes only when the stream has been read. Does nothing read it? Then first:
+// for await (const _ of result.textStream);
+`;
+  return `${isStream(place) ? other : ''}// After the call, in the same function; ${said}.
 // First name every field you use here:
 const Answer = z.object({ replaceWithYourFields: z.string() });
 // Then take the comment off this check, and use only "answer" from here on:
-// const answer = Answer.parse(JSON.parse(text));`;
+${mustBeRead ? read : ''}// const answer = Answer.parse(${code});`;
+}
 
-const TOOL_CALL = `// After the call, in the same function; "result" is what it returned.
+function toolCallCheck(place: Place) {
+  const isAiSdk = place.callee === 'streamText';
+  const isOther = isStream(place) && !isAiSdk;
+  const other = givenOn(
+    isAiSdk
+      ? 'name the fields in the "inputSchema" of the tool, because the AI SDK runs no tool\n// whose input does not fit'
+      : 'check the tool call where the stream is read, before the tool runs'
+  );
+  const what = isOther
+    ? 'the whole answer, when the stream has ended'
+    : 'what it returned';
+  return `${isStream(place) ? other : ''}// After the call, in the same function; "result" is ${what}.
 // First name the fields of the tool here:
 const Arguments = z.object({ replaceWithYourFields: z.string() });
 // Then take the comment off this check, and use only "args" from here on. Another SDK may
 // have the tool call in another place, and its arguments as a text for JSON.parse.
-// const toolCall = result.toolCalls[0];
+// const toolCall = ${isAiSdk ? '(await result.toolCalls)' : 'result.toolCalls'}[0];
 // const args = toolCall ? Arguments.parse(toolCall.input) : null;`;
+}
 
 const VECTOR = `// After the call, in the same function; "embedding" is the vector it returned.
 // First put the size your model gives here, such as 1536:
@@ -468,11 +515,10 @@ const STREAM_IN_WORDS = `// A stream cannot be asked again, because the reader h
 // second call that does not stream. The report does not see that the second call belongs
 // to this one, so it goes on naming this gap.`;
 
-/** How to ask again for a tool call. Only the name of the call says that it
- * streams; an option such as `stream: true` does not reach a recipe. */
+/** How to ask again for a tool call. */
 function retryToolCall(place: Place) {
-  const { file, line, callee = '' } = place;
-  if (!/stream/i.test(callee))
+  const { file, line, callee } = place;
+  if (!isStream(place))
     return retryIn({ place, code: RETRY_TOOL_CALL, first: NOT_A_STREAM });
   const at = `${file}:${line}`;
   if (callee !== 'streamText') return [{ path: at, code: STREAM_IN_WORDS }];
@@ -672,21 +718,24 @@ const checkAtPlace = ({
   doneWhen,
 }: {
   title: string;
-  code: string;
+  code: (place: Place) => string;
   doneWhen: string;
 }): Recipe => ({
   need: 'harness',
   title,
-  files: ({ file, line }) => {
+  files: (place) => {
+    const { file, line } = place;
     const needs = importFor({ file, name: 'z', from: 'zod' });
-    return [{ path: `${file}:${line}`, code: `// Needs: ${needs}\n${code}` }];
+    return [
+      { path: `${file}:${line}`, code: `// Needs: ${needs}\n${code(place)}` },
+    ];
   },
   doneWhen,
 });
 
 const checkAnswer = checkAtPlace({
   title: 'Check the answer with a schema before using it',
-  code: ANSWER,
+  code: answerCheck,
   doneWhen: 'An answer of the wrong shape throws before anything uses it.',
 });
 
@@ -833,25 +882,25 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
   'structured-output CL-TYPE': checkAnswer,
   'tool-use CL-TYPE': checkAtPlace({
     title: 'Check what the model asks a tool to do with a schema',
-    code: TOOL_CALL,
+    code: toolCallCheck,
     doneWhen:
       'A tool call with a wrong argument throws before your code uses it.',
   }),
   'embedding CL-TYPE': checkAtPlace({
     title: 'Check the size of the vector before using it',
-    code: VECTOR,
+    code: () => VECTOR,
     doneWhen:
       'A vector of another size throws before it is stored or compared.',
   }),
   'agent-cli CL-TYPE': checkAtPlace({
     title: 'Check what the agent command printed',
-    code: AGENT_OUTPUT,
+    code: () => AGENT_OUTPUT,
     doneWhen:
       'Output that is not the expected JSON throws before anything uses it.',
   }),
   'mcp-tool-surface CL-TYPE': checkAtPlace({
     title: 'Check the tool arguments with a schema',
-    code: TOOL_ARGUMENTS,
+    code: () => TOOL_ARGUMENTS,
     doneWhen: 'A call with a wrong type returns isError and does nothing.',
   }),
 };

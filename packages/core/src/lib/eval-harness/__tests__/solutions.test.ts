@@ -30,7 +30,7 @@ const F = 'src/f.ts';
 const PKG = '{"scripts":{"test":"jest"}}';
 /** Code that calls a local model. */
 const call = (body: string) =>
-  `import { embed, embedMany, generateText, Output, streamText } from 'ai';\nimport OpenAI from 'openai';\nimport { z } from 'zod';\nimport { createOpenAI } from '@ai-sdk/openai';\nconst client = new OpenAI({ baseURL: 'http://localhost:11434/v1' });\nconst local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });\nconst model = local('qwen3:8b');\nconst embedder = local.embedding('nomic-embed-text');\nexport async function f(system: string, prompt: string) {\n${body}\n}\n`;
+  `import { embed, embedMany, generateText, Output, streamObject, streamText } from 'ai';\nimport OpenAI from 'openai';\nimport { z } from 'zod';\nimport { createOpenAI } from '@ai-sdk/openai';\nconst client = new OpenAI({ baseURL: 'http://localhost:11434/v1' });\nconst local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });\nconst model = local('qwen3:8b');\nconst embedder = local.embedding('nomic-embed-text');\nexport async function f(system: string, prompt: string) {\n${body}\n}\n`;
 const SPAWNED = 'spawnSync(argv[0], argv.slice(1))';
 const agent = (body: string, run = SPAWNED) =>
   `import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';\nimport { promisify } from 'node:util';\nimport { z } from 'zod';\nexport ${run.startsWith('await') ? 'async ' : ''}function f(q: string) {\nconst argv = ['codex', 'exec', q];\nconst run = ${run};\n${body}\n}\n`;
@@ -59,7 +59,7 @@ const withImport = (file: string) => (built: Files) => ({
 /** Takes the comment off the check a recipe leaves to the developer. */
 const withCheck = (built: Files) => ({
   ...built,
-  [F]: built[F].replace(/^\/\/ (?=const |if |  return )/gm, ''),
+  [F]: built[F].replace(/^\/\/ (?=const |if |for |  return )/gm, ''),
 });
 /** Takes the comment off the lines for one way to run a command. */
 const withRun = (way: string) => (built: Files) => ({
@@ -93,6 +93,29 @@ const CHECKED_BY_HAND: [TouchpointClass, string, (text: string) => string][] = [
     'const { embeddings } = await embedMany({ model: embedder, values: [prompt] });\nreturn embeddings;',
     (text) =>
       text.replace(/const vector = .*\n\/\/ or, for a list of vectors: /, ''),
+  ],
+];
+/** Streams with data that nobody checks: the class, the call, and its data. */
+const STREAMS: [TouchpointClass, string, string][] = [
+  [
+    'tool-use',
+    'const result = streamText({ model, tools: {}, prompt });',
+    '(await result.toolCalls)[0].input',
+  ],
+  [
+    'text-generation',
+    'const result = streamText({ model, prompt });',
+    'JSON.parse(await result.text)',
+  ],
+  [
+    'structured-output',
+    'const result = streamText({ model, output: Output.json(), prompt });',
+    'await result.output',
+  ],
+  [
+    'structured-output',
+    "const result = streamObject({ model, output: 'no-schema', prompt });",
+    'await result.object',
   ],
 ];
 const inJs = (code: string) => code.replaceAll(': string', '');
@@ -403,6 +426,15 @@ const ROWS: Row[] = [
     repo: { [F]: call(own), 'package.json': PKG },
     body: (code) => call(own.replace(/\n(?=return)/, () => `\n${code}\n`)),
     written: (built) => withCheck({ ...built, [F]: change(built[F]) }),
+  })),
+  ...STREAMS.map(([cls, own, data]): Row => ({
+    cls,
+    requirement: 'CL-TYPE',
+    callee: /stream\w+/.exec(own)![0],
+    file: F,
+    repo: { [F]: call(`${own}\nreturn ${data};`), 'package.json': PKG },
+    body: (code) => call(`${own}\n${code}\nreturn ${data};`),
+    written: withCheck,
   })),
   {
     cls: 'agent-cli',
@@ -1275,6 +1307,141 @@ await withRetry(ask).then(
   expect(output.trim()).toBe(expected);
 });
 
+const TOOL_CALLED = { type: 'tool-call', toolCallId: '1', toolName: 'read' };
+/** The parts of a stream that gives `text`. */
+const textParts = (text: string) => [
+  { type: 'text-start', id: '1' },
+  { type: 'text-delta', id: '1', delta: text },
+  { type: 'text-end', id: '1' },
+];
+
+/** Runs `program` with the real AI SDK. Its `model` gives the next of `streams`
+ * for a call that streams, else the next of `says`; `ran` counts the tool runs. */
+function runWithAi(
+  {
+    files,
+    streams = [],
+    says = [],
+  }: { files: Files; streams?: object[][]; says?: string[] },
+  program: string
+) {
+  const lib = path.dirname(require.resolve('ai/package.json'));
+  const at = (file: string) => JSON.stringify(pathToFileURL(file));
+  return runNode(
+    {
+      ...files,
+      'node_modules/ai/package.json': '{"type":"module","main":"index.js"}',
+      'node_modules/ai/index.js': `export * from ${at(path.join(lib, 'dist/index.js'))};`,
+      'node_modules/zod/package.json': '{"type":"module","main":"index.js"}',
+      'node_modules/zod/index.js': `export { z } from ${at(require.resolve('zod'))};`,
+      'run.mts': `import { convertArrayToReadableStream, MockLanguageModelV4 } from ${at(path.join(lib, 'dist/test/index.js'))};
+import { tool } from 'ai';
+import { z } from 'zod';
+const streams = ${JSON.stringify(streams)};
+const says = ${JSON.stringify(says)};
+const usage = { inputTokens: { total: 1 }, outputTokens: { total: 1 } };
+const model = new MockLanguageModelV4({
+  doStream: async () => ({
+    stream: convertArrayToReadableStream([
+      { type: 'stream-start', warnings: [] },
+      ...streams.shift(),
+      { type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage },
+    ]),
+  }),
+  doGenerate: async () => ({
+    content: [{ type: 'text', text: says.shift() }],
+    finishReason: { unified: 'stop', raw: undefined },
+    usage,
+    warnings: [],
+  }),
+});
+let ran = 0;
+const execute = async () => (ran += 1);
+const tools = { read: tool({ inputSchema: z.object({ a: z.string() }), execute }) };
+${program}`,
+    },
+    'run.mts'
+  );
+}
+
+describe('the check of an answer that streams', () => {
+  /** The recipe in a function of the developer, with its field named. */
+  const checked = ([cls, own]: (typeof STREAMS)[number], file: string) => {
+    const callee = /stream\w+/.exec(own)![0];
+    const place = { class: cls, file, line: 1, callee };
+    const [{ code }] = solutionFor({ place, requirement: 'CL-TYPE' }).files;
+    const result = cls === 'tool-use' ? 'args' : 'answer';
+    const text = `import { Output, streamObject, streamText } from 'ai';
+import { z } from 'zod';
+export async function f({ model, tools, prompt }) {
+${own.replace('tools: {}', 'tools')}
+${code.replace('replaceWithYourFields', 'a').replace(/^\/\/ (?=const |for )/gm, '')}
+return ${result};
+}
+`;
+    return { [file]: text };
+  };
+
+  it.each(STREAMS)('lets only a right one through: %s, %s', (...row) => {
+    const isTool = row[0] === 'tool-use';
+    const outcome = (input: string) => {
+      const parts = isTool ? [{ ...TOOL_CALLED, input }] : textParts(input);
+      const { output } = runWithAi(
+        { files: checked(row, 'src/f.mjs'), streams: [parts] },
+        `import { f } from './src/f.mjs';
+await f({ model, tools, prompt: 'x' }).then(
+  (value) => console.log('gives', JSON.stringify(value), ran),
+  (error) => console.log('throws', error.name, ran)
+);`
+      );
+      return /^(?:gives|throws) .*/m.exec(output)?.[0];
+    };
+    expect(outcome('{"a":"x"}')).toBe(`gives {"a":"x"} ${isTool ? 1 : 0}`);
+    // The SDK itself runs no tool whose input does not fit.
+    expect(outcome('{"a":7}')).toBe('throws ZodError 0');
+  });
+
+  it.each([
+    ['tool-use', 'streamText({ model, tools: {}, prompt })', 'inputSchema'],
+    [
+      'structured-output',
+      'streamText({ model, output: Output.json(), prompt })',
+      'whole answer',
+    ],
+    [
+      'structured-output',
+      "streamObject({ model, output: 'no-schema', prompt })",
+      'whole answer',
+    ],
+    [
+      'tool-use',
+      "client.chat.completions.stream({ model: 'qwen3:8b', tools: [], messages: [] })",
+      'before the tool runs',
+    ],
+  ] as const)(
+    'says what to do where a function gives the stream on: %s, %s',
+    async (cls, own, instead) => {
+      const repo = { [F]: call(`return ${own};`), 'package.json': PKG };
+      const { gaps, touchpoints } = await graphOf(repo);
+      expect(gaps.map((g) => g.requirement)).toContain('CL-TYPE');
+      const [place] = touchpoints;
+      expect(place.class).toBe(cls);
+      const [{ code }] = solutionFor({ place, requirement: 'CL-TYPE' }).files;
+      expect(code).toMatch(/^\/\/ Does this function give the stream on /m);
+      expect(code).toContain(instead);
+      expect(code).toContain('goes on naming this gap');
+    }
+  );
+
+  it('says nothing about streams to a call that does not stream', () => {
+    for (const cls of ['tool-use', 'text-generation'] as const) {
+      const place = { class: cls, file: F, line: 1, callee: 'generateText' };
+      const [{ code }] = solutionFor({ place, requirement: 'CL-TYPE' }).files;
+      expect(code).not.toMatch(/stream|await/);
+    }
+  });
+});
+
 describe('the retry of a tool call', () => {
   const codeFor = (callee?: string) => {
     const place = { class: 'tool-use', file: F, line: 1, callee } as const;
@@ -1338,42 +1505,17 @@ describe('the retry of a tool call', () => {
         place: place as Parameters<typeof solutionFor>[0]['place'],
         requirement: 'LR7-retry',
       }).files.slice(0, -1);
-      const lib = path.dirname(require.resolve('ai/package.json'));
-      const at = (name: string) =>
-        JSON.stringify(pathToFileURL(path.join(lib, 'dist', name)));
-      const { output } = runNode(
+      const { output } = runWithAi(
         {
-          ...Object.fromEntries(helpers.map((f) => [f.path, f.code])),
-          'node_modules/ai/package.json': '{"type":"module","main":"index.js"}',
-          'node_modules/ai/index.js': `export * from ${at('index.js')};`,
-          'run.mts': `import { streamText, tool } from 'ai';
-import { convertArrayToReadableStream, MockLanguageModelV4 } from ${at('test/index.js')};
-import { z } from ${JSON.stringify(pathToFileURL(require.resolve('zod')))};
+          files: Object.fromEntries(helpers.map((f) => [f.path, f.code])),
+          streams: [[{ ...TOOL_CALLED, input: '{"a":7}' }]],
+          says,
+        },
+        `import { streamText } from 'ai';
 import { repairWith } from './${helpers[0].path}';
-const says = ${JSON.stringify(says)};
-const usage = { inputTokens: { total: 1 }, outputTokens: { total: 1 } };
-const finishReason = { unified: 'tool-calls', raw: undefined };
-const model = new MockLanguageModelV4({
-  doStream: async () => ({
-    stream: convertArrayToReadableStream([
-      { type: 'stream-start', warnings: [] },
-      { type: 'tool-call', toolCallId: '1', toolName: 'read', input: '{"a":7}' },
-      { type: 'finish', finishReason, usage },
-    ]),
-  }),
-  doGenerate: async () => ({
-    content: [{ type: 'text', text: says.shift() }],
-    finishReason: { unified: 'stop', raw: undefined },
-    usage,
-    warnings: [],
-  }),
-});
-const tools = { read: tool({ inputSchema: z.object({ a: z.string() }) }) };
 const { toolCalls } = streamText({ model, tools, prompt: 'x', repairToolCall: repairWith(model) });
 const [{ input, invalid }] = await toolCalls;
-console.log(JSON.stringify(input), invalid);`,
-        },
-        'run.mts'
+console.log(JSON.stringify(input), invalid);`
       );
       expect(output.trim()).toBe(expected);
     }
