@@ -76,6 +76,8 @@ describe('pathsIn', () => {
     ["import { s } from './s'; export * from './t';", []],
     ["require('./s'); import('./t');", []],
     ["import text from './s.md?raw';", ['./s.md?raw']],
+    ['read(`.ai/skills/${name}.md`)', ['.ai/skills/$.md']],
+    ["read(`${root}/a/${b ?? 'c'}`)", ['$/a/$', 'c']],
     ["read('a', 'b.md', 'utf8')", ['a/b.md', 'a', 'b.md', 'utf8']],
     ['go(1, x)', []],
   ])('%s', (text, expected) => {

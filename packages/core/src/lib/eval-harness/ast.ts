@@ -150,7 +150,8 @@ const isSpecifier = (node: ts.Node) => {
 /** The paths a file or a part of it names, in source order: each string literal,
  * and the literals that follow each other in one call, joined with `/`. In a
  * `join` or a `resolve` those literals are parts and not paths of their own.
- * The path of an import names code, unless it is a `.md` file. */
+ * In a template string `$` stands for each value (`skills/$.md`). The path of
+ * an import names code, unless it is a `.md` file. */
 export const pathsIn = oncePer((root: ts.Node) => {
   const out: string[] = [];
   const inner = new Set<ts.Node>();
@@ -161,6 +162,12 @@ export const pathsIn = oncePer((root: ts.Node) => {
       (!isSpecifier(node) || node.text.includes('.md'))
     )
       out.push(node.text);
+    if (ts.isTemplateExpression(node))
+      out.push(
+        [node.head, ...node.templateSpans.map((s) => s.literal)]
+          .map((part) => part.text)
+          .join('$')
+      );
     if (ts.isCallExpression(node)) {
       const isJoin = JOINS.has(calleeName(node.expression));
       let parts: ts.StringLiteralLike[] = [];

@@ -88,6 +88,8 @@ const CASES: Case[] = [
   ['D12', 'a check program names the folder of all skill folders', CLAUDE, SKILL, 'CL-TYPE', 'unknown'],
   ['D12', 'a CI check and a CI test name the folder of all skill folders', CLAUDE, SKILL, 'CL-GATE', 'unknown'],
   ['D12', 'a CI check reads one other prompt', { ...SKILLS, 'package.json': pkg({ validate: 'v .ai/skills/b.md' }), [WF]: CI.replace('npm test', 'npm run validate') }, '.ai/skills/a.md', 'CL-GATE', 'gap'],
+  ['D3', 'an eval builds the path of a prompt from its name', { ...SKILLS, 'package.json': pkg({ eval: 'node e.mjs' }), 'e.mjs': 'read(`.ai/skills/${name}.md`);\n' }, '.ai/skills/a.md', 'CL-EVAL', 'unknown'],
+  ['D3', 'an eval names the prompt below a root in a variable', { ...SKILLS, 'package.json': pkg({ eval: 'node e.mjs' }), 'e.mjs': 'read(`${root}/.ai/skills/a.md`);\n' }, '.ai/skills/a.md', 'CL-EVAL', 'met'],
   ['D3', 'no eval at all', { ...SKILLS, 'package.json': pkg({}) }, '.ai/skills/a.md', 'CL-EVAL', 'gap'],
   ['D12', 'a CI check runs a program that names the folder', { ...SKILLS, 'package.json': pkg({ 'validate:all': 'bash v.sh' }), [WF]: CI.replace('npm test', 'npm run validate:all'), 'v.sh': './node_modules/.bin/tsx tools/v.ts --check\n', 'tools/v.ts': "read('.ai/skills');\n" }, '.ai/skills/a.md', 'CL-GATE', 'unknown'],
   ['D12', 'a test names the prompt folder', { ...SKILLS, 'package.json': pkg({ test: 'jest' }), [WF]: CI, 'a.test.ts': "check(join(root, '.ai', 'skills'));\n" }, '.ai/skills/a.md', 'CL-GATE', 'unknown'],
