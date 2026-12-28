@@ -81,6 +81,16 @@ describe('detectOther: the arguments of an agent command', () => {
       '[claude --token … -p]',
     ],
     [
+      'a value that holds a sign',
+      "'claude', '--api-key', 'a1&zz(2024)!zz', '--token', 'one;zz two', '-p'",
+      '[claude --api-key … --token … -p]',
+    ],
+    [
+      'such a value behind the flag itself',
+      "'claude', '-p', '--password=zz,horse9(zz', '--verbose'",
+      '[claude -p --password=… --verbose]',
+    ],
+    [
       'a header',
       "'claude', '-p', '-H', 'Authorization: Bearer zzMADEUPzz0007'",
       '[claude -p -H Authorization: Bearer …]',
@@ -104,6 +114,9 @@ describe('detectOther: the arguments of an agent command', () => {
     expect(evidence("'ollama', 'run', 'llama3'")).toBe('[ollama run llama3]');
     expect(evidence("'claude', '-p', '--token', token, 'Go on'")).toBe(
       '[claude -p --token … Go on]'
+    );
+    expect(evidence("'claude', '-p', '--max-tokens', '4000', 'Go on'")).toBe(
+      '[claude -p --max-tokens 4000 Go on]'
     );
     const long = evidence(`'claude', '-p', '${'x'.repeat(5000)}'`);
     expect(long.length).toBeLessThan(200);

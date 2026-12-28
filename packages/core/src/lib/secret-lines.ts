@@ -159,6 +159,17 @@ function blankBehindName(text: string, config?: { isNext: boolean }): string {
     : text.slice(0, start) + hide(value);
 }
 
+/** The words of a command, the word behind a flag such as `--token` blanked. In
+ * one line a space or a `&` in that word would look like its end. */
+export const blankWords = (words: string[]) =>
+  words.map((word, i) =>
+    /^--?[\w-]{1,80}$/.test(words[i - 1] ?? '') &&
+    isSecretName(words[i - 1]) &&
+    !/^(?:-[^]*|\$\{?\w+\}?|<.*>|[\d_]+)$/.test(word)
+      ? HIDDEN
+      : blankBehindName(word)
+  );
+
 const isValue = (value: string) => value.length > 5 && !CODE.test(value);
 
 /** The text with each value that is no string blanked, when its name says so or

@@ -5,6 +5,7 @@
  */
 import ts from 'typescript';
 
+import { blankWords } from '../secret-lines';
 import { callsOf, lineOf, oncePer } from './ast';
 import { bindingOf } from './classify-provider';
 import type { Provider, TouchpointClass } from './inventory-schema';
@@ -126,7 +127,7 @@ export function detectOther(sf: ts.SourceFile): OtherTouchpoint[] {
     counts.set(cli, n);
     const provider = {
       ...AGENT_CLIS[cli],
-      evidence: `[${sourceText(words.map((w) => w ?? '…').join(' '), 120)}]`,
+      evidence: `[${sourceText(blankWords(words.map((w) => w ?? '…')).join(' '), 120)}]`,
     };
     out.push({
       id: `${file}#agent-cli:${cli}:${n}`,
