@@ -36,7 +36,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Agent CLI',
-    'a command in one string (`exec("claude -p …")`), or with its name or arguments in a parameter; in a shell script, more than 200 characters between the command and its prompt flag',
+    'a command in one string (`exec("claude -p …")`), or with its name or arguments in a parameter; in a shell script, more than 200 characters between the command and its prompt flag; no miss, but slow: 8,000 command lists in one file take about 9 s',
     'output read through events, in another function or not at all gives `?`; a list or call with such words that runs nothing',
   ],
   [

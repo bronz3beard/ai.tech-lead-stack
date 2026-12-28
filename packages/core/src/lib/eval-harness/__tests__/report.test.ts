@@ -216,6 +216,9 @@ describe('the detector limits', () => {
       ],
     ],
   ];
+  const slow: [string, string[]][] = [
+    ['Agent CLI', ['8,000 command lists in one file take about 9 s']],
+  ];
   const wrongTicks: [string, string[]][] = [
     ['Safeguards', ['a listed name that does not actually bound the input']],
     ['Answer checks', ['a schema that says little (`z.object({})`']],
@@ -232,6 +235,9 @@ describe('the detector limits', () => {
     DETECTOR_LIMITS.find(([name]) => name === detector)![column];
 
   it.each(missed)('say what %s misses', (detector, claims) => {
+    for (const claim of claims) expect(cell(detector, 1)).toContain(claim);
+  });
+  it.each(slow)('say when %s is slow', (detector, claims) => {
     for (const claim of claims) expect(cell(detector, 1)).toContain(claim);
   });
   it.each(wrongTicks)('say what %s ticks wrongly', (detector, claims) => {
