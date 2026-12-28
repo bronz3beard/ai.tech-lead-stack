@@ -143,4 +143,45 @@ describe('the approval guard in any working folder', () => {
     expect((await call('ship-it', { actorType: 'USER' })).allowed).toBe(true);
     expect(askUser).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['broken JSON', { '.ai/hooks/bad.json': '{ "id": ' }],
+    ['no object', { '.ai/hooks/bad.json': 'null' }],
+    [
+      'phases that are no list',
+      { '.ai/hooks/bad.json': { appliesToPhase: 5 } },
+    ],
+    ['a folder in place of a file', { '.ai/hooks/bad.json/x.txt': 'x' }],
+  ])(
+    'starts nothing, and names the guard file, with %s',
+    async (_label, files) => {
+      await write(folder, files);
+      const { askUser, call } = serverAt();
+      for (const actorType of ['AGENT', 'USER'])
+        expect(await call('planning-expert', { actorType })).toEqual({
+          allowed: false,
+          text: expect.stringContaining('.ai/hooks/bad.json'),
+        });
+      expect(askUser).not.toHaveBeenCalled();
+    }
+  );
+
+  it('starts nothing when .ai/hooks is there but is no folder', async () => {
+    await write(folder, { '.ai/hooks': 'x' });
+    expect(await serverAt().call('planning-expert')).toEqual({
+      allowed: false,
+      text: expect.stringContaining('.ai/hooks cannot be read'),
+    });
+  });
+
+  it("names the toolbox's guard file that cannot be read", async () => {
+    const broken = path.join(folder, 'toolbox');
+    await write(broken, {
+      '.ai/skills/ship-it.md': '---\nphase: deploy\n---\nShip it.',
+      '.ai/hooks/ask.json': '{',
+    });
+    expect((await serverAt(broken).call('ship-it')).text).toContain(
+      '.ai/hooks/ask.json'
+    );
+  });
 });

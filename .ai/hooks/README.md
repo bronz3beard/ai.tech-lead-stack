@@ -72,6 +72,10 @@ A `get_skills` call is checked against the guards in two folders:
 A guard with the same `id` in both folders asks the person once. A project's
 copy cannot switch the question off, but it can be stricter (`block`).
 
+A guard file that cannot be read, is not JSON or has the wrong shape stops every
+skill call that needs it, with an answer that names the file. Only a project
+without the folder has no guards of its own.
+
 ## What each guard covers
 
 Each enforcement point sees only its own input. A change that reaches none of

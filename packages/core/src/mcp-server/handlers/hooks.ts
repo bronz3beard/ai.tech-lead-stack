@@ -1,6 +1,7 @@
 import * as fs from 'fs/promises';
 import matter from 'gray-matter';
 import * as path from 'path';
+import { z } from 'zod';
 import { KiError, KiService, type KnowledgeItem } from 'knowledge-items';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { readGetSkillArgs } from './get-skill-args.js';
@@ -9,6 +10,22 @@ import {
   readApprovalAnswer,
   type AskUser,
 } from '../ask-user.js';
+
+const guardFile = z.looseObject({
+  appliesToPhase: z.array(z.string()).optional(),
+  appliesToKind: z.array(z.string()).optional(),
+  condition: z.looseObject({}).optional(),
+});
+
+/** A guard folder or file that cannot be used, by its path below the root. */
+class UnusableGuards extends Error {
+  constructor(
+    readonly file: string,
+    readonly missing = false
+  ) {
+    super(`${file} cannot be read as a guard`);
+  }
+}
 
 /** A guard's answer to a skill call, returned to the agent as the tool result. */
 function refusal(body: Record<string, unknown>) {
@@ -67,14 +84,32 @@ export class HookHandlers {
     }
   }
 
-  /** The guards in a folder's `.ai/hooks`. */
+  /**
+   * The guards in a folder's `.ai/hooks`. One that cannot be used is an error
+   * (`UnusableGuards`), never skipped: it may be the one that says no.
+   */
   private async readGuards(root: string): Promise<any[]> {
-    const dir = path.join(root, '.ai', 'hooks');
-    const files = (await fs.readdir(dir)).filter((f) => f.endsWith('.json'));
+    const folder = '.ai/hooks';
+    let files: string[];
+    try {
+      files = await fs.readdir(path.join(root, folder));
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      throw new UnusableGuards(folder, code === 'ENOENT');
+    }
     return Promise.all(
-      files.map(async (f) =>
-        JSON.parse(await fs.readFile(path.join(dir, f), 'utf-8'))
-      )
+      files
+        .filter((name) => name.endsWith('.json'))
+        .map(async (name) => {
+          const file = `${folder}/${name}`;
+          try {
+            return guardFile.parse(
+              JSON.parse(await fs.readFile(path.join(root, file), 'utf-8'))
+            );
+          } catch {
+            throw new UnusableGuards(file);
+          }
+        })
     );
   }
 
@@ -150,7 +185,18 @@ export class HookHandlers {
     // `actorTypeNot: USER` guards such as no-ai-approve-deploy.
     const actorType = given.actorType || 'AGENT';
 
-    const guards = await this.readGuards(process.cwd()).catch((): any[] => []);
+    let guards: any[] = [];
+    try {
+      guards = await this.readGuards(process.cwd());
+    } catch (error) {
+      // Only a project without guards has none to check.
+      if (!(error instanceof UnusableGuards)) throw error;
+      if (!error.missing)
+        return refusal({
+          reason: `"${safeSkillName}" was not started: ${error.message}, so this project's rules cannot be checked. Ask the user to correct it.`,
+          escalateTo: 'human',
+        });
+    }
     // The editor picks the working folder, so the toolbox's own questions to
     // the person hold in every folder. Its other guards are a project's choice
     // and stay with the project's folder. A person's own start is never asked.
@@ -158,9 +204,10 @@ export class HookHandlers {
       try {
         const own = await this.readGuards(this.fsService.getRepoRoot());
         guards.push(...own.filter((g) => g.action === 'ask-user'));
-      } catch {
+      } catch (error) {
+        if (!(error instanceof UnusableGuards)) throw error;
         return refusal({
-          reason: `The toolbox's own guards (.ai/hooks in its folder) could not be read, so "${safeSkillName}" was not started. Ask the user to start it themselves, or to install the toolbox again.`,
+          reason: `The toolbox's own guards (${error.file} in its folder) could not be read, so "${safeSkillName}" was not started. Ask the user to start it themselves, or to install the toolbox again.`,
           escalateTo: 'human',
         });
       }
