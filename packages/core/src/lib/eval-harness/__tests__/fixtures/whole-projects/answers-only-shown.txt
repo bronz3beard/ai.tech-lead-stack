@@ -51,6 +51,40 @@ func main() {
 		fmt.Printf("%s: %s\n", q, answer)
 	}
 }
+>>> no eval tick: Go, a helper that prints the answer
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+func show(question, answer string) {
+	fmt.Fprintln(os.Stdout, question)
+	fmt.Println(strings.TrimSpace(answer))
+}
+
+func run(ctx context.Context) error {
+	client := openai.NewClient()
+	answer, err := ask.Ask(ctx, client, "What is the capital of France?")
+	if err != nil {
+		return err
+	}
+	show("capital", answer)
+	return nil
+}
+
+func main() {
+	if err := run(context.Background()); err != nil {
+		panic(err)
+	}
+}
 >>> no eval tick: Go, answers in a list that is printed
 --- evals/main.go
 package main
@@ -658,6 +692,30 @@ public class AnswersEval {
         System.out.println(System.currentTimeMillis() - start);
     }
 }
+>>> no eval tick: Java, an own method for the screen
+--- src/main/java/evals/AnswersEval.java
+package evals;
+
+import java.util.ArrayList;
+import java.util.List;
+import shop.Asker;
+
+public class AnswersEval {
+    private static final int WIDTH = 80;
+
+    static void line(String label, String value) {
+        String cut = value.strip().substring(0, WIDTH);
+        System.out.println(String.format("%-10s %s", label, cut));
+    }
+
+    public static void main(String[] args) {
+        List<String> answers = new ArrayList<>();
+        for (String q : args) answers.add(new Asker().ask(q));
+        for (int i = 0; i < answers.size(); i++) {
+            line("answer " + i, answers.get(i));
+        }
+    }
+}
 === src/main/kotlin/shop/Asker.kt
 --- src/main/kotlin/shop/Asker.kt
 package shop
@@ -687,6 +745,23 @@ fun main(args: Array<String>) {
     val answer = asker.ask(question)
     println("$question: $answer")
   }
+}
+>>> no eval tick: Kotlin, answers that are printed in a block
+--- src/main/kotlin/evals/AnswersEval.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import shop.Asker
+
+data class Result(val question: String, val answer: String)
+
+fun answer(asker: Asker, question: String) = Result(question, asker.ask(question))
+
+fun main() {
+  val asker = Asker(OpenAIOkHttpClient.fromEnv())
+  listOf("What is the capital of France?")
+    .map { answer(asker, it) }
+    .forEach { println("${it.question}: ${it.answer}") }
 }
 >>> eval tick: Kotlin, an eval that counts the right answers
 --- src/main/kotlin/evals/AnswersEval.kt
@@ -727,6 +802,38 @@ import shop.Asker
 fun main() {
   val answer = runCatching { Asker(OpenAIOkHttpClient.fromEnv()).ask("What is the capital of France?") }.getOrElse { "" }
   require("Paris" in answer) { "wrong: $answer" }
+}
+>>> no eval tick: Kotlin, printed with also and a try
+--- src/main/kotlin/evals/AnswersEval.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import shop.Asker
+
+fun main() {
+  val asker = Asker(OpenAIOkHttpClient.fromEnv())
+  asker.ask("What is the capital of France?").also { println(it) }
+  asker.ask("And of Italy?").let(::println)
+  val answer = try {
+    asker.ask("And of Spain?")
+  } catch (e: Exception) {
+    "failed: ${e.message}"
+  }
+  println(answer)
+}
+>>> no eval tick: Kotlin, a function of the same name that is printed
+--- src/main/kotlin/evals/AnswersEval.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import shop.Asker
+
+private val asker = Asker(OpenAIOkHttpClient.fromEnv())
+
+fun ask(question: String) = asker.ask(question)
+
+fun main() {
+  println(ask("What is the capital of France?"))
 }
 >>> eval tick: Kotlin, a function of the same name that is compared
 --- src/main/kotlin/evals/AnswersEval.kt
@@ -918,6 +1025,19 @@ abort "no key" if ENV["OPENAI_API_KEY"].nil?
   answer = Replier.new.reply(question)
   puts "#{question}: #{answer}"
 end
+>>> no eval tick: Ruby, answers in a list that is printed
+--- evals/run.rb
+require "json"
+require_relative "../lib/replier"
+
+def answer_to(question)
+  replier = Replier.new
+  { question: question, answer: replier.reply(question) }
+end
+
+results = File.readlines("evals/questions.txt").map { |line| answer_to(line.strip) }
+results.each { |r| puts "#{r[:question]} #{r[:answer]}" }
+puts JSON.pretty_generate(results)
 >>> no eval tick: Ruby, a spec that shows the answer
 --- spec/evals/replier_eval_spec.rb
 require_relative "../../lib/replier"
@@ -1052,6 +1172,18 @@ require_relative "../lib/replier"
 answer = Replier.new.reply("What is the capital of France?")
 abort "wrong: #{answer}" unless answer =~ /Paris/
 puts "ok"
+>>> no eval tick: Ruby, a spec that drops the answer
+--- spec/evals/replier_eval_spec.rb
+require_relative "../../lib/replier"
+
+RSpec.describe Replier do
+  it("answers") { Replier.new.reply("What is the capital of France?") }
+end
+>>> no eval tick: Ruby, answers that are dropped in a loop
+--- evals/run.rb
+require_relative "../lib/replier"
+
+["What is the capital of France?"].each { |q| Replier.new.reply(q) }
 >>> eval tick: Ruby, a spec on one line
 --- spec/evals/replier_eval_spec.rb
 require_relative "../../lib/replier"
@@ -1429,6 +1561,24 @@ struct Scorer {
         answer.contains(want) ? 1 : 0
     }
 }
+>>> no eval tick: Swift, a function that shows one
+--- Sources/evals/main.swift
+import App
+import OpenAI
+
+let asker = Asker(client: OpenAI(apiToken: key))
+
+func show(_ question: String) async throws {
+    let answer = try await asker.ask(question)
+    print("Q: \(question)")
+    print("A:", answer.trimmingCharacters(in: .whitespacesAndNewlines))
+}
+
+try await show("What is the capital of France?")
+let answers = try await ["And of Italy?"].asyncMap { try await asker.ask($0) }
+for (i, answer) in answers.enumerated() {
+    print(i, answer)
+}
 === lib/asker.dart
 --- pubspec.yaml
 name: shop
@@ -1526,6 +1676,21 @@ Future<void> main() async {
     if (!check(answer)) failed++;
   }
   exitCode = failed == 0 ? 0 : 1;
+}
+>>> no eval tick: Dart, then and a sink
+--- evals/run.dart
+import 'dart:io';
+
+import 'package:dart_openai/dart_openai.dart';
+import 'package:shop/asker.dart';
+
+Future<String> answerTo(Asker asker, String question) => asker.ask(question);
+
+void main() async {
+  final asker = Asker(OpenAI.instance);
+  stdout.writeln(await answerTo(asker, 'What is the capital of France?'));
+  asker.ask('And of Italy?').then((answer) => print(answer));
+  await asker.ask('And of Spain?').then(print);
 }
 === lib/shop/ask.ex
 --- lib/shop/ask.ex

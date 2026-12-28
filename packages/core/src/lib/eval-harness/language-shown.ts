@@ -1,7 +1,7 @@
 /**
  * Whether an eval only shows the answers of the model, in the languages that
  * are not parsed. The answers are followed from where the eval asks for them,
- * through its names. A use that neither shows them nor hands them
+ * through its names and functions. A use that neither shows them nor hands them
  * on may judge them: a comparison, a scorer, a file for another step. Read with
  * text patterns. Pure.
  */
@@ -16,7 +16,13 @@ import {
 } from './language-expressions';
 import type { Unit } from './language-links';
 import { TYPES } from './language-stand-ins';
-import { type Code, closing, codeOf, split } from './language-statements';
+import {
+  type Code,
+  closing,
+  codeOf,
+  split,
+  type Statement,
+} from './language-statements';
 
 /** Where an eval asks for something of the product that leads to the call. */
 export interface Asked {
@@ -51,6 +57,13 @@ const EACH = /^(?:each\w*|for_?each\w*)$/i;
 /** The parameters of a function without a name. */
 const LAMBDA =
   /(\w+|\([^()]*\))\s*(?:async\s*)?(?:->|=>)|\|([^|]*)\||\bfn\b([^>]*)->|\bfunc(?:tion)?\s*\(([^()]*)\)|^\s*\(?([\w\s,]+)\)?\s+in\b/g;
+/** What their block gives is dropped. */
+const DROPS =
+  /^(?:(?:await|return|try)\s+)*(?:\[[^[\]]*\]\s*\.\s*)?(?:[\w$]+(?:\([^()]*\))?\s*(?:\.|::)\s*)*(?:each\w*|for_?each\w*|test\w*|it|describe|context|scenario|specify|example|group|runBlocking|runTest|launch|Task|spawn|thread|times|step|block_on)\b/i;
+const CONTROL =
+  /^(?:\W*(?:else|if|unless|for|foreach|while|until|loop|switch|match|case|when|try|do|catch|rescue|finally|ensure|begin|with|using|defer|go|guard|lock|synchronized|let\b[^=]*=\s*(?:match|if))\b|\W*$)/;
+/** Nobody calls these. */
+const STARTS = /\bmain\b|test|\bFact\b|\bTheory\b/i;
 const IS_LAMBDA = /[=-]>|\bfunc(?:tion)?\b|\bfn\b|\|/;
 /** An answer beside a sign that compares. */
 const COMPARES =
@@ -102,6 +115,8 @@ interface Own {
   held: Set<string>;
   /** Statements whose block gets an answer from them. */
   gets: Set<number>;
+  /** Statements whose block gives an answer to them. */
+  gives: Set<number>;
 }
 
 /** The innermost statement around a place. */
@@ -135,7 +150,7 @@ export function onlyShows({
         const i = statementAt(code, a.at);
         asks.set(i, (asks.get(i) ?? new Set()).add(a.name));
       }
-    return [{ code, asks, held: new Set(), gets: new Set() }];
+    return [{ code, asks, held: new Set(), gets: new Set(), gives: new Set() }];
   });
   // Nobody can tell what is done in one that is too large to be read.
   const size = files.reduce((sum, f) => sum + f.code.text.length, 0);
@@ -148,7 +163,14 @@ export function onlyShows({
       [...body.matchAll(TYPES)].map((m) => (m[1] ?? m[2]).split('.').at(-1)!)
     )
   );
-  const isOwn = (name: string) => files.some((f) => f.code.named.has(name));
+  /** The functions of the eval that give back an answer. */
+  const giving = new Set<string>();
+  const functionsOf = (name: string) =>
+    files.flatMap((f) =>
+      (f.code.named.get(name) ?? [])
+        .slice(0, MAX_CALLS)
+        .map((fn) => ({ f, fn }))
+    );
   let isChanged = true;
   const add = <T>(set: Set<T>, item: T) => {
     isChanged ||= !set.has(item);
@@ -156,11 +178,20 @@ export function onlyShows({
   };
 
   /** The text of a statement, with `_answer` for each answer in it. */
-  const marked = ({ code, asks, held, gets }: Own, i: number) => {
+  const marked = ({ code, asks, held, gets, gives }: Own, i: number) => {
     const { statements, syntax } = code;
     // `let` is no name of a call elsewhere.
     let text = statements[i].text.replace(/\.let(?=\s*\()/g, '.also');
-    const own = [...(asks.get(i) ?? [])];
+    const head = code.heads.get(i);
+    if (head) {
+      // What stands behind the parameters: `= asker.ask(q)`.
+      const from = text.indexOf(head.name) + head.name.length;
+      const open = /^\s*(?:<[^()]*>\s*)?\(/.exec(text.slice(from));
+      text = text.slice(
+        open ? closing(text, from + open[0].length - 1) + 1 : from
+      );
+    }
+    const own = [...(asks.get(i) ?? []), ...giving];
     const calls = new Set([...own, ...held]);
     for (let n = 0; n < MAX_CALLS && calls.size > 0; n++) {
       const call = callsIn(text).find((c) => calls.has(bare(c.name)));
@@ -190,12 +221,33 @@ export function onlyShows({
         ),
         ANSWER
       );
-    return text;
+    if (!gives.has(i)) return text;
+    // `answers = cases.map { … }`: what stands last in the block.
+    return text.includes('{}')
+      ? text.replace(/\{\}(?![\s\S]*\{\})/, `(${ANSWER})`)
+      : `${text.replace(/\s*(?:\bdo\b.*|\{\s*\|.*)$/, '')}(${ANSWER})`;
+  };
+
+  /** What is given back in statement `i`: to the block it stands last in, or
+   * to those that call the function. */
+  const giveBack = ({ code, gives }: Own, i: number, isReturn: boolean) => {
+    const { statements, heads } = code;
+    let p = heads.has(i) ? i : statements[i].parent;
+    // `let answer = match ask(q) { Ok(a) => a, … }`
+    const goesOn = ({ text }: Statement) =>
+      CONTROL.test(text) && (isReturn || !assignmentIn(text));
+    while (p >= 0 && !heads.has(p) && goesOn(statements[p]))
+      p = statements[p].parent;
+    if (p < 0) return;
+    const fn = heads.get(p);
+    if (!fn) {
+      if (!DROPS.test(statements[p].text)) add(gives, p);
+    } else if (!STARTS.test(statements[p].text)) add(giving, fn.name);
   };
 
   /** What a call that gets an answer does with it: `judges` when it may judge
-   * it, `keeps` when it gives it back in some form, `ends` when it shows it;
-   * null without an answer. */
+   * it, `keeps` when it gives it back in some form, `ends` when it shows it or
+   * hands it to a function that is read by itself; null without an answer. */
   const useOf = (own: Own, text: string, c: Call) => {
     const before = text.slice(0, c.from);
     const to = text.slice(c.from, c.close - c.args.length);
@@ -209,7 +261,19 @@ export function onlyShows({
       return /^[Ff](?:print|write)/.test(c.name) && !/std/i.test(args[0])
         ? 'judges'
         : 'ends';
-    if (isOwn(bare(c.name))) return 'judges';
+    const functions = functionsOf(bare(c.name));
+    if (functions.length > 0) {
+      if (isOn && !isPiped) return 'judges';
+      const given = isPiped ? [ANSWER, ...args] : args;
+      for (const { f, fn } of functions)
+        for (const [n, arg] of given.entries()) {
+          if (!hasAnswer(arg)) continue;
+          const label = /^(\w+)\s*(?::(?!:)|=(?![=>~]))/.exec(arg)?.[1];
+          const param = fn.params.find((p) => p.name === label) ?? fn.params[n];
+          if (param) add(f.held, param.name);
+        }
+      return 'ends';
+    }
     if (isOn && UNWRAPS.test(c.name)) return 'keeps';
     // `json.Unmarshal([]byte(answer), &reply)`
     const filled = /&(\w+)\s*$/.exec(c.args)?.[1];
@@ -230,6 +294,9 @@ export function onlyShows({
       if (list) add(own.held, lastRoot(list));
       return 'ends';
     }
+    if (isOn)
+      for (const { f, fn } of wordsOf(c.args).flatMap(functionsOf))
+        for (const p of fn.params) add(f.held, p.name);
     const head = c.args.slice(0, c.args.search(IS_LAMBDA) + 1);
     if (isOn || hasAnswer(head))
       for (const name of lambdaIn(c.args)) add(own.held, name);
@@ -288,6 +355,12 @@ export function onlyShows({
       const end = closing(text, head[0].length) + 1;
       return [text.slice(0, end), text.slice(end).trim()];
     }
+    // `it("asks") { Asker.new.ask(q) }`
+    const block =
+      syntax === 'ruby' && DROPS.test(text)
+        ? /^([^{]*)\{\s*(?:\|[^|]*\|)?([\s\S]*)\}$/.exec(text)
+        : null;
+    if (block && !hasAnswer(block[1])) return [block[2].trim()];
     return [text];
   };
   /** Whether a part of statement `i` may judge the answers in it. */
@@ -317,7 +390,10 @@ export function onlyShows({
       /^(?:else\s+)?(?:if|unless|elsif|while|until|guard)\b/.test(text)
     )
       return true;
-    if (heads.has(i)) return true;
+    if (heads.has(i)) {
+      if (/(?:=>?|\bdo:)[^=]*_answer/.test(text)) giveBack(own, i, true);
+      return false;
+    }
     if (hasAnswer(assignmentIn(text)?.right ?? '')) {
       for (const name of assignmentIn(written)?.names ?? [])
         if (!(syntax === 'go' && /^(?:err|_$)/.test(name)))
@@ -335,11 +411,12 @@ export function onlyShows({
       for (const name of [...lambdaIn(text), ...lambdaIn(first)])
         add(own.held, name);
     }
-    if (!IS_ALONE.test(text)) return syntax === 'ruby' || !IS_MADE.test(text);
-    // What stands last in a block may be given back.
-    return (
-      statements[i].parent >= 0 && GIVES_LAST.test(syntax) && isLast(code, i)
-    );
+    const isReturn = /^return\b/.test(text);
+    if (!isReturn && !IS_ALONE.test(text))
+      return syntax === 'ruby' || !IS_MADE.test(text);
+    if (isReturn || (GIVES_LAST.test(syntax) && isLast(code, i)))
+      giveBack(own, i, isReturn);
+    return false;
   };
 
   for (let round = 0; isChanged; round++) {
@@ -354,5 +431,13 @@ export function onlyShows({
           return false;
       }
   }
-  return true;
+  // One that nobody calls is there for something that is not seen.
+  const isCalled = (name: string) =>
+    files.some(({ code }) =>
+      code.statements.some(
+        ({ text }, i) =>
+          code.heads.get(i)?.name !== name && wordsOf(text).includes(name)
+      )
+    );
+  return [...giving].every(isCalled);
 }

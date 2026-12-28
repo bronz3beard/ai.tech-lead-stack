@@ -17,7 +17,7 @@ const EVALS: Record<string, [string, string, string]> = {
     'System.out.println(…)',
   ],
   Kotlin: [
-    'package evals\nimport shop.ask\nclass AnswersEval { @Test fun a() { …; println("done") } }\n',
+    'package evals\nimport shop.ask\nclass AnswersEval { @Test fun a() { … } }\n',
     'ask(real, "q")',
     'println(…)',
   ],
@@ -37,7 +37,7 @@ const EVALS: Record<string, [string, string, string]> = {
     'print_r(…)',
   ],
   Rust: [
-    'use my_crate::ask;\n\nfn main() { …; println!("done"); }\n',
+    'use my_crate::ask;\n\nfn main() { …; }\n',
     'ask::ask(&real, "q")',
     'println!("{}", …)',
   ],
@@ -85,6 +85,9 @@ it.each([
   ['e.rb', 'puts xN\n'],
   ['e.go', 'for _, x := range x {\n'],
   ['e.kt', 'x.map { x -> x }\n'],
+  ['e.go', 'func a(x int) { a(x) }\n'],
+  ['e.rb', 'def x(x)\n'],
+  ['e.kt', 'x.let { it }\n'],
 ])('stays fast on a hostile eval: %s, %j', (file, part) => {
   let n = 0;
   const text = `x := ask(1)\n${part.repeat(199_000 / part.length)}`.replace(
