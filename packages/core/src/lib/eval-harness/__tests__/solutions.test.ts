@@ -1336,7 +1336,11 @@ function runWithAi(
     files,
     streams = [],
     says = [],
-  }: { files: Files; streams?: (object[] | null)[]; says?: string[] },
+  }: {
+    files: Files;
+    streams?: (object[] | null)[];
+    says?: (string | object)[];
+  },
   program: string
 ) {
   const lib = path.dirname(require.resolve('ai/package.json'));
@@ -1361,12 +1365,15 @@ const model = new MockLanguageModelV4({
     const finish = { type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage };
     return { stream: convertArrayToReadableStream([{ type: 'stream-start', warnings: [] }, ...parts, finish]) };
   },
-  doGenerate: async () => ({
-    content: [{ type: 'text', text: says.shift() }],
-    finishReason: { unified: 'stop', raw: undefined },
-    usage,
-    warnings: [],
-  }),
+  doGenerate: async () => {
+    const part = says.shift();
+    return {
+      content: [typeof part === 'string' ? { type: 'text', text: part } : part],
+      finishReason: { unified: 'stop', raw: undefined },
+      usage,
+      warnings: [],
+    };
+  },
 });
 let ran = 0;
 const execute = async () => (ran += 1);
@@ -1558,6 +1565,100 @@ await f(model, 'x').then(
     // The option `stream` of an OpenAI call is not in its name.
     const { code } = filesFor('chat.completions.create').at(-1)!;
     expect(code).toMatch(/^\/\/ For a call that does not stream: /);
+  });
+});
+
+describe('the retry and the check of one call', () => {
+  const codeOf = (cls: TouchpointClass, requirement: string) => {
+    const place = {
+      class: cls,
+      file: 'src/f.mjs',
+      line: 1,
+      callee: 'generateText',
+    };
+    return solutionFor({ place, requirement }).files.at(-1)!.code;
+  };
+  const CHECK = codeOf('tool-use', 'CL-TYPE')
+    .replace('replaceWithYourFields: z.string()', 'a: z.string().min(1)')
+    .replace(/^\/\/ (?=const )/gm, '');
+  /** A tool call with both recipes, the check inside the callback or after it. */
+  const both = (isInside: boolean, own: string) => {
+    const retry = codeOf('tool-use', 'LR7-retry')
+      .replace(/throw new Error\('Not written yet'\);.*/, own)
+      .replace(/^ {2}\/\/ (?=const |if |return )/gm, '');
+    return isInside
+      ? `${retry.replace('return answer;', () => `${CHECK.replace('result.', 'answer.')}\nreturn args;`)}\nreturn result;`
+      : `${retry}\n${CHECK}\nreturn args;`;
+  };
+
+  it.each([
+    [true, 'gives {"a":"x"} after 2'],
+    [false, 'throws ZodError after 1'],
+  ])(
+    'asks again for wrong arguments when the check is inside: %s',
+    (isInside, expected) => {
+      const [helper] = solutionFor({
+        place: { class: 'tool-use', file: 'src/f.mjs', line: 1 },
+        requirement: 'LR7-retry',
+      }).files;
+      const own =
+        'const answer = await generateText({ model, tools, prompt });';
+      const { output } = runWithAi(
+        {
+          files: {
+            [helper.path]: helper.code,
+            'src/f.mjs': `import { generateText } from 'ai';
+import { z } from 'zod';
+import { withRetry } from './with-retry.mjs';
+export async function f({ model, tools, prompt }) {
+${both(isInside, own)}
+}
+`,
+          },
+          says: ['{"a":""}', '{"a":"x"}'].map((input) => ({
+            ...TOOL_CALLED,
+            input,
+          })),
+        },
+        `import { f } from './src/f.mjs';
+await f({ model, tools, prompt: 'x' }).then(
+  (value) => console.log('gives', JSON.stringify(value), 'after', model.doGenerateCalls.length),
+  (error) => console.log('throws', error.name, 'after', model.doGenerateCalls.length)
+);`
+      );
+      expect(/^(?:gives|throws) .*/m.exec(output)?.[0]).toBe(expected);
+    }
+  );
+
+  it.each([true, false])(
+    'is seen by the report when the check is inside: %s',
+    async (isInside) => {
+      const own =
+        'const answer = await generateText({ model, tools: {}, prompt });';
+      const gaps = await gapsIn({
+        [F]: call(both(isInside, own)),
+        'package.json': PKG,
+      });
+      expect(gaps).not.toContain(`${F} LR7-retry`);
+      expect(gaps.includes(`${F} CL-TYPE`)).toBe(!isInside);
+    }
+  );
+
+  it('is told by both recipes', () => {
+    for (const [cls, result, inside] of [
+      [
+        'tool-use',
+        'args',
+        /check their arguments [^]* in here too, and return them/,
+      ],
+      ['structured-output', 'answer', / in here [^]* check its answer: /],
+    ] as const) {
+      expect(codeOf(cls, 'CL-TYPE').replaceAll('\n// ', ' ')).toContain(
+        `Is this call inside withRetry? Then the check stands in there too, and the callback returns "${result}"`
+      );
+      const retry = codeOf(cls, 'LR7-retry').replace(/\n *\/\/ /g, ' ');
+      expect(retry).toMatch(inside);
+    }
   });
 });
 

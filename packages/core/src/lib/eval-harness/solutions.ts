@@ -48,6 +48,12 @@ const Arguments = z.object({ replaceWithYourFields: z.string() });
  * `stream: true` does not reach a recipe. */
 const isStream = ({ callee = '' }: Place) => /stream/i.test(callee);
 
+const inRetry = (
+  result: string
+) => `// Is this call inside withRetry? Then the check stands in there too, and the callback
+// returns "${result}": so a wrong one is asked again.
+`;
+
 /** For a function that has no whole answer to check. */
 const givenOn = (
   instead: string
@@ -79,7 +85,7 @@ function answerCheck(place: Place) {
 // for await (const _ of result.textStream);
 `;
   return `${isStream(place) ? other : ''}// After the call, in the same function; ${said}.
-// First name every field you use here:
+${inRetry('answer')}// First name every field you use here:
 const Answer = z.object({ replaceWithYourFields: z.string() });
 // Then take the comment off this check, and use only "answer" from here on:
 ${mustBeRead ? read : ''}// const answer = Answer.parse(${code});`;
@@ -97,7 +103,7 @@ function toolCallCheck(place: Place) {
     ? 'the whole answer, when the stream has ended'
     : 'what it returned';
   return `${isStream(place) ? other : ''}// After the call, in the same function; "result" is ${what}.
-// First name the fields of the tool here:
+${isStream(place) ? '' : inRetry('args')}// First name the fields of the tool here:
 const Arguments = z.object({ replaceWithYourFields: z.string() });
 // Then take the comment off this check, and use only "args" from here on. Another SDK may
 // have the tool call in another place, and its arguments as a text for JSON.parse.
@@ -448,8 +454,8 @@ const retry = (files: Recipe['files']): Recipe => ({
     'A fake model that answers badly once, then well, gives the good answer.',
 });
 
-const RETRY_ANSWER = `// Put your own call in here as it is, with the lines that read or parse its answer: this
-// is where a bad one throws.
+const RETRY_ANSWER = `// Put your own call in here as it is, with the lines that read, parse or check its answer:
+// this is where a bad one throws.
 const answer = await withRetry(async () => {
   throw new Error('Not written yet'); // your call goes here; then return its answer
 });`;
@@ -477,8 +483,8 @@ function retryAnswer(place: Place) {
   return retryIn({
     place,
     first,
-    code: `// Put your own call in here as it is, and wait for its whole answer in here too: only there
-// a bad one throws.${place.callee === 'streamText' ? hidden : ''}
+    code: `// Put your own call in here as it is, and wait for its whole answer and check it in here too:
+// only there a bad one throws.${place.callee === 'streamText' ? hidden : ''}
 const answer = await withRetry(async () => {
   throw new Error('Not written yet'); // your call goes here
   // ${said}. Take the comment off:${mustBeRead ? read : ''}
@@ -496,6 +502,7 @@ const result = await withRetry(async () => {
   // const bad = answer.toolCalls.find((c) => c.invalid);
   // if (bad) throw bad.error;
   // return answer;
+  // Do you check their arguments with a schema? Do that in here too, and return them instead.
 });`;
 
 /** The code of the helper in `self`. It is a model call too, so it has the limit

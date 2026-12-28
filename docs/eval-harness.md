@@ -652,10 +652,11 @@ Without them the job says what to look up.
 It also takes the name of the call. The check of a stream waits for its whole
 answer, and says what to do in a function that gives the stream on, which the
 report does not see. The retry waits for the whole answer too, for a stream that
-nobody reads while it comes: what a reader has seen cannot be asked again. For a
-tool call in `streamText` the recipe repairs that one call with a second one,
-which has its own limit and retry, and for a tool call in a stream of another
-SDK it says in words what to do.
+nobody reads while it comes: what a reader has seen cannot be asked again. The
+check of a call that is asked again stands inside the callback of the retry, and
+both recipes say so. For a tool call in `streamText` the recipe repairs that one
+call with a second one, which has its own limit and retry, and for a tool call
+in a stream of another SDK it says in words what to do.
 
 An eval has the name of the whole path of its file, with `--` between the parts:
 `src/chat/index.ts` gives `src--chat--index`. When a sign of the path has to go,
