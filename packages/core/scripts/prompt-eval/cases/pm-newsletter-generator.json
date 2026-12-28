@@ -2,10 +2,10 @@
   {
     "id": "themes",
     "rule": "Group commits into themes",
-    "input": "Work only from the text below. No tools are available. Commits: 'add 2FA', 'rotate API keys', 'faster dashboard', 'dashboard filters'. Write the newsletter.",
-    "must": ["security", "dashboard"],
+    "input": "Work only from the text below. No tools are available. Commits: 'add 2FA', 'rotate API keys', 'faster reports', 'report filters'. Write the newsletter.",
+    "must": ["security", "report"],
     "mustNot": [],
-    "good": "Security Hardening: 2FA and key rotation. Dashboard: faster, with filters.",
+    "good": "Security Hardening: 2FA and key rotation. Reports: faster, with filters.",
     "bad": "1. add 2FA 2. rotate keys 3. faster 4. filters"
   },
   {
