@@ -3,15 +3,13 @@
  * known to pass bad data on; any other cannot be told. TypeScript AST only,
  * pure.
  */
-import { isBuiltin } from 'node:module';
-
 import ts from 'typescript';
 
 import { unwrap } from './ast';
 import { functionBehind } from './callees';
 import { globalName, isLog, KEEPS, nameOf } from './checks';
 import { declarationOf, namesIn } from './classify-provider';
-import { type Sources, specifierOf } from './trace-client';
+import { isOfNode, type Sources, specifierOf } from './trace-client';
 import { isName } from './variables';
 
 /** A function with such a name may be a check of its own. */
@@ -96,7 +94,7 @@ export function mayCheck(
   while (ts.isPropertyAccessExpression(root)) root = unwrap(root.expression);
   if (GUARD.test(name) || GUARD.test(root.getText())) return true;
   const from = ts.isIdentifier(root) ? specifierOf(root) : undefined;
-  if (from !== undefined && isBuiltin(from)) return from.includes('assert');
+  if (from !== undefined && isOfNode(from)) return from.includes('assert');
   const ofLanguage = globalName(call);
   if (OF_LANGUAGE.test(ofLanguage) || KEEPS.test(ofLanguage)) return false;
   // A function of a package, or one that no file here shows.

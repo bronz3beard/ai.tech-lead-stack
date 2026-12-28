@@ -3,8 +3,6 @@
  * condition on a length, a function that may hold one. It proves no limit, but
  * no gap either. TypeScript AST only, pure.
  */
-import { isBuiltin } from 'node:module';
-
 import ts from 'typescript';
 
 import { oncePer, unwrap } from './ast';
@@ -13,7 +11,7 @@ import { namesIn } from './classify-provider';
 import { globalName, isLog, KEEPS, leaves, nameOf, outerOf } from './checks';
 import { GUARD, OF_LANGUAGE, PASSES_ON } from './may-check';
 import { valueOf } from './options';
-import { type Sources, specifierOf } from './trace-client';
+import { isOfNode, type Sources, specifierOf } from './trace-client';
 import { historyOf, isAssignment, isName } from './variables';
 
 const CUTS = /^(?:slice|substring|substr|splice|toSpliced)$/;
@@ -105,7 +103,7 @@ function isKnown(call: ts.CallExpression): boolean {
   let root = f;
   while (ts.isPropertyAccessExpression(root)) root = unwrap(root.expression);
   const from = ts.isIdentifier(root) ? specifierOf(root) : undefined;
-  if (from !== undefined && isBuiltin(from)) return true;
+  if (from !== undefined && isOfNode(from)) return true;
   if (ts.isPropertyAccessExpression(f))
     return (
       f.expression.kind !== ts.SyntaxKind.ThisKeyword &&
