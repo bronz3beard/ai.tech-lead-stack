@@ -171,6 +171,15 @@ describe('the approval guard in any working folder', () => {
       { '.ai/hooks/bad.json': { appliesToPhase: 5 } },
     ],
     ['a folder in place of a file', { '.ai/hooks/bad.json/x.txt': 'x' }],
+    [
+      'an action nobody knows',
+      { '.ai/hooks/bad.json': { appliesToPhase: ['build'], action: 'blok' } },
+    ],
+    ['no action', { '.ai/hooks/bad.json': { appliesToPhase: ['build'] } }],
+    [
+      'a misspelt field, so that it applies to nothing',
+      { '.ai/hooks/bad.json': { appliesToPhases: ['build'], action: 'block' } },
+    ],
   ])(
     'starts nothing, and names the guard file, with %s',
     async (_label, files) => {
@@ -187,6 +196,16 @@ describe('the approval guard in any working folder', () => {
 
   it('starts nothing when .ai/hooks is there but is no folder', async () => {
     await write(folder, { '.ai/hooks': 'x' });
+    expect(await serverAt().call('planning-expert')).toEqual({
+      allowed: false,
+      text: expect.stringContaining('.ai/hooks cannot be read'),
+    });
+  });
+
+  it('starts nothing when .ai/hooks is a link to a folder that is gone', async () => {
+    await linkHooks();
+    await fs.rm(path.join(folder, '.ai/hooks'));
+    await fs.symlink(path.join(folder, 'gone'), path.join(folder, '.ai/hooks'));
     expect(await serverAt().call('planning-expert')).toEqual({
       allowed: false,
       text: expect.stringContaining('.ai/hooks cannot be read'),

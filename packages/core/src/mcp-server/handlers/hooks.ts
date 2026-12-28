@@ -13,11 +13,21 @@ import {
   type AskUser,
 } from '../ask-user.js';
 
-const guardFile = z.looseObject({
-  appliesToPhase: z.array(z.string()).optional(),
-  appliesToKind: z.array(z.string()).optional(),
-  condition: z.looseObject({}).optional(),
-});
+const guardFile = z
+  .looseObject({
+    appliesToPhase: z.array(z.string()).optional(),
+    appliesToKind: z.array(z.string()).optional(),
+    condition: z.looseObject({}).optional(),
+    action: z.enum(['ask-user', 'block', 'require-human-approve', 'warn']),
+  })
+  // A misspelt field leaves a guard that never applies, and nobody notices.
+  // One that looks at changed files alone belongs to scripts/enforce-hooks.mjs.
+  .refine(
+    (guard) =>
+      guard.appliesToPhase ??
+      guard.appliesToKind ??
+      guard.condition?.diffContains
+  );
 
 /**
  * What a skill's text declares about itself; throws when that cannot be read.
@@ -121,7 +131,12 @@ export class HookHandlers {
       files = await fs.readdir(path.join(root, folder));
     } catch (error) {
       const { code } = error as NodeJS.ErrnoException;
-      throw new UnusableGuards(folder, code === 'ENOENT');
+      // A link to a folder that is gone is no missing folder.
+      const isLink = await fs.lstat(path.join(root, folder)).then(
+        () => true,
+        () => false
+      );
+      throw new UnusableGuards(folder, code === 'ENOENT' && !isLink);
     }
     return Promise.all(
       files

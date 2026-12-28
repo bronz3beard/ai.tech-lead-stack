@@ -73,8 +73,11 @@ A guard with the same `id` in both folders asks the person once. A project's
 copy cannot switch the question off, but it can be stricter (`block`).
 
 A guard file that cannot be read, is not JSON or has the wrong shape stops every
-skill call that needs it, with an answer that names the file. Only a project
-without the folder has no guards of its own.
+skill call that needs it, with an answer that names the file. The wrong shape is
+also an `action` other than `ask-user`, `block`, `require-human-approve` or
+`warn`, and a guard that names no phase, kind or changed files. Only a project
+without the folder has no guards of its own; a link to a folder that is gone is
+not the same.
 
 ## What each guard covers
 
