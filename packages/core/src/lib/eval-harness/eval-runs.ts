@@ -8,6 +8,7 @@ import type ts from 'typescript';
 
 import { manifestFile } from './detect-controls';
 import type { Workflow } from './detect-gates';
+import { type Reach, reachIn } from './eval-reach';
 import { filesByName, programName, resolveImport } from './import-graph';
 import {
   CODE_FILE,
@@ -17,7 +18,7 @@ import {
   under,
 } from './package-scripts';
 import { programOf } from './shell-commands';
-import { hasTest } from './test-files';
+import { hasTest, isProgram } from './test-files';
 import { namesTest, runsOf, takes } from './test-runs';
 import type { SettingsOf } from './test-settings';
 import { EVAL_NAME, isEvalFile } from './walk';
@@ -119,7 +120,9 @@ function readRun({
       const isRun =
         paths.length > 0 &&
         takes(runner, file) === 'yes' &&
-        (!sf || hasTest(sf));
+        (!sf ||
+          hasTest(sf) ||
+          (runner.name === 'node --test' && isProgram(sf)));
       (isRun ? entries : maybe).add(file);
     }
     const isLost = tests.length > 0 && named.length === 0;
@@ -175,11 +178,9 @@ export interface OtherEval {
 }
 
 /** Something that may run an eval. */
-export interface EvalDoubt {
+export interface EvalDoubt extends Reach {
   /** What a person has to open. */
   evidence: string;
-  /** The files that it may run; null when it may run any. */
-  files: readonly string[] | null;
 }
 
 /** Everything that looks like an eval, and is none that a script surely runs. */
@@ -257,14 +258,15 @@ export function evalDoubts({
     repository.tests?.includes(file) &&
     byName.has(programName(file.replace(/\.(?:test|spec)(?=\.\w+$)/, '')));
   const files = all.filter((file) => isEvalFile(file) && !testsOne(file));
-  return [
-    ...evals.flatMap(({ dir, key, entries, maybe, isOpen }) => [
-      ...entries.map((entry) => ({ evidence: entry, files: [entry] })),
-      {
-        evidence: `"${key}" ${manifestFile(dir)}`,
-        files: isOpen ? null : maybe,
-      },
-    ]),
+  const doubts: EvalDoubt[] = [
+    ...[...new Set(evals.flatMap((run) => run.entries))].map((entry) => ({
+      evidence: entry,
+      files: [entry],
+    })),
+    ...evals.map(({ dir, key, maybe, isOpen }) => ({
+      evidence: `"${key}" ${manifestFile(dir)}`,
+      files: isOpen ? null : maybe,
+    })),
     ...scripts,
     ...steps,
     ...files.map((file) => ({ evidence: file, files: [file] })),
@@ -274,4 +276,9 @@ export function evalDoubts({
         : looked({ evidence: file, name: file, run, dir: '' })
     ),
   ];
+  const reachOf = reachIn(repository.sources ?? NO_SOURCES);
+  return doubts.map(({ evidence, files: own }) => ({
+    evidence,
+    ...(own ? reachOf(own) : { files: null }),
+  }));
 }

@@ -1,0 +1,146 @@
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- scripts/eval.ts
+@@
+--- package.json
+{"scripts":{"build":"tsc","eval":"tsx scripts/eval.ts"}}
+>>> unknown: it asks the app that runs
+const res = await fetch('http://localhost:3000/api/summarise', { method: 'POST', body: '{"q":"x"}' });
+console.log(await res.json());
+>>> unknown: it asks an address from the settings
+const res = await fetch(`${process.env.APP_URL}/api/summarise`, { method: 'POST' });
+console.log(await res.json());
+>>> unknown: it asks with another client
+import axios from 'axios';
+const app = axios.create({ baseURL: 'http://127.0.0.1:8787' });
+console.log((await app.post('/summarise', { q: 'x' })).data);
+>>> unknown: its helper asks the app
+import { ask } from './ask';
+console.log(await ask('x'));
+--- scripts/ask.ts
+export const ask = (q: string) => fetch('http://localhost:3000/api/summarise?q=' + q);
+>>> unknown: it loads a file by a name that it finds
+import { readdirSync } from 'node:fs';
+for (const name of readdirSync('src')) {
+  const { summarise } = await import(`../src/${name}`);
+  console.log(await summarise('x'));
+}
+>>> unknown: it requires what it is told
+const { summarise } = require(process.argv[2]);
+summarise('x').then(console.log);
+>>> unknown: it starts the built program
+import { spawnSync } from 'node:child_process';
+console.log(spawnSync('node', ['dist/a.js', 'x']).stdout.toString());
+>>> unknown: it starts the program
+import { execFileSync } from 'node:child_process';
+console.log(execFileSync('npx', ['tsx', 'src/a.ts', 'x']).toString());
+>>> gap: it asks a model only
+const res = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', body: '{"model":"gpt-4o"}' });
+console.log(await res.json());
+>>> gap: it asks a model on this machine
+const res = await fetch('http://localhost:11434/api/generate', { method: 'POST', body: '{"model":"gemma"}' });
+console.log(await res.json());
+>>> gap: it reads its cases and another file
+import cases from './cases.json';
+import { grade } from './grade';
+for (const c of cases) console.log(grade(c));
+--- scripts/grade.ts
+export const grade = (s: string) => s.length;
+>>> gap: what it runs asks another service
+import { price } from '../src/price';
+console.log(await price('x'));
+--- src/price.ts
+const SHOP = process.env.SHOP_URL ?? 'https://shop.example.com';
+export const price = (id: string) => fetch(`${SHOP}/price/${id}`);
+>>> unknown: what it runs asks an address that is not written
+import { price } from '../src/price';
+console.log(await price('x'));
+--- src/price.ts
+export const price = (id: string) => fetch(`${process.env.SHOP_URL}/price/${id}`);
+>>> gap: it starts git and an agent
+import { execSync, spawnSync } from 'node:child_process';
+const ref = execSync('git rev-parse HEAD').toString();
+console.log(ref, spawnSync('claude', ['-p', process.argv[2]]).stdout.toString());
+>>> unknown: it starts a program that a variable names
+import { spawnSync } from 'node:child_process';
+console.log(spawnSync(process.argv[2], ['x']).stdout.toString());
+>>> unknown: it asks the app with curl
+import { execSync } from 'node:child_process';
+console.log(execSync('curl http://localhost:3000/api/summarise').toString());
+>>> unknown: it asks the server of its tools
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+const client = new Client({ name: 'eval', version: '1' });
+await client.connect(new StdioClientTransport({ command: 'node', args: ['dist/a.js'] }));
+>>> unknown: a variable is the program, and the file only its input
+import { spawnSync } from 'node:child_process';
+console.log(spawnSync('node', [process.argv[2], 'scripts/eval.ts']).stdout.toString());
+>>> unknown: it starts programs by another name
+import { exec } from 'node:child_process';
+import { promisify } from 'node:util';
+const run = promisify(exec);
+console.log((await run('node dist/a.js x')).stdout);
+>>> unknown: it starts the program from the whole module
+import * as cp from 'node:child_process';
+cp.fork('src/a.ts', ['x']);
+>>> unknown: another package loads the file that it names
+import { createJiti } from 'jiti';
+const { summarise } = await createJiti(import.meta.url).import('../src/a.ts');
+console.log(await summarise('x'));
+>>> gap: it looks for words, and starts git
+import { execFileSync } from 'node:child_process';
+const [ref] = /\w+/.exec(execFileSync('git', ['rev-parse', 'HEAD']).toString()) ?? [];
+console.log(ref);
+>>> gap: it starts another program
+import { spawnSync } from 'node:child_process';
+console.log(spawnSync('node', ['scripts/report.mjs']).stdout.toString());
+--- scripts/report.mjs
+console.log('x');
+
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- evals/a.test.ts
+import { summarise } from '../src/a';
+@@
+--- package.json
+{"scripts":{"eval":"node --import tsx --test evals/*.test.ts"}}
+>>> met: the test runner of node runs a program without tests
+console.log(await summarise('x'));
+>>> met: and one with tests
+import { test } from 'node:test';
+test('x', async () => { await summarise('x'); });
+>>> unknown: but not a test with a condition
+import { test } from 'node:test';
+if (process.env.OPENAI_API_KEY) test('x', async () => { await summarise('x'); });
+
+=== CL-EVAL .ai/skills/summarise.md
+--- .ai/skills/summarise.md
+---
+name: summarise
+modes: [mcp]
+targets: [local]
+---
+Write one sentence about the text.
+--- scripts/eval.ts
+import { readFileSync } from 'node:fs';
+@@
+--- package.json
+{"scripts":{"build":"tsc","eval":"tsx scripts/eval.ts"}}
+>>> unknown: an agent may read any prompt
+import { spawnSync } from 'node:child_process';
+for (const line of readFileSync('cases.txt', 'utf8').split('\n')) console.log(spawnSync('claude', ['-p', line]).stdout.toString());
+>>> gap: but Ollama reads none
+import { spawnSync } from 'node:child_process';
+for (const line of readFileSync('cases.txt', 'utf8').split('\n')) console.log(spawnSync('ollama', ['run', 'gemma', line]).stdout.toString());
+>>> unknown: so may the kit of the agent
+import { query } from '@anthropic-ai/claude-agent-sdk';
+for await (const m of query({ prompt: readFileSync('cases.txt', 'utf8') })) console.log(m);
+>>> gap: it asks a model only
+const res = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', body: readFileSync('cases.txt', 'utf8') });
+console.log(await res.json());

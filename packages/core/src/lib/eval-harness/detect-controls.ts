@@ -155,7 +155,12 @@ export function evalNotes({
       touchpointId: t.id,
       rung: 'CL-EVAL',
       evidence: doubts
-        .filter(({ files }) => files === null || files.some(mayCover))
+        .filter(
+          ({ files, runsAgent }) =>
+            files === null ||
+            (runsAgent && t.class === 'prompt') ||
+            files.some(mayCover)
+        )
         .map((d) => d.evidence),
     });
   });

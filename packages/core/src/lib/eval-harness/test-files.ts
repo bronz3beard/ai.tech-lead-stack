@@ -4,7 +4,14 @@
  */
 import ts from 'typescript';
 
-import { callsOf, objectKeys, oncePer, unwrap } from './ast';
+import {
+  callsOf,
+  importsOf,
+  objectKeys,
+  oncePer,
+  requiresOf,
+  unwrap,
+} from './ast';
 import { declaredAs } from './classify-provider';
 
 /** The names of a callee, from the left: `it`, `each` for `it.each(rows)(…)`
@@ -124,6 +131,13 @@ function isReached(node: ts.Node, seen: readonly ts.Node[] = []): boolean {
     )
   );
 }
+
+/** Whether a file has no tests of the runner of Node, which then runs the file
+ * itself as one test. */
+export const isProgram = (sf: ts.SourceFile): boolean =>
+  ![...importsOf(sf).map((i) => i.specifier), ...requiresOf(sf)].includes(
+    'node:test'
+  );
 
 /** Whether at least one test of the file surely runs. */
 export const hasTest = oncePer((sf: ts.SourceFile): boolean => {
