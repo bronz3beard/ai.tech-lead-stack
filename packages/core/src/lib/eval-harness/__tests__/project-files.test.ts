@@ -252,12 +252,16 @@ describe('a file that is left out', () => {
 describe('a file that git ignores', () => {
   const CALL = 'shop/ask/ask.go';
   const FILES: Files = {
+    '.git/HEAD': 'ref: refs/heads/main\n',
     [CALL]: 'package ask\n',
     'shop/go.mod': 'module example.com/shop\n',
     'shop/package.json': '{"scripts":{"test":"jest"}}',
     'package.json': '{"scripts":{"test":"vitest"}}',
   };
   const GO = ['shop/ask/ask.go', 'shop/go.mod'];
+  const scanned = async () =>
+    (await readRepoMeta({ root, manifestFiles: (await walk(root)).manifests }))
+      .manifests;
 
   it.each<[string, Files, sources: string[], packages: string[]]>([
     ['none', {}, GO, ['', 'shop']],
@@ -297,6 +301,16 @@ describe('a file that git ignores', () => {
       ...packages.map((dir) => path.posix.join(dir, 'package.json')),
     ];
     expect(opened.filter((file) => file in FILES).sort()).toEqual(kept.sort());
+    expect(await scanned()).toEqual(project.manifests);
+  });
+
+  it('is a package for the recipes as it is for the scan when there is no git', async () => {
+    const { '.git/HEAD': _, ...files } = FILES;
+    await put({ ...files, '.gitignore': '*\n' });
+    const { sources, manifests } = await read(CALL);
+    expect(manifests?.map((m) => m.dir)).toEqual(['', 'shop']);
+    expect(await scanned()).toEqual(manifests);
+    expect(sources).toEqual([]);
   });
 
   it('is none that is opened when a list cannot be read', async () => {
@@ -312,6 +326,7 @@ describe('a file that git ignores', () => {
     const project = await read(CALL);
     expect(project.sources).toEqual([]);
     expect(project.manifests?.map((m) => m.dir)).toEqual(['']);
+    expect(await scanned()).toEqual(project.manifests);
   });
 });
 

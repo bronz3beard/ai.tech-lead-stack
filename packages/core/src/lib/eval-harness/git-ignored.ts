@@ -70,12 +70,12 @@ const isAbout = ({ parts, back }: Rule, names: readonly string[]) =>
   fits(names.map(withCase), parts.map(withCase)) ||
   (!back && fits(names.map(lower), parts.map(lower)));
 
-/** The folder with `.git`, from `dir` upwards; `dir` itself without one. */
-async function topOf(dir: string): Promise<string> {
+/** The folder with `.git`, from `dir` upwards. */
+async function topOf(dir: string): Promise<string | null> {
   for (let at = dir; ; at = path.dirname(at)) {
     const found = await lstat(path.join(at, '.git')).catch(() => null);
     if (found) return at;
-    if (at === path.dirname(at)) return dir;
+    if (at === path.dirname(at)) return null;
   }
 }
 
@@ -103,7 +103,7 @@ export async function ignoredBy(
 ): Promise<(file: string) => Promise<boolean>> {
   // The lists above a linked folder are those above the folder it leads to.
   const from = await realpath(root);
-  const top = await topOf(from);
+  const top = (await topOf(from)) ?? from;
   const users = await textOf(path.join(os.homedir(), '.config/git/ignore'));
   const above = [users, await privateList(top)].map((text) => ({
     depth: 0,
@@ -140,6 +140,18 @@ export async function ignoredBy(
     return false;
   };
 }
+
+/** As `ignoredBy`, for one who only wants to be sure that a file is not
+ * ignored: a list that cannot be read counts as one that names it. */
+export async function mayBeIgnored(
+  root: string
+): Promise<(file: string) => Promise<boolean>> {
+  const isIgnored = await ignoredBy(root).catch(() => async () => true);
+  return (file) => isIgnored(file).catch(() => true);
+}
+
+export const isInGit = async (root: string): Promise<boolean> =>
+  (await topOf(await realpath(root))) !== null;
 
 export const gitIgnores = async ({
   root,

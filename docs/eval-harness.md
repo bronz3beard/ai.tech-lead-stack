@@ -866,6 +866,11 @@ recipe then says in words what depends on such a file, such as the folder in
 which a job has to run. The files are read as they are now, so after a change to
 your project `show` can print other code than an older report.
 
+A `package.json` that git ignores counts for the checks no more than for the
+code: only you have that file, so no pull request can run its scripts. The
+report names it under "What I could not see". In a folder that is no git
+repository every `package.json` counts for both.
+
 In TypeScript and JavaScript the pull request job runs in the folder of the
 package that holds the file, whose name is written in quotes, and a package
 without a `test` script gets one. When that script runs only other tests, as in

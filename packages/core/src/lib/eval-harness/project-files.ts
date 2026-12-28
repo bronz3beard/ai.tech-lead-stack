@@ -9,11 +9,11 @@ import path from 'node:path';
 
 import { sensitiveReason } from '../code-index/sensitive-files';
 import { listFiles } from '../stack/scan';
-import { ignoredBy } from './git-ignored';
+import { mayBeIgnored } from './git-ignored';
 import { readsFor } from './language-solutions';
 import type { Manifest } from './package-scripts';
 import { readCapped } from './read-capped';
-import { manifestsOf } from './repo-meta';
+import { manifestsOf, sharedManifests } from './repo-meta';
 
 const isManifest = (file: string) =>
   path.posix.basename(file) === 'package.json';
@@ -27,10 +27,14 @@ export interface ProjectFiles {
 /** Those of `files` that may be opened: none with a name for secrets, and none
  * that git ignores. In doubt it stays closed, as when a list cannot be read. */
 async function openable(root: string, files: readonly string[]) {
-  const isIgnored = await ignoredBy(root).catch(() => async () => true);
-  const open: string[] = [];
+  const isIgnored = await mayBeIgnored(root);
+  const open = await sharedManifests({
+    root,
+    files: files.filter(isManifest),
+    isIgnored,
+  });
   for (const file of files)
-    if (!sensitiveReason(file) && !(await isIgnored(file).catch(() => true)))
+    if (!isManifest(file) && !sensitiveReason(file) && !(await isIgnored(file)))
       open.push(file);
   return open;
 }
