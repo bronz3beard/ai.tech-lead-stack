@@ -167,6 +167,29 @@ describe('buildGraph', () => {
     ]);
   });
 
+  it('names a file once when two detectors give it for the same check', () => {
+    const note = (evidence: string[], rung = 'CL-GATE'): Note => ({
+      touchpointId: chat.id,
+      rung,
+      state: 'unknown',
+      evidence,
+    });
+    const { notes } = buildGraph({
+      ...input,
+      notes: [
+        note(['a.ts', 'b.ts']),
+        note(['b.ts', 'c.ts']),
+        note(['b.ts']),
+        note(['b.ts'], 'CL-TYPE'),
+      ],
+    });
+    expect(notes.map((n) => [n.rung, n.evidence])).toEqual([
+      ['CL-GATE', ['a.ts', 'b.ts']],
+      ['CL-GATE', ['c.ts']],
+      ['CL-TYPE', ['b.ts']],
+    ]);
+  });
+
   it('keeps ai-impact repo-level: no edge, no priority change', () => {
     const graph = buildGraph(input);
     expect(graph.aiImpact).toEqual(input.aiImpact);

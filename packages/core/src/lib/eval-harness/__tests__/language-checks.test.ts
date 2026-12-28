@@ -102,7 +102,10 @@ describe('evalEvidence', () => {
 describe('an eval outside the code', () => {
   const [, file, code] = CALLS[1];
   it.each<[string, Files]>([
-    ['package.json', { 'package.json': '{"scripts":{"eval":"node a.js"}}' }],
+    [
+      'package.json',
+      { 'package.json': '{"scripts":{"eval":"node a.js"}}', 'a.js': '' },
+    ],
     [
       '.github/workflows/ci.yml',
       {
