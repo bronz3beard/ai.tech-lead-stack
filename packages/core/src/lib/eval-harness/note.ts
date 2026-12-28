@@ -8,3 +8,21 @@ export interface Note {
   /** The files, or `<name> <file>:<line>`, a person has to open. */
   evidence: string[];
 }
+
+/** The `unknown` note for one check of one touchpoint, or none without
+ * evidence. */
+export const unknownNote = ({
+  touchpointId,
+  rung,
+  evidence,
+}: Omit<Note, 'state'>): Note[] =>
+  evidence.length === 0
+    ? []
+    : [
+        {
+          touchpointId,
+          rung,
+          state: 'unknown',
+          evidence: [...new Set(evidence)].sort(),
+        },
+      ];

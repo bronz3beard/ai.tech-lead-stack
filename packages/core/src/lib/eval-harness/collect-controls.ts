@@ -26,7 +26,7 @@ import {
   computeRates,
   judgeControl,
 } from './judge-calibration';
-import type { Note } from './note';
+import { type Note, unknownNote } from './note';
 import type { Manifest } from './package-scripts';
 import type { PythonTests } from './python-tests';
 import type { RepoMeta } from './repo-meta';
@@ -147,16 +147,12 @@ function unreadCiNotes({
     ...meta.workflows.flatMap((wf) =>
       'error' in wf || wf.unread.length > 0 ? [wf.file] : []
     ),
-  ].sort();
-  if (evidence.length === 0) return [];
+  ];
   return touchpoints
     .filter((t) => t.class === 'prompt' || isParsed(t.file))
-    .map((t) => ({
-      touchpointId: t.id,
-      rung: 'CL-GATE',
-      state: 'unknown',
-      evidence,
-    }));
+    .flatMap((t) =>
+      unknownNote({ touchpointId: t.id, rung: 'CL-GATE', evidence })
+    );
 }
 
 /** A file that imports the call and limits an input may limit this one. */
@@ -170,21 +166,15 @@ function callerBudgetNotes({
   sources: ReadonlyMap<string, ts.SourceFile>;
 }): Note[] {
   const importers = importersOf(graph);
-  return touchpoints.flatMap((t) => {
-    const evidence = (importers.get(t.file) ?? [])
-      .filter((f) => sources.has(f) && limitsInput(sources.get(f)!))
-      .sort();
-    return evidence.length === 0
-      ? []
-      : [
-          {
-            touchpointId: t.id,
-            rung: 'LR7-context-budget',
-            state: 'unknown',
-            evidence,
-          },
-        ];
-  });
+  return touchpoints.flatMap((t) =>
+    unknownNote({
+      touchpointId: t.id,
+      rung: 'LR7-context-budget',
+      evidence: (importers.get(t.file) ?? []).filter(
+        (f) => sources.has(f) && limitsInput(sources.get(f)!)
+      ),
+    })
+  );
 }
 
 export function collectControls({

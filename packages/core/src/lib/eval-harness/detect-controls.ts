@@ -7,7 +7,7 @@ import { callAt } from './detect-direct-calls';
 import { enclosingFunction, parseOfResult } from './detect-safeguards';
 import { reaches, resolveImport } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
-import type { Note } from './note';
+import { type Note, unknownNote } from './note';
 import path from 'node:path';
 
 import {
@@ -184,14 +184,15 @@ export function evalNotes({
   const entries = evalEntries(input);
   return touchpoints
     .filter((t) => t.class === 'prompt')
-    .flatMap((t) => {
-      const evidence = entries
-        .filter((e) => namedIn(e.literals, t.file) === 'folder')
-        .map((e) => e.entry);
-      return evidence.length === 0
-        ? []
-        : [{ touchpointId: t.id, rung: 'CL-EVAL', state: 'unknown', evidence }];
-    });
+    .flatMap((t) =>
+      unknownNote({
+        touchpointId: t.id,
+        rung: 'CL-EVAL',
+        evidence: entries
+          .filter((e) => namedIn(e.literals, t.file) === 'folder')
+          .map((e) => e.entry),
+      })
+    );
 }
 
 /** Entry files of eval and audit scripts: touchpoints there are judges. */
