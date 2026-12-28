@@ -228,6 +228,29 @@ describe('providers v2', () => {
         expect(aiModule.generateText).not.toHaveBeenCalled();
       }
     );
+
+    it.each(roles)(
+      '%s refuses it for a local spare too, and never asks the spare',
+      async (role) => {
+        const main = { id: 'main' } as unknown as aiModule.LanguageModel;
+        const spare = { id: 'spare' } as unknown as aiModule.LanguageModel;
+        const id = 'local:1b';
+        const models = { creator: 'a', critic: 'b', adjudicator: 'b' };
+        const none = undefined;
+        const runner = buildRunner(
+          ...([main, main, main, models, spare, none, spare, id] as const),
+          ...([none, none, { fallbackCriticId: id }] as const)
+        );
+        (aiModule.generateText as jest.Mock).mockRejectedValueOnce(down());
+        await expect(runner[role]('x'.repeat(4000), 's')).rejects.toThrow(
+          'LOCAL_MODEL_CONTEXT_TOKENS'
+        );
+        expect(aiModule.generateText).toHaveBeenCalledTimes(1);
+        expect(aiModule.generateText).toHaveBeenCalledWith(
+          expect.objectContaining({ model: main })
+        );
+      }
+    );
   });
 
   it('buildRunner computes correct costUsd using deterministic fixture rates', async () => {

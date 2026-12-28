@@ -205,7 +205,7 @@ match exactly is sent to that company's cloud instead of my computer. LOCAL_MODE
 (under 10B parameters), mid (10B to 35B) or large (over 35B). plan_pipeline leaves out skills that need a bigger model
 than that; for example /tls:aristotle needs mid, /tls:ask works on small. LOCAL_MODEL_CONTEXT_TOKENS is
 optional: how many tokens the model reads in one go, as a whole number (Ollama: the CONTEXT column of ollama ps). With it,
-the local reflexion loop stops with an error when an input is too long; without it, the server may cut the input and the
+the local reflexion loop stops with an error when an input looks too long; without it, the server may cut the input and the
 loop only warns. None of these is a secret. They do NOT
 switch my app to the local model: I pick the model inside the app. The model must be downloaded and its server running first. Never download a model for me (they are many gigabytes): tell me the
 command, ollama pull <name>, and wait. Doctor shows "Offline tier (local): ready" once the first two lines are set.
