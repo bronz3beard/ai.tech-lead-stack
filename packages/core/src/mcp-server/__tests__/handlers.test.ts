@@ -652,6 +652,30 @@ describe('the reflexion tools check their arguments', () => {
   });
 
   it.each([
+    ['maxRevisions', { maxRevisions: '9' }],
+    ['maxRevisions', { maxRevisions: -1 }],
+    ['passThreshold', { passThreshold: 11 }],
+    ['mode', { mode: 'fast' }],
+    ['stack', { stack: { next: '16' } }],
+    ['riskSignals', { riskSignals: 'auth' }],
+    ['projectName', { projectName: 5 }],
+    ['brief', { brief: '  ' }],
+    ['brief', { brief: 5 }],
+  ])(
+    'reflexion_loop names a bad %s and starts no run: %j',
+    async (field, bad) => {
+      const res = await handlers().handleReflexionLoop({
+        brief: 'Add a page',
+        ...bad,
+      });
+      expect(runReflexion).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+      expect(res.isError).toBe(true);
+      expect(res.content[0].text).toContain(`→ at ${field}`);
+    }
+  );
+
+  it.each([
     ['runId', { runId: 5 }],
     ['stateDir', { runId: 'run-1', stateDir: ['x'] }],
   ])(
