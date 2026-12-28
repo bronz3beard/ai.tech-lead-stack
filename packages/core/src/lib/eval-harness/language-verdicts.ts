@@ -30,6 +30,7 @@ import {
   withoutTextBlocks,
 } from './language-links';
 import { isProjectFile, runsTest } from './language-runs';
+import { clearUses, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
 import type { Note } from './note';
 import { isParsed } from './required-controls';
@@ -56,6 +57,8 @@ interface Place {
   /** The files that surely use its file, or may, through others too. */
   users: ReadonlySet<string>;
   maybeUsers: ReadonlySet<string>;
+  /** Those that a test surely comes to it through. */
+  comeTo: ReadonlySet<string>;
   /** Files of its language that could not be read. */
   unread: readonly string[];
   /** Tests in other languages that call a running program. */
@@ -212,10 +215,10 @@ const isHelper = ({ file, lexed }: Unit) =>
 const isStranger = ({ file, text }: Text) =>
   isTestPath(file) && callsProgram(text);
 
-/** Whether the tests in a file of Rust surely call the function around a line:
- * by its name, or on a value made from its type. The same name on another
- * value, such as `tx.send(1)`, is another function. */
-function callsFunctionAt({
+/** Where the tests in a file of Rust call the function around a line: by its
+ * name, or on a value made from its type. The same name on another value, such
+ * as `tx.send(1)`, is another function. */
+function callsAt({
   own,
   line,
   tests: {
@@ -225,48 +228,56 @@ function callsFunctionAt({
   own: Unit;
   line: number;
   tests: Unit;
-}): boolean {
+}): number[] {
   const last = (pattern: RegExp) =>
     [...own.lexed.code.matchAll(pattern)]
       .filter((m) => own.lexed.lineAt(m.index) <= line)
       .at(-1)?.[1];
   const name = last(/\bfn[ \t]+(\w+)/g);
-  if (!name) return false;
+  if (!name) return [];
   const call = `${name}\\s{0,9}\\(`;
-  if (new RegExp(`(?<![.\\w])(?<!\\bfn\\s{1,9})${call}`).test(code))
-    return true;
+  const found = (pattern: string) => [
+    ...code.matchAll(new RegExp(pattern, 'g')),
+  ];
+  const at = found(`(?<![.\\w])(?<!\\bfn\\s{1,9})${call}`).map((m) => m.index);
   // `impl<C: Into<Client>> Ask for Asker<C>`: the last name is the type.
   const type = last(/\bimpl\b([^{;]{0,300})\{/g)
     ?.replace(/\bwhere\b[\s\S]*/, '')
     .replace(/<[^<>]*>/g, '')
     .replace(/<[^<>]*>/g, '')
     .match(/(\w+)\s*$/)?.[1];
-  if (!type) return false;
-  const made = new RegExp(
-    `\\blet\\s{1,9}(?:mut\\s{1,9})?(\\w+)[^;]{0,300}?\\b${type}\\b`,
-    'g'
+  if (!type) return at;
+  const values = new Set(
+    found(`\\blet\\s{1,9}(?:mut\\s{1,9})?(\\w+)[^;]{0,300}?\\b${type}\\b`).map(
+      (m) => m[1]
+    )
   );
-  const values = new Set([...code.matchAll(made)].map((m) => m[1]));
-  return (
-    [
-      ...code.matchAll(new RegExp(`\\b(\\w+)\\s{0,9}\\.\\s{0,9}${call}`, 'g')),
-    ].some((m) => values.has(m[1])) ||
-    new RegExp(
+  return [
+    ...at,
+    ...found(`\\b(\\w+)\\s{0,9}\\.\\s{0,9}${call}`)
+      .filter((m) => values.has(m[1]))
+      .map((m) => m.index),
+    ...found(
       `\\b${type}(?:::\\w{1,60})?\\s{0,9}[({][^;]{0,300}?[)}]\\s{0,9}\\.\\s{0,9}${call}`
-    ).test(code)
-  );
+    ).map((m) => m.index),
+  ];
 }
 
 /** `CL-TEST` and `CL-GATE`: tests that use the call, and whether every pull
  * request runs one of them and fails with it. */
 function testVerdicts(p: Place): Verdict[] {
   const { touchpoint: t, own, tests, users, ci } = p;
-  const uses = ({ unit, file }: Test) =>
-    file === t.file
-      ? callsFunctionAt({ own, line: t.line, tests: unit })
-      : users.has(unit.file);
-  const using = tests.filter(uses);
-  const sure = using.filter((x) => x.isSure);
+  const inFile = (unit: Unit) => callsAt({ own, line: t.line, tests: unit });
+  const using = tests.filter(({ unit, file }) =>
+    file === t.file ? inFile(unit).length > 0 : users.has(unit.file)
+  );
+  const sure = using.filter(
+    ({ unit, file, isSure }) =>
+      isSure &&
+      (file === t.file
+        ? waysIn({ ...unit, code: unit.lexed.code })(inFile(unit), true)
+        : p.comeTo.has(unit.file))
+  );
   const verdict = verdictOn(t);
   const names = (list: readonly Test[]) => list.map((x) => x.file);
   const found = sure.length ? [verdict('CL-TEST', 'present', names(sure))] : [];
@@ -533,7 +544,7 @@ export function languageVerdicts({
   const units = unitsOf(texts.flatMap(splitTests));
   const byFile = new Map(units.map((u) => [u.file, u]));
   const textOf = new Map(texts.map((t) => [t.file, t.text]));
-  const { sure, maybe } = linksOf(units);
+  const { sure, maybe, through } = linksOf(units);
   const links = new Map([...sure, ...pythonLinks]);
   const [sureUsers, maybeUsers] = [reversed(links), reversed(maybe)];
   const project = runsTest(texts);
@@ -611,6 +622,23 @@ export function languageVerdicts({
         !mains.has(path.posix.dirname(x.file)),
     }));
   });
+  /** Who uses a file, where a test counts only when it surely comes to it.
+   * Other code may make its calls on a condition: that is its work. */
+  const comesTo = once((language) => {
+    const tests = new Set(testsOf(language).map((x) => x.unit.file));
+    return reversed(
+      new Map(
+        units
+          .filter((u) => u.language === language)
+          .map((u) => [
+            u.file,
+            (tests.has(u.file)
+              ? clearUses(u, through.get(u.file) ?? new Map())
+              : sure.get(u.file)) ?? [],
+          ])
+      )
+    );
+  });
   const strangers = [...texts, ...otherTests].filter(isStranger);
   const composer = once((dir) =>
     composerTest(textOf.get(path.posix.join(dir, 'composer.json')) ?? '')
@@ -682,6 +710,7 @@ export function languageVerdicts({
       const place: Place = {
         ...at,
         own,
+        comeTo: reachedFrom({ graph: comesTo(language), from: [file] }),
         tests: testsOf(language),
         unread: unread.filter((f) => languageOf(f) === language),
         strangers: strangers

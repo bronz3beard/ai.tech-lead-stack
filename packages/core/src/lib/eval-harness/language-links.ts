@@ -40,6 +40,8 @@ export interface Unit extends Read {
   words: ReadonlySet<string>;
   /** Every dotted name in the code: `ask.Ask`. */
   paths: ReadonlySet<string>;
+  /** The code those names are read from, without its import statements. */
+  body: string;
 }
 interface Rule {
   /** The file that names the project, where imports start with that name. */
@@ -62,7 +64,7 @@ const WORD = new RegExp(`[${LETTER}]+`, 'gu');
 /** A name, a sign, or a line end with the space after it. */
 const TOKEN = new RegExp(`[${LETTER}]+|:=|[=-]>|[=!<>]=|\\n\\s*|\\S`, 'gu');
 /** Not after a dot, a `$` or a `:`, where a name belongs to something else. */
-const PATH = new RegExp(
+export const PATH = new RegExp(
   `(?<![${LETTER}.$@:])[\\p{L}_][${LETTER}]*(?:\\.[\\p{L}_][${LETTER}]*)*`,
   'gu'
 );
@@ -702,12 +704,15 @@ export function unitsOf(files: readonly Source[]): Unit[] {
         own: ownNames({ code: body, order: rule.order, file: f.file }),
         words: new Set(lexed.code.match(WORD)),
         paths: new Set(code.match(PATH)),
+        body,
       },
     ];
   });
 }
 
 type Graph = Map<string, string[]>;
+/** For each file, the dotted names in it that lead to another one. */
+type Through = Map<string, ReadonlyMap<string, string>>;
 const add = (graph: Graph, key: string, file: string) => {
   const files = graph.get(key);
   if (files) files.push(file);
@@ -716,7 +721,11 @@ const add = (graph: Graph, key: string, file: string) => {
 
 /** The files each file uses. `maybe` goes through the shared name (`a.go` →
  * `go Ask` → `ask.go`), so a common name does not link every pair of files. */
-export function linksOf(units: readonly Unit[]): { sure: Graph; maybe: Graph } {
+export function linksOf(units: readonly Unit[]): {
+  sure: Graph;
+  maybe: Graph;
+  through: Through;
+} {
   const declared: Graph = new Map();
   const maybe: Graph = new Map();
   const homes = new Set<string>();
@@ -741,10 +750,11 @@ export function linksOf(units: readonly Unit[]): { sure: Graph; maybe: Graph } {
     return found;
   };
   const sure: Graph = new Map();
+  const through: Through = new Map();
   for (const from of units) {
     const { file, language, imports, own } = from;
     const open = [from.home, ...from.open.filter((home) => homes.has(home))];
-    const found = new Set<string>();
+    const found = new Map<string, string>();
     for (const dotted of from.paths) {
       const [first, ...rest] = dotted.split('.', MAX_DEPTH);
       if (own.has(first)) continue;
@@ -757,9 +767,11 @@ export function linksOf(units: readonly Unit[]): { sure: Graph; maybe: Graph } {
       if (imported && files.length === 0 && !from.nests)
         files = filesOf(from, imported.replace(/\.[^.]*$/, ''), []);
       // Two files with the same name: no telling which one it is.
-      if (new Set(files).size === 1 && files[0] !== file) found.add(files[0]);
+      if (new Set(files).size === 1 && files[0] !== file)
+        found.set(dotted, files[0]);
     }
-    sure.set(file, [...found].sort());
+    through.set(file, found);
+    sure.set(file, [...new Set(found.values())].sort());
     const isOwn = new Set(from.names);
     const words = [...from.words].map((w) => (isOwn.has(w) ? '' : w));
     maybe.set(
@@ -767,7 +779,7 @@ export function linksOf(units: readonly Unit[]): { sure: Graph; maybe: Graph } {
       words.map((w) => `${language} ${w}`).filter((key) => maybe.has(key))
     );
   }
-  return { sure, maybe };
+  return { sure, maybe, through };
 }
 
 const partsOf = (text: string) => text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
