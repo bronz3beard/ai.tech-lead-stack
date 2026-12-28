@@ -16,7 +16,13 @@ import { importBehind, originOf, type Sources } from './trace-client';
 
 type Evidence = Touchpoint['safeguardEvidence'][number];
 
-const REPAIR_KEYS = ['experimental_repairText', 'experimental_repairToolCall'];
+/** Options of the AI SDK. The first two are the older names of the other two. */
+const REPAIR_KEYS = [
+  'experimental_repairText',
+  'experimental_repairToolCall',
+  'repairText',
+  'repairToolCall',
+];
 const AI_SDK_INPUT: InputOptions = {
   // The last two are those of `embed` and `embedMany`.
   input: ['prompt', 'messages', 'system', 'value', 'values'],

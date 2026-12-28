@@ -371,52 +371,53 @@ behind them, when a detector named any. In another language the call facts
 (`usesTools`, `hasRetry`, …) are `false` because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
-is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
-wraps the call in its own `try` or parses the call's own result, or a
-`pRetry`/`retry`/`withRetry`/`backoff` callback; the function around the call
-may also be given to one by its name (`pRetry(ask)`) or be called in its
-callback. The retry must surely run the call again, else it is unknown (`?`):
-the `try` waits for the answer (`await`), it may run more than once (not
-`retries: 0`), a success ends the loop (`return`, `break`) and a failure does
-not, which is not so for a loop over data; and a streamed answer (`streamText`,
-`streamObject`, `stream: true`) is waited for inside (`await result.object`,
-`.text` or `.output`, `for await` over the stream), since it fails while it is
-read. It is unknown too when something else may run the call again: the function
-around it calls itself, is called again in a `catch` or a loop, or is given to a
-function that is not known to run it once, or a name, an option or a decorator
-around it says `retry`, `backoff` or `attempts`. The callers are followed
-through three functions, also in the files that import this one. When the model
-comes from `ai-sdk-ollama`, the retry is unknown as well: that package asks
-again by itself unless it is told not to. `hasContextBudget` is
-`providerOptions.ollama.num_ctx` or `providerOptions.ollama.options.num_ctx`
-(`options.num_ctx` for `ollama`), `options.num_ctx` or `numCtx` in the settings
-of the model (`ollama('gemma4:12b', { numCtx: 8192 })`), or `truncate`,
-`truncateToTokens`, `trimToBudget`, `fitToContext` or `capJson` in what the call
-sends (`prompt`, `messages`, `value`, `values`, `input`, `contents`, …) or
-spread into the call (`...input`, also as in
-`...fitToContext({ input, modelId })`), when no later property sets that input
-again. The function may be called right there or in a `const`, which may belong
-to a function around the call, so a call in a `withRetry` callback counts too.
-Texts written in the code may stand beside the cut one. With any other value
-beside it (a template, `+`, the other branch of a condition, one more message),
-the budget is unknown (`?`). A limit on the system text says nothing about the
-rest, and `countTokens` and `estimateTokens` count only in a condition that
-chooses the input, or in an `if` before the call that leaves the function when
-there are too many (`if (countTokens(doc) > MAX) throw …`). A limit in a
-callback (`messages.map((m) => truncate(m))`) cuts each part, not the whole, and
-does not count. The budget is unknown too when the code may put more into the
-cut value (`messages.push(…)`, a function that gets the list), when the system
-text is not written in the code (a parameter, a text with a date), when the
-options are changed after they are written (`options.prompt = doc`), when a
-spread beside it cannot be read, and when the cut is made in a function of the
-project that the input goes through. It is unknown as well when something else
-may keep the input small: a cut by hand (`slice`, `substring`, `splice`,
-`Math.min`), a condition on a length, a function of a package that gets the
-text, or a helper that does one of these or cannot be read. It is a gap only
-when the input is surely sent as it is: a parameter, a file or a request, also
-joined, trimmed or put in a template. When a file that imports the call directly
-uses one of these functions, the budget is unknown too: it may limit this input
-or another. `maxOutputTokens` caps output, not context, so it never counts.
+is a `repairText` or `repairToolCall` key (or their older names, with
+`experimental_` in front), a loop that wraps the call in its own `try` or parses
+the call's own result, or a `pRetry`/`retry`/`withRetry`/`backoff` callback; the
+function around the call may also be given to one by its name (`pRetry(ask)`) or
+be called in its callback. The retry must surely run the call again, else it is
+unknown (`?`): the `try` waits for the answer (`await`), it may run more than
+once (not `retries: 0`), a success ends the loop (`return`, `break`) and a
+failure does not, which is not so for a loop over data; and a streamed answer
+(`streamText`, `streamObject`, `stream: true`) is waited for inside
+(`await result.object`, `.text` or `.output`, `for await` over the stream),
+since it fails while it is read. It is unknown too when something else may run
+the call again: the function around it calls itself, is called again in a
+`catch` or a loop, or is given to a function that is not known to run it once,
+or a name, an option or a decorator around it says `retry`, `backoff` or
+`attempts`. The callers are followed through three functions, also in the files
+that import this one. When the model comes from `ai-sdk-ollama`, the retry is
+unknown as well: that package asks again by itself unless it is told not to.
+`hasContextBudget` is `providerOptions.ollama.num_ctx` or
+`providerOptions.ollama.options.num_ctx` (`options.num_ctx` for `ollama`),
+`options.num_ctx` or `numCtx` in the settings of the model
+(`ollama('gemma4:12b', { numCtx: 8192 })`), or `truncate`, `truncateToTokens`,
+`trimToBudget`, `fitToContext` or `capJson` in what the call sends (`prompt`,
+`messages`, `value`, `values`, `input`, `contents`, …) or spread into the call
+(`...input`, also as in `...fitToContext({ input, modelId })`), when no later
+property sets that input again. The function may be called right there or in a
+`const`, which may belong to a function around the call, so a call in a
+`withRetry` callback counts too. Texts written in the code may stand beside the
+cut one. With any other value beside it (a template, `+`, the other branch of a
+condition, one more message), the budget is unknown (`?`). A limit on the system
+text says nothing about the rest, and `countTokens` and `estimateTokens` count
+only in a condition that chooses the input, or in an `if` before the call that
+leaves the function when there are too many
+(`if (countTokens(doc) > MAX) throw …`). A limit in a callback
+(`messages.map((m) => truncate(m))`) cuts each part, not the whole, and does not
+count. The budget is unknown too when the code may put more into the cut value
+(`messages.push(…)`, a function that gets the list), when the system text is not
+written in the code (a parameter, a text with a date), when the options are
+changed after they are written (`options.prompt = doc`), when a spread beside it
+cannot be read, and when the cut is made in a function of the project that the
+input goes through. It is unknown as well when something else may keep the input
+small: a cut by hand (`slice`, `substring`, `splice`, `Math.min`), a condition
+on a length, a function of a package that gets the text, or a helper that does
+one of these or cannot be read. It is a gap only when the input is surely sent
+as it is: a parameter, a file or a request, also joined, trimmed or put in a
+template. When a file that imports the call directly uses one of these
+functions, the budget is unknown too: it may limit this input or another.
+`maxOutputTokens` caps output, not context, so it never counts.
 
 **Blast radius**, from the touchpoint's own file and the files that import it,
 tests left out (for the MCP surface, also the files it imports): `0` none, `1`
