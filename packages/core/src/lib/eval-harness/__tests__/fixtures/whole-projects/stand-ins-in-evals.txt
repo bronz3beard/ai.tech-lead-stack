@@ -144,6 +144,39 @@ func main() {
 		os.Exit(1)
 	}
 }
+>>> eval tick: Go, its own results, made in a loop over its cases
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"log"
+	"strings"
+
+	"example.com/trips/planner"
+	"github.com/openai/openai-go"
+)
+
+type outcome struct{ want, got string }
+
+func (o outcome) ok() bool { return strings.Contains(o.got, o.want) }
+
+func main() {
+	p := planner.New(openai.NewClient(), nil)
+	var out []outcome
+	for city, want := range map[string]string{"Rome": "Colosseum"} {
+		got, err := p.Plan(context.Background(), city)
+		if err != nil {
+			log.Fatal(err)
+		}
+		out = append(out, outcome{want: want, got: got})
+	}
+	for _, o := range out {
+		if !o.ok() {
+			log.Fatalf("%s is not in %s", o.want, o.got)
+		}
+	}
+}
 >>> no eval tick: Go, a type of the eval in a field
 --- evals/main.go
 package main

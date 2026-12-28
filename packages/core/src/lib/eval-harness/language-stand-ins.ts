@@ -34,7 +34,10 @@ const closed = (body: string, from: number) =>
 /** The text of a value, from its start to the end of its statement. */
 function valueAt(body: string, from: number): string {
   let end = from;
+  const isLoop = /^\s*range\b/.test(body.slice(from, from + 9));
   for (const last = Math.min(body.length, from + MAX_TEXT); end < last; end++) {
+    // What runs in the loop is no part of the value: `range cases {`.
+    if (isLoop && body.startsWith(' {', end)) break;
     if ('([{'.includes(body[end])) end = closed(body, end);
     else if (';)]},'.includes(body[end])) break;
     else if (body[end] === '\n' && !/^\s*[.?]/.test(body.slice(end, end + 99)))
