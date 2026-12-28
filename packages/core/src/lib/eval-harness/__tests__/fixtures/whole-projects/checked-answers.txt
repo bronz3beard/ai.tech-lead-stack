@@ -191,3 +191,70 @@ import pg from 'pg';
 const pool = new pg.Pool();
 export const save = (topic: string, text: string) =>
   pool.query('insert into texts values ($1, $2)', [topic, text]);
+>>> no eval tick: a test without a setting that asks the model
+--- test/live.test.ts
+import { expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+it('names the date', async () => {
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> eval gap: a test with the client replaced
+--- test/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('gives the answer', async () => {
+  expect(await summarize('The launch date is 4 May.')).toBe('ok');
+});
+>>> no eval tick: a test with cases, of the runner of node
+--- test/live.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { summarize } from '../src/summarize';
+
+for (const [text, want] of [['The launch date is 4 May.', 'May']])
+  test(text, async () => {
+    const out = await summarize(text);
+    assert.ok(out.includes(want));
+  });
+>>> eval gap: a test that gives the model an address of its own
+--- test/summarize.test.ts
+import { createServer } from 'node:http';
+import { expect, it } from 'vitest';
+
+it('gives the answer', async () => {
+  const server = createServer((_req, res) => res.end('{"choices":[{"message":{"content":"ok"}}]}'));
+  await new Promise<void>((done) => server.listen(8089, done));
+  process.env.OPENAI_BASE_URL = 'http://127.0.0.1:8089/v1';
+  const { summarize } = await import('../src/summarize');
+  expect(await summarize('The launch date is 4 May.')).toBe('ok');
+  server.close();
+});
+>>> eval gap: a test that waits for the call to fail
+--- test/summarize.test.ts
+import { expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+it('needs a key', async () => {
+  await expect(summarize('The launch date is 4 May.')).rejects.toThrow('key');
+});
+>>> eval gap: a test of a part that gets its model
+--- src/digest.ts
+import { summarize } from './summarize';
+
+export const digest = async (texts: string[], ask = summarize) =>
+  (await Promise.all(texts.map((text) => ask(text)))).join('\n');
+--- test/digest.test.ts
+import { expect, it } from 'vitest';
+import { digest } from '../src/digest';
+
+it('joins the answers', async () => {
+  expect(await digest(['a', 'b'], async (text) => text)).toBe('a\nb');
+});

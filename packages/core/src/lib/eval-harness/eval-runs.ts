@@ -243,7 +243,7 @@ export function evalDoubts({
   unwritten?: ReadonlySet<string>;
   workflows?: readonly Workflow[];
   evalFiles?: readonly OtherEval[];
-  /** Whether a program looks at what the model says. */
+  /** Whether a program or a test looks at what the model says. */
   checksAnswer?: (sf: ts.SourceFile) => boolean;
 }): EvalDoubt[] {
   const { readRun, leadsToEval } = runReader(repository);
@@ -322,10 +322,12 @@ export function evalDoubts({
   const known = new Set([...evals.flatMap((run) => run.entries), ...unwritten]);
   const live = [...(repository.sources ?? NO_SOURCES)].flatMap(([file, sf]) => {
     const mocks = repository.mocks?.get(file);
-    const isLive = tests.has(file)
-      ? waitsForSetting(sf) && !(mocks && replacesModel(mocks))
-      : !known.has(file) && !isEvalFile(file) && checksAnswer(sf);
-    return isLive ? [file] : [];
+    const waits =
+      tests.has(file) &&
+      waitsForSetting(sf) &&
+      !(mocks && replacesModel(mocks));
+    const isKnown = known.has(file) || isEvalFile(file);
+    return waits || (!isKnown && checksAnswer(sf)) ? [file] : [];
   });
   return [
     ...doubts.flatMap(({ evidence, files: own }) => {

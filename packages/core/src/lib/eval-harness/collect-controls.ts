@@ -26,7 +26,7 @@ import {
   otherTests,
 } from './detect-gates';
 import { askersIn, judgedEvals } from './answer-ends';
-import { looksAtAnswer } from './checked-answers';
+import { asksForReal, looksAtAnswer } from './checked-answers';
 import { type DataFiles, overNothing } from './empty-cases';
 import {
   EVAL_KEY,
@@ -435,6 +435,9 @@ export function collectControls({
     targets: importTargets(repository),
   };
   const asksIn = askersIn(ways);
+  const askers = { sources, asksIn };
+  const isTest = new Set(tests);
+  const proving = new Set(testsFound.map((c) => c.file));
   const judges = judgedEvals({
     ...ways,
     entries: evals.flatMap((run) => run.entries),
@@ -478,7 +481,13 @@ export function collectControls({
         workflows,
         evalFiles,
         mocks,
-        checksAnswer: (sf) => looksAtAnswer(sf, { sources, asksIn }),
+        checksAnswer: (sf) => {
+          const { fileName: file } = sf;
+          if (!isTest.has(file)) return looksAtAnswer(sf, askers);
+          return (
+            proving.has(file) && !mocks.has(file) && asksForReal(sf, askers)
+          );
+        },
         ...repository,
       }),
       sources: written,

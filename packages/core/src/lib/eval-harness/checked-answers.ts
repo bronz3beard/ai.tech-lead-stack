@@ -6,14 +6,21 @@
 import ts from 'typescript';
 
 import { COMPARES, comesTo } from './answer-ends';
-import { unwrap } from './ast';
+import { importsOf, requiresOf, unwrap } from './ast';
 import { itemsBehind } from './callers';
 import { nameOf } from './checks';
 import { bindingOf } from './classify-provider';
 import { chainOf, isAround, loadsModule, mayRun, partsOf } from './sure-uses';
 import { namesOf } from './test-files';
 import { importBehind, importOf, type Sources } from './trace-client';
+import { isAssignment } from './variables';
 import { writtenValues } from './written-values';
+
+interface Askers {
+  sources: Sources;
+  /** The names with which a file asks. */
+  asksIn: (sf: ts.SourceFile) => ts.Node[];
+}
 
 const ASSERTS = /^(?:expect|assert)/;
 const ASSERT_PACKAGE = /^(?:(?:node:)?assert(?:\/strict)?|chai)$/;
@@ -114,13 +121,10 @@ function isComparison(p: ts.Node, e: ts.Node): boolean {
 
 /** Whether a file, when it is started, asks the model and looks at the answer:
  * it asserts something of it, or it compares or needs it after a question of its
- * own. `asksIn` gives the names with which it asks. */
+ * own. */
 export function looksAtAnswer(
   sf: ts.SourceFile,
-  {
-    sources,
-    asksIn,
-  }: { sources: Sources; asksIn: (sf: ts.SourceFile) => ts.Node[] }
+  { sources, asksIn }: Askers
 ): boolean {
   const starts = asksIn(sf).flatMap(callsWith).filter(mayRun.isRun);
   if (comesTo({ starts, sources, isEnd: isAssertion })) return true;
@@ -139,3 +143,38 @@ export function looksAtAnswer(
   // One that only needs an answer, and gives it to something else, makes it.
   return isCompared || (isNeeded && !isUsed);
 }
+
+/** The runners, their assertions, and what of Node starts no server. */
+const PLAIN_PACKAGE =
+  /^(?:vitest|@jest\/globals|bun:test|chai|node:(?!https?$|net$).*|assert(?:\/strict)?|fs(?:\/promises)?|path|url)$/;
+/** `vi.stubEnv(…)`, `jest.fn()`, `mock.fn()`: they may replace something. */
+const REPLACES = /^(?:vi|vitest|jest|mock|sinon)$/;
+
+/** Whether a test puts nothing in the place of the model: it has only plain
+ * packages, sets nothing outside, and hands only written data to the code that it
+ * tests. */
+function replacesNothing(sf: ts.SourceFile, sources: Sources): boolean {
+  const isOwn = (specifier: string) => /^[.@~#]/.test(specifier);
+  const modules = [...importsOf(sf).map((i) => i.specifier), ...requiresOf(sf)];
+  const isPlain = (n: ts.Node): boolean => {
+    if (isAssignment(n) && !ts.isIdentifier(n.left)) return false;
+    if (ts.isCallExpression(n)) {
+      const [first, ...names] = namesOf(n.expression).map((x) => x.text);
+      if (REPLACES.test(first ?? '') && names.at(-1) !== 'setTimeout')
+        return false;
+      const from = importBehind(sf, n.expression)?.ref.specifier;
+      if (from && isOwn(from) && n.arguments.length > 0)
+        if (!isOwnQuestion(n, sources)) return false;
+    }
+    return !ts.isNewExpression(n) && !ts.forEachChild(n, (c) => !isPlain(c));
+  };
+  return modules.every((m) => isOwn(m) || PLAIN_PACKAGE.test(m)) && isPlain(sf);
+}
+
+/** Whether a test asks the model itself and asserts something of the answer. */
+export const asksForReal = (sf: ts.SourceFile, { sources, asksIn }: Askers) =>
+  comesTo({
+    starts: asksIn(sf).flatMap(callsWith).filter(mayRun.isRun),
+    sources,
+    isEnd: isAssertion,
+  }) && replacesNothing(sf, sources);
