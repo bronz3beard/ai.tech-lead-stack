@@ -369,6 +369,22 @@ describe('renderReport', () => {
     expect(report).toContain('CL-CAPABILITY (proposed)');
   });
 
+  it('prints an id as code, so that a name such as __init__ stays whole', () => {
+    const file = 'app/__init__.py';
+    const text = renderReport({
+      graph: buildGraph({
+        ...input,
+        touchpoints: [touchpoint({ id: `${file}#openai:1`, file })],
+        checks: [{ id: 'P15', subject: file, computed: false, detail: 'x' }],
+        controls: [],
+      }),
+      kinds,
+    });
+    const matrix = text.slice(text.indexOf('## Coverage matrix'));
+    expect(matrix).toContain(`| \`${file}#openai:1\` | text-generation |`);
+    expect(matrix).toContain(`| P15 | \`${file}\` |`);
+  });
+
   it('has no model text, and lists sources and the detector limits', () => {
     expect(report).not.toContain('<!-- model:');
     expect(report).toContain(
@@ -549,6 +565,65 @@ describe('renderReport with model passes (full mode)', () => {
       },
     });
     expect(unsure).toMatch(/-->\*\*unsure\*\*<!-- \/model -->$/m);
+  });
+
+  describe('a folder whose name holds HTML and Markdown', () => {
+    const odd = 'c--> <img src=x onerror=1>\n# `Boo';
+    /** Every part of the report that prints a path or an id. */
+    const reportFor = (folder: string) => {
+      const at = (name: string) => {
+        const file = `${folder}/${name}.ts`;
+        return touchpoint({ id: `${file}#generateText:1`, file });
+      };
+      const [first, second, third] = ['a', 'b', 'c'].map(at);
+      const note = (touchpointId: string, state: 'absent' | 'unknown') => ({
+        touchpointId,
+        rung: 'CL-TYPE',
+        state,
+        evidence: [`${folder}/open.ts:3`, `read ${folder}/more.ts:4`],
+      });
+      return renderReport({
+        graph: buildGraph({
+          ...input,
+          inventory: {
+            ...input.inventory,
+            stack: discoverStack([`${folder}/a.ts`, `${folder}/go.mod`]),
+          },
+          touchpoints: [first, second, { ...third, blast: 0 }],
+          controls: [],
+          notes: [note(first.id, 'absent'), note(second.id, 'unknown')],
+          checks: [
+            {
+              id: 'P15',
+              subject: `${folder}/judge.ts`,
+              computed: false,
+              detail: `${folder}/labels.jsonl is missing`,
+            },
+          ],
+          problems: [`${folder}/package.json: not parsed (not JSON)`],
+        }),
+        kinds,
+        passes: {
+          merged: [{ ...pass, touchpointId: first.id }],
+          refused: [`${folder}.json`],
+          old: [`${folder}.old.json`],
+        },
+      });
+    };
+
+    it('adds no tag, no comment end, no code span and no line', () => {
+      const marks = (text: string) => text.match(/[<>`]|\n(?:#+ )?/g);
+      expect(marks(reportFor(odd))).toEqual(marks(reportFor('src')));
+    });
+
+    it('is still readable, and its link opens the file', () => {
+      const shown =
+        'c--\\u003e \\u003cimg src=x onerror=1\\u003e\\u000a# \\u0060Boo';
+      const text = reportFor(odd);
+      expect(text).toContain(`<!-- model:${shown}/a.ts#generateText:1 -->**`);
+      const [, url] = /\[`a\.ts:1`\]\((.*?)#L1\)/.exec(text) ?? [];
+      expect(decodeURIComponent(url)).toBe(`../../../../${odd}/a.ts`);
+    });
   });
 
   it('lists the answers it left out, each with the true reason', () => {

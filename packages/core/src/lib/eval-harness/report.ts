@@ -146,6 +146,19 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
 ];
 
+/** `value` with every character that could open HTML, end a code span or a
+ * comment, or start a line written as `\u003c`, in each text of it. A folder may
+ * have any name, and paths and ids stand in most of the graph's texts. */
+const printable = <T>(value: T): T =>
+  JSON.parse(JSON.stringify(value), (_key, item: unknown) =>
+    typeof item === 'string'
+      ? item.replace(
+          /[<>`\p{Cc}\p{Zl}\p{Zp}]/gu,
+          (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`
+        )
+      : item
+  );
+
 const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const row = (cells: readonly string[]) => `| ${cells.map(cell).join(' | ')} |`;
 const table = (head: readonly string[], rows: readonly string[][]) => [
@@ -177,7 +190,9 @@ function placeLink(place: string, label: string): string {
     .split('/')
     .map(encodeURIComponent)
     .join('/')
-    .replace(/[()]/g, (c) => (c === '(' ? '%28' : '%29'));
+    .replace(/[()]/g, (c) => (c === '(' ? '%28' : '%29'))
+    // What `printable` wrote for a character of the name.
+    .replace(/%5Cu00([\da-f]{2})/g, '%$1');
   return `[\`${label}\`](../../../../${url}#L${place.slice(at + 1)})`;
 }
 
@@ -481,15 +496,22 @@ const mark = (t: GraphFile['touchpoints'][number], id: string) => {
 };
 
 export function renderReport({
-  graph,
+  graph: found,
   kinds,
-  passes,
+  passes: answers,
 }: {
   graph: GraphFile;
   /** Rung id → ladder kind. */
   kinds: ReadonlyMap<string, Kind>;
   passes?: Passes;
 }): string {
+  const graph = printable(found);
+  const passes = answers && {
+    // A quote is code, and `codeSpan` keeps it as it is.
+    merged: answers.merged.map((p) => ({ ...printable(p), quote: p.quote })),
+    refused: printable(answers.refused),
+    old: printable(answers.old),
+  };
   const { steps, link } = buildSteps(graph);
   const matrix = graph.touchpoints.map((t) => {
     const ids = [...new Set([...t.requirements.required, ...t.present])];
@@ -505,7 +527,7 @@ export function renderReport({
       (u) => `${u.id} (${u.status})`
     );
     return [
-      t.id,
+      `\`${t.id}\``,
       t.class,
       t.provider.locality,
       ...byKind,
@@ -516,7 +538,7 @@ export function renderReport({
   });
   const checks = graph.checks.map((c) => [
     c.id,
-    c.subject,
+    `\`${c.subject}\``,
     c.computed ? 'computed' : 'not computed',
     c.detail,
   ]);

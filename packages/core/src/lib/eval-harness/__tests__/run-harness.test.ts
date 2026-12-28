@@ -247,7 +247,7 @@ describe('a repo in several languages', () => {
       });
       const lines = renderReport({ graph, kinds }).split('\n');
       const row = (start: string) =>
-        lines.find((l) => l.startsWith(`| ${start}`));
+        lines.find((l) => l.startsWith(`| \`${start}`));
       return [row('.claude/agents/triage.md'), row('web/url.ts')];
     };
     const [prompt, url] = await rows();
@@ -272,12 +272,12 @@ describe('a repo in several languages', () => {
     expect(await outputs()).toEqual([graph, report]);
     const line = report
       .split('\n')
-      .find((l) => l.startsWith('| svc/app.py#chat:1 |'));
+      .find((l) => l.startsWith('| `svc/app.py#chat:1` |'));
     expect(line).toContain('| CL-TYPE ? | CL-EVAL ? |');
     expect(line).toContain('LR7-retry ?');
     // Any of these may be missing, which would raise the priority.
     expect(line).toMatch(/≥ 0 \(unknown: .*lr7:schema-tools\) \|$/);
-    expect(report).toMatch(/\| tools\/ask\.lua#endpoint:1 .*≥ 0 \(unknown: /);
+    expect(report).toMatch(/\| `tools\/ask\.lua#endpoint:1` .*≥ 0 \(unknown: /);
   });
 });
 
