@@ -447,7 +447,16 @@ it('stays fast on hostile 1 MB files', () => {
     ],
     'C#': ['"kind" ', '[Fact', 'Process '],
     Kotlin: [': FunSpec(', ': FunSpec({ a(', 'enabled '],
-    Ruby: ['puts ', 'a.b ', ' ', '\n'],
+    Ruby: [
+      'puts ',
+      'a.b ',
+      ' ',
+      '\n',
+      ', ',
+      'fit "a" do\n',
+      'require "a"\n',
+      'filter_run_when_matching :a\n',
+    ],
     Rust: ['#[', '#[test', '#[test]\n', '#[test]fn a(){', '#[cfg(', 'fn '],
   };
   // What is read around a call of Rust, and in the tests next to it.

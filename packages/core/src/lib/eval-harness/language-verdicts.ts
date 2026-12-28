@@ -32,6 +32,7 @@ import {
   withoutTextBlocks,
 } from './language-links';
 import { foldersAbove, isProjectFile, runsTest } from './language-runs';
+import { mayRunOne } from './language-singles';
 import { type Helpers, helpersOf, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
 import { isUnwritten } from './not-written';
@@ -145,7 +146,10 @@ export const ownPart = (t: Text): Text => splitTests(t)[0];
  * it comes to the call is read in `language-ways.ts`. */
 const MAY_SKIP =
   /skip|pending|->todo\(|disabled|incomplete|inconclusive|\bAssert\.Pass\(|\bignored?\b|\bxit\b|\bx(?:describe|context)\b|\bassum(?:e|ption)|(?:enabled|disabled)(?:if|on)|^[ \t]*#if\b/im;
-const maySkip = ({ lexed: { code } }: Unit) => MAY_SKIP.test(code);
+/** Dart runs only this test of the file. */
+const IS_ALONE = /\bsolo\s{0,9}:(?!\s{0,9}false\b)/;
+const maySkip = ({ language, lexed: { code } }: Unit) =>
+  MAY_SKIP.test(code) || (language === 'dart' && IS_ALONE.test(code));
 /** Attributes and annotations that tie a test to a system or a setting, by the
  * words that their names have in every test library. */
 const ON_A_CONDITION =
@@ -163,10 +167,11 @@ const isAllAbstract = ({ code }: Lexed) =>
     code
   );
 const HAS_ABSTRACT = new Set(['jvm', 'dotnet', 'php']);
-/** Kotest runs no `xtest`, and none named `!…`; `f:…` stops all others. */
+/** Kotest runs no `xtest`, and none named `!…`; `f:…` and `ftest` stop all
+ * others. */
 const isOffInKotest = ({ code, strings }: Lexed) =>
   /:\s{0,9}\w{1,20}Spec\(/.test(code) &&
-  (/\bx(?:test|then|should|scenario|expect|given|when|feature)\(|\benabled\s{0,9}=/i.test(
+  (/\b[fx](?:test|then|should|scenario|expect|given|when|feature|context|describe|it)\(|\benabled\s{0,9}=/i.test(
     code
   ) ||
     strings.some((s) => /^(?:!|f:)/.test(s.text)));
@@ -719,9 +724,19 @@ export function languageVerdicts({
           path.posix.dirname(u.file) === path.posix.dirname(file) &&
           u.names.some((name) => words.has(name))
       );
-    const isAllOff = found.some(
-      (x) => FOR_ALL.test(x.file) && /skip|\bexit\b/i.test(x.unit.lexed.code)
-    );
+    const isAllOff =
+      found.some(
+        (x) => FOR_ALL.test(x.file) && /skip|\bexit\b/i.test(x.unit.lexed.code)
+      ) ||
+      mayRunOne({
+        language,
+        tests: found.map((x) => x.unit),
+        options: texts.filter((t) =>
+          path.posix.basename(t.file).startsWith('.rspec')
+        ),
+        files: new Set(byFile.keys()),
+        isUnread: unread.some((f) => languageOf(f) === language),
+      });
     /** Folders whose tests start in a `TestMain` that may end early. */
     const mains = new Set(
       found

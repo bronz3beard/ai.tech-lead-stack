@@ -1,0 +1,310 @@
+=== lib/summarizer.rb
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: bundle exec rspec
+--- lib/summarizer.rb
+require "openai"
+
+class Summarizer
+  def initialize(client: OpenAI::Client.new)
+    @client = client
+  end
+
+  def call(text)
+    response = @client.chat(parameters: { model: "gpt-4o-mini", messages: [{ role: "user", content: text }] })
+    response.dig("choices", 0, "message", "content")
+  end
+end
+--- lib/total.rb
+class Total
+  def self.of(list) = list.sum
+end
+--- spec/spec_helper.rb
+RSpec.configure do |config|
+  config.filter_run_when_matching :focus
+  config.order = :random
+end
+--- spec/summarizer_spec.rb
+require "spec_helper"
+require "summarizer"
+
+RSpec.describe Summarizer do
+  let(:client) { instance_double(OpenAI::Client) }
+
+  it "returns the content" do
+    allow(client).to receive(:chat).and_return({ "choices" => [{ "message" => { "content" => "s" } }] })
+    expect(described_class.new(client: client).call("t")).to eq("s")
+  end
+end
+>>> tick: Ruby, a filter that no test asks for
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.describe Total do
+  it "adds" do
+    expect(Total.of([1, 2])).to eq(3)
+  end
+end
+>>> no tick: Ruby, fit in another file
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.describe Total do
+  fit "adds" do
+    expect(Total.of([1, 2])).to eq(3)
+  end
+end
+>>> no tick: Ruby, fdescribe in another file
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.fdescribe Total do
+  it("adds") { expect(Total.of([1, 2])).to eq(3) }
+end
+>>> no tick: Ruby, focus: true in the same file
+--- spec/summarizer_spec.rb
+require "spec_helper"
+require "summarizer"
+
+RSpec.describe Summarizer do
+  let(:client) { instance_double(OpenAI::Client) }
+
+  it "keeps the client", focus: true do
+    expect(client).not_to be_nil
+  end
+
+  it "returns the content" do
+    allow(client).to receive(:chat).and_return({ "choices" => [{ "message" => { "content" => "s" } }] })
+    expect(described_class.new(client: client).call("t")).to eq("s")
+  end
+end
+>>> no tick: Ruby, a filter for a tag with another name
+--- spec/spec_helper.rb
+RSpec.configure do |config|
+  config.filter_run_when_matching(:wip)
+end
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.describe Total, :wip do
+  it("adds") { expect(Total.of([1, 2])).to eq(3) }
+end
+>>> tick: Ruby, a tag that no filter asks for
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.describe Total, :wip do
+  it("adds") { expect(Total.of([1, 2])).to eq(3) }
+end
+>>> tick: Ruby, fit without a filter
+--- spec/spec_helper.rb
+RSpec.configure do |config|
+  config.order = :random
+end
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.describe Total do
+  fit "adds" do
+    expect(Total.of([1, 2])).to eq(3)
+  end
+end
+>>> no tick: Ruby, fit, and a helper from a package that may filter
+--- spec/spec_helper.rb
+require "acme/rspec"
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.describe Total do
+  fit "adds" do
+    expect(Total.of([1, 2])).to eq(3)
+  end
+end
+>>> tick: Ruby, a helper from a package, and no test alone
+--- spec/spec_helper.rb
+require "acme/rspec"
+>>> no tick: Ruby, fit, and a file of .rspec that is not there
+--- .rspec
+--require acme_helper
+--- spec/spec_helper.rb
+RSpec.configure { |config| config.order = :random }
+--- spec/total_spec.rb
+require "total"
+
+RSpec.describe Total do
+  fit("adds") { expect(Total.of([1, 2])).to eq(3) }
+end
+>>> tick: Ruby, a method of the product named fit
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.describe Total do
+  it "adds" do
+    curve = Curve.new
+    fit = curve.fit([1, 2])
+    expect(fit).to eq(3)
+  end
+end
+>>> no test tick: Ruby, focus of Minitest
+--- spec/spec_helper.rb
+--- spec/summarizer_spec.rb
+--- test/summarizer_test.rb
+require "minitest/autorun"
+require "minitest/focus"
+require "summarizer"
+
+class SummarizerTest < Minitest::Test
+  focus
+  def test_client
+    refute_nil Summarizer
+  end
+
+  def test_call
+    summary = Summarizer.new(client: Answers.new("s")).call("t")
+    assert_equal "s", summary
+  end
+end
+>>> test tick: Ruby, Minitest with focus loaded and not used
+--- spec/spec_helper.rb
+--- spec/summarizer_spec.rb
+--- test/summarizer_test.rb
+require "minitest/autorun"
+require "minitest/focus"
+require "summarizer"
+
+class SummarizerTest < Minitest::Test
+  def test_call
+    summary = Summarizer.new(client: Answers.new("s")).call("t")
+    assert_equal "s", summary
+  end
+end
+=== lib/tell.dart
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: dart test
+--- pubspec.yaml
+name: app
+--- lib/tell.dart
+import 'package:http/http.dart' as http;
+
+Future<String> tell(http.Client client, String seed) async {
+  final res = await client.post(Uri.parse('https://api.openai.com/v1/responses'), body: seed);
+  return res.body;
+}
+>>> no tick: Dart, another test alone in the file
+--- test/tell_test.dart
+import 'package:app/tell.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('adds', () => expect(1 + 1, 2), solo: true);
+
+  test('tells a story', () async {
+    expect(await tell(fakeClient(), 'fox'), 'once');
+  });
+}
+>>> no tick: Dart, another group alone in the file
+--- test/tell_test.dart
+import 'package:app/tell.dart';
+import 'package:test/test.dart';
+
+void main() {
+  group('numbers', () {
+    test('adds', () => expect(1 + 1, 2));
+  }, solo: true);
+
+  test('tells a story', () async {
+    expect(await tell(fakeClient(), 'fox'), 'once');
+  });
+}
+>>> tick: Dart, a test alone in another file
+--- test/total_test.dart
+import 'package:test/test.dart';
+
+void main() {
+  test('adds', () => expect(1 + 1, 2), solo: true);
+}
+--- test/tell_test.dart
+import 'package:app/tell.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('tells a story', () async {
+    expect(await tell(fakeClient(), 'fox'), 'once');
+  });
+}
+>>> tick: Dart, solo turned off
+--- test/tell_test.dart
+import 'package:app/tell.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('adds', () => expect(1 + 1, 2), solo: false);
+
+  test('tells a story', () async {
+    expect(await tell(fakeClient(), 'fox'), 'once');
+  });
+}
+=== src/Ask.php
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: vendor/bin/pest
+--- phpunit.xml
+<phpunit><testsuites><testsuite name="a"><directory>tests</directory></testsuite></testsuites></phpunit>
+--- src/Ask.php
+<?php
+namespace Shop;
+
+use OpenAI\Client;
+
+final class Ask
+{
+    public function __construct(private Client $client) {}
+
+    public function ask(string $q): string
+    {
+        return $this->client->responses()->create(['model' => 'gpt-4o-mini', 'input' => $q])->outputText;
+    }
+}
+--- tests/AskTest.php
+<?php
+
+use Shop\Ask;
+
+it('asks', function () {
+    expect((new Ask(client('ok')))->ask('q'))->toBe('ok');
+});
+>>> no tick: PHP, a test of Pest alone in another file
+--- tests/TotalTest.php
+<?php
+
+it('adds', function () {
+    expect(1 + 1)->toBe(2);
+})->only();
+>>> tick: PHP, only() of a request
+--- tests/TotalTest.php
+<?php
+
+it('keeps the name', function () {
+    expect(request()->only(['name']))->toBe([]);
+});
