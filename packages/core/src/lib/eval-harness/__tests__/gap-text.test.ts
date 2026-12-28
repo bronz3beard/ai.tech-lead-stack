@@ -48,7 +48,7 @@ function producedPairs() {
 describe('gapText', () => {
   it('has one-line text of at most 200 characters for every produced pair', () => {
     const pairs = producedPairs();
-    expect(pairs.length).toBeGreaterThan(40);
+    expect(pairs).toHaveLength(36);
     for (const pair of pairs) {
       const [cls, requirement] = pair.split(' ');
       const text = gapText({
@@ -93,8 +93,8 @@ describe('gapText', () => {
     ).toMatch(/client/);
   });
 
-  it('gives LR7 text for any class', () => {
-    const text = gapText({ cls: 'agent-cli', requirement: 'LR7-retry' });
+  it('gives LR7 text for a model call', () => {
+    const text = gapText({ cls: 'text-generation', requirement: 'LR7-retry' });
     expect(text.failureMode).toMatch(/retried once/);
     expect(text.effort).toBe('S');
   });

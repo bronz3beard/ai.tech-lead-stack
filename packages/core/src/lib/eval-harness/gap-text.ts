@@ -64,10 +64,6 @@ const PROMPT_FIX: Record<string, Fix> = {
     "Add an eval script whose entry file names this prompt's folder and checks reference cases.",
     'M'
   ),
-  'LR7-context-budget': fix(
-    'Feed the model byte-capped script output, not whole files, and say so in the prompt.',
-    'S'
-  ),
 };
 
 const LR7_FAILURE: Record<string, string> = {

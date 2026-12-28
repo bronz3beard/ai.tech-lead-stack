@@ -50,6 +50,11 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
     'a listed name that does not actually bound the input; a `.parse` of the result by an object other than `JSON`, `Date`, `YAML` and the like that checks no shape',
   ],
   [
+    'Context size',
+    'prompts, agent commands and MCP tools are not checked: their call options are not read',
+    'none: the check is not required there',
+  ],
+  [
     'Small-model class',
     'small models outside the fixed patterns, and any model chosen at run time',
     'a large model whose id contains a listed word',

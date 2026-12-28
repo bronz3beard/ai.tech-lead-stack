@@ -27,6 +27,15 @@ export const REQUIRED_BY_CLASS: Record<TouchpointClass, readonly string[]> = {
   prompt: ['CL-TYPE', 'CL-EVAL'],
 };
 
+/** The classes whose call options the script reads, so an LR7 check can be met.
+ * A prompt file, an agent command and a tool list have no such options. */
+const CALL_CLASSES: ReadonlySet<TouchpointClass> = new Set([
+  'text-generation',
+  'structured-output',
+  'tool-use',
+  'embedding',
+] as const);
+
 /** Added for any class with blast radius 1 or more. */
 export const BLAST_REQUIRED: readonly string[] = ACT;
 
@@ -200,6 +209,9 @@ export function requiredFor({
     unvetted: rungs.flatMap((r) =>
       r.status === 'active' ? [] : [{ id: r.id, status: r.status }]
     ),
-    lr7: lr7 ? lr7Checks(touchpoint, optionsSeen) : [],
+    lr7:
+      lr7 && CALL_CLASSES.has(touchpoint.class)
+        ? lr7Checks(touchpoint, optionsSeen)
+        : [],
   };
 }

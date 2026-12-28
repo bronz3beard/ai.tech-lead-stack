@@ -58,15 +58,7 @@ server.setRequestHandler(CallToolRequestSchema, async (r) => run(S.parse(r.param
     'on: pull_request\njobs:\n  t:\n    steps:\n      - run: npm test\n      - run: npm run validate:skills\n',
 };
 /** Pairs nothing can meet yet; the fix for each removes its line. */
-const OPEN = [
-  'agent-cli CL-TYPE',
-  'agent-cli LR7-context-budget',
-  'agent-cli LR7-schema-tools',
-  'mcp-tool-surface CL-TYPE',
-  'mcp-tool-surface LR7-context-budget',
-  'mcp-tool-surface LR7-schema-tools',
-  'prompt LR7-context-budget',
-];
+const OPEN = ['agent-cli CL-TYPE', 'mcp-tool-surface CL-TYPE'];
 
 it('every requirement a touchpoint can get is met somewhere', async () => {
   const ladder = await readLadderFile(LADDER);

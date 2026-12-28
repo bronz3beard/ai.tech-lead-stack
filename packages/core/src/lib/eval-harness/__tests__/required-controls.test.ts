@@ -139,6 +139,16 @@ describe('LR7 requirements', () => {
     ]);
   });
 
+  it.each(['prompt', 'agent-cli', 'mcp-tool-surface'] as const)(
+    'has no check for a local %s, whose call options are not read',
+    (cls) => {
+      const t = tp({ class: cls, provider: local, modelId: null });
+      const r = requiredFor({ touchpoint: t, ladder: ladder() });
+      expect(r.lr7).toEqual([]);
+      expect(r.required).toContain('CL-TYPE');
+    }
+  );
+
   it('applies to a dynamic provider with a local candidate', () => {
     const provider: Touchpoint['provider'] = {
       name: 'mcp-client',
