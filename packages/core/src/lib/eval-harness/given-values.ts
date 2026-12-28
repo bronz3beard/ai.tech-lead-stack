@@ -1,12 +1,14 @@
 /**
  * What an expression gives when the values of the parameters around it are
- * known: `!text` for `''`. Only a few forms of the language are read, and
+ * known: `!text.trim()` for `''`. Only a few forms of the language are read, and
  * every other one is not known. No code is run. TypeScript AST only, pure.
  */
 import ts from 'typescript';
 
 import { unwrap } from './ast';
-import { literalText } from './classify-provider';
+import { functionBehind, returnsOf } from './callees';
+import { declarationOf, literalText } from './classify-provider';
+import { importedAs, type Sources } from './trace-client';
 import { historyOf, isPartSet, writtenAt } from './variables';
 
 export const UNKNOWN = Symbol('unknown');
@@ -24,28 +26,79 @@ export const holds = (v: Value): boolean | undefined =>
 
 /** So many expressions are read for one question. */
 const MAX_READ = 300;
+const MAX_LENGTH = 100_000;
+const SAME_TEXT = /^(?:trim(?:Start|End)?|to(?:String|(?:Lower|Upper)Case))$/;
+const ASKS_TEXT = /^(?:includes|startsWith|endsWith)$/;
 
 const COMPARED: Readonly<Record<string, (a: Plain, b: Plain) => Plain>> = {
   '===': (a, b) => a === b,
   '!==': (a, b) => a !== b,
+  '==': (a, b) => a == b,
+  '!=': (a, b) => a != b,
   '<': (a, b) => a! < b!,
+  '<=': (a, b) => a! <= b!,
   '>': (a, b) => a! > b!,
+  '>=': (a, b) => a! >= b!,
 };
 
-export function valuesGiven() {
+export function valuesGiven(
+  sources: Sources,
+  /** Whether the code of a file runs: a test may replace it. */
+  isReal: (file: string) => boolean = () => true
+) {
   let left = 0;
-  /** The value of a parameter that is not set again. */
+  const isHere = (n: ts.Node) => isReal(n.getSourceFile().fileName);
+  /** The function that `e` names, when its own code runs. */
+  const functionOf = (e: ts.Expression) => {
+    const fn = functionBehind(e, sources);
+    return fn && isHere(fn) ? fn : undefined;
+  };
+
+  /** The value of a variable that gets only one. */
   function heldBy(id: ts.Identifier, at: ts.BindingName, scope: Scope): Value {
     const { read: reads, values } = historyOf(id);
-    const isSet = values.length > 0 || reads.some(isPartSet);
-    return ts.isIdentifier(at) && scope.has(at) && !isSet
-      ? scope.get(at)
-      : UNKNOWN;
+    if (!ts.isIdentifier(at) || reads.some(isPartSet)) return UNKNOWN;
+    if (scope.has(at)) return values.length === 0 ? scope.get(at) : UNKNOWN;
+    const isConst = declarationOf(id)?.parent.flags === ts.NodeFlags.Const;
+    return isConst && values.length === 1 ? read(values[0], scope) : UNKNOWN;
   }
   function named(id: ts.Identifier, scope: Scope): Value {
     if (id.text === 'undefined') return undefined;
     const at = writtenAt(id);
-    return at ? heldBy(id, at, scope) : UNKNOWN;
+    if (!at) {
+      const from = importedAs({ id, sources });
+      return from && ts.isExpression(from) && isHere(from)
+        ? read(from, NOTHING)
+        : UNKNOWN;
+    }
+    return heldBy(id, at, scope);
+  }
+
+  /** What a function that only gives one value back gives for these. */
+  function applied(f: ts.Expression, given: Value[], scope: Scope): Value {
+    if (f.getText() === 'Boolean') return holds(given[0]) ?? UNKNOWN;
+    const fn = functionOf(f);
+    const isShort =
+      fn?.body && (!ts.isBlock(fn.body) || fn.body.statements.length === 1);
+    const [back] = isShort ? returnsOf(fn) : [];
+    return back ? read(back, bound({ fn: fn!, given, scope })) : UNKNOWN;
+  }
+
+  function askedOf(on: string, name: string, a: Value): Value {
+    if (SAME_TEXT.test(name)) return on[name as 'trim']();
+    if (ASKS_TEXT.test(name) && typeof a === 'string')
+      return on[name as 'includes'](a);
+    const isShort = typeof a === 'number' && on.length * a <= MAX_LENGTH;
+    return name === 'repeat' && isShort && a >= 0 ? on.repeat(a) : UNKNOWN;
+  }
+  function called(x: ts.CallExpression, scope: Scope): Value {
+    const { expression: f } = x;
+    const given = () => x.arguments.map((a) => read(a, scope));
+    if (!ts.isPropertyAccessExpression(f)) return applied(f, given(), scope);
+    const { text: name } = f.name;
+    const on = read(f.expression, scope);
+    if (isNone(on) && ts.isOptionalChain(x)) return undefined;
+    return typeof on === 'string' ? askedOf(on, name, given()[0]) : UNKNOWN;
   }
 
   function either(x: ts.BinaryExpression, scope: Scope): Value {
@@ -81,8 +134,24 @@ export function valuesGiven() {
       const isNot = x.operator === ts.SyntaxKind.ExclamationToken;
       return isNot && v !== undefined ? !v : UNKNOWN;
     }
+    if (ts.isTypeOfExpression(x)) {
+      const v = read(x.expression, scope);
+      return v === UNKNOWN ? UNKNOWN : typeof v;
+    }
+    if (ts.isConditionalExpression(x)) {
+      const v = holds(read(x.condition, scope));
+      if (v === undefined) return UNKNOWN;
+      return read(v ? x.whenTrue : x.whenFalse, scope);
+    }
     if (ts.isBinaryExpression(x)) return either(x, scope);
-    return UNKNOWN;
+    if (ts.isPropertyAccessExpression(x)) {
+      const on = read(x.expression, scope);
+      if (isNone(on)) return ts.isOptionalChain(x) ? undefined : UNKNOWN;
+      return typeof on === 'string' && x.name.text === 'length'
+        ? on.length
+        : UNKNOWN;
+    }
+    return ts.isCallExpression(x) ? called(x, scope) : UNKNOWN;
   }
 
   /** The values around the code of a function that gets these. */
@@ -105,6 +174,7 @@ export function valuesGiven() {
   }
 
   return {
+    functionOf,
     valueOf: (e: ts.Expression, scope: Scope): Value => {
       left = MAX_READ;
       return read(e, scope);

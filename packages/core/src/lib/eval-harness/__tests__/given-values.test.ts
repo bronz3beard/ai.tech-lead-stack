@@ -9,7 +9,7 @@ const valueFor = (code: string, given: string) => {
     path: 'a.ts',
     text: `${code}\nconst given = [${given}];\n`,
   });
-  const { valueOf, bound } = valuesGiven();
+  const { valueOf, bound } = valuesGiven(new Map([['a.ts', sf]]));
   const [st, last] = [sf.statements.at(-2)!, sf.statements.at(-1)!];
   const { initializer } = (last as ts.VariableStatement).declarationList
     .declarations[0];
@@ -29,18 +29,26 @@ const of = (expression: string) => `function f(x, y) { return ${expression}; }`;
 describe('what an expression gives', () => {
   it.each<[string, string, unknown]>([
     ['!x', "''", true],
-    ['!(x ?? "")', 'null', true],
-    ['x < 3', '2', true],
+    ['!x.trim()', "' '", true],
+    ['!x?.trim()', 'undefined', true],
+    ['!(x ?? "").trim()', 'null', true],
+    ['x.length < 3', "'ab'", true],
+    ['x.length > 8000', "'a'.repeat(9000)", true],
     ['x === ""', "'a'", false],
-    ['y || true', '', true],
+    ['x == null', '', true],
+    ["typeof x !== 'string' || x === ''", "'a'", false],
     ['x && y', "'', 'b'", ''],
     ['x || y', "'', 'b'", 'b'],
+    ["x.startsWith('/')", "'/help'", true],
   ])('%s for (%s)', (expression, given, wanted) => {
     expect(valueFor(of(expression), given)).toEqual(wanted);
   });
 
   it.each<[string, string, unknown]>([
+    ['const m = 3;\nfunction f(x) { return x.length < m; }', "'ab'", true],
     ["function f(x = 'a') { return x; }", '', 'a'],
+    ['function f(x) { const c = x.trim(); return c; }', "' '", ''],
+    ['const none = (t) => !t;\nfunction f(x) { return none(x); }', "''", true],
   ])('%s for (%s)', (code, given, wanted) => {
     expect(valueFor(code, given)).toEqual(wanted);
   });
