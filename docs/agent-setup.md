@@ -203,7 +203,10 @@ http://localhost:11434/v1, LM Studio: http://localhost:1234/v1). LOCAL_MODEL_NAM
 tag, as ollama list prints it (for example gpt-oss:120b); a name that starts with gpt, claude or gemini and doesn't
 match exactly is sent to that company's cloud instead of my computer. LOCAL_MODEL_CLASS is the model's size: small
 (under 10B parameters), mid (10B to 35B) or large (over 35B). plan_pipeline leaves out skills that need a bigger model
-than that; for example /tls:aristotle needs mid, /tls:ask works on small. None of the three is a secret. They do NOT
+than that; for example /tls:aristotle needs mid, /tls:ask works on small. LOCAL_MODEL_CONTEXT_TOKENS is
+optional: how many tokens the model reads in one go, as a whole number (Ollama: the CONTEXT column of ollama ps). With it,
+the local reflexion loop stops with an error when an input is too long; without it, the server may cut the input and the
+loop only warns. None of these is a secret. They do NOT
 switch my app to the local model: I pick the model inside the app. The model must be downloaded and its server running first. Never download a model for me (they are many gigabytes): tell me the
 command, ollama pull <name>, and wait. Doctor shows "Offline tier (local): ready" once the first two lines are set.
 Visual explanations: /tls:show-it answers questions with diagrams and other pictures instead of paragraphs; it works
@@ -284,7 +287,7 @@ uninstall options: `--apply`. usage options: `--days`. cleanup.sh options: `--gl
 install.sh options: `--link`, `--ide`.
 App names for --ide: `claude-code`, `claude-desktop`, `cursor`, `continue`, `gemini`, `cline`, `codex`, `antigravity`.
 Settings: `TECH_LEAD_STACK_URL`, `TECH_LEAD_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`,
-`LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `DOWNSTREAM_MCP`, `TLS_SERVE`, `TLS_HANDOVER_STORE`, `TLS_USAGE_LOG`, `TLS_USAGE_LOG_PROJECT`, `TLS_USAGE_LOG_FILE`,
+`LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `LOCAL_MODEL_CONTEXT_TOKENS`, `DOWNSTREAM_MCP`, `TLS_SERVE`, `TLS_HANDOVER_STORE`, `TLS_USAGE_LOG`, `TLS_USAGE_LOG_PROJECT`, `TLS_USAGE_LOG_FILE`,
 `KI_HOME`, `TLS_REPO`.
 Toolbox tools: `list_skills`, `get_skills`, `verify_mission_alignment`, `list_knowledge_items`,
 `read_knowledge_item`, `create_knowledge_item`, `approve_knowledge_item`, `plan_pipeline`, `record_inquiry_outcome`,

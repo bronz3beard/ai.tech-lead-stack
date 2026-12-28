@@ -123,4 +123,21 @@ describe('fitToContext', () => {
       'whole number'
     );
   });
+
+  it('says once when no limit is set, and lets the call go on', () => {
+    delete process.env.LOCAL_MODEL_CONTEXT_TOKENS;
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const long = { prompt: 'x'.repeat(40_000) };
+    fitToContext({ input, modelId: 'qwen3:8b' });
+    fitToContext({ input: long, modelId: 'claude-sonnet-5-5' });
+    expect(warn).not.toHaveBeenCalled();
+
+    expect(fitToContext({ input: long, modelId: 'qwen3:8b' })).toBe(long);
+    fitToContext({ input: long, modelId: 'qwen3:8b' });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('LOCAL_MODEL_CONTEXT_TOKENS')
+    );
+    warn.mockRestore();
+  });
 });

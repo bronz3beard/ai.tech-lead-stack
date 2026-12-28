@@ -2,6 +2,9 @@ import { NoObjectGeneratedError, NoOutputGeneratedError } from 'ai';
 import { isLocalModel } from './model-registry';
 
 const LIMIT_SETTING = 'LOCAL_MODEL_CONTEXT_TOKENS';
+/** Many local servers read this much unless told otherwise. */
+const COMMON_DEFAULT = 4096;
+let warned = false;
 
 /** The local model's input limit in tokens, or null when it is not set. */
 function localLimit(): number | null {
@@ -18,7 +21,7 @@ function localLimit(): number | null {
  * Stops a call to a local model whose input is over its limit: the server
  * would cut it without saying so. About 4 characters are one token. Returns the
  * input as it is and never shortens it: a plan graded on half its text is worse
- * than an error.
+ * than an error. With no limit set, says once that a long input may be cut.
  */
 export function fitToContext<T extends object>({
   input,
@@ -34,6 +37,12 @@ export function fitToContext<T extends object>({
     throw new Error(
       `The input is about ${tokens} tokens and ${modelId} reads ${limit} (${LIMIT_SETTING}). Shorten the brief, or raise the context size on the model server and in ${LIMIT_SETTING}.`
     );
+  if (limit === null && tokens > COMMON_DEFAULT && !warned) {
+    warned = true;
+    console.warn(
+      `The input is about ${tokens} tokens. If ${modelId} reads fewer, the server may cut it without saying so. Set ${LIMIT_SETTING} to its context size.`
+    );
+  }
   return input;
 }
 

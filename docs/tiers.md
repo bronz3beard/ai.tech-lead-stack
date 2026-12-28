@@ -13,7 +13,9 @@ There are four tiers. The name in brackets is the one the code, telemetry and
   a time and token budget. Needs `LOCAL_MODEL_ENDPOINT` and `LOCAL_MODEL_NAME`:
   that one model plans, critiques and adjudicates (the `MODEL_*` settings are
   not read on this tier, and a run without the two is refused). Set
-  `LOCAL_MODEL_CLASS` too, so skills that need a bigger model are left out (see
+  `LOCAL_MODEL_CLASS` too, so skills that need a bigger model are left out, and
+  `LOCAL_MODEL_CONTEXT_TOKENS`, so an input the model cannot read whole stops
+  the run instead of being cut without a word (see
   [Configuration](configuration.md#local-execution-tier) for a worked Ollama
   example). The skill floors are estimates you should tune:
   [Which skills fit your local model](local-model-fit.md).
