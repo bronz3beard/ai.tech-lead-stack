@@ -75,7 +75,7 @@ const CASES: Case[] = [
   ['D4', 'that test runs on no pull request', { ...SERVER, 's.test.mjs': starts('server.mjs') }, 'src/server/index.ts', 'CL-GATE', 'gap'],
   ['D4', 'a CI test starts another program', { ...SERVER, [WF]: CI, 's.test.mjs': starts('other.mjs') }, 'src/server/index.ts', 'CL-GATE', 'gap'],
   ['D4', 'a CI test imports the server', { ...SERVER, [WF]: CI, 's.test.mjs': "import './src/server/index.ts';\n" }, 'src/server/index.ts', 'CL-GATE', 'met'],
-  ['D4', 'a CI that is not read', { ...SERVER, '.gitlab-ci.yml': 'a: 1\n' }, 'src/server/index.ts', 'CL-GATE', 'unknown', 'wrong today'],
+  ['D4', 'a CI that is not read', { ...SERVER, '.gitlab-ci.yml': 'a: 1\n' }, 'src/server/index.ts', 'CL-GATE', 'unknown'],
   ['D4', 'a CI test imports it by a path alias', { ...SERVER, [WF]: CI, 's.test.ts': "import '@/server/index';\n" }, 'src/server/index.ts', 'CL-GATE', 'unknown', 'wrong today'],
   ['D4', 'a CI test requires it', { ...SERVER, [WF]: CI, 's.test.js': "require('./src/server/index.ts');\n" }, 'src/server/index.ts', 'CL-GATE', 'unknown', 'wrong today'],
   ['D5', 'the callback checks the arguments', { 's.ts': mcp('async (r) => run(S.parse(r.params.arguments))') }, 's.ts', 'CL-TYPE', 'met', 'wrong today'],

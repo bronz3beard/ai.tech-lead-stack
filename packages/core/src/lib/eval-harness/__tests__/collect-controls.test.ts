@@ -200,3 +200,53 @@ describe('collectControls', () => {
     ]);
   });
 });
+
+describe('a CI that is not read', () => {
+  const chat = 'src/chat.ts#generateText:1';
+  const prompt = {
+    ...tp('.ai/skills/a.md', null),
+    id: 'a',
+    class: 'prompt' as const,
+  };
+  const python = { ...tp('svc/a.py', null), id: 'py' };
+  const gates = (over: Partial<RepoMeta>) =>
+    collectControls({
+      touchpoints: [tp('src/chat.ts', 'm1'), prompt, python],
+      sources,
+      tests: [],
+      meta: { ...meta('m1'), ...over },
+    })
+      .notes.filter((n) => n.rung === 'CL-GATE')
+      .map((n) => `${n.touchpointId} ${n.state} ${n.evidence.join()}`);
+  const wf = { file: '.github/workflows/ci.yml' };
+
+  it.each<[string, Partial<RepoMeta>, string]>([
+    ['another CI', { otherCi: ['.gitlab-ci.yml'] }, '.gitlab-ci.yml'],
+    [
+      'a workflow that does not parse',
+      { workflows: [{ ...wf, error: 'x' }] },
+      wf.file,
+    ],
+    [
+      'a step that is not read',
+      {
+        workflows: [
+          { ...wf, pullRequest: true, runs: [], steps: [], unread: ['a/b@v1'] },
+        ],
+      },
+      wf.file,
+    ],
+  ])(
+    '%s: every parsed file and prompt, with the file',
+    (_label, over, file) => {
+      expect(gates(over)).toEqual([
+        `${chat} unknown ${file}`,
+        `a unknown ${file}`,
+      ]);
+    }
+  );
+
+  it('gives no note when every workflow is read', () => {
+    expect(gates({})).toEqual([]);
+  });
+});

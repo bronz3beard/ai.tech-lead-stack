@@ -90,7 +90,7 @@ function lr7Applies({ provider, modelId }: Touchpoint): boolean {
   return isSmallModel(modelId);
 }
 
-const isParsed = (file: string) =>
+export const isParsed = (file: string) =>
   PARSED_EXTENSIONS.has(path.posix.extname(file));
 
 /** Whether the call itself was read from a syntax tree: its schema, tools,
@@ -110,6 +110,7 @@ export function unknownFor({
   promptChecksSeen,
   gateSeen = false,
   optionsSeen = true,
+  maybe = [],
 }: {
   touchpoint: Touchpoint;
   requirements: Requirements;
@@ -122,22 +123,27 @@ export function unknownFor({
   gateSeen?: boolean;
   /** False when a direct SDK call's options could not be read. */
   optionsSeen?: boolean;
+  /** Rungs a detector could not tell (its `unknown` notes). */
+  maybe?: readonly string[];
 }): string[] {
   if (t.class === 'prompt' && !promptChecksSeen)
     return requirements.required
       .filter((id) => !present.includes(id))
       .map((id) => `control:${id}`);
-  if (callSeen(t) && optionsSeen) return [];
-  const parsed = isParsed(t.file);
+  const parsed = isParsed(t.file) || t.class === 'prompt';
+  const read = callSeen(t) && optionsSeen;
   return [
     ...requirements.required
-      .filter((id) => !present.includes(id) && (!parsed || id === 'CL-TYPE'))
+      .filter((id) => !present.includes(id))
+      .filter(
+        (id) => !parsed || maybe.includes(id) || (id === 'CL-TYPE' && !read)
+      )
       .filter((id) => id !== 'CL-GATE' || !gateSeen)
       .map((id) => `control:${id}`),
     ...requirements.lr7
       .filter((c) => c.met === null)
       .map((c) => c.id.replace('LR7-', 'lr7:')),
-    ...(blastSeen(t.file) || t.blast === 3 ? [] : ['blast']),
+    ...(parsed || blastSeen(t.file) || t.blast === 3 ? [] : ['blast']),
   ];
 }
 

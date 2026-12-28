@@ -220,12 +220,14 @@ repository has no `package.json`, where its checks and evals are read, or when
 code or a test in a language read by SDK rules may check it: a string there
 names the prompt's file or folder, the code lists files (`glob`, `os.walk`,
 `Dir[`, `filepath.Walk`, a `//go:embed` of a folder, `git ls-files`, …), or such
-a file was not read. A name in a comment is no evidence, and no evidence ever
-gives ✓. The matrix prints `?`, the score counts them as met, and the priority
-is a lower bound, so an unknown never raises a priority and never makes a ranked
-gap. Each touchpoint in `graph.json` lists them in `unknown`, also when its
-priority is exact. In another language the call facts (`usesTools`, `hasRetry`,
-…) are `false` because they were not read.
+a file was not read. When a CI file or a pull-request step is not read (another
+CI, a workflow that does not parse, an action outside the known ones), a missing
+`CL-GATE` is unknown for every parsed file and prompt. A name in a comment is no
+evidence, and no evidence ever gives ✓. The matrix prints `?`, the score counts
+them as met, and the priority is a lower bound, so an unknown never raises a
+priority and never makes a ranked gap. Each touchpoint in `graph.json` lists
+them in `unknown`, also when its priority is exact. In another language the call
+facts (`usesTools`, `hasRetry`, …) are `false` because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
@@ -269,7 +271,7 @@ test.
 | Tests in other languages    | application code under a `test`, `tests` or `spec` folder                                                                                                                                                                                                                                                                            | tests inside a source file (Rust `#[cfg(test)]`) or named another way                                                                                           |
 | Keys and model ids          | code that names a provider key or model id and reaches the model some other way                                                                                                                                                                                                                                                      | none: neither is a touchpoint by itself                                                                                                                         |
 | Prompt checks elsewhere     | a check in another language that names neither the prompt's file nor its folder, and lists files in a way outside the fixed list (a shell `find`, a library)                                                                                                                                                                         | none: a string that names the folder for another reason, or code that lists other files, gives `?`                                                              |
-| CI gate                     | runners outside the fixed list; CI other than GitHub Actions (named, not read)                                                                                                                                                                                                                                                       | the runner in a pull_request step need not be the one that runs the touchpoint's test                                                                           |
+| CI gate                     | runners outside the fixed list; CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt                                                                                                                                                                       | the runner in a pull_request step need not be the one that runs the touchpoint's test                                                                           |
 | Python tests and CI         | a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step outside the fixed list, an import by name or a module found in two places gives `?`                                                                       | the step need not run that test (`pytest other/`, a `paths` filter); a `conftest.py` that is loaded but not used; an import only for types                      |
 | Python blast radius         | network or file libraries outside the fixed list (for example an SDK that writes); an `open` whose mode is held in a variable; effects in another file                                                                                                                                                                               | an import that is never used; an `open("a")` of another object in a file that imports `pathlib`                                                                 |
 

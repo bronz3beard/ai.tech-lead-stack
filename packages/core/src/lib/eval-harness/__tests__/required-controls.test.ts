@@ -230,6 +230,22 @@ describe('unknownFor', () => {
     ]);
   });
 
+  it('lists a required rung a detector could not tell, unless it was found', () => {
+    const t = tp({ blast: 2 });
+    const requirements = requiredFor({ touchpoint: t, ladder: ladder() });
+    const maybe = ['CL-GATE', 'CL-TEST'];
+    const of = (present: string[]) =>
+      unknownFor({
+        touchpoint: t,
+        requirements,
+        present,
+        promptChecksSeen: true,
+        maybe,
+      });
+    expect(of([])).toEqual(['control:CL-GATE']);
+    expect(of(['CL-GATE'])).toEqual([]);
+  });
+
   it('lists the blast unless the path already gives the highest', () => {
     const lua = { ...py, file: 'svc/a.lua' };
     expect(unknown({ ...lua, blast: 0 })).toContain('blast');

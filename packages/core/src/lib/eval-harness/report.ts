@@ -91,7 +91,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'CI gate',
-    'runners outside the fixed list; CI other than GitHub Actions (named, not read)',
+    'runners outside the fixed list; CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt',
     'the runner in a pull_request step need not be the one that runs the touchpoint’s test',
   ],
   [

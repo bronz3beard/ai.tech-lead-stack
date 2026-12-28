@@ -24,9 +24,11 @@ import {
   computeRates,
   judgeControl,
 } from './judge-calibration';
+import type { Note } from './note';
 import type { Manifest } from './package-scripts';
 import type { PythonTests } from './python-tests';
 import type { RepoMeta } from './repo-meta';
+import { isParsed } from './required-controls';
 
 export interface Check {
   id: 'P15' | 'P21';
@@ -121,6 +123,31 @@ function judgeResults({
   return { controls, checks };
 }
 
+/** A CI file or step that is not read may gate every parsed file and prompt. */
+function unreadCiNotes({
+  touchpoints,
+  meta,
+}: {
+  touchpoints: readonly Touchpoint[];
+  meta: RepoMeta;
+}): Note[] {
+  const evidence = [
+    ...meta.otherCi,
+    ...meta.workflows.flatMap((wf) =>
+      'error' in wf || wf.unread.length > 0 ? [wf.file] : []
+    ),
+  ].sort();
+  if (evidence.length === 0) return [];
+  return touchpoints
+    .filter((t) => t.class === 'prompt' || isParsed(t.file))
+    .map((t) => ({
+      touchpointId: t.id,
+      rung: 'CL-GATE',
+      state: 'unknown',
+      evidence,
+    }));
+}
+
 export function collectControls({
   touchpoints: found,
   sources,
@@ -135,7 +162,12 @@ export function collectControls({
   /** Python's own import graph and tests. */
   python?: Pick<PythonTests, 'graph' | 'tests' | 'unittestFits'>;
   meta: RepoMeta;
-}): { touchpoints: Touchpoint[]; controls: Control[]; checks: Check[] } {
+}): {
+  touchpoints: Touchpoint[];
+  controls: Control[];
+  checks: Check[];
+  notes: Note[];
+} {
   const { manifests, hooks, workflows, shellTexts } = meta;
   const touchpoints = markJudges({ touchpoints: found, manifests });
   const graph = new Map([
@@ -168,5 +200,6 @@ export function collectControls({
     }),
     ...judged.controls,
   ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  return { touchpoints, controls, checks: judged.checks };
+  const notes = unreadCiNotes({ touchpoints, meta });
+  return { touchpoints, controls, checks: judged.checks, notes };
 }

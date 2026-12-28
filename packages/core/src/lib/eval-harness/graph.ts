@@ -14,6 +14,7 @@ import {
   graphFileSchema,
 } from './graph-schema';
 import type { InventoryFile, Touchpoint } from './inventory-schema';
+import type { Note } from './note';
 import { type LadderRungs, requiredFor, unknownFor } from './required-controls';
 import type { RetroEntry } from './retro-entries';
 import { gapsFor, scoreTouchpoint, sortGaps } from './scoring';
@@ -31,6 +32,7 @@ export function scoreTouchpoints({
   unseenPrompts,
   unreadOptions,
   seenGates,
+  notes = [],
 }: {
   touchpoints: readonly Touchpoint[];
   controls: readonly Control[];
@@ -42,6 +44,7 @@ export function scoreTouchpoints({
   unseenPrompts: ReadonlySet<string>;
   unreadOptions?: ReadonlySet<string>;
   seenGates?: ReadonlySet<string>;
+  notes?: readonly Note[];
 }) {
   return touchpoints.map((touchpoint) => {
     const optionsSeen = !unreadOptions?.has(touchpoint.id);
@@ -63,6 +66,10 @@ export function scoreTouchpoints({
       promptChecksSeen: !unseenPrompts.has(touchpoint.file),
       optionsSeen,
       gateSeen: seenGates?.has(touchpoint.file),
+      maybe: notes
+        .filter((n) => n.touchpointId === touchpoint.id)
+        .filter((n) => n.state === 'unknown')
+        .map((n) => n.rung),
     });
     const score = scoreTouchpoint({
       blast: touchpoint.blast,
@@ -104,6 +111,8 @@ export function buildGraph(input: {
   unreadOptions?: ReadonlySet<string>;
   /** Python files whose missing CI gate is known to be missing. */
   seenGates?: ReadonlySet<string>;
+  /** What the detectors could not prove, by touchpoint and rung. */
+  notes?: readonly Note[];
 }): GraphFile {
   const { ladder, sources } = input;
   const { findings, edges } = joinByFile(input);
