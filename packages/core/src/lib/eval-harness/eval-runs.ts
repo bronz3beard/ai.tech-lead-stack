@@ -4,6 +4,8 @@
  * programs and the test runners behind it. What looks like an eval and cannot
  * be followed is a doubt: it may cover any call. Pure.
  */
+import path from 'node:path';
+
 import type ts from 'typescript';
 
 import { oncePer } from './ast';
@@ -113,6 +115,43 @@ function readerIn(dir: string, sources: ReadonlyMap<string, ts.SourceFile>) {
   };
 }
 
+/** Flags of evalite that choose no evals. */
+const FLAG_OF_EVALITE =
+  /^--(?:hideTable|no-cache|(?:threshold|outputPath)=.*)$/;
+/** What `evalite [run|watch|serve] [path]` runs: every `*.eval.ts` below its
+ * folder whose path holds that word (https://v1.evalite.dev/api/cli), with its
+ * settings and those of vitest, which runs them. Null for another command, and
+ * where the settings may choose too. */
+function evaliteRun(
+  { words, at, isGuess }: Other,
+  sources: ReadonlyMap<string, ts.SourceFile>
+) {
+  if (programOf(words[0]) !== 'evalite' || at === null || isGuess) return null;
+  const args = words
+    .slice(/^(?:run|watch|serve)$/.test(words[1]) ? 2 : 1)
+    .filter((w, i, all) => !/^--(?:threshold|outputPath)$/.test(all[i - 1]))
+    .filter((w) => !/^--(?:threshold|outputPath)$/.test(w))
+    .filter((w) => !FLAG_OF_EVALITE.test(w));
+  const [wanted = '', ...more] = args;
+  if (more.length > 0 || /^-|[$*`]|^(?:export|install)$/.test(wanted))
+    return null;
+  const settings = [...sources.values()].filter(
+    ({ fileName }) =>
+      path.posix.relative(at, path.posix.dirname(fileName)) === '' &&
+      /^(?:evalite|vitest|vite)\.config\.\w+$/.test(
+        path.posix.basename(fileName)
+      )
+  );
+  if (settings.some((s) => /\b(?:exclude|projects|workspace)\b/.test(s.text)))
+    return null;
+  const files = [...sources.keys()].filter((file) => {
+    const own = path.posix.relative(at, file);
+    const isBelow = !own.startsWith('../') && /\.eval\.m?ts$/.test(own);
+    return isBelow && own.includes(wanted.replace(/^\.\//, ''));
+  });
+  return files.length > 0 ? { files, settings } : null;
+}
+
 /** What the scripts and steps of a repository run by themselves or through
  * others. They call each other, so each command is read once. */
 function runReader({
@@ -138,7 +177,12 @@ function runReader({
     const settingsOf = new Map<string, readonly ts.SourceFile[]>();
     let isOpen = isCut;
     for (const other of others) {
-      const command = read(other);
+      const ofEvalite = evaliteRun(other, sources);
+      for (const file of ofEvalite?.files ?? []) {
+        entries.add(file);
+        settingsOf.set(file, ofEvalite!.settings);
+      }
+      const command = ofEvalite ? null : read(other);
       if (!command) continue;
       isOpen ||= command.isOpen;
       if (command.file) (command.isMaybe ? maybe : entries).add(command.file);
