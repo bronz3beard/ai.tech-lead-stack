@@ -33,16 +33,15 @@ const LANGUAGES = [python, go, java, kotlin, csharp, ruby, php, rust];
 
 type State = 'gap' | 'could not tell' | 'present';
 /** What the scan says about a check before the paste, after the paste alone, and
- * once the developer has written their part: the same in every language. It does
- * not follow an answer or an input in these languages, so it cannot tell there. */
+ * once the developer has written their part: the same in every language. */
 const STATES: Readonly<
   Record<string, readonly [before: State, alone: State, written: State]>
 > = {
   'CL-GATE': ['gap', 'gap', 'present'],
   'CL-EVAL': ['gap', 'could not tell', 'present'],
-  'CL-TYPE': ['could not tell', 'could not tell', 'could not tell'],
-  'LR7-context-budget': ['could not tell', 'could not tell', 'could not tell'],
-  'LR7-retry': ['could not tell', 'could not tell', 'could not tell'],
+  'CL-TYPE': ['gap', 'gap', 'present'],
+  'LR7-context-budget': ['gap', 'gap', 'present'],
+  'LR7-retry': ['gap', 'gap', 'present'],
 };
 
 const CHECKS = [

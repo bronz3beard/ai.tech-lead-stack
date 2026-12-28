@@ -132,6 +132,8 @@ function splitTests({ file, text }: Text): Text[] {
     { file: file.replace(/\.rs$/, IN_FILE), text: tests },
   ];
 }
+/** A file without the tests that Rust keeps in it. */
+export const ownPart = (t: Text): Text => splitTests(t)[0];
 
 /** Words that switch a test off, wherever they stand. What a test does before
  * it comes to the call is read in `language-ways.ts`. */
@@ -844,7 +846,8 @@ export const controlsOf = (verdicts: readonly Verdict[]): Control[] =>
     .map((v) => ({
       id: `${v.rung}:${v.evidence[0]}:${v.touchpointId}`,
       rung: v.rung,
-      file: v.evidence[0],
+      // The proof of a check in the code is a line of the file.
+      file: v.evidence[0].replace(/:\d+$/, ''),
       evidence: v.evidence.join(', '),
       attachedTo: [v.touchpointId],
     }));

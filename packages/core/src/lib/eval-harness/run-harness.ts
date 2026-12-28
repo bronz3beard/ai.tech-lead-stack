@@ -16,6 +16,7 @@ import { collectControls } from './collect-controls';
 import { unreadOptions } from './detect-direct-calls';
 import { unreadOutputs } from './detect-sdk-calls';
 import { runsEval } from './eval-runs';
+import { flowVerdicts } from './flow-verdicts';
 import { buildGraph } from './graph';
 import { RETRO_SOURCE } from './graph-joins';
 import {
@@ -45,7 +46,7 @@ import {
   readIfPresent,
   type SourceStatus,
 } from './sources';
-import { walk } from './walk';
+import { isTestPath, walk } from './walk';
 
 export const OUTPUT_DIR = `${TLS_OUTPUT}/eval-harness`;
 
@@ -185,22 +186,30 @@ export async function runHarness({
     manifests: meta.manifests,
     records: meta.calibration,
   });
-  const verdicts = languageVerdicts({
-    ...meta,
-    evals,
-    pythonLinks: python.graph,
-    pythonProves: python.proves,
+  const inCode = flowVerdicts({
     touchpoints: found.touchpoints,
-    texts: [...texts, ...projects.texts],
-    unread: [
-      ...others.unread,
-      ...projectFiles.filter((f) => !readProjects.has(f)),
-    ],
-    otherTests: tests.flatMap((file) => {
-      const text = sources.get(file)?.text;
-      return text === undefined ? [] : [{ file, text }];
-    }),
+    texts: others.code,
+    unread: others.unread.filter((f) => !isTestPath(f)),
   });
+  const verdicts = [
+    ...languageVerdicts({
+      ...meta,
+      evals,
+      pythonLinks: python.graph,
+      pythonProves: python.proves,
+      touchpoints: found.touchpoints,
+      texts: [...texts, ...projects.texts],
+      unread: [
+        ...others.unread,
+        ...projectFiles.filter((f) => !readProjects.has(f)),
+      ],
+      otherTests: tests.flatMap((file) => {
+        const text = sources.get(file)?.text;
+        return text === undefined ? [] : [{ file, text }];
+      }),
+    }),
+    ...inCode,
+  ];
   return buildGraph({
     generatedAt: now.toISOString(),
     inventory,
@@ -209,6 +218,7 @@ export async function runHarness({
     controls: [...found.controls, ...controlsOf(verdicts)].sort((a, b) =>
       a.id < b.id ? -1 : 1
     ),
+    met: inCode.filter((v) => v.state === 'present'),
     notes: [
       ...found.notes,
       ...inventory.touchpoints
