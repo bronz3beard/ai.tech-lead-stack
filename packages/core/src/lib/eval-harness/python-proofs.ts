@@ -210,11 +210,19 @@ export function pythonProofs({
   const holders = holdersOf({ read, calls });
   const leads = leadsIn(names.maybe);
   const surely = leadsIn(names.sure);
+  /** Whether a package makes what a name in a file holds: `client = OpenAI()`. */
+  const isOutside = (file: string, name: string): boolean => {
+    const [line] = linesAt(nameIn(file, name));
+    const made = /=\s*(\w+)[\w.]*\(/.exec(line?.text ?? '')?.[1];
+    const by = read.get(file)?.bound.find((b) => b.local === made);
+    return by?.to.length === 0 && !by.isLost;
+  };
   const mocksOf = oncePerKey((file) =>
     mocksIn({
       ...imports,
       file: { file, ...read.get(file)! },
       exists: (n) => names.lines.has(n),
+      isOutside,
     })
   );
   const replacedAt = oncePerKey((node) =>

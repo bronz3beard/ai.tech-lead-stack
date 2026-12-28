@@ -839,3 +839,50 @@ class Replay:
                 return "sunny"
 
 assert "sunny" in Agent(Replay()).run("Weather in Paris?")
+=== app/notes.py
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install -r requirements.txt
+      - run: pytest tests
+--- requirements.txt
+openai
+pytest
+--- pytest.ini
+[pytest]
+pythonpath = .
+--- app/__init__.py
+--- app/notes.py
+from openai import OpenAI
+
+client = OpenAI()
+
+class Notes:
+    def create(self, text):
+        res = client.responses.create(model="gpt-4o-mini", input=text)
+        return res.output_text
+
+notes = Notes()
+>>> tick: Python, a method of the app with the name of the one that is replaced
+--- tests/test_notes.py
+from unittest.mock import patch
+
+from app.notes import Notes
+
+@patch("app.notes.client.responses.create")
+def test_create(create):
+    create.return_value.output_text = "A note."
+    assert Notes().create("A long text.") == "A note."
+>>> no test tick: Python, this method when the test replaces it
+--- tests/test_notes.py
+from unittest.mock import patch
+
+from app.notes import notes
+
+@patch("app.notes.notes.create")
+def test_create(create):
+    create.return_value = "A note."
+    assert notes.create("A long text.") == "A note."
