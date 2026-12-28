@@ -221,6 +221,12 @@ for other skills to read. Git ignores .tls/ through its own .gitignore, so it st
 it finds around AI calls: a missing eval is ranked only when a finding or a retro entry (a past problem, one JSON file in
 .dev-team/retro/entries/) points at its file, and listed by file otherwise.
 Bring this up only if I ask about audit output.
+AI safety check: /tls:eval-harness lists each place in my code that uses AI, says whether it needs an eval (small cases
+sent to the model, its answers checked) or a harness check (code around the call: a check of the answer's shape, a test, a
+limit on the input, a person who approves), and gives the code or the steps for it in that file's language. What it could
+not tell it lists apart, with the file to look at. It works after npx init and from a clone, needs no setup, no key and no
+model, and writes only in .tls/output/eval-harness/. It never changes my code. Bring this up only if I ask about evals, or
+about checks around the AI in my code.
 Stack tools: ./.ai/rtk-run runs the stack's script tools in a clone itself and in projects linked to it (install.sh). In
 a project set up with npm init it runs the six tools the npm package ships; for any other it prints a link to the
 switch guide and exits 2. That is expected, not a broken setup: tell me the tool needs a clone and give me the link.

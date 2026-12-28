@@ -1,9 +1,11 @@
 # The control ladder
 
-The control ladder lists the ways this stack keeps agent work honest, from
-deterministic checks (types, tests, gates) up to human review. Each step is a
-**rung**. The ladder is data, `.ai/control-ladder.json`, so scripts and CI can
-enforce it, and other skills can cite a rung by its id.
+The control ladder is the list of checks that keep the work of an AI honest. It
+starts with checks by code (types, tests, gates) and ends with a look by a
+person. The guide of [eval-harness](eval-harness.md) calls it "the list of
+checks". Each check on it is a **rung**. The ladder is data,
+`.ai/control-ladder.json`, so scripts and CI can enforce it, and other skills
+can cite a rung by its id.
 
 Only `active` rungs count as coverage. A `proposed` rung may be mentioned,
 labelled "unvetted". A `retired` rung stays in the file so old reports still

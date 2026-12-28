@@ -155,20 +155,23 @@ describe('renderReport', () => {
     });
     const text = renderReport({ graph: mixed, kinds });
     expect(text.split('\n')[2]).toBe(
-      'AI is used in 4 places: 2 need an eval, 3 need a harness check, 1 could not be told.'
+      'AI is used in 4 places: 2 need an eval, 3 need a harness check, and at 1 a check could not be told.'
+    );
+    expect(text.split('\n')[3]).toBe(
+      'One place can be in more than one of these groups.'
     );
     const map = text.slice(
       text.indexOf('## Where AI is used'),
-      text.indexOf('## Coverage matrix')
+      text.indexOf('## What the names mean')
     );
     expect(text.indexOf('## Stack')).toBeLessThan(text.indexOf(map));
     expect(map.split('\n').filter((l) => l.startsWith('| `'))).toEqual([
-      '| `lib` | structured-output | 2 | CL-TYPE 1 | harness check: CL-TYPE 1 | · |',
-      '| `src` | text-generation | 2 | CL-GATE 1 | harness check: CL-TYPE 2; eval: CL-EVAL 2, CL-JUDGE 2 | CL-GATE 1 |',
+      '| `lib` | answer in a fixed shape | 2 | 1 × shape check | harness check: 1 × shape check | · |',
+      '| `src` | free text answer | 2 | 1 × check on every pull request | harness check: 2 × shape check; eval: 2 × eval with known cases, 2 × scoring by a second model | 1 × check on every pull request |',
     ]);
     const one = buildGraph({ ...input, controls: [] });
     expect(renderReport({ graph: one, kinds }).split('\n')[2]).toBe(
-      'AI is used in 1 place: 1 needs an eval, 1 needs a harness check, 0 could not be told.'
+      'AI is used in 1 place: 1 needs an eval, 1 needs a harness check, and at 0 a check could not be told.'
     );
   });
 
@@ -185,7 +188,21 @@ describe('renderReport', () => {
     expect(stack).toContain('| Python | 2 | no manifest | SDK rules |');
     expect(stack).toContain('| Go | 0 | `manifests: go.mod` | SDK rules |');
     expect(stack).toContain(
-      'Not parsed: Python (2 files). Touchpoints there are found by fixed rules, and the controls marked ? are unknown, not absent.'
+      '\n\nIn Python (2 files) the script confirms the checks that it can follow. Where it cannot, it says "could not tell" and names the file.\n\n'
+    );
+    const lua = {
+      ...graph.stack[0],
+      id: 'other-code',
+      label: 'Other code',
+      files: 1,
+      coverage: 'signals' as const,
+    };
+    const go = { ...graph.stack[2], files: 3 };
+    const more = { ...graph, stack: [...graph.stack.slice(0, 2), go, lua] };
+    const text = renderReport({ graph: more, kinds });
+    expect(text).toContain('\n\nIn Python (2 files), Go (3 files) the script');
+    expect(text).toContain(
+      ' In Other code (1 file) it only looks for the addresses of AI providers and for agent commands.\n\n'
     );
     const bare = buildGraph({
       ...input,
@@ -268,7 +285,7 @@ describe('renderReport', () => {
     expect(report).not.toContain('exposure:');
     const why = report.split('\n').filter((l) => l.startsWith('≥ marks'));
     expect(why).toHaveLength(1);
-    expect(why[0]).toContain('can rise but not fall');
+    expect(why[0]).toContain('can only rise');
     expect(why[0]).toContain('`/tls:clean-code-audit`');
     expect(why[0]).not.toContain('/tls:security-audit');
   });
@@ -299,7 +316,7 @@ describe('renderReport', () => {
     );
     expect(section).toContain('1 check at 1 place');
     expect(section).toContain(
-      '| `CL-GATE` | [Test this file on every pull request](#test-this-file-on-every-pull-request) | `src` | mcp-tool-surface | 1 | `scripts/smoke.test.ts` and 1 more |'
+      '| check on every pull request (`CL-GATE`) | [Test this file on every pull request](#test-this-file-on-every-pull-request) | `src` | tools for an AI | 1 | `scripts/smoke.test.ts` and 1 more |'
     );
     // With nothing else missing, the first screen still points to it.
     expect(gate(['CL-TYPE'])).toContain(
@@ -346,10 +363,10 @@ describe('renderReport', () => {
     const rows = section.split('\n').filter((l) => l.startsWith('| [`'));
     expect(rows).toHaveLength(13); // every one of them, not a count
     expect(rows[11]).toBe(
-      '| [`src/x.ts:1`](../../../../src/x.ts#L1) | text-generation | [Add an eval for this call](#add-an-eval-for-this-call) (`CL-EVAL`); [Measure a judge against answers a person has marked](#measure-a-judge-against-answers-a-person-has-marked) (`CL-JUDGE`) |'
+      '| [`src/x.ts:1`](../../../../src/x.ts#L1) | free text answer | [Add an eval for this call](#add-an-eval-for-this-call) (`CL-EVAL`); [Measure a judge against answers a person has marked](#measure-a-judge-against-answers-a-person-has-marked) (`CL-JUDGE`) |'
     );
     expect(rows[12]).toBe(
-      '| [`p/0.md:1`](../../../../p/0.md#L1) | prompt | [Add an eval script whose entry file names this prompt file and checks reference cases](#add-an-eval-script-whose-entry-file-names-this-prompt-file-and-checks-reference-cases) (`CL-EVAL`) | `evals/all.mjs` |'
+      '| [`p/0.md:1`](../../../../p/0.md#L1) | prompt file | [Add an eval script whose entry file names this prompt file and checks reference cases](#add-an-eval-script-whose-entry-file-names-this-prompt-file-and-checks-reference-cases) (`CL-EVAL`) | `evals/all.mjs` |'
     );
     expect(section).toContain('**Not found** at 12 places');
     expect(section).toContain('**Not proven** at 1 place');
@@ -369,11 +386,11 @@ describe('renderReport', () => {
     expect(report).not.toContain('## Evals to add');
   });
 
-  it('marks rungs by kind in the coverage matrix', () => {
+  it('marks every check of a place, by who or what checks', () => {
     expect(report).toContain(
-      '| CL-TYPE ✓ | CL-GATE ✗, CL-EVAL ✓ | CL-JUDGE ✗ | · |'
+      '| shape check ✓ | check on every pull request ✗, eval with known cases ✓ | scoring by a second model ✗ | · |'
     );
-    expect(report).toContain('CL-CAPABILITY (proposed)');
+    expect(report).toContain('| limit on what the AI may do (proposed) |');
   });
 
   it('prints an id as code, so that a name such as __init__ stays whole', () => {
@@ -387,9 +404,9 @@ describe('renderReport', () => {
       }),
       kinds,
     });
-    const matrix = text.slice(text.indexOf('## Coverage matrix'));
-    expect(matrix).toContain(`| \`${file}#openai:1\` | text-generation |`);
-    expect(matrix).toContain(`| P15 | \`${file}\` |`);
+    const matrix = text.slice(text.indexOf('## Every place, check by check'));
+    expect(matrix).toContain(`| \`${file}#openai:1\` | free text answer |`);
+    expect(matrix).toContain(`| agreement with a person | \`${file}\` |`);
   });
 
   it('has no model text, and lists sources and the detector limits', () => {
@@ -827,11 +844,12 @@ describe('files that use AI in a way the script cannot read', () => {
 
   it('adds one line when places were found too, before what to build', () => {
     const lines = topOf(FILES.slice(0, 2), {}).split('\n');
-    expect(lines[2]).toMatch(/^AI is used in 1 place: .* {2}$/);
-    expect(lines[3]).toBe(
+    expect(lines[2]).toMatch(/^AI is used in 1 place: /);
+    expect(lines[3]).toMatch(/^One place can be in more .* {2}$/);
+    expect(lines[4]).toBe(
       '2 files use AI in a way that was [not checked](#what-i-could-not-see).'
     );
-    expect(lines.indexOf('## What to build first')).toBeGreaterThan(3);
+    expect(lines.indexOf('## What to build first')).toBeGreaterThan(4);
   });
 
   it('does not end on a plain "No gap was found." beside them', () => {

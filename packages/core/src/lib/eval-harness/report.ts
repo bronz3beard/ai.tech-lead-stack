@@ -1,8 +1,8 @@
 /**
  * `report.md` from `graph.json` by a fixed template (plan E2i, §6.5): the
  * places by what they need, the first ten entries, the stack, the evals to add,
- * what could not be told, the recipes, a map by folder, a coverage matrix by
- * ladder kind, judge checks, and what the script could not see with the detector
+ * what could not be told, the recipes, a map by folder, every place with
+ * its checks, the judges, and what the script could not see with the detector
  * limits. Pure and deterministic. Script-only output holds no model text: model
  * passes (E3) are merged later, inside `<!-- model:<touchpointId> -->` only.
  */
@@ -21,10 +21,18 @@ import {
 import { unknownInputs } from './graph-joins';
 import type { GraphFile } from './graph-schema';
 import { type ModelPass, passTargets } from './model-pass';
+import {
+  CHECKS,
+  CLASSES,
+  JUDGE_CHECKS,
+  LOCALITIES,
+  checkName,
+  shortName,
+} from './plain-names';
 import { nameSpan, printable, withUnseen } from './printable';
 import type { ProjectFiles } from './project-files';
 import type { Gap } from './scoring';
-import { COVERAGE_TEXT, manifestText } from '../stack/stack';
+import { type Coverage, COVERAGE_TEXT, manifestText } from '../stack/stack';
 
 export const KINDS = [
   'computational-guide',
@@ -33,6 +41,12 @@ export const KINDS = [
   'human',
 ] as const;
 type Kind = (typeof KINDS)[number];
+const KIND_NAMES: Readonly<Record<Kind, string>> = {
+  'computational-guide': 'Limits in code',
+  'computational-sensor': 'Checks by code',
+  'inferential-sensor': 'Checks by a model',
+  human: 'Checks by a person',
+};
 
 /** Known misses and false positives, each pinned by a test (plan E1, E2c). */
 export const DETECTOR_LIMITS: readonly [string, string, string][] = [
@@ -129,7 +143,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'Keys and model ids',
     'code that names a provider key or model id and reaches the model some other way',
-    'none: neither is a touchpoint by itself',
+    'none: neither is a place by itself',
   ],
   [
     'Prompt checks elsewhere',
@@ -157,12 +171,12 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
     'a call in a loop that runs over nothing; a method of the same name on an object whose class is not written; `python_functions` or `python_classes` in the settings, which may leave a test out; a fake that a test hands over as an argument, and a setting that switches the AI code off',
   ],
   [
-    'Blast radius',
+    'Damage a wrong answer can do',
     'one level of importers, so an `index.ts` that re-exports hides the real caller; Python reads the call’s own file only',
     'an importer that acts, but not on the answer; a type imported without the word `type`',
   ],
   [
-    'Python blast radius',
+    'The same, in Python',
     'network or file libraries outside the fixed list (for example an SDK that writes); an `open` whose mode is held in a variable; effects in another file',
     'an import that is never used; an `open("a")` of another object in a file that imports `pathlib`',
   ],
@@ -225,7 +239,7 @@ function entryLines(entry: Entry, i: number, fix: string): string[] {
   const also = others.map((x) => `, ${nameSpan(x)}`).join('');
   const more = e.moreEvidence ? ` and ${e.moreEvidence} more` : '';
   return [
-    `${i + 1}. **${NEEDS[needOf(e.requirement)]}** (\`${e.requirement}\`) · ${e.class} in ${nameSpan(e.folder)} · ${e.places} ${e.places === 1 ? 'place' : 'places'} · priority ${e.lowerBound ? '≥ ' : ''}${num(e.priority)} · ${EFFORT[e.effort]} effort  `,
+    `${i + 1}. **${NEEDS[needOf(e.requirement)]}**: ${checkName(e.requirement)} · ${CLASSES[e.class]} in ${nameSpan(e.folder)} · ${e.places} ${e.places === 1 ? 'place' : 'places'} · priority ${e.lowerBound ? '≥ ' : ''}${num(e.priority)} · ${EFFORT[e.effort]} effort  `,
     `   ${e.failureMode}${why ? ` ${why}` : ''} See ${placeLink(e.evidence[0], place)}${also}${more}.  `,
     `   Fix: ${fix}`,
   ];
@@ -313,9 +327,14 @@ function usageLine(graph: GraphFile): string {
     return graph.unreadAi.length
       ? onlyUnread(graph)
       : 'No place that uses AI was found.';
-  const line = `AI is used in ${count(n, 'place')}: ${needs(lacking('eval'), 'an eval')}, ${needs(lacking('harness'), 'a harness check')}, ${unseenPlaces(graph)} could not be told.`;
+  const groups = [lacking('eval'), lacking('harness'), unseenPlaces(graph)];
+  const line = `AI is used in ${count(n, 'place')}: ${needs(groups[0], 'an eval')}, ${needs(groups[1], 'a harness check')}, and at ${groups[2]} a check could not be told.`;
+  const counted =
+    groups[0] + groups[1] + groups[2] > n
+      ? `${line}\nOne place can be in more than one of these groups.`
+      : line;
   // Two spaces at the end put the next line on a line of its own.
-  return graph.unreadAi.length ? `${line}  \n${notChecked(graph)}` : line;
+  return graph.unreadAi.length ? `${counted}  \n${notChecked(graph)}` : counted;
 }
 
 /** One row per folder and class: how many places, which checks they have, need,
@@ -330,7 +349,7 @@ function usageRows(
   const counted = (ids: readonly string[]) =>
     [...new Set(ids)]
       .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1))
-      .map((id) => `${id} ${ids.filter((x) => x === id).length}`)
+      .map((id) => `${ids.filter((x) => x === id).length} × ${shortName(id)}`)
       .join(', ');
   const groups = new Map<string, Place[]>();
   for (const t of graph.touchpoints) {
@@ -356,7 +375,7 @@ function usageRows(
       });
       return [
         nameSpan(folderOf(file)),
-        cls,
+        CLASSES[cls],
         String(places.length),
         counted(has) || '·',
         needs.join('; ') || '·',
@@ -374,7 +393,7 @@ function lowerBoundLines({ sources }: GraphFile): string[] {
     .join(', ');
   return [
     '',
-    `≥ marks a priority that can rise but not fall: a check that could not be told counts as there${missing ? `, and there are no findings from ${missing} yet` : ''}.`,
+    `≥ marks a priority that can only rise: a check that could not be told counts as there${missing ? `, and there are no findings from ${missing} yet` : ''}.`,
   ];
 }
 
@@ -492,7 +511,7 @@ function evalLines(graph: GraphFile, link: Link): string[] {
   const cells = ({ place, requirements }: (typeof missing)[number]) => {
     const at = `${place.file}:${place.line}`;
     const build = requirements.map((id) => `${link([place], id)} (\`${id}\`)`);
-    return [placeLink(at, at), place.class, build.join('; ')];
+    return [placeLink(at, at), CLASSES[place.class], build.join('; ')];
   };
   return [
     '## Evals to add',
@@ -536,10 +555,10 @@ function couldNotTell(graph: GraphFile, link: Link): string[] {
     ...table(
       ['Check', 'What it does', 'Folder', 'Kind', 'Places', 'Open'],
       entries.map((e) => [
-        `\`${e.requirement}\``,
+        checkName(e.requirement),
         link(e.places, e.requirement),
         nameSpan(e.folder),
-        e.class,
+        CLASSES[e.class],
         String(e.places.length),
         openCell(e),
       ])
@@ -568,6 +587,26 @@ function modelSection({ merged, refused, old }: Passes): string[] {
   ];
 }
 
+/** Every name the report uses, with the code that `graph.json` has for it. */
+const nameLines = (): string[] => [
+  '## What the names mean',
+  '',
+  ...table(
+    ['Safety check', 'Code', 'What it means'],
+    Object.entries(CHECKS).map(([id, [name, meaning]]) => [
+      name,
+      `\`${id}\``,
+      meaning,
+    ])
+  ),
+  '',
+  ...table(
+    ['Kind of place', 'Code'],
+    Object.entries(CLASSES).map(([id, name]) => [name, `\`${id}\``])
+  ),
+  '',
+];
+
 /** ✓ present, ? the script cannot see it, ✗ missing. */
 const mark = (t: GraphFile['touchpoints'][number], id: string) => {
   if (t.present.includes(id)) return '✓';
@@ -581,7 +620,7 @@ export function renderReport({
   project,
 }: {
   graph: GraphFile;
-  /** Rung id → ladder kind. */
+  /** Code of a check → its kind. */
   kinds: ReadonlyMap<string, Kind>;
   passes?: Passes;
   /** Read once for the files of all places: it names what stands in the code.
@@ -593,27 +632,33 @@ export function renderReport({
     const ids = [...new Set([...t.requirements.required, ...t.present])];
     const byKind = KINDS.map((kind) => {
       const own = ids.filter((id) => kinds.get(id) === kind);
-      const marks = own.map((id) => `${id} ${mark(t, id)}`);
+      const marks = own.map((id) => `${shortName(id)} ${mark(t, id)}`);
       return marks.join(', ') || '·';
     });
     const lr7 = t.requirements.lr7.map(
-      (c) => `${c.id} ${c.met === null ? '?' : c.met ? '✓' : '✗'}`
+      (c) => `${shortName(c.id)} ${c.met === null ? '?' : c.met ? '✓' : '✗'}`
     );
     const unvetted = t.requirements.unvetted.map(
-      (u) => `${u.id} (${u.status})`
+      (u) => `${shortName(u.id)} (${u.status})`
     );
     return [
       nameSpan(t.id),
-      t.class,
-      t.provider.locality,
+      CLASSES[t.class],
+      LOCALITIES[t.provider.locality],
       ...byKind,
       lr7.join(', ') || '·',
       unvetted.join(', ') || '·',
-      priorityText({ ...t.score, unknownInputs: t.unknown }),
+      priorityText({
+        ...t.score,
+        // The other unknown inputs are the checks marked ? in this row.
+        unknownInputs: t.unknown.includes('blast')
+          ? ['the damage a wrong answer can do']
+          : [],
+      }),
     ];
   });
   const checks = graph.checks.map((c) => [
-    c.id,
+    JUDGE_CHECKS[c.id],
     nameSpan(c.subject),
     c.computed ? 'computed' : 'not computed',
     nameSpan(c.detail),
@@ -623,16 +668,24 @@ export function renderReport({
     return [id, status, from ? nameSpan(from) : ''];
   });
   const ai = graph.aiImpact;
-  const unparsed = graph.stack.filter(
-    (l) => l.coverage !== 'parsed' && l.files > 0
-  );
-  const unparsedFiles = unparsed.reduce((n, l) => n + l.files, 0);
+  const readBy = (coverage: Coverage) =>
+    graph.stack
+      .filter((l) => l.coverage === coverage && l.files > 0)
+      .map((l) => `${l.label} (${count(l.files, 'file')})`)
+      .join(', ');
+  const [byRules, bySignals] = [readBy('rules'), readBy('signals')];
+  const notParsed = [
+    byRules &&
+      `In ${byRules} the script confirms the checks that it can follow. Where it cannot, it says "could not tell" and names the file.`,
+    bySignals &&
+      `In ${bySignals} it only looks for the addresses of AI providers and for agent commands.`,
+  ].filter(Boolean);
   return [
     '# eval-harness report',
     '',
     usageLine(graph),
     '',
-    'An **eval** is a set of known cases that shows whether answers are still good. A **harness check** is code around the model: a schema, a test on every pull request, an input limit.',
+    'An **eval** is a set of known cases that shows if answers are still good. A **harness check** is code around the model, such as an input limit. One entry is one fix for all its places. [Names](#what-the-names-mean).',
     '',
     '## What to build first',
     '',
@@ -655,12 +708,7 @@ export function renderReport({
           ])
         )
       : ['No code files or manifests found.']),
-    ...(unparsed.length
-      ? [
-          '',
-          `Not parsed: ${unparsed.map((l) => l.label).join(', ')} (${unparsedFiles} files). Touchpoints there are found by fixed rules, and the controls marked ? are unknown, not absent.`,
-        ]
-      : []),
+    ...(notParsed.length ? ['', notParsed.join(' ')] : []),
     '',
     ...evalLines(graph, link),
     ...couldNotTell(graph, link),
@@ -669,8 +717,6 @@ export function renderReport({
     '',
     ...(graph.touchpoints.length
       ? [
-          'In the first line of this report a place counts once under each need, and as "could not be told" when a check may be there but was not proven.',
-          '',
           ...table(
             ['Folder', 'Kind', 'Places', 'Has', 'Needs', 'Could not tell'],
             usageRows(graph, kinds)
@@ -678,28 +724,31 @@ export function renderReport({
         ]
       : [usageLine(graph)]),
     '',
-    '## Coverage matrix',
+    ...nameLines(),
+    '## Every place, check by check',
     '',
-    `Ladder reviewed ${graph.ladder.reviewedAt}. Severity weights and the required-controls table are a proposal (E-D4).`,
+    `✓ there, ✗ missing, ? could not tell. The list of safety checks was last reviewed on ${graph.ladder.reviewedAt}. Which check a place needs, and what it weighs, is a proposal.`,
     '',
     ...table(
       [
-        'Touchpoint',
-        'Class',
-        'Locality',
-        ...KINDS,
-        'LR7',
-        'Unvetted',
+        'Place',
+        'Kind',
+        'Model runs',
+        ...KINDS.map((kind) => KIND_NAMES[kind]),
+        'For small models',
+        'Not required',
         'Priority',
       ],
       matrix
     ),
     '',
     ...(passes ? modelSection(passes) : []),
-    '## Checks',
+    '## Judges',
+    '',
+    'A judge is a model that scores answers.',
     '',
     ...(checks.length
-      ? table(['Check', 'Subject', 'Status', 'Evidence'], checks)
+      ? table(['Check', 'Judge', 'Status', 'Evidence'], checks)
       : ['No judges found.']),
     '',
     '## What I could not see',
@@ -713,10 +762,10 @@ export function renderReport({
       ? `ai-impact (repo level, ${ai.generatedAt}): sample ${ai.sufficient ? 'sufficient' : 'insufficient'}; git deltas: ${ai.gitDeltas.map(nameSpan).join(', ') || 'none'}. Correlation, not causation; it changes no priority.`
       : 'ai-impact: not available.',
     '',
-    '### Detector limits',
+    '### Known limits of the script',
     '',
     ...table(
-      ['Detector', 'Known misses', 'Known false positives'],
+      ['What it looks at', 'Can miss', 'Can report by mistake'],
       DETECTOR_LIMITS.map((r) => [...r])
     ),
     '',

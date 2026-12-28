@@ -7,6 +7,7 @@ import path from 'node:path';
 import { needOf, rankedEntries, unseenChecks } from './gap-groups';
 import { gapText, NO_RECIPE } from './gap-text';
 import type { GraphFile } from './graph-schema';
+import { CLASSES, checkName } from './plain-names';
 import { nameSpan, printable } from './printable';
 import type { ProjectFiles } from './project-files';
 import { isParsed } from './required-controls';
@@ -74,8 +75,8 @@ function headingsOf(steps: readonly Omit<Step, 'heading'>[]): string[] {
     const names = (of: typeof same, name: (p: Place) => string) => [
       ...new Set(of.flatMap(placesOf).map(name)),
     ];
-    const label = [(p: Place) => p.class, languageOf].flatMap((name) =>
-      names(same, name).length > 1 ? names([step], name) : []
+    const label = [(p: Place) => CLASSES[p.class], languageOf].flatMap(
+      (name) => (names(same, name).length > 1 ? names([step], name) : [])
     );
     return { title, label };
   });
@@ -184,7 +185,7 @@ export function buildLines(steps: readonly Step[]): string[] {
   return [
     '## How to build each one',
     '',
-    'Each recipe is here once, with every place it is for; its code is written for the first one. Places that need other code, for example because their project has other tools, have a version of their own. `./.ai/rtk-run run eval-harness show <touchpointId> --max-bytes 20000` prints it for another place; the ids are in the [coverage matrix](#coverage-matrix). A path with a line number is code you have. Any other path is a new file, or one to add to when you have it.',
+    'Each recipe is here once, with every place it is for; its code is written for the first one. Places that need other code, for example because their project has other tools, have a version of their own. `./.ai/rtk-run run eval-harness show <place> --max-bytes 20000` prints it for another place; [Every place, check by check](#every-place-check-by-check) has the names to use. A path with a line number is code you have. Any other path is a new file, or one to add to when you have it.',
     '',
     ...steps.flatMap((step) => {
       const { requirement, missing, unproven, found } = step;
@@ -199,7 +200,7 @@ export function buildLines(steps: readonly Step[]): string[] {
       return [
         `### ${step.heading}`,
         '',
-        `**${needOf(requirement) === 'eval' ? 'Eval' : 'Harness check'}** (\`${requirement}\`). ${where.join(' ')}`,
+        `**${needOf(requirement) === 'eval' ? 'Eval' : 'Harness check'}**: ${checkName(requirement)}. ${where.join(' ')}`,
         '',
         ...files.flatMap((f) => codeBlock(f.path, f.code)),
         `Done when: ${doneWhen}`,

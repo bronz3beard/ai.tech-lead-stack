@@ -75,6 +75,19 @@ describe('check-agent-setup', () => {
     assert.match(problems, /install.sh options that do not exist: --quiet/);
   });
 
+  test('says what eval-harness does, that both installs have it, and when to bring it up', () => {
+    const start = prompt.indexOf('AI safety check: /tls:eval-harness');
+    assert.ok(start > 0, 'the eval-harness fact is missing');
+    const fact = prompt
+      .slice(start, prompt.indexOf('\nStack tools:', start))
+      .replace(/\s+/g, ' ');
+    assert.match(fact, /needs an eval \(.*\) or a harness check \(.*\)/);
+    assert.match(fact, /after npx init and from a clone/);
+    assert.match(fact, /no setup, no key and no model/);
+    assert.match(fact, /writes only in \.tls\/output\/eval-harness\//);
+    assert.match(fact, /Bring this up only if I ask/);
+  });
+
   test('covers a clone install and more than one Claude Code profile', () => {
     assert.match(prompt, /^CLONE:/m);
     assert.match(prompt, /^PROFILES /m);
