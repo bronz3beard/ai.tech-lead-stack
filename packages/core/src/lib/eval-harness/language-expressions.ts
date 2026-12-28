@@ -77,7 +77,7 @@ const isWord = (c: string | undefined) =>
 const NOT_CALLED = new Set(
   (
     'if elif elsif unless for foreach while until switch match when catch ' +
-    'return in and or not await function fn func fun using lock guard try val ' +
+    'return in and or not await function fn func fun using lock try val ' +
     'var let'
   ).split(' ')
 );
@@ -370,7 +370,7 @@ export function conditionOf(code: Code, i: number): Condition | null {
       first: '',
       branch: [after[1]],
     };
-  const head = /^(if|unless|guard|while)\b\s*/.exec(text);
+  const head = /^(if|unless|guard(?!\()|while)\b\s*/.exec(text);
   if (!head) {
     const call = callsIn(text).find((c) => c.from === 0);
     if (!call || !REQUIRES[syntax]?.test(call.name)) return null;

@@ -320,6 +320,9 @@ const WORDS =
   /retr(?:y|ies)|attempt|back_?off|\bagain\b|resilien|polly|failsafe|polic(?:y|ies)|pipeline|\btries\b|\bredo\b/i;
 /** An option of the client, which asks again for errors of the network. */
 const OF_CLIENT = /(?:max|with|num)_?retries\w*/gi;
+/** A statement speaks of a second try. */
+export const namesRetry = (text: string) =>
+  WORDS.test(text.replace(OF_CLIENT, ''));
 const ROUND = /^while\b|^for\b[^:]*;|\.times\b/;
 
 /** Something around the call looks as if it asks again. */
@@ -340,12 +343,7 @@ export function looksRetried(q: Asked): boolean {
     const { text, parent, last } = statements[n];
     if (isUnwritten && last < at) continue;
     const by = library(code, n, shows);
-    if (
-      by
-        ? by !== 'network'
-        : !isOfNetwork && WORDS.test(text.replace(OF_CLIENT, ''))
-    )
-      return true;
+    if (by ? by !== 'network' : !isOfNetwork && namesRetry(text)) return true;
     if (n === at || n === start || isOfNetwork) continue;
     const isSecond = callsIn(text).some((c) => {
       const isMore = flat(c.args).startsWith(flat(args));

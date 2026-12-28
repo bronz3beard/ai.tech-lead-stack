@@ -18,13 +18,14 @@ import {
   wordsIn,
 } from './language-expressions';
 import { limitOf, looksLimited } from './language-limit';
+import { type IsKnown, wrapperOf } from './language-marks';
 import {
   asksForTools,
   type Options,
   optionsOf,
   shapeOf,
 } from './language-options';
-import { askedAgain, looksRetried } from './language-retry';
+import { askedAgain, looksRetried, namesRetry } from './language-retry';
 import {
   addTo,
   closing,
@@ -264,7 +265,12 @@ function usesIn(file: File, name: string, q: FlowQuery): Uses {
     const named = its.named.get(name) ?? [];
     if (named.length > MAX_SITES) lost ??= source.file;
     return named.slice(0, MAX_SITES).flatMap((at): Site[] => {
-      if (bare(code.heads.get(at)?.name ?? '') === name) return [];
+      const ofType = [at, ...around(code.statements, at)].some(
+        (i) => TYPE.exec(code.statements[i].text)?.[1] === name
+      );
+      // What a type says of itself, such as `getLogger(Tagger.class)`, is no
+      // use of it.
+      if (ofType || bare(code.heads.get(at)?.name ?? '') === name) return [];
       const where = `${source.file}:${lineOf(code, at)}`;
       const call = callsIn(code.statements[at].text).find(
         (c) => bare(c.name) === name
@@ -289,16 +295,24 @@ const typeAround = (code: Code, { index }: Fn) =>
     .find(Boolean) ?? '';
 /** Goes from the function around the call to those that call it, and on to
  * those that call them: to the first place that may be the check, or where
- * nobody can tell who else calls one of them. */
+ * nobody can tell what else runs before or after one of them. */
 function above(
   p: Place,
-  look: (s: Site) => 'check' | 'on' | 'end'
+  look: (s: Site) => 'check' | 'on' | 'end',
+  isKnown: IsKnown
 ): string | undefined {
   if (p.isHidden) return here(p, p.at);
   const seen = new Set<string>();
-  const todo = p.fn ? [{ code: p.file.code, fn: p.fn }] : [];
+  const todo: (Pick<Site, 'code'> & { fn: Fn; where?: string })[] = p.fn
+    ? [{ code: p.file.code, fn: p.fn }]
+    : [];
   // The list grows while it is read.
-  for (const { code, fn } of todo) {
+  for (const { code, fn, where } of todo) {
+    const wrapper = wrapperOf({ code, fn, isKnown });
+    if (wrapper !== undefined) return where ?? here(p, wrapper);
+    // Its name was not read whole, so its callers were not found.
+    if (/[^\0-\x7f]/.test(code.statements[fn.index].text.split('(')[0]))
+      return where ?? here(p, fn.index);
     const name = bare(fn.name);
     if (seen.has(name)) continue;
     seen.add(name);
@@ -306,10 +320,11 @@ function above(
     for (const s of sites) {
       const found = look(s);
       if (found === 'check' || seen.size > MAX_ABOVE) return s.where;
-      if (found === 'on' && s.fn) todo.push({ code: s.code, fn: s.fn });
+      if (found === 'on' && s.fn) todo.push({ ...s, fn: s.fn });
     }
-    // Who makes one of that type may call it.
-    const type = BY_TYPE.test(name) && typeAround(code, fn);
+    // Who makes one of that type may call it, as `A(q)` calls `forward`.
+    const isNamed = sites.length > 0 && !BY_TYPE.test(name);
+    const type = !isNamed && typeAround(code, fn);
     const other = type && p.usesOf(type);
     const isOther = (s: Site) => !sites.some((x) => x.code === s.code);
     const made = other ? (other.lost ?? other.sites.find(isOther)?.where) : '';
@@ -362,12 +377,13 @@ function answerOf(p: Place, f: Followed): FlowAnswer {
       (!p.fn || p.usesOf(bare(p.fn.name)).sites.length === 0)
     )
       return unsure(here(p, f.read));
-    const other = above(p, (s) => {
+    const look = (s: Site) => {
       const own = asOwn(s.code.statements[s.at].text, s.call);
       const { maybe, leaves } = follow({ ...s, own, gives: 'data' });
       if (maybe !== undefined) return 'check';
       return leaves ? 'on' : 'end';
-    });
+    };
+    const other = above(p, look, ({ text }) => namesRetry(text));
     if (other) return unsure(other);
   }
   const gap = none(p, f.read);
@@ -425,9 +441,11 @@ function budgetOf(p: Place): FlowAnswer {
     file.declaresLimit
   )
     return unsure(toOpen(p, at));
-  const other = above(p, (s) =>
-    looks(s.code, s.fn?.index ?? 0, s.at) >= 0 || givesShort(s) ? 'check' : 'on'
-  );
+  const look = (s: Site) =>
+    looks(s.code, s.fn?.index ?? 0, s.at) >= 0 || givesShort(s)
+      ? 'check'
+      : 'on';
+  const other = above(p, look, ({ text }) => namesRetry(text));
   return other ? unsure(other) : none(p, at);
 }
 /** What a place gives to the function may be limited, or is written out. */
@@ -475,7 +493,13 @@ function retryOf(p: Place, { shows }: Followed): FlowAnswer {
     if (proof !== null) return found(p, proof);
   }
   if (looksRetried(own)) return unsure(toOpen(p, at));
-  const other = above(p, (s) => (looksRetried(asked(s)) ? 'check' : 'on'));
+  const other = above(
+    p,
+    (s) => (looksRetried(asked(s)) ? 'check' : 'on'),
+    // What is left of the marks that name a second try is for the network.
+    ({ code, i, text, isOfType }) =>
+      namesRetry(text) ? !isOfType : looksLimited(code, i)
+  );
   return other ? unsure(other) : none(p, at);
 }
 
