@@ -3,9 +3,21 @@
  * before it comes to the AI call, as in `if (text.isEmpty()) return "";`. For
  * the languages that are not parsed. Read with text patterns. Pure.
  */
-import { around, assignmentIn, conditionOf, NOT } from './language-expressions';
+import {
+  around,
+  assignmentIn,
+  callsIn,
+  conditionOf,
+  NOT,
+} from './language-expressions';
 import { statementAt } from './language-shown';
-import { type Code, closing, type Param, split } from './language-statements';
+import {
+  type Code,
+  closing,
+  type Fn,
+  type Param,
+  split,
+} from './language-statements';
 import { LEAVES } from './language-ways';
 
 /** No person writes more of them: signs before the call in one function, signs
@@ -13,6 +25,8 @@ import { LEAVES } from './language-ways';
 const MAX_SIZE = 20_000;
 const MAX_ARGS = 4_000;
 const MAX_VALUES = 50;
+/** Functions that hand a value on to each other before it is asked for. */
+const MAX_DEPTH = 5;
 
 /** Nothing at all, or a text or a list with nothing in it. */
 const KINDS = ['none', 'text', 'list'] as const;
@@ -36,6 +50,9 @@ interface Asked {
 /** The code is null in a language that is not read, such as Scala. */
 type Open<T extends { code: Code }> = Omit<T, 'code'> & { code: Code | null };
 
+/** The functions of a name in all of the product. */
+export type Find = (name: string) => readonly { code: Code; fn: Fn }[];
+
 const NONE =
   /^(?:null|nil|None|undefined|(?:Optional\.|Option::?)[eN]\w+(?:\(\))?)$/;
 /** `""`, `[]`, `[]string{}`, `String::new()`, `emptyList()`, `List.of()` */
@@ -50,6 +67,10 @@ const OF_NONE = /null|nil|none/i;
 const MEASURES = /len|size|count/i;
 const THROWS =
   /\b(?:throw|raise|panic!?|abort|bail!|ensure!|fatalError|error)(?!\w)/;
+/** Go, Rust and Elixir: a function gives its error back. */
+const BARE = /^((?:\w+\.)*\w+[?!]?) (?=[\w@:])([\s\S]*)$/;
+const GIVES_ERROR =
+  /\b(?:return\b.*\b(?:\w+\.)?(?:errors?\.|Errorf\b|[eE]rr\w*)|Err\s*\()|:error\b/;
 /** `text`, `text.trim()`, `text == null ? "" : text.strip()` */
 const SAME =
   /^(?:[\s\S]*(?:\?|:|\belse)\s)?[&*$@]*(\w+)(?:\s*[?!]?\.\s*\w+[?!]?(?:\(\s*\))?)*;?$/;
@@ -118,6 +139,60 @@ function holdsFor(source: string, kind: Kind, isTrue: boolean): boolean | null {
   return /^[$@]?\w+\s*[[.?]/.test(bare) ? false : null;
 }
 
+const answers = new WeakMap<Fn, Map<string, boolean>>();
+/** What a function of the repository may do with an empty value: it `fails`, or
+ * it gives back true or false. */
+type Wants = 'fails' | boolean;
+const WAYS: readonly [Wants | undefined, RegExp][] = [
+  [undefined, LEAVES],
+  ['fails', GIVES_ERROR],
+  [true, /\btrue\b/],
+  [false, /\bfalse\b/],
+];
+/** Whether it may do that; null when nobody can read it. */
+function readFor({
+  code,
+  name,
+  given,
+  ...q
+}: {
+  code: Code;
+  name: string;
+  /** Its arguments, and the place of the empty one. */
+  given: { label: string; index: number };
+  kind: Kind;
+  wants: Wants;
+  find: Find;
+  depth: number;
+}): boolean | null {
+  const own = code.named.get(name)?.map((fn) => ({ code, fn }));
+  const all = own ?? q.find(name);
+  if (!all.length || all.length > MAX_VALUES || q.depth > MAX_DEPTH)
+    return null;
+  return all.some(({ code, fn }) => {
+    const { at, end } = code.statements[fn.index];
+    const label = fn.params.findIndex((p) => p.name === given.label);
+    const index = label < 0 ? given.index : label;
+    const args = argumentsAt({ code, at: code.text.indexOf(name, at), name });
+    // Elixir: `def check([]), do: {:error, :empty}`
+    if (kindOf(args[index] ?? '') === q.kind)
+      return [THROWS, GIVES_ERROR].some((x) =>
+        x.test(code.text.slice(at, end))
+      );
+    const param = fn.params[index];
+    if (!param) return false;
+    const known = answers.get(fn) ?? new Map<string, boolean>();
+    answers.set(fn, known);
+    const key = [index, q.kind, q.wants].join();
+    // One that calls itself ends in no other way for that.
+    if (!known.has(key)) known.set(key, false);
+    else return known.get(key)!;
+    const says = mayEnd({ ...param, ...q, code, fn: fn.index, at: null });
+    known.set(key, says);
+    return says;
+  });
+}
+
 /** Whether a function may end before `at` when one parameter is empty. */
 function mayEnd({
   code,
@@ -127,19 +202,27 @@ function mayEnd({
   type,
   kind,
   next,
+  wants,
+  find,
+  depth,
 }: Param & {
   code: Code;
   /** Its header, a statement. */
   fn: number;
-  at: number;
+  /** Null for all of the function: does it fail? */
+  at: number | null;
   kind: Kind;
   /** What is asked at `at`. */
   next?: Pick<Asked, 'name' | 'stops'>;
+  wants?: Wants;
+  find: Find;
+  depth: number;
 }): boolean {
   const { statements, syntax } = code;
-  const i = statementAt(code, at);
-  if (at - statements[fn].at > MAX_SIZE) return true;
-  const outer = [i, ...around(statements, i)];
+  const { at: top, last } = statements[fn];
+  const i = at === null ? last + 1 : statementAt(code, at);
+  if ((at ?? statements[last].end) - top > MAX_SIZE) return true;
+  const outer = at === null ? [fn] : [i, ...around(statements, i)];
   /** The parameter, and what holds the same value. */
   const same = new Set([name]);
   /** What other functions make of a text: they may fail for an empty one. */
@@ -152,6 +235,28 @@ function mayEnd({
     [...text.matchAll(/(?<![\w.@])[\p{L}_]\w*/gu)].some((m) => names.has(m[0]));
   const isAbout = (text: string) =>
     [same, made, little].some((names) => has(text, names));
+  const holdsIt = (value: string) => same.has(SAME.exec(value)?.[1] ?? '');
+  /** What the functions say that get the value in this code; null when nobody
+   * can read one of them. */
+  const read = (text: string, wants: Wants): boolean | null => {
+    // Ruby, Elixir: `check history`
+    const own = isTrue ? text.replace(BARE, '$1($2)') : text;
+    const says = callsIn(own).flatMap(({ name, args }) => {
+      const all = split(args).map((a) => a.trim());
+      const index = all.findIndex((a) => holdsIt(a.replace(LABEL, '')));
+      const label = LABEL.exec(all[index])?.[1] ?? '';
+      const given = { label, index };
+      const q = { code, name, given, kind, wants, find, depth: depth + 1 };
+      return index < 0 ? [] : [readFor(q)];
+    });
+    if (says.includes(true)) return true;
+    return says.length === 0 || says.includes(null) ? null : false;
+  };
+  /** Remembers what is made of it by functions that may fail for it or not. */
+  const learn = (names: readonly string[], source: string) => {
+    const says = read(source, 'fails');
+    for (const x of names) ((says ?? !isList) ? made : little).add(x);
+  };
   // An empty text is true there.
   const isTrue = /^(?:ruby|elixir)$/.test(syntax);
   const words = syntax === 'csharp' ? /&&|\|\|/g : /&&|\|\||\b(?:and|or)\b/g;
@@ -167,17 +272,28 @@ function mayEnd({
           return holdsFor(part, kind, isTrue) !== false || !/[<>]/.test(part);
         const isNone = has(part, little) || TAKES_ONE.test(part);
         const says = holdsFor(part, isNone ? 'none' : kind, isTrue);
+        // `!isStarted(history)`
+        if (isList && says === null)
+          return read(part, NOT.test(part) ? !wanted : wanted) === true;
         return isList || isNone ? says === wanted : says !== !wanted;
       });
   };
+  const [, way] = WAYS.find(([x]) => x === wants)!;
+  const ends = (text: string) => way.test(text) || THROWS.test(text);
   for (let n = fn; n < i; n++) {
     const { text, at: from, end, parent } = statements[n];
     if (n === fn) {
       const start = closing(code.text, code.text.indexOf('(', from)) + 1;
-      const guard = /^\s*when\b([\s\S]*?)\s*(?:\bdo|,)?\s*$/.exec(
-        code.text.slice(start, statements[n + 1].at)
-      );
+      const rest = code.text.slice(start, statements[n + 1]?.at ?? end);
+      const guard = /^\s*when\b([\s\S]*?)\s*(?:\bdo|,)?\s*$/.exec(rest);
       if (guard && maySay(guard[1], false)) return true;
+      // `fun check(text: String) = require(text.isNotEmpty())`
+      if (
+        wants !== undefined &&
+        n === last &&
+        (THROWS.test(rest) || OF_BLANK.test(rest))
+      )
+        return true;
       continue;
     }
     if (!outer.includes(parent) || !isAbout(text)) continue;
@@ -189,8 +305,7 @@ function mayEnd({
       const test = c?.test ?? other?.[2] ?? '';
       // Go: `if err := check(text); err != nil {`
       if (c?.first && isAbout(c.first))
-        for (const x of assignmentIn(c.first)?.names ?? [])
-          (isList ? little : made).add(x);
+        learn(assignmentIn(c.first)?.names ?? [], c.first);
       if (isAround) {
         if (maySay(test, !isIf)) return true;
         continue;
@@ -202,9 +317,7 @@ function mayEnd({
           IS_ELSE.test(statements[o].text)
       );
       const own = [code.text.slice(from, end), ...(c?.branch ?? [])];
-      const leaves =
-        isElse || own.some((x) => LEAVES.test(x) || THROWS.test(x));
-      if (leaves && maySay(test, isIf)) return true;
+      if ((isElse || own.some(ends)) && maySay(test, isIf)) return true;
       continue;
     }
     // `for line in text.lines()`, `text?.let {`, `switch (text) {`, or an arm
@@ -212,7 +325,8 @@ function mayEnd({
     const isArm = /->|=>/.test(text) && CHOOSES.test(statements[parent].text);
     const isOver = [LOOP, CHOOSES, GOES_OVER].some((x) => x.test(text));
     const isOn = [...text.matchAll(ON)].some((m) => isAbout(m[1]));
-    if (isArm || (isAround && (!isList || isOver || isOn))) return true;
+    if (isArm || (isAround && (isOver || isOn))) return true;
+    if (isAround && (read(text, 'fails') ?? !isList)) return true;
     if (isAround) continue;
     if (LOOP.test(text)) {
       for (const inner of statements.slice(n + 1, statements[n].last + 1))
@@ -220,22 +334,33 @@ function mayEnd({
       continue;
     }
     if (/^(?:switch|case|match|when)\b/.test(text)) {
-      if (LEAVES.test(code.text.slice(from, end))) return true;
+      if (ends(code.text.slice(from, end))) return true;
       continue;
     }
     const set = assignmentIn(text);
-    const own = set?.right.trim() ?? text.replace(/^(?:await|try!?)\s+/, '');
+    const right = set?.right.trim() ?? text;
+    const own = right.replace(
+      wants !== undefined
+        ? /^(?:return|await|try!?)\s+/
+        : /^(?:await|try!?)\s+/,
+      ''
+    );
+    if (typeof wants === 'boolean' && maySay(own, wants)) return true;
     // `text ?: return ""`, `check(text)?;`, `try check(text)`
-    const mayFail = /\?;?$|^try\s/.test(own);
-    if (LEAVES.test(own) || THROWS.test(own)) return true;
-    if (mayFail && (!isList || TAKES_ONE.test(own))) return true;
+    if (ends(own)) return true;
+    const says = read(own, 'fails');
+    // In the others an error ends it at once.
+    if (says && (wants === 'fails' || !/^(?:go|rust)$/.test(syntax)))
+      return true;
+    const mayFail = /\?;?$/.test(own) || /^try\s/.test(right);
+    if (mayFail && (TAKES_ONE.test(own) || (says ?? !isList))) return true;
     if (set) {
-      const isSame =
-        !TAKES_ONE.test(own) && same.has(SAME.exec(own)?.[1] ?? '');
-      const others = isList ? little : made;
-      for (const x of set.names) (isSame ? same : others).add(x);
+      const isSame = !TAKES_ONE.test(own) && holdsIt(own);
+      if (isSame) for (const x of set.names) same.add(x);
+      else learn(set.names, own);
       continue;
     }
+    if (says === false) continue;
     // `validate(text)`, `Objects.requireNonNull(text)`, but no `list.add(text)`
     const isCheck =
       /^(?:(?:\$?this|self|static|[A-Z]\w*)\s*(?:\.|::)\s*)*\w+[?!]?(?:\s*\(|\s+[\w$@"':])/.test(
@@ -246,6 +371,7 @@ function mayEnd({
     const isOther = isList || (kind !== 'none' && OF_NONE.test(own));
     if (isCheck && !LOGS.test(own) && (isAsked || !isOther)) return true;
   }
+  if (at === null) return false;
   // A condition in the statement itself: `text.isEmpty() ? "" : ask(text)`.
   const { at: from, end } = statements[i];
   const start =
@@ -263,11 +389,10 @@ function mayEnd({
     /\s(if|unless)\s([\s\S]+)$/.exec(code.text.slice(at, end));
   if (behind && maySay(behind[2], behind[1] !== 'if')) return true;
   // It hands the empty value on to a function that may end with it.
-  const isSame = (value: string) => same.has(SAME.exec(value)?.[1] ?? '');
   return (
     !!next &&
     getsNothing({ ...next, code, at }, (value) =>
-      isSame(value) ? [kind] : null
+      holdsIt(value) ? [kind] : null
     )
   );
 }
@@ -434,8 +559,10 @@ export function stopsOf({
   code,
   at,
   next,
+  find = () => [],
 }: Open<Pick<Asked, 'code' | 'at'>> & {
   next?: Pick<Asked, 'name' | 'stops'>;
+  find?: Find;
 }): Stop[] {
   if (!code) return [];
   const { statements, heads, named, syntax } = code;
@@ -456,7 +583,8 @@ export function stopsOf({
   return head.params.flatMap((param, index) =>
     KINDS.filter(
       (kind) =>
-        isTaken(index, kind) || mayEnd({ code, fn, at, ...param, kind, next })
+        isTaken(index, kind) ||
+        mayEnd({ code, fn, at, ...param, kind, next, find, depth: 0 })
     ).map((kind) => ({ index, name: param.name, names, kind }))
   );
 }

@@ -60,6 +60,28 @@ if n == 0 { return "", ErrEmpty }`,
   return c.Responses.Create(text), nil
 }
 if len(history) < 1 { return "", ErrEmpty }`,
+      'an own check': [
+        `if err := checked(history); err != nil { return "", err }`,
+        `func checked(history []string) error {
+  if len(history) == 0 { return ErrEmpty }
+  return nil
+}`,
+      ],
+      'an own check in two steps': [
+        `err := first(history)
+if err != nil { return "", err }`,
+        `func first(all []string) error { return second(all) }
+func second(all []string) error {
+  if len(all) == 0 {
+    return errors.New("none")
+  }
+  return nil
+}`,
+      ],
+      'an own question': [
+        `if !isStarted(history) { return "", ErrNew }`,
+        `func isStarted(history []string) bool { return len(history) > 0 }`,
+      ],
     },
     goesOn: {
       'a loop': `for _, text := range history {
@@ -70,6 +92,22 @@ if err != nil { return "", err }
 messages = append(messages, openai.UserMessage(string(before)))`,
       'a budget': `if tokens(history) > maxTokens { return "", ErrLong }`,
       'a check of a package': `if err := v.Check(history); err != nil { return "", err }`,
+      'an own function that fails for more': [
+        `before, err := render(history)
+if err != nil { return "", err }
+messages = append(messages, before)`,
+        `func render(history []string) (string, error) {
+  if len(history) > 50 { return "", ErrLong }
+  return strings.Join(history, ","), nil
+}`,
+      ],
+      'an own check that calls itself': [
+        `if err := checked(history); err != nil { return "", err }`,
+        `func checked(history []string) error {
+  if len(history) > 9 { return ErrLong }
+  return checked(history)
+}`,
+      ],
     },
   },
   Java: {
@@ -113,6 +151,20 @@ class AskerTest {
       'a check of a library': 'Assert.notEmpty(history, "no history");',
       'the first of it':
         'if (history.stream().findFirst().isEmpty()) return "";',
+      'an own check': [
+        `checked(history);`,
+        `private void checked(List<String> history) {
+  if (history.isEmpty()) {
+    throw new IllegalArgumentException("none");
+  }
+}`,
+      ],
+      'an own question': [
+        `if (!isStarted(history)) return "";`,
+        `private boolean isStarted(List<String> history) {
+  return !history.isEmpty();
+}`,
+      ],
     },
     goesOn: {
       'a loop': 'for (String text : history) {\n  params.add(text);\n}',
@@ -121,6 +173,20 @@ class AskerTest {
       'a budget': 'if (tokens.count(history) > MAX) throw new TooLong();',
       'a library that gets it': 'Collections.unmodifiableList(history);',
       'a check that it is there': 'Objects.requireNonNull(history);',
+      'an own check of more': [
+        `checked(history);`,
+        `private void checked(List<String> history) {
+  if (history.size() > 50) {
+    throw new IllegalArgumentException("too long");
+  }
+}`,
+      ],
+      'an own question about more': [
+        `if (!isShort(history)) return "";`,
+        `private boolean isShort(List<String> history) {
+  return tokens.count(history) < MAX;
+}`,
+      ],
     },
   },
   Kotlin: {
@@ -159,11 +225,22 @@ class AskerTest {
       'a rule': 'require(history.isNotEmpty())',
       'a check of the last of it':
         'if (history.lastOrNull()?.role != "user") return ""',
+      'an own check on one line': [
+        `checked(history)`,
+        `private fun checked(history: List<String>) = require(history.isNotEmpty())`,
+      ],
     },
     goesOn: {
       'a loop': 'for (text in history) {\n  messages.add(text)\n}',
       'a value of a library': 'messages.add(Json.encodeToString(history))',
       'a budget': 'require(tokens(history) <= MAX) { "too long" }',
+      'an own function that ends early': [
+        `remember(history)`,
+        `private fun remember(history: List<String>) {
+  if (history.isEmpty()) return
+  store.save(history)
+}`,
+      ],
     },
   },
   'C#': {
@@ -208,12 +285,32 @@ public class AskerTests
       'a check': 'if (history.Count == 0) return "";',
       'the last of it': 'if (history.LastOrDefault() is null) return "";',
       'a check of a library': 'Guard.IsNotEmpty(history);',
+      'an own check': [
+        `Check(history);`,
+        `private static void Check(IReadOnlyList<string> history)
+{
+  if (history.Count == 0)
+  {
+    throw new ArgumentException("none");
+  }
+}`,
+      ],
     },
     goesOn: {
       'a loop':
         'foreach (var text in history)\n{\n  messages.Add(new UserChatMessage(text));\n}',
       'a function that gets it': 'AddHistory(messages, history);',
       'a budget': 'if (Tokens.Count(history) > Max) throw new TooLong();',
+      'an own function that adds it': [
+        `AddHistory(messages, history);`,
+        `private static void AddHistory(List<ChatMessage> messages, IReadOnlyList<string> history)
+{
+  foreach (var text in history)
+  {
+    messages.Add(new UserChatMessage(text));
+  }
+}`,
+      ],
     },
   },
   Ruby: {
@@ -247,12 +344,24 @@ end
       'a check': 'return "" if history.empty?',
       'the last of it': 'last = history.last\nreturn "" if last.nil?',
       'a choice': 'return "" unless history.any?',
+      'an own check without brackets': [
+        `check history`,
+        `def check(history)
+  raise ArgumentError, "none" if history.empty?
+end`,
+      ],
     },
     goesOn: {
       'a loop': 'for text in history\n  messages << text\nend',
       'a block': 'history.each do |text|\n  messages << text\nend',
       'a budget': 'raise TooLong if tokens(history) > MAX',
       'a function that gets it': 'remember(history)',
+      'an own check of more': [
+        `check history`,
+        `def check(history)
+  raise ArgumentError, "too long" if history.size > 50
+end`,
+      ],
     },
   },
   PHP: {
@@ -304,12 +413,30 @@ class AskerTest extends TestCase
       'a check': "if (!$history) return '';",
       'the last of it': "$last = end($history);\nif (!$last) return '';",
       'a check of a library': 'Assert::notEmpty($history);',
+      'an own check': [
+        `$this->check($history);`,
+        `private function check(array $history): void
+{
+  if (count($history) === 0) {
+    throw new InvalidArgumentException("none");
+  }
+}`,
+      ],
     },
     goesOn: {
       'a loop': 'foreach ($history as $text) {\n  $messages[] = $text;\n}',
       'a budget':
         'if ($this->tokens($history) > self::MAX) throw new TooLong();',
       'a function that gets it': '$this->remember($history);',
+      'an own check of more': [
+        `$this->check($history);`,
+        `private function check(array $history): void
+{
+  if (count($history) > 50) {
+    throw new InvalidArgumentException("too long");
+  }
+}`,
+      ],
     },
   },
   Rust: {
@@ -345,12 +472,30 @@ async fn asks() {
       'a check': 'if history.is_empty() { return Err(Error::Empty); }',
       'the last of it': 'let last = history.last().ok_or(Error::Empty)?;',
       'a rule': 'ensure!(!history.is_empty(), "no history");',
+      'an own check': [
+        `check(history)?;`,
+        `fn check(history: &[String]) -> Result<(), Error> {
+    if history.is_empty() {
+        return Err(Error::Empty);
+    }
+    Ok(())
+}`,
+      ],
     },
     goesOn: {
       'a loop': 'for text in history {\n  messages.push(text.clone());\n}',
       'a value of a library':
         'let before = serde_json::to_string(history)?;\nmessages.push(before);',
       'a budget': 'if tokens(history) > MAX { return Err(Error::TooLong); }',
+      'an own check of more': [
+        `check(history)?;`,
+        `fn check(history: &[String]) -> Result<(), Error> {
+    if history.len() > 50 {
+        return Err(Error::TooLong);
+    }
+    Ok(())
+}`,
+      ],
     },
   },
   Swift: {
@@ -390,6 +535,12 @@ final class AskerTests: XCTestCase {
       'a check': 'guard !history.isEmpty else { return "" }',
       'the last of it': 'guard let last = history.last else { return "" }',
       'a rule': 'precondition(!history.isEmpty)',
+      'an own check': [
+        `try check(history: history)`,
+        `func check(history: [String]) throws {
+  guard !history.isEmpty else { throw AskError.empty }
+}`,
+      ],
     },
     goesOn: {
       'a loop': 'for text in history {\n  messages.append(text)\n}',
@@ -397,6 +548,12 @@ final class AskerTests: XCTestCase {
         'let before = try JSONEncoder().encode(history)\nmessages.append(text(before))',
       'a value that may be missing':
         'guard let before = try? JSONEncoder().encode(history) else { return "" }',
+      'an own check of more': [
+        `try check(history: history)`,
+        `func check(history: [String]) throws {
+  guard history.count < 50 else { throw AskError.long }
+}`,
+      ],
     },
   },
   Dart: {
@@ -432,11 +589,23 @@ void main() {
     ends: {
       'a check': "if (history.isEmpty) return '';",
       'the last of it': "if (history.lastOrNull == null) return '';",
+      'an own check': [
+        `_check(history);`,
+        `void _check(List<String> history) {
+  if (history.isEmpty) throw ArgumentError("none");
+}`,
+      ],
     },
     goesOn: {
       'a loop': 'for (final text in history) {\n  messages.add(text);\n}',
       'a budget': 'if (tokens(history) > max) throw TooLong();',
       'a value of a library': 'messages.add(jsonEncode(history));',
+      'an own check of more': [
+        `_check(history);`,
+        `void _check(List<String> history) {
+  if (history.length > 50) throw ArgumentError("too long");
+}`,
+      ],
     },
   },
   Elixir: {
@@ -471,11 +640,28 @@ end
   Req.get!(text)
 end)
 if Enum.empty?(history), do: raise(ArgumentError)`,
+      'an own check': [
+        `check!(history)`,
+        `def check!(history) do
+  if history == [], do: raise(ArgumentError)
+end`,
+      ],
+      'a clause of an own check': [
+        `check!(history)`,
+        `def check!([]), do: raise(ArgumentError)
+def check!(_), do: :ok`,
+      ],
     },
     goesOn: {
       'a loop': 'for text <- history do\n  IO.puts(text)\nend',
       'a budget': 'if tokens(history) > @max, do: raise(ArgumentError)',
       'a value of a library': 'before = Jason.encode!(history)',
+      'an own check of more': [
+        `check!(history)`,
+        `def check!(history) do
+  if length(history) > 50, do: raise(ArgumentError)
+end`,
+      ],
     },
   },
 };

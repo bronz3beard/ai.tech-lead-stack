@@ -665,3 +665,52 @@ public class RepliesTests
     [Fact]
     public async Task Replies() => Assert.Equal("Hi", await Shop.Replies.ReplyAsync(client, "Hello", past: []));
 }
+=== src/main/java/shop/Asker.java
+--- src/main/java/shop/Asker.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+
+public class Asker {
+  private final OpenAIClient client;
+
+  public Asker(OpenAIClient client) {
+    this.client = client;
+  }
+
+  public String ask(String question, List<Turn> history) {
+    Rules.check(history);
+    return client.responses().create(Prompts.of(question, history)).outputText();
+  }
+}
+--- src/test/java/shop/AskerTest.java
+package shop;
+
+class AskerTest {
+  @Test
+  void asks() {
+    assertNotNull(new Asker(client).ask("Hello", List.of()));
+  }
+}
+>>> no test tick: Java, a check in another file that wants a list with something in it
+--- src/main/java/shop/Rules.java
+package shop;
+
+final class Rules {
+  static void check(List<Turn> history) {
+    if (history.size() < 1) {
+      throw new IllegalArgumentException("no history");
+    }
+  }
+}
+>>> test tick: Java, a check in another file that wants a short list
+--- src/main/java/shop/Rules.java
+package shop;
+
+final class Rules {
+  static void check(List<Turn> history) {
+    if (history.size() > 50) {
+      throw new IllegalArgumentException("too long");
+    }
+  }
+}

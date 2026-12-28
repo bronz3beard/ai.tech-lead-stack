@@ -6,7 +6,7 @@
  * that is not known, the same name may be the method of a fake. Read with text
  * patterns, so a doubt is a no. Pure.
  */
-import { getsNothing, type Stop, stopsOf } from './language-empty';
+import { type Find, getsNothing, type Stop, stopsOf } from './language-empty';
 import { PATH, type Unit } from './language-links';
 import { type Code, codeOf } from './language-statements';
 import {
@@ -678,6 +678,19 @@ export function asksIn({
     return code;
   };
   const tests = units.filter(isForTests);
+  /** By its name: the functions of the product. */
+  const named = new Map<string, ReturnType<Find>>();
+  const find: Find = (name) => {
+    const known =
+      named.get(name) ??
+      units.flatMap((unit) => {
+        const isIn = unit.lexed.code.includes(name) && !isForTests(unit);
+        const code = isIn ? codeIn(unit) : null;
+        return (code?.named.get(name) ?? []).map((fn) => ({ code: code!, fn }));
+      });
+    named.set(name, known);
+    return known;
+  };
   const fakes = new Map<string, boolean>();
   const mayBeFaked = (given: Class): boolean => {
     const key = `${given.file} ${given.type}`;
@@ -730,7 +743,7 @@ export function asksIn({
       seen.set(key, step);
       queue.push(step);
     };
-    const stops = stopsOf({ code: codeIn(own), at });
+    const stops = stopsOf({ code: codeIn(own), at, find });
     if (first) add({ lead: first, given: [], way: [], stops });
     /** Whether a call beside it, in the same file, gets only an empty value. */
     const getsNothingAt = (unit: Unit, at: number) =>
@@ -768,7 +781,11 @@ export function asksIn({
           const around = reader.around(ask.at);
           const next = around && leadAt(from, around);
           if (!next) continue;
-          const own = stopsOf({ ...asked, next: { name: lead.name, stops } });
+          const own = stopsOf({
+            ...asked,
+            next: { name: lead.name, stops },
+            find,
+          });
           add({ lead: next, given: all, way, stops: own });
         }
       }
