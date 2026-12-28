@@ -178,3 +178,50 @@ describe('a file with such a package in the report', () => {
     ]);
   });
 });
+
+describe('an import that is used only as a type', () => {
+  const limits = async (text: string) =>
+    (await graphOf({ 'a.ts': text })).unreadAi;
+  const IMPORT = "import { BaseMessage } from '@langchain/core/messages';\n";
+
+  it.each([
+    ['a parameter', 'export const last = (m: BaseMessage) => m.content;\n'],
+    ['an alias', 'export type Messages = BaseMessage[];\n'],
+    ['an interface', 'export interface Mine extends BaseMessage {}\n'],
+    ['a class that implements it', 'class Mine implements BaseMessage {}\n'],
+    ['a cast', 'export const m = JSON.parse("{}") as BaseMessage;\n'],
+    ['the type of a class', 'let make: typeof BaseMessage | undefined;\n'],
+    ['a type argument', 'export const all = new Map<string, BaseMessage>();\n'],
+  ])('is not named for %s', async (_, use) => {
+    expect(await limits(IMPORT + use)).toEqual([]);
+  });
+
+  it('is not named for a known SDK either', async () => {
+    const text =
+      "import OpenAI from 'openai';\nexport type Message = OpenAI.Chat.ChatCompletionMessageParam;\n";
+    expect(await limits(text)).toEqual([]);
+  });
+
+  it.each([
+    ['a class that extends it', 'class Mine extends BaseMessage {}\n'],
+    [
+      'a class that extends it with a type of its own',
+      'class Mine extends BaseMessage<Text> {}\n',
+    ],
+    [
+      'a check at run time',
+      'export const is = (x) => x instanceof BaseMessage;\n',
+    ],
+    ['a new export', 'export { BaseMessage };\n'],
+    ['an object', 'export const all = { BaseMessage };\n'],
+    [
+      'a type and a value',
+      'export const make = (): BaseMessage => new BaseMessage();\n',
+    ],
+    ['no use at all', ''],
+  ])('is named for %s', async (_, use) => {
+    expect(await limits(IMPORT + use)).toEqual([
+      { file: 'a.ts', names: ['@langchain/core'] },
+    ]);
+  });
+});

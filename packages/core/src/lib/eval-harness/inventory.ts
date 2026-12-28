@@ -41,8 +41,8 @@ import { readUnparsed } from './read-capped';
 import { readSources } from './read-sources';
 import { readRepoMeta } from './repo-meta';
 import { smallModelIn } from './small-models';
-import { importedAs } from './trace-client';
-import { unreadPackages } from './unread-packages';
+import { importedAs, sdkOf } from './trace-client';
+import { loadedBy, unreadPackages } from './unread-packages';
 import { isTestPath, walk } from './walk';
 
 /** Fields only SDK calls can set; other touchpoints get these values. */
@@ -108,8 +108,10 @@ function unseenSdks({
       // The calls named above say more about a known SDK than its import does.
       const missing = lines.length
         ? []
-        : [...sdkImports(sf).used].filter((p) => !seen.has(`${file} ${p}`));
-      const imported = [...missing, ...unreadPackages(sf)].sort();
+        : loadedBy(sf)
+            .flatMap((specifier) => sdkOf(specifier)?.package ?? [])
+            .filter((p) => !seen.has(`${file} ${p}`));
+      const imported = [...new Set([...missing, ...unreadPackages(sf)])].sort();
       if (imported.length) lines.push(unmatchedLine(file, imported));
       const names = [...imported, ...others, ...untraced];
       return names.length ? [{ file, names, lines }] : [];

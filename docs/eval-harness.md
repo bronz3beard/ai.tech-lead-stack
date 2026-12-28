@@ -175,7 +175,8 @@ call.
   file that imports one is named under "What I could not see". It is not counted
   as a place that uses AI, so it has no gap and no passed check, and the first
   lines of the report say how many such files there are. A package that is on no
-  list is not named.
+  list is not named, and neither is a TypeScript import whose names are used
+  only as types.
 
 - **Provider hosts** are `api.openai.com`, `api.anthropic.com`,
   `generativelanguage.googleapis.com`, `*.openai.azure.com`,
