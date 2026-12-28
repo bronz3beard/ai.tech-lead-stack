@@ -62,6 +62,7 @@ import { testNameNotes } from './test-names';
 import { settingsOf, type SettingsOf } from './test-settings';
 import { takenByTool } from './tests-taken';
 import { isEvalFile } from './walk';
+import { keptAnswers } from './written-answers';
 
 export interface Check {
   id: 'P15' | 'P21';
@@ -432,6 +433,17 @@ export function collectControls({
     sources,
     graph: imported,
     targets: importTargets(repository),
+    // What is not parsed may read any file.
+    isKept: evalFiles?.length
+      ? undefined
+      : keptAnswers({
+          sources,
+          texts: [
+            ...manifests.flatMap((m) => Object.values(m.scripts)),
+            ...shellTexts.values(),
+            ...workflows.flatMap((wf) => ('error' in wf ? [] : wf.runs)),
+          ],
+        }),
   });
   const controls = [
     // A test that its tool may leave out is no proof, but a pull request may run

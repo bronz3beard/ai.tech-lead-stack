@@ -79,10 +79,14 @@ const isShown = (s: ts.Statement | undefined): boolean =>
     ? s.statements.every(isShown)
     : ts.isExpressionStatement(s) && isLog(s.expression));
 
-/** Whether something may judge the values that come from `starts`. */
+type Call = ts.CallExpression | ts.NewExpression;
+
+/** Whether something may judge the values that come from `starts`. `isKept` says
+ * whether a call only keeps them. */
 export function mayJudge(
   starts: readonly ts.Node[],
-  sources: ReadonlyMap<string, ts.SourceFile>
+  sources: ReadonlyMap<string, ts.SourceFile>,
+  isKept: (call: Call) => boolean = () => false
 ): boolean {
   // The set grows while it is read.
   const seen = new Set(starts);
@@ -115,11 +119,11 @@ export function mayJudge(
     });
     return !!own;
   };
-  type Call = ts.CallExpression | ts.NewExpression;
   /** Whether a call may judge the value `e` that it gets. */
   const judges = (call: Call, e: ts.Node): boolean => {
     const { expression: callee } = call;
-    if (isLog(call) || SHOWS.test(callee.getText())) return false;
+    if (isLog(call) || SHOWS.test(callee.getText()) || isKept(call))
+      return false;
     const name = ts.isPropertyAccessExpression(callee) ? callee.name.text : '';
     const list = ADDS.test(name) ? rootOf(callee) : null;
     if (list) hold(list);
@@ -183,6 +187,7 @@ export function judgedEvals({
   sources,
   graph,
   targets,
+  isKept,
 }: {
   entries: readonly string[];
   touchpoints: readonly Pick<Touchpoint, 'file' | 'line' | 'class'>[];
@@ -190,6 +195,7 @@ export function judgedEvals({
   /** Each file → the files that it may import. */
   graph: ReadonlyMap<string, readonly string[]>;
   targets: (from: string, specifier: string) => readonly string[];
+  isKept?: (call: Call) => boolean;
 }): (entry: string) => boolean {
   const calls = touchpoints.filter((t) => t.class !== 'prompt');
   const from = calls.map((t) => t.file);
@@ -237,6 +243,6 @@ export function judgedEvals({
         .filter((f) => f === entry || !ofApp.has(f))
         .flatMap((f) => asksIn(sources.get(f)!)),
     ];
-    return starts.length === 0 || mayJudge(starts, sources);
+    return starts.length === 0 || mayJudge(starts, sources, isKept);
   };
 }

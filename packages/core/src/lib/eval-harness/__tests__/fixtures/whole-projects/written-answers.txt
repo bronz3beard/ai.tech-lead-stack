@@ -1,0 +1,107 @@
+=== src/summarize.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "eval": "tsx evals/run.ts" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "tsx": "^4.0.0" }
+}
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- src/server.ts
+import http from 'node:http';
+import { digest } from './digest';
+
+http.createServer(async (_req, res) => res.end(await digest(['a', 'b']))).listen(3000);
+--- src/digest.ts
+import { summarize } from './summarize';
+
+export async function digest(texts: string[]) {
+  const all = await Promise.all(texts.map((text) => summarize(text)));
+  if (all.length === 0) throw new Error('nothing to say');
+  return all.join('\n');
+}
+>>> no eval tick: TypeScript, answers in a file that nothing reads
+--- evals/run.ts
+import { writeFileSync } from 'node:fs';
+import { summarize } from '../src/summarize';
+
+const answers: string[] = [];
+for (const text of ['a', 'b']) answers.push(await summarize(text));
+writeFileSync('evals/answers.json', JSON.stringify(answers, null, 2));
+>>> no eval tick: TypeScript, a line for each answer in a file, and its name on the screen
+--- evals/run.ts
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { summarize } from '../src/summarize';
+
+const OUT = path.join('evals', 'out', 'answers.jsonl');
+for (const text of ['a', 'b'])
+  await fs.appendFile(OUT, `${JSON.stringify({ text, answer: await summarize(text) })}\n`);
+console.log(`see ${OUT}`);
+>>> no eval tick: TypeScript, a stream of answers to a file
+--- evals/run.ts
+import { createWriteStream } from 'node:fs';
+import { summarize } from '../src/summarize';
+
+const out = createWriteStream('answers.txt');
+for (const text of ['a', 'b']) out.write(await summarize(text));
+out.end();
+>>> eval tick: TypeScript, answers in a file that another program reads
+--- package.json
+{
+  "scripts": { "eval": "tsx evals/run.ts && tsx evals/judge.ts" },
+  "dependencies": { "openai": "^6.0.0" }
+}
+--- evals/run.ts
+import { writeFileSync } from 'node:fs';
+import { summarize } from '../src/summarize';
+
+const answers: string[] = [];
+for (const text of ['a', 'b']) answers.push(await summarize(text));
+writeFileSync('evals/answers.json', JSON.stringify(answers));
+--- evals/judge.ts
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const answers: string[] = JSON.parse(readFileSync(join('evals', 'answers.json'), 'utf8'));
+if (answers.some((answer) => !answer.includes('May'))) process.exit(1);
+>>> eval tick: TypeScript, answers in a file that the script hands on
+--- package.json
+{
+  "scripts": { "eval": "tsx evals/run.ts && jq -e 'all(length > 0)' evals/answers.json" },
+  "dependencies": { "openai": "^6.0.0" }
+}
+--- evals/run.ts
+import { writeFileSync } from 'node:fs';
+import { summarize } from '../src/summarize';
+
+writeFileSync('evals/answers.json', JSON.stringify([await summarize('a')]));
+>>> eval tick: TypeScript, answers in a file whose name is made when it runs
+--- evals/run.ts
+import { writeFileSync } from 'node:fs';
+import { summarize } from '../src/summarize';
+
+writeFileSync(`evals/${Date.now()}.json`, await summarize('a'));
+>>> eval tick: TypeScript, right answers in a file
+--- evals/run.ts
+import { writeFileSync } from 'node:fs';
+import { summarize } from '../src/summarize';
+
+const rows = [];
+for (const [text, wanted] of [['The meeting is in May.', 'May']]) {
+  const answer = await summarize(text);
+  rows.push({ text, answer, isRight: answer.includes(wanted) });
+}
+writeFileSync('evals/answers.json', JSON.stringify(rows));
