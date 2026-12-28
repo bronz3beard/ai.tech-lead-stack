@@ -533,6 +533,24 @@ from app.core import summarize
 table = pd.read_csv("evals/cases.csv")
 table["got"] = table["text"].apply(summarize)
 print("right", (table["got"] == table["want"]).mean())
+>>> eval tick: Python, answers that an eval keeps on itself
+--- evals/run.py
+from app.core import summarize
+
+class Run:
+    def __init__(self):
+        self.answers = []
+
+    def collect(self, questions):
+        for question in questions:
+            self.answers.append(summarize(question))
+
+    def score(self, wanted):
+        return sum(w in a for w, a in zip(wanted, self.answers))
+
+run = Run()
+run.collect(["Capital of France?"])
+print(run.score(["Paris"]))
 === app/api.py
 --- app/__init__.py
 --- app/api.py

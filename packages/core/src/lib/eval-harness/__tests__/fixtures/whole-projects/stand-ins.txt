@@ -665,6 +665,34 @@ from app.asker import Asker
 
 client = type("C", (), {"responses": type("R", (), {"create": staticmethod(lambda **o: 1)})})
 assert "Paris" in Asker(client).ask("q")
+>>> test tick: Python, a test with the real asker that is bound by its place
+--- tests/test_desk.py
+from functools import partial
+from unittest.mock import patch
+
+from app.asker import Asker
+from app.desk import reply
+
+@patch("app.asker.OpenAI")
+def test_reply(library):
+    library.return_value.responses.create.return_value.output_text = "Paris"
+    run = partial(reply, "Capital?", Asker().ask)
+    assert run() == "Paris"
+>>> test tick: Python, a fixture that gives no function
+--- tests/test_desk.py
+import pytest
+from unittest.mock import patch
+
+from app.desk import reply
+
+@pytest.fixture
+def no_function():
+    return None
+
+@patch("app.asker.OpenAI")
+def test_reply(library, no_function):
+    library.return_value.responses.create.return_value.output_text = "Paris"
+    assert reply("Capital?", ask=no_function) == "Paris"
 === rag/model.py
 --- rag/__init__.py
 --- rag/model.py

@@ -378,6 +378,22 @@ from app.spam import reply
 
 def test_reply():
     assert reply("Hello.") == "local answer"
+>>> no test tick: Python, a switch in a block around the call
+--- app/loop.py
+import os
+
+from app.spam import ask
+
+def first(texts):
+    for text in texts:
+        if os.getenv("AI_OFF"):
+            return ""
+        return ask(text)
+--- tests/test_loop.py
+from app.loop import first
+
+def test_first():
+    assert isinstance(first(["A long text."]), str)
 === app/greet.py
 --- app/__init__.py
 --- app/greet.py
@@ -412,12 +428,18 @@ def test_greet(library):
     library.assert_not_called()
 === app/keys.py
 --- app/__init__.py
---- app/search.py
+--- app/web.py
 import os
 import requests
 
 def search(text):
     return requests.get(os.getenv("SEARCH_URL"), params={"q": text}).json()
+
+def address():
+    return os.getenv("SEARCH_URL")
+
+def look_up(text):
+    return requests.get(address(), params={"q": text}).json()
 --- app/settings.py
 MAX_LENGTH = 1000
 --- app/keys.py
@@ -426,7 +448,7 @@ import os
 from openai import OpenAI
 
 from app import settings
-from app.search import search
+from app.web import look_up, search
 
 def ask(text):
     return OpenAI().responses.create(model="gpt-4o-mini", input=text).output_text
@@ -497,6 +519,33 @@ def answer(text):
     if not found:
         return "nothing found"
     return ask(f"{found} {text}")
+
+def explain(text):
+    if not look_up(text):
+        return "nothing found"
+    return ask(text)
+
+def translate(text):
+    if text and not is_on():
+        return "off"
+    return ask(text)
+
+def improve(text):
+    client = None
+    if os.getenv("OPENAI_API_KEY"):
+        client = OpenAI()
+    if client is None:
+        return "off"
+    return ask(text)
+
+def correct(text):
+    if os.getenv("OPENAI_API_KEY"):
+        client = OpenAI()
+    else:
+        client = None
+    if not client:
+        return "off"
+    return ask(text)
 
 def shorten(text):
     if len(text) > settings.MAX_LENGTH:
@@ -588,9 +637,41 @@ from unittest.mock import patch
 from app.keys import answer
 
 @patch("app.keys.OpenAI")
-@patch("app.keys.search", return_value=["A page."])
-def test_answer(search, library):
+@patch("app.web.requests")
+def test_answer(requests, library):
     assert isinstance(answer("A long text."), str)
+>>> test tick: Python, a search whose address comes from a function
+--- tests/test_keys.py
+from unittest.mock import patch
+
+from app.keys import explain
+
+@patch("app.keys.OpenAI")
+@patch("app.web.requests")
+def test_explain(requests, library):
+    assert isinstance(explain("A long text."), str)
+>>> test tick: Python, a key that is asked for beside the text
+--- tests/test_keys.py
+from unittest.mock import patch
+
+from app.keys import translate
+
+@patch("app.keys.OpenAI")
+def test_translate(library, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    assert isinstance(translate("A long text."), str)
+>>> no test tick: Python, a client that is made only with a key
+--- tests/test_keys.py
+from app.keys import improve
+
+def test_improve():
+    assert isinstance(improve("A long text."), str)
+>>> no test tick: Python, no client where there is no key
+--- tests/test_keys.py
+from app.keys import correct
+
+def test_correct():
+    assert isinstance(correct("A long text."), str)
 >>> test tick: Python, a setting for the longest text
 --- tests/test_keys.py
 from unittest.mock import patch

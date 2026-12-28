@@ -42,7 +42,7 @@ export function pythonRaises({
   called: { calledAs },
   filled: { filled, bodyOf },
   given: { isGiven },
-  guards: { doesLead, isWay },
+  guards: { isWay },
 }: {
   parts: ReturnType<typeof pythonParts>;
   called: ReturnType<typeof pythonCalled>;
@@ -134,7 +134,6 @@ export function pythonRaises({
       if (errors.length === 0 || !isPlain(part)) return false;
       const all = calledAs(part, nameOf(use)).map((p) => raisedIn(p));
       return (
-        doesLead(part, use) &&
         all.length > 0 &&
         all.every(
           ({ before, after }) =>
