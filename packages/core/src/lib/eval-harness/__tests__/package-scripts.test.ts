@@ -181,4 +181,41 @@ describe('aliasCalls', () => {
       { name: 'lint', filter: './tools' },
     ]);
   });
+
+  // prettier-ignore
+  it.each<[string, object[]]>([
+    ['npm test -w "@me/a"', [{ name: 'test', filter: '@me/a' }]],
+    ['yarn workspace a test', [{ name: 'test', filter: 'a' }]],
+    ['npm test --workspaces', [{ name: 'test', filter: null, isAll: true }]],
+    ['pnpm -r run test', [{ name: 'test', filter: null, isAll: true }]],
+    ['yarn workspaces foreach -A run test', [{ name: 'test', filter: null, isAll: true }]],
+    ['npm --prefix a test', [{ name: 'test', filter: null, folder: 'a' }]],
+    ['cd a && pnpm -C ./b test; npm test', [{ name: 'test', filter: null, folder: 'a/b' }, { name: 'test', filter: null, folder: 'a' }]],
+    ['(cd a && npm test)\nnpm run b', [{ name: 'test', filter: null, folder: 'a' }, { name: 'b', filter: null }]],
+    ['cd $GITHUB_WORKSPACE/a\nnpm test', [{ name: 'test', filter: null, folder: 'a' }]],
+    ['cd "$DIR" && npm test', [{ name: 'test', filter: null, folder: null }]],
+    ['cd .. && npm test', [{ name: 'test', filter: null, folder: '..' }]],
+    ["sh -c 'npm test'", [{ name: 'test', filter: null }]],
+    ['npm test -- -w a', [{ name: 'test', filter: null }]],
+    ['pnpm -w test', [{ name: 'test', filter: null }]],
+    ['pnpm --filter ${{ matrix.a }} test', [{ name: 'test', filter: '$X' }]],
+  ])('reads the place of %s', (text, expected) => {
+    expect(aliasCalls(text)).toEqual(expected);
+  });
+
+  it('stays fast on one long line', () => {
+    for (const part of [
+      'npm ',
+      'npm test ',
+      'npm -w a ',
+      'cd a ',
+      '(cd a ',
+      '${{ ',
+    ]) {
+      const { user } = process.cpuUsage();
+      aliasCalls(part.repeat(100_000));
+      // The time of this process, so that a busy machine does not count.
+      expect(process.cpuUsage().user - user).toBeLessThan(2_000_000);
+    }
+  });
 });

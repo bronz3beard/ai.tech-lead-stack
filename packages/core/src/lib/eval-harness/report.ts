@@ -106,7 +106,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'CI gate',
-    'runners outside the fixed list; CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a test that starts the code through a package script, a bundle with another name (such as `dist/index.js`) or an alias import outside the test shows as absent',
+    'runners outside the fixed list; CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a test that starts the code through a package script, a bundle with another name (`dist/index.js`) or an alias import outside the test shows as absent',
     'the runner in a pull_request step need not be the one that runs the touchpoint’s test; another file with the name of a bundle or of an alias import gives `?`',
   ],
   [

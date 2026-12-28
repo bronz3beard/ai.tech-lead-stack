@@ -83,6 +83,28 @@ const SERVER = {
   'src/server/index.ts': mcp('async (r) => r'),
   'package.json': pkg({ test: 'node --test' }),
 };
+/** Two packages; a test of the first one imports its server. A pull request
+ * runs `step`, and each package has the `test` script given for it. */
+const packages = (
+  step: string,
+  test: { root?: string; app?: string; lib?: string },
+  more: Files = {}
+) => {
+  const has = (own?: string) => pkg(own === undefined ? {} : { test: own });
+  return {
+    'package.json': has(test.root),
+    'packages/app/package.json': JSON.stringify({
+      name: '@me/app',
+      ...JSON.parse(has(test.app)),
+    }),
+    'packages/lib/package.json': has(test.lib),
+    'packages/app/s.ts': mcp('async (r) => r'),
+    'packages/app/s.test.ts': "import './s';\n",
+    [WF]: CI.replace('npm test', step),
+    ...more,
+  };
+};
+const IN_APP = '\n        working-directory: packages/app';
 const ADDRESS = "export const url = 'http://localhost:11434/api/generate';\n";
 const ACTS = (head: string) =>
   `${head}\nimport { writeFile } from 'node:fs/promises';\nexport const log = (r) => writeFile('a', r);\n`;
@@ -166,6 +188,26 @@ const CASES: Case[] = [
   ['D4', 'a CI that is not read', { ...SERVER, '.gitlab-ci.yml': 'a: 1\n' }, 'src/server/index.ts', 'CL-GATE', 'unknown'],
   ['D4', 'a CI test imports it by a path alias', { ...SERVER, [WF]: CI, 's.test.ts': "import '@/server/index';\n" }, 'src/server/index.ts', 'CL-GATE', 'unknown'],
   ['D4', 'a CI test requires it', { ...SERVER, [WF]: CI, 's.test.js': "require('./src/server/index.ts');\n" }, 'src/server/index.ts', 'CL-GATE', 'unknown'],
+  ['D4', 'a pull request runs the test of a root that has none', packages('npm test', { app: 'jest' }), 'packages/app/s.ts', 'CL-GATE', 'gap'],
+  ['D4', 'a pull request runs the test of each package', packages('pnpm -r test', { app: 'jest' }), 'packages/app/s.ts', 'CL-GATE', 'met'],
+  ['D4', 'the root test runs that of each package', packages('npm test', { root: 'pnpm -r test', app: 'jest' }), 'packages/app/s.ts', 'CL-GATE', 'met'],
+  ['D4', 'the root test runs that of each package, this one has none', packages('npm test', { root: 'pnpm -r test', lib: 'jest' }), 'packages/app/s.ts', 'CL-GATE', 'gap'],
+  ['D4', 'a pull request runs the test of each package that has one', packages('pnpm -r test', { lib: 'jest' }), 'packages/app/s.ts', 'CL-GATE', 'gap'],
+  ['D4', 'a pull request runs the test of all workspaces', packages('npm test --workspaces', { app: 'mocha' }), 'packages/app/s.ts', 'CL-GATE', 'met'],
+  ['D4', 'a pull request runs the test of one workspace', packages('npm test -w @me/app', { app: 'mocha' }), 'packages/app/s.ts', 'CL-GATE', 'met'],
+  ['D4', 'a pull request selects the package', packages('pnpm --filter "@me/app" test', { app: 'mocha' }), 'packages/app/s.ts', 'CL-GATE', 'met'],
+  ['D4', 'a pull request selects packages by a pattern', packages("pnpm --filter './packages/*' run test", { app: 'mocha' }), 'packages/app/s.ts', 'CL-GATE', 'met'],
+  ['D4', 'a pull request selects another package', packages('pnpm --filter ./packages/lib test', { app: 'jest', lib: 'jest' }), 'packages/app/s.ts', 'CL-GATE', 'gap'],
+  ['D4', 'a pull request goes to the package', packages('cd packages/app && npm test', { app: 'mocha' }), 'packages/app/s.ts', 'CL-GATE', 'met'],
+  ['D4', 'a pull request goes to another package', packages('cd packages/lib && npm test', { app: 'jest', lib: 'jest' }), 'packages/app/s.ts', 'CL-GATE', 'gap'],
+  ['D4', 'a step runs in the package', packages(`npm test${IN_APP}`, { app: 'mocha' }), 'packages/app/s.ts', 'CL-GATE', 'met'],
+  ['D4', 'a step runs in a package without a test', packages(`npm test${IN_APP}`, { root: 'jest' }), 'packages/app/s.ts', 'CL-GATE', 'gap'],
+  ['D4', 'a step runs in a folder of the matrix', packages(`npm test${IN_APP.replace('packages/app', '${{ matrix.dir }}')}`, { app: 'jest' }), 'packages/app/s.ts', 'CL-GATE', 'unknown'],
+  ['D4', 'a step selects a package of the matrix', packages('pnpm --filter ${{ matrix.name }} test', { app: 'jest' }), 'packages/app/s.ts', 'CL-GATE', 'unknown'],
+  ['D4', 'the root test covers all packages', packages('npm test', { root: 'jest' }), 'packages/app/s.ts', 'CL-GATE', 'met'],
+  ['D4', 'the root test is one more step away', packages('npm run ci', {}, { 'package.json': pkg({ ci: 'npm run lint && npm test', test: 'jest' }) }), 'packages/app/s.ts', 'CL-GATE', 'met'],
+  ['D12', 'a step runs a check in a package that does not have it', { ...SKILLS, 'package.json': pkg({ lint: 'v .ai/skills' }), 'web/package.json': pkg({}), [WF]: `${CI.replace('npm test', 'npm run lint')}        working-directory: web\n` }, '.ai/skills/a.md', 'CL-GATE', 'gap'],
+  ['D12', 'a step runs a check in the package that has it', { ...SKILLS, 'package.json': pkg({}), 'web/package.json': pkg({ lint: 'v ../.ai/skills' }), [WF]: `${CI.replace('npm test', 'npm run lint')}        working-directory: web\n` }, '.ai/skills/a.md', 'CL-GATE', 'met'],
   ['D5', 'the callback checks the arguments', { 's.ts': mcp('async (r) => run(S.parse(r.params.arguments))') }, 's.ts', 'CL-TYPE', 'met'],
   ['D5', 'a handler in another file checks them', { 's.ts': mcp('async (r) => save(r.params.arguments)', "import { save } from './h';\n"), 'h.ts': 'export function save(args) {\n  return S.safeParse(args);\n}\n' }, 's.ts', 'CL-TYPE', 'met'],
   ['D5', 'one of two handlers only casts them', { 's.ts': mcp('async (r) => r.x ? save(r.params.arguments) : load(r.params.arguments)', "import { save, load } from './h';\n"), 'h.ts': 'export function save(args) {\n  return S.safeParse(args);\n}\nexport function load(args) {\n  return args.id as string;\n}\n' }, 's.ts', 'CL-TYPE', 'gap'],

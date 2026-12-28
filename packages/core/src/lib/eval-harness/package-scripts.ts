@@ -27,32 +27,94 @@ function under(dir: string, file: string): string | null {
 }
 
 const MANAGERS = new Set(['npm', 'pnpm', 'yarn']);
-/** Flags that take the next word as their value. */
-const VALUE_FLAGS = new Set(['--filter', '-F', '-C', '--dir', '--prefix']);
+/** Flags that take the next word as their value: a package, or its folder. */
+const PACKAGE_FLAGS = new Set(['--filter', '-F', '--workspace', 'workspace']);
+const FOLDER_FLAGS = new Set(['-C', '--dir', '--prefix', '--cwd']);
+const ALL_FLAGS = new Set([
+  ...['-r', '--recursive', '-ws', '--workspaces', 'workspaces'],
+]);
+/** Words before the name of a script that say nothing about its place. */
+const RUNS = new Set(['run', 'run-script', 'foreach']);
 /** Package-manager commands that are not scripts. */
 const BUILTINS = new Set(['exec', 'dlx', 'install', 'i', 'ci', 'add', 'x']);
 const NAME = /^[A-Za-z][\w:.-]*$/;
+/** No path of a real repository is longer. */
+const MAX_PATH = 1_000;
+/** So many words of one command are read. */
+const MAX_WORDS = 50;
+
+/** A package script that a text runs. */
+export interface AliasCall {
+  name: string;
+  /** The package that `--filter`, `-F` or `-w` selects. */
+  filter: string | null;
+  /** In every package that has it (`-r`, `--workspaces`). */
+  isAll?: true;
+  /** Where it runs, from the folder of the text (`cd`, `-C`, `--prefix`); null
+   * when a variable gives it. */
+  folder?: string | null;
+}
+
+/** The folder after `cd to`; null when it is not known. */
+const goTo = (from: string | null, to: string | undefined) =>
+  from === null || !to || /^[/~-]|\$/.test(to) || from.length > MAX_PATH
+    ? null
+    : path.posix.normalize(path.posix.join(from, to));
 
 /** The scripts `text` runs with `npm|pnpm|yarn [flags] [run] <name>`, in
- * order, with the package a `--filter` or `-F` selects (null: the cwd). */
-export function aliasCalls(text: string) {
-  const words = text.replace(/(&&|\|\||[;|])/g, ' $1 ').split(/\s+/);
-  const calls: { name: string; filter: string | null }[] = [];
+ * order, each with the place it runs in. */
+export function aliasCalls(text: string): AliasCall[] {
+  const words = text
+    .replace(/["']/g, '')
+    .replace(
+      /(?:\$\{\{ {0,9}github\.workspace {0,9}\}\}|\$\{?GITHUB_WORKSPACE\}?)\/?/g,
+      './'
+    )
+    .replace(/\$\{\{[^{}\n]{0,80}\}\}/g, '$X')
+    .replace(/\\\r?\n/g, ' ')
+    .replace(/\n/g, ' ; ')
+    .replace(/(&&|\|\||[;|()])/g, ' $1 ')
+    .split(/\s+/);
+  const calls: AliasCall[] = [];
+  let here: string | null = '.';
+  const outer: (string | null)[] = [];
   words.forEach((word, i) => {
+    if (word === 'cd') here = goTo(here, words[i + 1]);
+    if (word === '(') outer.push(here);
+    if (word === ')' && outer.length > 0) here = outer.pop() ?? null;
     if (!MANAGERS.has(word)) return;
+    let name: string | null = null;
     let filter: string | null = null;
-    let j = i + 1;
-    while (words[j]?.startsWith('-')) {
-      const eq = words[j].indexOf('=');
-      const flag = eq < 0 ? words[j] : words[j].slice(0, eq);
-      const value = eq < 0 ? words[j + 1] : words[j].slice(eq + 1);
-      if (flag === '--filter' || flag === '-F') filter = value ?? null;
-      j += eq < 0 && VALUE_FLAGS.has(flag) ? 2 : 1;
+    let isAll = false;
+    let isRun = false;
+    let folder = here;
+    for (let j = i + 1; j < Math.min(words.length, i + MAX_WORDS); j += 1) {
+      const [flag, value] = /^-.*?=/.test(words[j])
+        ? words[j].split(/=(.*)/)
+        : [words[j]];
+      if (SEPARATORS.has(flag) || /^(?:--|[()])$/.test(flag)) break;
+      // What follows the name goes to the script, but npm reads its own flags.
+      if (name && word !== 'npm') break;
+      const isPackage =
+        PACKAGE_FLAGS.has(flag) || (flag === '-w' && word === 'npm');
+      if (isPackage || FOLDER_FLAGS.has(flag)) {
+        const given = value ?? words[(j += 1)];
+        if (isPackage) filter = given ?? null;
+        else folder = goTo(here, given);
+      } else if (ALL_FLAGS.has(flag)) isAll = true;
+      else if (!name && RUNS.has(flag)) isRun = true;
+      else if (!name && !flag.startsWith('-')) {
+        if (!NAME.test(flag) || (!isRun && BUILTINS.has(flag))) break;
+        name = flag;
+      }
     }
-    if (words[j] === 'run' || words[j] === 'run-script') j += 1;
-    const name = words[j];
-    if (name && NAME.test(name) && !BUILTINS.has(name))
-      calls.push({ name, filter });
+    if (name)
+      calls.push({
+        name,
+        filter,
+        ...(isAll && { isAll }),
+        ...(folder !== '.' && { folder }),
+      });
   });
   return calls;
 }
@@ -80,6 +142,46 @@ export function expandAlias({
   const names = aliasNames(text);
   const found = names.flatMap((n) => own[n] ?? root[n] ?? []);
   return [text, ...found].join('\n');
+}
+
+/** The folder of the nearest `package.json` above `file`. */
+export const packageOf = (manifests: readonly Manifest[], file: string) =>
+  manifests
+    .map((m) => m.dir)
+    .filter((d) => d === '' || file.startsWith(`${d}/`))
+    .sort((a, b) => b.length - a.length)[0] ?? '';
+
+/** Whether a variable gives the folder or the package of a call. */
+export const isPlaceUnknown = ({ filter, folder }: AliasCall, dir: string) =>
+  dir.includes('$') || folder === null || !!filter?.includes('$');
+
+/** The packages whose script a call in the folder `dir` runs. npm ends with an
+ * error where there is no such script. */
+export function packagesRun({
+  manifests,
+  dir,
+  call,
+}: {
+  manifests: readonly Manifest[];
+  dir: string;
+  call: AliasCall;
+}): Manifest[] {
+  const { name, filter, isAll, folder } = call;
+  if (isPlaceUnknown(call, dir)) return [];
+  const having = manifests.filter((m) => Object.hasOwn(m.scripts, name));
+  const inner = having.filter((m) => m.dir !== '');
+  if (filter !== null) {
+    const place = path.posix.normalize(filter);
+    const named = manifests.filter((m) => m.name === filter || m.dir === place);
+    // `./packages/*`, `app...`: a pattern for some of them.
+    if (named.length === 0 && /[*!{[]|\.\.\./.test(filter)) return inner;
+    return having.filter((m) => named.includes(m));
+  }
+  // The root is not one of the workspaces.
+  if (isAll) return inner.length > 0 ? inner : having;
+  const at = under(dir, folder ?? '');
+  const own = at === null ? null : packageOf(manifests, `${at}/x`);
+  return having.filter((m) => m.dir === own);
 }
 
 /** The first code file a `tsx` or `node` command in `text` runs; null for a

@@ -169,8 +169,12 @@ describe('ciGateControls', () => {
   });
 
   it("expands the touchpoint's own package scripts", () => {
-    expect(gates([wf('ci.yml', true, ['pnpm run test:unit'])])).toEqual([
+    expect(gates([wf('ci.yml', true, ['pnpm -r run test:unit'])])).toEqual([
       'CL-GATE:ci.yml | pull_request runs jest | packages/core/src/c.ts#generateText:1',
+    ]);
+    // The root has no script of that name, so nothing runs.
+    expect(gates([wf('ci.yml', true, ['pnpm run test:unit'])])).toEqual([
+      'CL-GATE:ci.yml | pull_request runs no test runner | ',
     ]);
   });
 

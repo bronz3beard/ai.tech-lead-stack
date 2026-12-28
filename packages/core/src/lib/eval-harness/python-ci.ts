@@ -139,6 +139,7 @@ function scriptsIn({
   return (command) => {
     if (OTHER_PACKAGE.test(command)) return null;
     const calls = aliasCalls(command);
+    if (calls.some((c) => c.isAll || c.folder !== undefined)) return null;
     const found = calls.map(({ name, filter }) => {
       const own = manifests.find((m) =>
         filter === null ? m.dir === dir : m.name === filter || m.dir === filter

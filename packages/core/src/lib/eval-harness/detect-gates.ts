@@ -11,15 +11,19 @@ import { z } from 'zod';
 
 import type ts from 'typescript';
 
+import { oncePer } from './ast';
 import { CHECK_KEY, type Control, manifestFile } from './detect-controls';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
 import {
+  type AliasCall,
   aliasCalls,
   aliasNames,
   codeFiles,
-  expandAlias,
+  isPlaceUnknown,
   type Manifest,
+  packageOf,
+  packagesRun,
   programWords,
   scriptParts,
   wordsOf,
@@ -106,6 +110,9 @@ const SHELLS = /^(?:bash|sh)(?:$| (?:.{0,99} )?-\w{0,9}e)/;
 /** Triggers that also check a pull request. */
 const OTHER_TRIGGERS = ['pull_request_target', 'merge_group'];
 
+/** A package script that may test or check something. */
+const MAY_CHECK = /test|^(?:validate|lint|check)/;
+
 /** Runs on every pull request, and fails it. */
 const isSure = (s: { if?: unknown; 'continue-on-error'?: unknown }) =>
   !s['continue-on-error'] &&
@@ -170,6 +177,13 @@ export function parseWorkflow({
             ),
             ...steps.flatMap((s) =>
               !SHELLS.test(s.shell) ? [`shell ${s.shell}`] : []
+            ),
+            ...steps.flatMap((s) =>
+              aliasCalls(s.run ?? '')
+                .filter(
+                  (c) => MAY_CHECK.test(c.name) && isPlaceUnknown(c, s.dir)
+                )
+                .map((c) => `${c.name} in a folder of a variable`)
             ),
           ]
         : []),
@@ -252,42 +266,91 @@ const DIRECT_RUNNERS = RUNNERS.filter((r) => !ALIASES.has(r));
 const runsOther = (text: string) =>
   [...DIRECT_RUNNERS, 'cypress', 'playwright'].some((r) => isRun(r, text));
 
-/** The first runner of `run` that may check TypeScript: not an `npm test`
- * whose script runs Python tests and nothing else. */
+interface Step {
+  run: string;
+  /** The folder it runs in. */
+  dir: string;
+}
+
+interface Script extends Step {
+  name: string;
+}
+
+function readScripts(step: Step, manifests: readonly Manifest[]): Script[] {
+  const out: Script[] = [];
+  const seen = new Set<string>();
+  const todo = [step];
+  // The list grows while it is read.
+  for (const { run, dir } of todo)
+    for (const call of aliasCalls(run))
+      for (const m of packagesRun({ manifests, dir, call })) {
+        const { name } = call;
+        if (seen.has(`${m.dir} ${name}`)) continue;
+        seen.add(`${m.dir} ${name}`);
+        const own = [`pre${name}`, name, `post${name}`].map(
+          (key) => m.scripts[key] ?? ''
+        );
+        const script = { name, run: own.join('\n').trim(), dir: m.dir };
+        out.push(script);
+        todo.push(script);
+      }
+  return out;
+}
+
+/** The scripts a step runs, also through each other, each with the folder of
+ * its package. Read once for all touchpoints and tests. */
+const scriptsIn = oncePer((manifests: readonly Manifest[]) => {
+  const known = new Map<string, Script[]>();
+  return (step: Step): Script[] => {
+    const key = `${step.dir}\n${step.run}`;
+    const scripts = known.get(key) ?? readScripts(step, manifests);
+    known.set(key, scripts);
+    return scripts;
+  };
+});
+
+/** Only runs other scripts: what they do counts. */
+const isOnlyAliases = (text: string) =>
+  text
+    .split(/&&|\|\||[;\n]/)
+    .filter((part) => part.trim() !== '')
+    .every((part) => aliasCalls(part).length > 0);
+
+/** The first runner of a step that may check TypeScript of the package in
+ * `dir`: not an `npm test` whose script runs Python tests and nothing else. A
+ * script of a package above it may test it too. */
 function runnerFor({
-  run,
+  step,
   dir,
   manifests,
 }: {
-  run: string;
+  step: Step;
   dir: string;
   manifests: readonly Manifest[];
 }): string | undefined {
-  const text = expandAlias({ manifests, dir, text: run });
-  const runner = runnerIn(text);
-  if (!runner || !ALIASES.has(runner)) return runner;
-  if (DIRECT_RUNNERS.some((r) => isRun(r, text))) return runner;
-  const steps = aliasNames(run).map((name) => {
-    const own = [dir, '']
-      .map((d) => manifests.find((m) => m.dir === d)?.scripts)
-      .find((scripts) => scripts?.[name] !== undefined);
-    const script = [own?.[`pre${name}`], own?.[name], own?.[`post${name}`]]
-      .filter(Boolean)
-      .join('\n');
-    return {
-      understood:
-        !runsOther(script) &&
-        pythonStep({ run: script, manifests: [] }).understood,
-      isPython: !!pythonStep({ run: own?.[name] ?? '', manifests: [] }).runs,
-      isTest: name === 'test',
-    };
-  });
+  const { run } = step;
+  const scripts = scriptsIn(manifests)(step).filter(
+    (s) => s.dir === '' || `${dir}/`.startsWith(`${s.dir}/`)
+  );
+  const text = [run, ...scripts.map((s) => s.run)].join('\n');
+  const direct = DIRECT_RUNNERS.find((r) => isRun(r, text));
+  if (direct) return direct;
+  if (!scripts.some((s) => s.name === 'test' && !isOnlyAliases(s.run)))
+    return undefined;
+  const names = aliasNames(run);
+  const own = scripts.filter((s) => names.includes(s.name));
   const onlyPython =
     !runsOther(run) &&
-    pythonStep({ run, dir, manifests }).understood &&
-    steps.some((s) => s.isTest) &&
-    steps.every((s) => s.understood && (s.isPython || !s.isTest));
-  return onlyPython ? undefined : runner;
+    pythonStep({ run, dir: step.dir, manifests }).understood &&
+    own.some((s) => s.name === 'test') &&
+    own.every((s) => {
+      const python = pythonStep({ run: s.run, manifests: [] });
+      const isPart = s.name !== 'test' || python.runs !== null;
+      return !runsOther(s.run) && python.understood && isPart;
+    });
+  return onlyPython
+    ? undefined
+    : (runnerIn(run) ?? runnerIn(text) ?? 'npm test');
 }
 
 /** What the steps of pull requests do for Python tests. `understood`: every
@@ -317,21 +380,9 @@ export function pythonCi({
   };
 }
 
-/** The folder of the nearest `package.json` above `file`. */
-const packageOf = (manifests: readonly Manifest[], file: string) =>
-  manifests
-    .map((m) => m.dir)
-    .filter((d) => d === '' || file.startsWith(`${d}/`))
-    .sort((a, b) => b.length - a.length)[0] ?? '';
-
-/** The manifest a step runs in: the one `--filter` selects (by name or folder),
- * else the root. */
-const selected = (manifests: readonly Manifest[], filter: string | null) =>
-  manifests.find((m) =>
-    filter === null
-      ? m.dir === ''
-      : m.name === filter || m.dir === path.posix.normalize(filter)
-  );
+/** The steps that pull requests run. */
+const pullRequestSteps = (workflows: readonly Workflow[]) =>
+  workflows.flatMap((wf) => ('error' in wf || !wf.pullRequest ? [] : wf.steps));
 
 /** A `validate*`, `lint*` or `check*` script may check a prompt when a program
  * it runs, also through a `.sh` file, names the prompt or its folder. That is
@@ -352,13 +403,14 @@ export function checkProgramNotes({
   shellTexts: ReadonlyMap<string, string>;
   sources: ReadonlyMap<string, ts.SourceFile>;
 }): Note[] {
-  const runs = workflows.flatMap((wf) =>
-    'error' in wf || !wf.pullRequest ? [] : wf.runs
-  );
   const inCi = new Set(
-    runs
-      .flatMap(aliasCalls)
-      .map((c) => `${selected(manifests, c.filter)?.dir} ${c.name}`)
+    pullRequestSteps(workflows).flatMap(({ run, dir }) =>
+      aliasCalls(run).flatMap((call) =>
+        packagesRun({ manifests, dir, call }).map(
+          (m) => `${m.dir} ${call.name}`
+        )
+      )
+    )
   );
   const programsAt = (files: readonly string[], isGate: boolean) =>
     [...new Set(files)]
@@ -439,20 +491,16 @@ export function runsTest({
   manifests: readonly Manifest[];
 }): boolean {
   const dir = packageOf(manifests, file);
-  return workflows.some(
-    (wf) =>
-      !('error' in wf) &&
-      wf.pullRequest &&
-      wf.runs.some((run) => runnerFor({ run, dir, manifests }) !== undefined)
+  return pullRequestSteps(workflows).some(
+    (step) => runnerFor({ step, dir, manifests }) !== undefined
   );
 }
 
 /** One `CL-GATE` per workflow. A tested touchpoint (one with `CL-TEST`) is
- * attached when a `pull_request` step runs a test runner of its language, after
- * one level of script aliases from the root and the touchpoint's own package. A prompt is
- * attached when a `pull_request` step runs a `validate*`, `lint*` or
- * `check*` script whose text names the prompt's folder (as `CL-TYPE`), read
- * from the package the step's `--filter` selects, else from the root. */
+ * attached when a `pull_request` step runs a test runner of its language,
+ * itself or through the scripts of its package or of one above it. A prompt is
+ * attached when such a step runs a `validate*`, `lint*` or `check*` script
+ * whose text names the prompt's folder (as `CL-TYPE`). */
 export function ciGateControls({
   touchpoints,
   workflows,
@@ -471,44 +519,39 @@ export function ciGateControls({
 }): Control[] {
   const isPython = (t: { file: string }) => t.file.endsWith('.py');
   const allTested = touchpoints.filter((t) => tested.has(t.id));
-  const code = allTested.filter((t) => !isPython(t));
+  /** The package of each tested touchpoint in a parsed file. */
+  const packages = new Map(
+    allTested
+      .filter((t) => !isPython(t))
+      .map((t) => [t.id, packageOf(manifests, t.file)])
+  );
   const prompts = touchpoints.filter((t) => t.class === 'prompt');
-  /** Prompts whose folder the selected package's check script names. */
-  const checked = ({
-    name,
-    filter,
-  }: {
-    name: string;
-    filter: string | null;
-  }) => {
-    const m = selected(manifests, filter);
-    const own = m?.scripts[name];
-    if (!m || own === undefined || !CHECK_KEY.test(name)) return [];
-    const script = { manifests, dir: m.dir, text: own, shellTexts };
-    const words = scriptParts(script).flatMap((part) => wordsOf(part.text));
-    return prompts.filter((p) => namedIn(words, p.file) !== null);
-  };
+  /** Prompts whose folder a check script names that the call runs. */
+  const checked = (dir: string, call: AliasCall) =>
+    CHECK_KEY.test(call.name)
+      ? packagesRun({ manifests, dir, call }).flatMap((m) => {
+          const text = m.scripts[call.name];
+          const script = { manifests, dir: m.dir, text, shellTexts };
+          const words = scriptParts(script).flatMap((p) => wordsOf(p.text));
+          return prompts.filter((p) => namedIn(words, p.file) !== null);
+        })
+      : [];
   return workflows
     .flatMap((wf) => {
       if ('error' in wf) return [];
       const runners = new Set<string>();
       const hit = new Set<string>();
-      for (const run of wf.pullRequest ? wf.runs : []) {
-        const dirs = new Set([
-          '',
-          ...code.map((t) => packageOf(manifests, t.file)),
-        ]);
-        for (const call of aliasCalls(run)) {
-          const named = checked(call);
+      for (const step of wf.pullRequest ? wf.steps : []) {
+        for (const call of aliasCalls(step.run)) {
+          const named = checked(step.dir, call);
           if (named.length > 0) runners.add(`"${call.name}"`);
           for (const p of named) hit.add(p.id);
         }
-        for (const dir of dirs) {
-          const runner = runnerFor({ run, dir, manifests });
+        for (const dir of new Set(['', ...packages.values()])) {
+          const runner = runnerFor({ step, dir, manifests });
           if (!runner) continue;
           runners.add(runner);
-          for (const t of code)
-            if (packageOf(manifests, t.file) === dir) hit.add(t.id);
+          for (const [id, own] of packages) if (own === dir) hit.add(id);
         }
       }
       for (const step of wf.pullRequest ? wf.steps : []) {
