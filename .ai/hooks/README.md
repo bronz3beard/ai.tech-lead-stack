@@ -93,8 +93,9 @@ them is not checked.
 - **Which skill a `get_skills` call asks for** is read in one place
   (`packages/core/src/mcp-server/handlers/get-skill-args.ts`) by the guard and
   the loader, so `name`, `names` and `skillNames` are guarded like `skillName`.
-  Of a list, only the first name is loaded. A call whose arguments do not have
-  the right shape loads nothing and is told which one is wrong.
+  Of a list, only the first name is loaded. A launcher name (`changelog`) counts
+  as the skill it loads (`changelog-generator`). A call whose arguments do not
+  have the right shape loads nothing and is told which one is wrong.
 - **`.ai/control-ladder.json` has no guard here.** Its entries in
   `.github/CODEOWNERS` require a code-owner review, and
   `.github/workflows/control-ladder.yml` checks every pull request into `main`.

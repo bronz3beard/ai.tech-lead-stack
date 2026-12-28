@@ -37,7 +37,14 @@ export class HookHandlers {
     private fsService: FileSystemService,
     private kiService: KiService,
     /** Asks the person in their editor; set by the server once it can (index.ts). */
-    private askUser: AskUser = async () => null
+    private askUser: AskUser = async () => null,
+    /** The loader's own lookup (SkillHandlers.findSkill): a launcher name such
+     * as `changelog` loads a skill filed under another name. */
+    private findSkill: (
+      name: string
+    ) => Promise<{ resolvedName: string }> = async (name) => ({
+      resolvedName: name,
+    })
   ) {}
 
   setAskUser(askUser: AskUser) {
@@ -109,7 +116,7 @@ export class HookHandlers {
     const read = readGetSkillArgs(args);
     // The loader refuses these arguments with the reason; nothing is loaded.
     if ('error' in read) return { allowed: true };
-    const safeSkillName = read.file;
+    const { resolvedName: safeSkillName } = await this.findSkill(read.file);
 
     const graph = await this.fsService.loadGraph();
     if (!graph || !graph.nodes) return { allowed: true };

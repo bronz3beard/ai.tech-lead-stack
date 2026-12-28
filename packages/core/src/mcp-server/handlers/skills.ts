@@ -193,6 +193,29 @@ export class SkillHandlers {
   }
 
   /**
+   * The skill a name loads, and the name it is filed under. The approval guard
+   * asks here too, so it judges the skill that is really loaded.
+   */
+  async findSkill(name: string) {
+    // Literal filename first - the common case, and the only one that needs no
+    // index. Only a miss consults the surface index, so an alias can never
+    // shadow a real file of the same name.
+    const own = await this.fsService.readSkill(name);
+    if (own) return { skill: own, resolvedName: name };
+
+    const entry = (await this.loadSurfaceIndex())?.find((e) => e.name === name);
+    if (entry && entry.fetchName !== name) {
+      const aliased = await this.fsService.readSkill(entry.fetchName);
+      if (aliased) return { skill: aliased, resolvedName: entry.fetchName };
+    }
+
+    // Last, a maintainer skill by its exact name (a toolbox clone only), so it
+    // can never shadow a shipped skill or a launcher name.
+    const skill = await this.fsService.readMaintainerSkill(name);
+    return { skill, resolvedName: name };
+  }
+
+  /**
    * Logic for the 'get_skills' tool.
    */
   async handleGetSkill(
@@ -219,30 +242,11 @@ export class SkillHandlers {
     const model = args.model as string | undefined;
     const agent = args.agent as string | undefined;
 
-    // Literal filename first - the common case, and the only one that needs no
-    // index. Only a miss consults the surface index, so an alias can never
-    // shadow a real file of the same name.
-    let skill = await this.fsService.readSkill(safeSkillName);
-    let resolvedName = safeSkillName;
-    let resolutionNotice = '';
-
-    if (!skill) {
-      const entry = (await this.loadSurfaceIndex())?.find(
-        (e) => e.name === safeSkillName
-      );
-      if (entry && entry.fetchName !== safeSkillName) {
-        const aliased = await this.fsService.readSkill(entry.fetchName);
-        if (aliased) {
-          skill = aliased;
-          resolvedName = entry.fetchName;
-          resolutionNotice = `[resolved] ${safeSkillName} -> ${entry.fetchName} (workflow launcher name)\n`;
-        }
-      }
-    }
-
-    // Last, a maintainer skill by its exact name (a toolbox clone only), so it
-    // can never shadow a shipped skill or a launcher name.
-    skill ??= await this.fsService.readMaintainerSkill(safeSkillName);
+    const { skill, resolvedName } = await this.findSkill(safeSkillName);
+    const resolutionNotice =
+      resolvedName === safeSkillName
+        ? ''
+        : `[resolved] ${safeSkillName} -> ${resolvedName} (workflow launcher name)\n`;
 
     if (skill) {
       const { content: rawContent } = skill;

@@ -52,6 +52,11 @@ describe('the approval guard on get_skills', () => {
     [{ name: 'pr-automator' }],
     [{ names: ['pr-automator'] }],
     [{ skillNames: 'pr-automator' }],
+    [{ skillName: 'changelog' }],
+    [{ skillName: 'qa-handover' }],
+    [{ skillName: 'standup-daily-summary' }],
+    [{ names: ['any/folder/changelog.md'] }],
+    [{ skillName: '../skills/pr-automator.md' }],
   ])('asks before a deploy skill is loaded: %j', async (args) => {
     expect(await isAllowed(args)).toBe(false);
   });
@@ -66,6 +71,14 @@ describe('the approval guard on get_skills', () => {
     expect(await isAllowed(args)).toBe(false);
     expect((await load(args)).text).toContain('name: pr-automator');
   });
+
+  // Not a skill name, so nothing is loaded and there is nothing to ask.
+  it.each(['PR-AUTOMATOR', ' pr-automator', 'pr-automator ', 'Changelog'])(
+    'finds no skill for a name that is not written exactly: "%s"',
+    async (skillName) => {
+      expect((await load({ skillName })).isError).toBe(true);
+    }
+  );
 
   it('loads the first name of a list and never the second', async () => {
     const args = { names: ['code-review-checklist', 'pr-automator'] };

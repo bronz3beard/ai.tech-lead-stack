@@ -39,7 +39,12 @@ export class Handlers {
     private alignmentService: AlignmentService,
     private kiService: KiService
   ) {
-    this.hookHandlers = new HookHandlers(this.fsService, this.kiService);
+    this.hookHandlers = new HookHandlers(
+      this.fsService,
+      this.kiService,
+      undefined,
+      (name) => this.skillHandlers.findSkill(name)
+    );
     this.skillHandlers = new SkillHandlers(
       this.fsService,
       this.telemetry,
