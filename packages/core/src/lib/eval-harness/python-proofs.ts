@@ -81,12 +81,15 @@ const CALLED = /\b\w+(?:\s{0,9}\.\s{0,9}\w+){0,20}(?=\s{0,9}\()/g;
 /** Where a call is, when its line is known. */
 export type Place = Pick<Call, 'file'> & Partial<Call>;
 
-const isTestFile = (file: string) =>
-  isTestPath(file) ||
-  isEvalFile(file) ||
-  path.posix.basename(file) === 'conftest.py';
 const fileOf = (node: string) =>
   node.slice(0, Math.max(0, node.lastIndexOf('#')));
+
+/** Whether `unittest` takes a test: it knows no other than those of a class
+ * that extends one. */
+const isInCase = ({ parent }: Block) =>
+  parent?.kind === 'class' &&
+  parent.parent?.kind === 'file' &&
+  has(parent, /^\s*class\s[^:(]*\((?!\s*(?:object\b|\)))/);
 
 /** Whether it runs before each test of its file, or below its folder. */
 const isForAll = (b: Block) =>
@@ -156,13 +159,14 @@ export type Proves = (
   }
 ) => (call: Place) => boolean;
 /** More commands with tests than this are not read. */
-const MAX_RUNS = 50;
+export const MAX_RUNS = 50;
 
 export function pythonProofs({
   files,
   imports,
   calls,
   conftestsOf,
+  tests: testFiles,
   settings,
 }: {
   files: readonly { file: string; lexed: Lexed }[];
@@ -173,6 +177,8 @@ export function pythonProofs({
   calls: readonly Call[];
   /** Each `conftest.py` that pytest loads for a file. */
   conftestsOf: (file: string) => readonly string[];
+  /** Also those that only their runner knows, such as `tests.py`. */
+  tests: ReadonlySet<string>;
   /** `pyproject.toml`, `pytest.ini`, … */
   settings: Parameters<typeof settingsLeaveOut>[0];
 }): Proves {
@@ -184,6 +190,11 @@ export function pythonProofs({
       { lexed, blocks: blocksOf(lexed), bound: imports.bound.get(file) ?? [] },
     ])
   );
+  const isTestFile = (file: string) =>
+    testFiles.has(file) ||
+    isTestPath(file) ||
+    isEvalFile(file) ||
+    path.posix.basename(file) === 'conftest.py';
   const isTestSide = oncePerKey(
     (file) =>
       isTestFile(file) || FOR_TESTS.test(read.get(file)?.lexed.code ?? '')
@@ -521,7 +532,10 @@ export function pythonProofs({
       if (isOut || isLeftOut(by, given)) return proven;
       if (own.tops.some((n) => marked.has(n))) return proven;
       tests = tests.filter(
-        (t) => !isTestOut(t.names) && !t.nodes.some((n) => marked.has(n))
+        (t) =>
+          !isTestOut(t.names) &&
+          !t.nodes.some((n) => marked.has(n)) &&
+          (!run?.isUnittest || isInCase(t.block))
       );
     }
     let open = own.calls;

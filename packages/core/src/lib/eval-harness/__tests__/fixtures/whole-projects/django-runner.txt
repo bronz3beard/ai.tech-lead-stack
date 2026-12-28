@@ -1,0 +1,269 @@
+=== chat/views.py
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python manage.py test
+--- manage.py
+import os
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "site_.settings")
+--- site_/__init__.py
+--- site_/settings.py
+ROOT_URLCONF = "site_.urls"
+INSTALLED_APPS = ["chat"]
+--- site_/urls.py
+from django.urls import path
+from chat import views
+
+urlpatterns = [path("chat/", views.chat)]
+--- chat/__init__.py
+--- chat/views.py
+import json
+
+from django.http import JsonResponse
+from openai import OpenAI
+
+client = OpenAI()
+
+def chat(request):
+    text = json.loads(request.body)["message"]
+    res = client.responses.create(model="gpt-4o", input=text)
+    with open("replies.txt", "w") as file:
+        file.write(res.output_text)
+    return JsonResponse({"reply": res.output_text})
+--- chat/tests.py
+from unittest.mock import patch
+
+from django.test import TestCase
+
+class ChatTest(TestCase):
+    @patch("chat.views.client")
+    def test_chat(self, client):
+        client.responses.create.return_value.output_text = "hey"
+        res = self.client.post("/chat/", {"message": "hi"}, content_type="application/json")
+        self.assertEqual(res.json(), {"reply": "hey"})
+>>> tick: Django's own test file and its runner
+--- README.md
+A chat.
+>>> tick: the runner of a launcher, with options and coverage
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: uv run coverage run --source=. manage.py test --settings=site_.settings --parallel 4 -v 2 --noinput
+>>> tick: the label of an app
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python3 manage.py test chat
+>>> tick: the label of a class
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./manage.py test chat.tests.ChatTest
+>>> tick: the label of a folder
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python manage.py test ./chat/
+>>> tick: a test class of a REST framework
+--- chat/tests.py
+from rest_framework.test import APITestCase
+
+class ChatTest(APITestCase):
+    def test_chat(self):
+        res = self.client.post("/chat/", {"message": "hi"}, format="json")
+        self.assertEqual(res.status_code, 200)
+>>> tick: pytest whose settings name the file
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pytest
+--- pytest.ini
+[pytest]
+DJANGO_SETTINGS_MODULE = site_.settings
+python_files = tests.py test_*.py
+>>> tick: pytest that gets the file itself
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pytest chat/tests.py
+>>> test, no gate: a test file of Django that no workflow runs
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ruff check
+>>> test, no gate: the label of another app
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python manage.py test site_
+>>> test, no gate: the label of another class
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python manage.py test chat.tests.OtherTest
+>>> test, no gate: a pattern that leaves the file out
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python manage.py test --pattern="test_*.py"
+>>> test, no gate: a tag that may leave the test out
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python manage.py test --exclude-tag=slow
+>>> test, no gate: a runner in another folder
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: cd site_ && python ../manage.py test
+>>> no test tick: pytest does not take the file
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pytest
+>>> no test tick: pytest does not take the file, and nothing runs it
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ruff check
+--- pytest.ini
+[pytest]
+DJANGO_SETTINGS_MODULE = site_.settings
+>>> no test tick: the file that Django writes holds no test
+--- chat/tests.py
+from django.test import TestCase
+
+# Create your tests here.
+>>> no test tick: a function that only pytest takes
+--- chat/tests.py
+from django.test import TestCase
+from chat import views
+
+def test_chat(client):
+    client.post("/chat/", {"message": "hi"}, content_type="application/json")
+>>> no test tick: a class that only pytest takes
+--- chat/tests.py
+from django.test import TestCase
+from chat import views
+
+class TestChat( object ):
+    def test_chat(self, client):
+        client.post("/chat/", {"message": "hi"}, content_type="application/json")
+>>> no test tick: a runner of the project in the place of Django's
+--- site_/settings.py
+ROOT_URLCONF = "site_.urls"
+INSTALLED_APPS = ["chat"]
+TEST_RUNNER = "site_.runner.FastRunner"
+>>> no test tick: a manage.py that is not Django's
+--- manage.py
+from site_ import cli
+cli.run()
+=== app.py
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python -m unittest
+--- app.py
+from openai import OpenAI
+
+client = OpenAI()
+
+def ask(text):
+    res = client.responses.create(model="gpt-4o", input=text)
+    with open("replies.txt", "w") as file:
+        file.write(res.output_text)
+    return res.output_text
+--- tests.py
+from unittest import TestCase
+from unittest.mock import patch
+
+import app
+
+class AskTest(TestCase):
+    @patch("app.client")
+    def test_ask(self, client):
+        client.responses.create.return_value.output_text = "hey"
+        self.assertEqual(app.ask("hi"), "hey")
+>>> tick: unittest finds the file too
+--- README.md
+Asks.
+>>> tick: unittest that gets one class
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python -m unittest tests.AskTest
+>>> no tick: unittest that gets another class
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python -m unittest tests.OtherTest
+>>> no tick: unittest with a pattern that leaves the file out
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python -m unittest discover -p "test_*.py"
+>>> no tick: the runner of Django without its manage.py
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python manage.py test

@@ -16,6 +16,7 @@ const SAID: Record<string, Record<string, string>> = {
   tick: { 'CL-TEST': 'present', 'CL-GATE': 'present' },
   'no tick': { 'CL-TEST': 'not listed', 'CL-GATE': 'unknown' },
   'test tick': { 'CL-TEST': 'present' },
+  'test, no gate': { 'CL-TEST': 'present', 'CL-GATE': 'unknown' },
   'no test tick': { 'CL-TEST': 'not listed' },
   gap: { 'CL-TEST': 'not listed', 'CL-GATE': 'gap' },
   'eval tick': { 'CL-EVAL': 'present' },
