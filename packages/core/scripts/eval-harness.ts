@@ -385,13 +385,13 @@ async function mergeCommand(root: string, mode: string, kinds: Kinds) {
   }
   const code = await orExit2('merge', passCode(root, graph));
   const r = mergePasses({ graph, code, files, attempts: attempts.data });
-  for (const name of r.dropped)
+  for (const name of [...r.refused, ...r.old])
     await orExit2('merge', removePass(root, dir, name));
   const attemptsText = `${JSON.stringify(r.attempts, null, 2)}\n`;
   if (r.failed.length)
     await orExit2('merge', writeUnderTls(root, attemptsFile, attemptsText));
   else await orExit2('merge', removePass(root, dir, 'attempts.json'));
-  const counts = `merged ${r.merged.length}, failed ${r.failed.length}, dropped ${r.dropped.length}`;
+  const counts = `merged ${r.merged.length}, failed ${r.failed.length}, refused twice ${r.refused.length}, from an earlier run ${r.old.length}`;
   process.stdout.write(`passes: ${counts}\n`);
   for (const f of r.failed)
     process.stderr.write(`${f.file}: ${f.errors.join('; ')}\n`);

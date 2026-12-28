@@ -494,7 +494,7 @@ describe('renderReport with model passes (full mode)', () => {
     const text = renderReport({
       graph,
       kinds,
-      passes: { merged: [pass], dropped: [] },
+      passes: { merged: [pass], refused: [], old: [] },
     });
     const { requirement } = passTargets(graph)[0].gap;
     const lines = first(text).split('\n');
@@ -513,7 +513,7 @@ describe('renderReport with model passes (full mode)', () => {
     const text = renderReport({
       graph,
       kinds,
-      passes: { merged: [pass], dropped: [] },
+      passes: { merged: [pass], refused: [], old: [] },
     });
     const without = first(text)
       .split('\n')
@@ -530,7 +530,11 @@ describe('renderReport with model passes (full mode)', () => {
     const text = renderReport({
       graph,
       kinds,
-      passes: { merged: [{ ...pass, verdict: 'false', quote }], dropped: [] },
+      passes: {
+        merged: [{ ...pass, verdict: 'false', quote }],
+        refused: [],
+        old: [],
+      },
     });
     expect(text).toContain(
       `**false**, \`\`\` ${quote} \`\`\`<!-- /model -->. The check may be there already: look at this line before you build.`
@@ -540,21 +544,27 @@ describe('renderReport with model passes (full mode)', () => {
       kinds,
       passes: {
         merged: [{ ...pass, verdict: 'unsure', quote: undefined }],
-        dropped: [],
+        refused: [],
+        old: [],
       },
     });
     expect(unsure).toMatch(/-->\*\*unsure\*\*<!-- \/model -->$/m);
   });
 
-  it('lists the answers dropped after one retry', () => {
-    const text = renderReport({
-      graph,
-      kinds,
-      passes: { merged: [], dropped: ['x-1234abcd.json'] },
-    });
-    expect(text).not.toContain('<!-- model:');
-    expect(text).toContain(
-      'Answers refused twice and left out: `x-1234abcd.json`'
-    );
+  it('lists the answers it left out, each with the true reason', () => {
+    const lines = (refused: string[], old: string[]) =>
+      renderReport({ graph, kinds, passes: { merged: [], refused, old } })
+        .split('\n')
+        .filter((line) => /^Answers|<!-- model:/.test(line));
+    const twice = 'Answers refused twice and left out: `x-1234abcd.json`';
+    const earlier =
+      'Answers left from an earlier run, for a place that is no longer asked about: `y-1234abcd.json`';
+    expect(lines(['x-1234abcd.json'], [])).toEqual([twice]);
+    expect(lines([], ['y-1234abcd.json'])).toEqual([earlier]);
+    expect(lines(['x-1234abcd.json'], ['y-1234abcd.json'])).toEqual([
+      twice,
+      earlier,
+    ]);
+    expect(lines([], [])).toEqual([]);
   });
 });

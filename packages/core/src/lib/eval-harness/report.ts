@@ -317,7 +317,8 @@ function codeSpan(text: string): string {
 
 interface Passes {
   merged: readonly ModelPass[];
-  dropped: readonly string[];
+  refused: readonly string[];
+  old: readonly string[];
 }
 
 /** The model's verdict on a gap, on one line. Only what is between the two
@@ -453,8 +454,11 @@ function couldNotTell(graph: GraphFile, link: Link): string[] {
 
 /** Full mode: what the verdicts under the entries mean, and the answers left
  * out. */
-function modelSection({ merged, dropped }: Passes): string[] {
-  const files = dropped.map((f) => `\`${f}\``).join(', ');
+function modelSection({ merged, refused, old }: Passes): string[] {
+  const list = (what: string, files: readonly string[]) =>
+    files.length
+      ? [`${what}: ${files.map((f) => `\`${f}\``).join(', ')}`, '']
+      : [];
   return [
     '## Model checks (full mode)',
     '',
@@ -462,7 +466,11 @@ function modelSection({ merged, dropped }: Passes): string[] {
     '',
     'Each verdict answers the script’s own prompt (its SHA-256 is checked) as a plain completion; the script cannot see whether the agent host used tools.',
     '',
-    ...(files ? [`Answers refused twice and left out: ${files}`, ''] : []),
+    ...list('Answers refused twice and left out', refused),
+    ...list(
+      'Answers left from an earlier run, for a place that is no longer asked about',
+      old
+    ),
   ];
 }
 

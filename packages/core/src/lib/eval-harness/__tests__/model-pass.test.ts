@@ -504,6 +504,27 @@ describe('passErrors on a verdict', () => {
     ]);
   });
 
+  it('rejects a quote of the note that stands for a left out line', () => {
+    const note = '[line left out: it looks like a secret]';
+    const own: CodeOf = new Map([
+      [a, { text: `${quote}\nconst password = 'zzMADEUPzz0001';\n` }],
+    ]);
+    const promptSha256 = sha256(
+      passPrompt({ graph, touchpointId: a, code: own })
+    );
+    const check = (words: string) =>
+      passErrors({
+        graph,
+        code: own,
+        file: pass(a, { promptSha256, verdict: 'false', quote: words }),
+      }).errors;
+    for (const words of [note, 'it looks like a secret'])
+      expect(check(words)).toEqual([
+        'quote is not in src/a.ts, in the lines the prompt shows',
+      ]);
+    expect(check(quote)).toEqual([]);
+  });
+
   it('accepts only unsure when no code was shown', () => {
     const none: CodeOf = new Map([[a, { withheld: 'git ignores it' }]]);
     const promptSha256 = sha256(
@@ -538,7 +559,7 @@ describe('mergePasses', () => {
   it('merges valid passes and clears the attempts', () => {
     const r = merge([pass(a), pass(b)]);
     expect(r.merged.map((p) => p.touchpointId)).toEqual([a, b]);
-    expect(r).toMatchObject({ failed: [], dropped: [], attempts: {} });
+    expect(r).toMatchObject({ failed: [], refused: [], old: [], attempts: {} });
   });
 
   it('a first invalid file fails, counts one attempt and merges nothing', () => {
@@ -550,7 +571,7 @@ describe('mergePasses', () => {
 
   it('drops a file that fails again after its one retry', () => {
     const r = merge([bad, pass(b)], { [bad.name]: 1 });
-    expect(r.dropped).toEqual([bad.name]);
+    expect(r).toMatchObject({ refused: [bad.name], old: [] });
     expect(r.failed).toEqual([]);
     expect(r.merged.map((p) => p.touchpointId)).toEqual([b]);
     expect(r.attempts).toEqual({});
@@ -561,9 +582,13 @@ describe('mergePasses', () => {
       name: `${slugFor(f)}.json`,
       text: JSON.stringify({ ...JSON.parse(pass(a).text), touchpointId: f }),
     };
-    const r = merge([old, pass(b)]);
-    expect(r).toMatchObject({ failed: [], dropped: [old.name], attempts: {} });
-    expect(r.merged.map((p) => p.touchpointId)).toEqual([b]);
+    for (const attempts of [{}, { [old.name]: 1 }]) {
+      const r = merge([old, pass(b)], attempts);
+      // It was never refused twice, so it has a list of its own.
+      expect(r).toMatchObject({ failed: [], refused: [], old: [old.name] });
+      expect(r.attempts).toEqual({});
+      expect(r.merged.map((p) => p.touchpointId)).toEqual([b]);
+    }
   });
 
   it('merges a file that is valid on its retry', () => {

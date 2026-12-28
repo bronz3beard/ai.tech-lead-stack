@@ -290,14 +290,18 @@ export function passErrors({
       `promptSha256 is not the hash of the script's prompt for ${id}: if the code or the graph changed, run pass-prompt again`
     );
   const place = graph.touchpoints.find((t) => t.id === id)!;
-  if (pass.quote !== undefined && !shownText(place, code).includes(pass.quote))
+  const { quote: words } = pass;
+  // The note for a left out line is not code: it shows nothing.
+  const lines = shownText(place, code).split('\n');
+  if (words && !lines.some((l) => l !== LEFT_OUT && l.includes(words)))
     errors.push(`quote is not in ${place.file}, in the lines the prompt shows`);
   return errors.length ? { errors } : { pass, errors };
 }
 
 /** The one-retry rule (LR5). A file's first invalid result fails (attempts 1)
- * and nothing merges; its second is dropped, and so is a file of an earlier run
- * at once. `attempts` is empty once every pass is merged or dropped. Pure: the caller reads and deletes files. */
+ * and nothing merges; its second is `refused`. A file of an earlier run goes to
+ * `old` at once: it was not refused twice. `attempts` is empty once no file
+ * fails. Pure: the caller reads the files, and deletes those in both lists. */
 export function mergePasses({
   graph,
   code,
@@ -311,18 +315,21 @@ export function mergePasses({
 }) {
   const valid: ModelPass[] = [];
   const failed: { file: string; errors: string[] }[] = [];
-  const dropped: string[] = [];
+  const refused: string[] = [];
+  const old: string[] = [];
   for (const file of [...files].sort((x, y) => (x.name < y.name ? -1 : 1))) {
     const { pass, errors, isOld } = passErrors({ graph, code, file });
     if (pass) valid.push(pass);
-    else if (isOld || (attempts[file.name] ?? 0) >= 1) dropped.push(file.name);
+    else if (isOld) old.push(file.name);
+    else if ((attempts[file.name] ?? 0) >= 1) refused.push(file.name);
     else failed.push({ file: file.name, errors });
   }
   const next = Object.fromEntries(failed.map((f) => [f.file, 1]));
   return {
     merged: failed.length ? [] : valid,
     failed,
-    dropped,
+    refused,
+    old,
     attempts: next,
   };
 }

@@ -824,13 +824,14 @@ does the check, and `unsure` that these lines do not decide it. `true` and
 prompt shows.
 
 `merge` checks each pass: the shape above and no other field; no HTML comment
-marker in the quote; the quote stands in the lines the prompt shows; the file
-name and the SHA-256 match the script's prompt, so a changed file needs a new
-`pass-prompt`; the touchpoint is one of the first places. The first invalid
-result for a file fails the merge (exit 1, nothing merged, counted in
-`passes/attempts.json`); a second invalid result drops that file. A file of an
-earlier run that day, for a place this run does not ask about, is dropped at
-once. Each valid verdict stands in `report.md` right under its entry, with the
+marker in the quote; the quote stands in the lines the prompt shows, and is not
+the note for a line that was left out; the file name and the SHA-256 match the
+script's prompt, so a changed file needs a new `pass-prompt`; the touchpoint is
+one of the first places. The first invalid result for a file fails the merge
+(exit 1, nothing merged, counted in `passes/attempts.json`); a second invalid
+result drops that file. A file of an earlier run that day, for a place this run
+does not ask about, is removed at once and listed apart from those refused
+twice. Each valid verdict stands in `report.md` right under its entry, with the
 one file and line it checked; what the model wrote is between
 `<!-- model:<touchpointId> -->` and `<!-- /model -->`. "Model checks (full
 mode)", further down, says what the verdicts mean and which answers were left
