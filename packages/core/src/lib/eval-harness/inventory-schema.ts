@@ -72,7 +72,8 @@ export const touchpointSchema = z.strictObject({
       safeguard: z.enum(['retry', 'context-budget']),
       form: z.string().min(1),
       line,
-      /** It holds for a part of the input only, so it does not count. */
+      /** A limit on a part of the input only, or a retry that need not run:
+       * it does not count. */
       isPart: z.literal(true).optional(),
     })
   ),

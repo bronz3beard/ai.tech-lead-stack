@@ -161,8 +161,8 @@ export function unknownFor({
 }
 
 /** The LR7 checks, by id; retry only for structured or tool output. All are
- * unknown (`null`) when the call was not read; the context budget also when a
- * caller may set it. */
+ * unknown (`null`) when the call was not read, and the first two when a note
+ * says that they may be met. */
 function lr7Checks({
   t,
   optionsSeen,
@@ -190,7 +190,12 @@ function lr7Checks({
         (maybe.includes('LR7-context-budget') ? null : false),
     },
     ...(t.usesSchema || t.usesTools
-      ? [{ id: 'LR7-retry', met: t.hasRetry }]
+      ? [
+          {
+            id: 'LR7-retry',
+            met: t.hasRetry || (maybe.includes('LR7-retry') ? null : false),
+          },
+        ]
       : []),
     { id: 'LR7-schema-tools', met: !(t.usesSchema && t.usesTools) },
   ];

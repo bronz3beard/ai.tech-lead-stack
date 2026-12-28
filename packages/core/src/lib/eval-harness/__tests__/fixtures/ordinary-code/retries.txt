@@ -1,0 +1,218 @@
+=== LR7-retry src/a.ts
+--- src/a.ts
+import { generateObject, generateText, streamObject, streamText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import OpenAI from 'openai';
+import pRetry from 'p-retry';
+import { z } from 'zod';
+const S = z.object({ a: z.string() });
+const client = new OpenAI();
+const o = { model: openai('gpt-4o-mini'), schema: S };
+export async function go(q: string, docs: string[], out: any[]) {
+@@
+}
+>>> unknown: a stream given back
+return withRetry(() => streamObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S }));
+>>> unknown: a stream given back from a block
+return pRetry(async () => {
+  const result = streamObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+  return result.toTextStreamResponse();
+});
+>>> unknown: a stream read after the retry
+const result = await withRetry(async () => streamObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S }));
+return await result.object;
+>>> met: the whole object at once
+return withRetry(async () => await streamObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S }).object);
+>>> unknown: stream: true
+return withRetry(() => client.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }], tools, stream: true }));
+>>> unknown: stream: true, waited for
+return withRetry(async () => await client.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }], tools, stream: true }));
+>>> met: stream: false
+return withRetry(() => client.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }], tools, stream: false }));
+>>> unknown: a stream method
+return withRetry(() => client.chat.completions.stream({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }], tools }));
+>>> met: a stream with a repair
+return streamObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S, experimental_repairText: fix });
+>>> met: a wrapper
+return withRetry(() => generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S }));
+>>> gap: no retry
+return generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+>>> gap: a stream without a retry
+return streamObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+>>> met: a try that ends the loop
+let r;
+for (let i = 0; i < 3; i++) {
+  try {
+    r = await generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+    break;
+  } catch (e) {
+    if (i === 2) throw e;
+  }
+}
+return r;
+>>> met: one model after another
+for (const model of MODELS) {
+  try {
+    return await generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S, model });
+  } catch {}
+}
+>>> unknown: each document in a try
+for (const d of docs) {
+  try {
+    out.push(await generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S, prompt: d }));
+  } catch (e) {
+    console.error(e);
+  }
+}
+>>> unknown: each document by its place
+for (let i = 0; i < docs.length; i++) {
+  try {
+    out.push(await generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S, prompt: docs[i] }));
+  } catch {}
+}
+>>> met: a retry for each document
+for (const d of docs) {
+for (let i = 0; i < 3; i++) {
+    try {
+      out.push(await generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S, prompt: d }));
+      break;
+    } catch {}
+}
+}
+>>> unknown: each document is checked
+for (const d of docs) {
+  const r = await generateText({ model: openai('gpt-4o-mini'), prompt: q, schema: S, prompt: d, tools: {} });
+  out.push(S.parse(JSON.parse(r.text)));
+}
+>>> gap: a loop beside the call
+for (const d of docs) {
+  try {
+    save(d);
+  } catch {}
+}
+return generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+=== LR7-retry src/a.ts
+--- src/a.ts
+import { generateObject, generateText, streamObject, streamText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import OpenAI from 'openai';
+import pRetry from 'p-retry';
+import { z } from 'zod';
+const S = z.object({ a: z.string() });
+const client = new OpenAI();
+const o = { model: openai('gpt-4o-mini'), schema: S };
+export async function go(q: string, docs: string[], out: any[]) {
+return withRetry(async () => {
+@@
+}
+>>> unknown: a stream read in parts
+  const { partialObjectStream } = streamObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+  for await (const part of partialObjectStream) out.push(part);
+});
+>>> met: the whole object is waited for
+  const result = streamObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+  return await result.object;
+});
+>>> met: the whole object by its name
+  const { object } = streamObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+  return S.parse(await object);
+});
+>>> met: the whole output
+  const result = streamText({ model: openai('gpt-4o-mini'), prompt: q, schema: S, tools: {} });
+  out.push(await result.output);
+});
+>>> unknown: the whole text, another stream
+  const result = streamObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+  await other.text;
+  return result;
+});
+>>> unknown: the whole text, waited for elsewhere
+  const result = streamObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+  after(async () => { await result.object; });
+  return result;
+});
+>>> met: stream: true, read to its end
+  const stream = await client.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }], tools, stream: true });
+  for await (const part of stream) out.push(part);
+});
+>>> met: a stream method, waited for
+  const stream = client.chat.completions.stream({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }], tools });
+  return await stream.finalChatCompletion();
+});
+=== LR7-retry src/a.ts
+--- src/a.ts
+import { generateObject, generateText, streamObject, streamText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import OpenAI from 'openai';
+import pRetry from 'p-retry';
+import { z } from 'zod';
+const S = z.object({ a: z.string() });
+const client = new OpenAI();
+const o = { model: openai('gpt-4o-mini'), schema: S };
+export async function go(q: string, docs: string[], out: any[]) {
+for (let i = 0; i < 3; i++) {
+@@
+}
+>>> unknown: a stream in a try
+  try {
+    return streamObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+  } catch {}
+}
+>>> met: a stream in a try, waited for
+  try {
+    const r = streamObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+    return await r.object;
+  } catch {}
+}
+>>> met: a try that gives back
+  try {
+    return await generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+  } catch (e) {
+    console.warn(e);
+  }
+}
+>>> met: a try with continue
+  try {
+    return await generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+  } catch {
+    continue;
+  }
+}
+>>> met: a try with a wait
+  try {
+    const r = await generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+    return r.object;
+  } catch (e) {
+    if (i === 2) throw e;
+    await sleep(2 ** i);
+  }
+}
+>>> met: a check of the answer
+  const r = await generateText({ model: openai('gpt-4o-mini'), prompt: q, schema: S, tools: {} });
+  const p = S.safeParse(JSON.parse(r.text));
+  if (p.success) return p.data;
+}
+>>> met: a check that throws in a try
+  const r = await generateText({ model: openai('gpt-4o-mini'), prompt: q, schema: S, tools: {} });
+  try {
+    return S.parse(JSON.parse(r.text));
+  } catch {}
+}
+>>> unknown: a catch that throws
+  try {
+    return await generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+  } catch (e) {
+    throw new Error("x", { cause: e });
+  }
+}
+>>> unknown: a catch that gives nothing back
+  try {
+    return await generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S });
+  } catch {
+    return null;
+  }
+}
+>>> unknown: a check that throws out of the loop
+  const r = await generateText({ model: openai('gpt-4o-mini'), prompt: q, schema: S, tools: {} });
+  return S.parse(JSON.parse(r.text));
+}

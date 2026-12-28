@@ -88,13 +88,25 @@ describe('detectSafeguards: retry by loop', () => {
       [
         'do {',
         '  const { output } = await generateText({});',
-        '  schema.parse(output);',
+        '  if (schema.safeParse(output).success) return output;',
         '} while (again);',
       ],
       'loop-parse@4',
     ],
   ])('finds %s', (_label, lines, form) => {
     expect(retry(...lines)).toEqual([true, [form]]);
+  });
+
+  it('marks a loop that a failure ends, or a success does not', () => {
+    const parse = 'const { output } = await generateText({});';
+    for (const loop of [
+      `do { ${parse} schema.parse(output); } while (again);`,
+      `for (const f of files) { ${parse} out.push(schema.safeParse(output)); }`,
+    ])
+      expect(safeguards(loop)).toMatchObject({
+        hasRetry: false,
+        safeguardEvidence: [{ form: 'loop-parse', isPart: true }],
+      });
   });
 
   it.each([

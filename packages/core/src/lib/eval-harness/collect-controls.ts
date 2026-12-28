@@ -213,8 +213,8 @@ function unreadCiNotes({
 
 /** A limit on a part of the input may be enough. A file that imports the call
  * and limits an input may limit this one. What a `fetch` sends is not read, so
- * it may be limited too. */
-function budgetNotes({
+ * it may be limited too. A retry that need not run may do so. */
+function safeguardNotes({
   touchpoints,
   graph,
   sources,
@@ -224,20 +224,28 @@ function budgetNotes({
   sources: ReadonlyMap<string, ts.SourceFile>;
 }): Note[] {
   const importers = importersOf(graph);
-  return touchpoints.flatMap((t) =>
-    unknownNote({
-      touchpointId: t.id,
-      rung: 'LR7-context-budget',
-      evidence: [
-        ...(t.callee === 'fetch' || t.safeguardEvidence.some((e) => e.isPart)
-          ? [`${t.file}:${t.line}`]
-          : []),
-        ...(importers.get(t.file) ?? []).filter(
-          (f) => sources.has(f) && limitsInput(sources.get(f)!)
-        ),
-      ],
-    })
-  );
+  return touchpoints.flatMap((t) => {
+    const hasPart = (safeguard: string) =>
+      t.safeguardEvidence.some((e) => e.isPart && e.safeguard === safeguard);
+    const here = [`${t.file}:${t.line}`];
+    return [
+      ...unknownNote({
+        touchpointId: t.id,
+        rung: 'LR7-context-budget',
+        evidence: [
+          ...(t.callee === 'fetch' || hasPart('context-budget') ? here : []),
+          ...(importers.get(t.file) ?? []).filter(
+            (f) => sources.has(f) && limitsInput(sources.get(f)!)
+          ),
+        ],
+      }),
+      ...unknownNote({
+        touchpointId: t.id,
+        rung: 'LR7-retry',
+        evidence: hasPart('retry') ? here : [],
+      }),
+    ];
+  });
 }
 
 export function collectControls({
@@ -311,7 +319,7 @@ export function collectControls({
     ...evalNotes({ touchpoints, manifests, sources }),
     ...typeNotes({ touchpoints, sources }),
     ...mcp.notes,
-    ...budgetNotes({ touchpoints, graph, sources }),
+    ...safeguardNotes({ touchpoints, graph, sources }),
     ...checkProgramNotes({ touchpoints, ...meta, sources }),
     ...testNameNotes({ touchpoints, tests, sources, graph, ...meta }),
   ];

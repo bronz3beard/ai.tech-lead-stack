@@ -51,8 +51,8 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Safeguards',
-    'retries or budgets under other names; a limit around all options at once, in a callback, or two or more files away; a retry in the caller; `?` for a caller that limits other data, for a limit beside a raw value or a system text that is not written in the code, for a limited list that is changed or given to a function, and for a limit in a function of the project',
-    'a listed name that does not actually bound the input',
+    'retries or budgets under other names; a limit around all options at once, in a callback, or two or more files away; a retry in the caller; `?` for a caller that limits other data, for a limit beside a raw value or a system text that is not written in the code, for a limited list that is changed or given to a function, for a limit in a function of the project, and for a loop that need not run the call again (over data, or left at the first failure) or a stream that the retry does not wait for',
+    'a listed name that does not actually bound the input, or run its callback again',
   ],
   [
     'Answer checks',

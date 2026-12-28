@@ -160,7 +160,7 @@ function partOf(n: ts.Node): ts.Node {
 }
 
 /** Whether the code after `s` never runs once `s` did. */
-function leaves(s: ts.Statement | undefined): boolean {
+export function leaves(s: ts.Statement | undefined): boolean {
   if (!s) return false;
   if (ts.isBlock(s)) return leaves(s.statements.at(-1));
   if (ts.isIfStatement(s))
