@@ -215,9 +215,13 @@ describe('typeControls: what counts as a check of the shape', () => {
     'return Schema.parse(r.text && JSON.parse(r.text));',
     'const url = z.string(); return url.parse(r.text);',
     "const { url } = require('./schemas'); return url.parse(r.text);",
+    'return Schema.parseAsync(JSON.parse(r.text));',
+    'const a = await Schema.safeParseAsync(r.text); return a.data;',
   ])('yes: %s', (after) => {
     expect(evidence(after)).toEqual([
-      expect.stringMatching(/^(parse|safeParse) of the result at line 3$/),
+      expect.stringMatching(
+        /^(parse|safeParse)(Async)? of the result at line 3$/
+      ),
     ]);
   });
 });

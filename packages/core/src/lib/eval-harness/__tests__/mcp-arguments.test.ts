@@ -92,6 +92,27 @@ it.each<[string, string, string]>([
     '(r) => map[r.params.name](r.params.arguments)',
     '? 0',
   ],
+  ['checked later', '(r) => S.parseAsync(r.params.arguments)', 'checked'],
+  [
+    'checked later, without a throw',
+    'async (r) => { const a = await S.safeParseAsync(r.params.arguments); return a.data; }',
+    'checked',
+  ],
+  [
+    'written to the log first',
+    `(r) => { ${TAKE} console.error('call', args); console.log(args.id); switch (name) { case 'a': return S.parse(args); } }`,
+    'checked',
+  ],
+  [
+    'written to the log as text',
+    `(r) => { ${TAKE} console.error('call ' + JSON.stringify(args), String(args.id)); return S.parse(args); }`,
+    'checked',
+  ],
+  [
+    'written to the log by a call',
+    `(r) => { ${TAKE} console.log(save(args)); }`,
+    'save 0',
+  ],
   ['put in an object', `(r) => { ${TAKE} return save({ args }); }`, 'lost'],
   ['only tested', `(r) => { ${TAKE} if (!args) return; }`, ''],
   [
@@ -159,7 +180,7 @@ describe('the handlers in other files', () => {
     expect(trace(SAVE, files)).toEqual({
       checked: ['save h.ts:1'],
       read: ['save k.ts:1'],
-      lost: ['gone'],
+      lost: ['gone m.ts:1'],
     });
   });
 
@@ -168,7 +189,7 @@ describe('the handlers in other files', () => {
     expect(trace(SAVE, files)).toEqual({
       checked: [],
       read: [],
-      lost: ['save'],
+      lost: ['save s.ts:3'],
     });
     const both = trace(SAVE, { ...files, 'k.ts': CHECKS });
     expect(both).toEqual({ checked: ['save k.ts:1'], read: [], lost: [] });
@@ -182,7 +203,7 @@ describe('the handlers in other files', () => {
     const found = { checked: ['save k.ts:1'], read: [], lost: [] };
     expect(trace('(r) => go(r)', files)).toEqual(found);
     expect(trace('go', files)).toEqual(found);
-    expect(trace('makeHandler()', files).lost).toEqual(['handler']);
+    expect(trace('makeHandler()', files).lost).toEqual(['handler s.ts:4']);
   });
 
   it('ends when functions call each other', () => {
@@ -230,7 +251,7 @@ describe('the handlers in other files', () => {
 
   it('does not take a file that the server does not import', () => {
     const { lost } = trace('(r) => save(1, r.params.arguments)', {});
-    expect(lost).toEqual(['save']);
+    expect(lost).toEqual(['save s.ts:2']);
   });
 });
 
@@ -277,7 +298,7 @@ describe('what the checks and the notes say', () => {
     [
       'one not found',
       '[save(r.params.arguments), gone(r.params.arguments)]',
-      'CL-TYPE unknown: gone',
+      'CL-TYPE unknown: gone s.ts:2',
     ],
     ['no use at all', '1', 'CL-TYPE unknown: s.ts:2'],
   ])('%s', (_label, body, expected) => {

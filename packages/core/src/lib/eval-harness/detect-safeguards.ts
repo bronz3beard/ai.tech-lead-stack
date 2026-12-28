@@ -156,6 +156,14 @@ function callsBehind(
   return ts.isCallExpression(init) ? [init] : [];
 }
 
+/** The methods of a schema that check a value. */
+export const SCHEMA_CHECKS = new Set([
+  'parse',
+  'safeParse',
+  'parseAsync',
+  'safeParseAsync',
+]);
+
 /** Each call → the first shape check of its result inside a scope, and the
  * first `JSON.parse` or the like of it. */
 const parsesIn = oncePer((scope: ts.Node) => {
@@ -170,7 +178,7 @@ const parsesIn = oncePer((scope: ts.Node) => {
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
-      ['parse', 'safeParse'].includes(node.expression.name.text) &&
+      SCHEMA_CHECKS.has(node.expression.name.text) &&
       node.arguments[0]
     ) {
       const { out, done } = isFormatParse(node.expression) ? format : shape;
@@ -187,7 +195,7 @@ const parsesIn = oncePer((scope: ts.Node) => {
 });
 
 /**
- * The first `.parse(x)` / `.safeParse(x)` inside `scope` (not inside a nested
+ * The first schema check (`.parse(x)` and the like) inside `scope` (not inside a nested
  * function) whose `x` comes from the call's own result. `JSON.parse` and the
  * like check no shape, so they never count.
  */

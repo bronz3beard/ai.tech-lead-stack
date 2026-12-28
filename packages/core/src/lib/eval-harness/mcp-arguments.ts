@@ -8,7 +8,7 @@ import { lineOf, unwrap } from './ast';
 import { type Callee, calleesIn, isFunction } from './callees';
 import type { Control } from './detect-controls';
 import { callAt } from './detect-direct-calls';
-import { isFormatParse } from './detect-safeguards';
+import { isFormatParse, SCHEMA_CHECKS } from './detect-safeguards';
 import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
@@ -26,7 +26,7 @@ export interface Handler {
 }
 
 export interface Reading {
-  /** The whole value goes to `.parse` or `.safeParse` of a schema. */
+  /** The whole value goes to a check of a schema (`.parse`, `.safeParse`). */
   checked: boolean;
   /** A property is read where no such check was made. */
   read: boolean;
@@ -72,6 +72,14 @@ function calleeName(e: ts.Expression): string | null {
   return ts.isPropertyAccessExpression(e) ? e.name.text : null;
 }
 
+/** `f` for `f(…)`, `console.log` for `console.log(…)`, else nothing. */
+function calledAs({ expression: e }: ts.CallExpression): string {
+  if (ts.isIdentifier(e)) return e.text;
+  return ts.isPropertyAccessExpression(e) && ts.isIdentifier(e.expression)
+    ? `${e.expression.text}.${e.name.text}`
+    : '';
+}
+
 /** `n` may be skipped while the code around it runs. */
 const isBranch = (n: ts.Node, p: ts.Node) =>
   ((ts.isIfStatement(p) || ts.isIterationStatement(p, false)) &&
@@ -108,6 +116,12 @@ function isTested(e: ts.Node): boolean {
   );
 }
 
+const isLog = (n: ts.Node): n is ts.CallExpression =>
+  ts.isCallExpression(n) && /^console\./.test(calledAs(n));
+/** Only turns a value into text. */
+const isText = (n: ts.CallExpression) =>
+  /^(?:String|JSON\.stringify)$/.test(calledAs(n));
+
 /** What one function does with the arguments it gets. */
 export function readArguments({ fn, at, rest }: Handler): Reading {
   const names = new Map<string, Rest>();
@@ -140,7 +154,7 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
     const e = unwrap(call.expression);
     const isCheck =
       ts.isPropertyAccessExpression(e) &&
-      ['parse', 'safeParse'].includes(e.name.text) &&
+      SCHEMA_CHECKS.has(e.name.text) &&
       !isFormatParse(e);
     if (isCheck && i === 0 && left.length === 0) checks.push(call);
     else
@@ -168,12 +182,18 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
       if (left.length === 0) reads.push(n);
     } else if (!isTested(e)) lost.push(n);
   };
+  /** What goes to the log is not used, but a call in it may do more. */
+  const visitLogged = (n: ts.Node): void =>
+    ts.isCallExpression(n) && !isText(n)
+      ? visit(n)
+      : ts.forEachChild(n, visitLogged);
   const visit = (n: ts.Node): void => {
     if (ts.isTypeNode(n)) return;
     if (ts.isVariableDeclaration(n) && n.initializer) {
       const left = restOf(n.initializer);
       if (left) return bind(n.name, left);
     }
+    if (isLog(n)) return n.arguments.forEach(visitLogged);
     if (ts.isCallExpression(n)) {
       visit(n.expression);
       n.arguments.forEach((a, i) => {
@@ -213,9 +233,15 @@ function nameOf(fn: ts.FunctionLikeDeclaration): string {
   return (isValue ? p.name : fn.name)?.getText() ?? 'handler';
 }
 
+const placeOf = (n: ts.Node) => {
+  const sf = n.getSourceFile();
+  return `${sf.fileName}:${lineOf(sf, n)}`;
+};
+
 /** The functions the arguments of a tool call end in, each as `name file:line`,
- * and the names of those that were not found (`lost`). Calls are followed into
- * every function they may run in the files the server reaches. */
+ * and in the same form the calls whose function was not found (`lost`). Calls
+ * are followed into every function they may run in the files the server
+ * reaches. */
 export function traceArguments({
   call,
   sources,
@@ -241,7 +267,7 @@ export function traceArguments({
     if (done.has(key)) return;
     done.add(key);
     const r = readArguments(handler);
-    const label = `${nameOf(fn)} ${sf.fileName}:${lineOf(sf, fn)}`;
+    const label = `${nameOf(fn)} ${placeOf(fn)}`;
     if (r.checked) checked.add(label);
     if (r.read) read.add(label);
     if (r.lost) lost.add(label);
@@ -259,7 +285,7 @@ export function traceArguments({
         (c) => !isFunction(c) || c.parameters[p.at]
       );
       if (path.includes(key) || (!seen.has(key) && next.length === 0))
-        lost.add(p.callee ?? 'handler');
+        lost.add(`${p.callee ?? 'handler'} ${placeOf(p.to)}`);
       seen.add(key);
       for (const c of next) followTo(c, [...path, key]);
     };
@@ -271,7 +297,7 @@ export function traceArguments({
   if (own) follow(own);
   else if (given)
     followCall({ callee: calleeName(given), to: given, at: 0, rest: REQUEST });
-  else lost.add('handler');
+  else lost.add(`handler ${placeOf(call)}`);
   const sorted = (names: ReadonlySet<string>) => [...names].sort();
   return { checked: sorted(checked), read: sorted(read), lost: sorted(lost) };
 }
