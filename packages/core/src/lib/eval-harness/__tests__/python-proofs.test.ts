@@ -284,4 +284,175 @@ describe('a Python test that surely runs', () => {
   ])('stays fast on many %s', (_, text) => {
     expect(timeFor(text)).toBeLessThan(4_000);
   });
+
+  const HOOK = 'def pytest_collection_modifyitems(config, items):\n';
+  const EACH = `${HOOK}    skip = pytest.mark.skip(reason="slow")\n    for item in items:\n`;
+  /** What a project says about its tests, whether that leaves out a test with
+   * no mark, and whether one with `@pytest.mark.slow`. */
+  it.each<[string, Files, boolean, boolean]>([
+    [
+      'a hook asks for a mark',
+      {
+        'tests/conftest.py': `${EACH}        if "slow" in item.keywords and not config.getoption("--slow"):\n            item.add_marker(skip)\n`,
+      },
+      false,
+      true,
+    ],
+    [
+      'a hook asks for the mark by a method',
+      {
+        'tests/conftest.py':
+          'def pytest_runtest_setup(item):\n    if item.get_closest_marker("slow") is not None:\n        pytest.skip("slow")\n',
+      },
+      false,
+      true,
+    ],
+    [
+      'a hook asks for a mark from a list',
+      {
+        'tests/conftest.py': `MARKS = ["slow", "gpu"]\n\n\n${EACH}        for mark in MARKS:\n            if mark in item.keywords:\n                item.add_marker(skip)\n`,
+      },
+      false,
+      true,
+    ],
+    [
+      'a hook asks for a mark that is set elsewhere',
+      {
+        'tests/conftest.py': `${EACH}        if config.getini("mark") in item.keywords:\n            item.add_marker(skip)\n`,
+      },
+      false,
+      true,
+    ],
+    [
+      'a hook leaves out each test without a mark',
+      {
+        'tests/conftest.py': `${EACH}        if "fast" not in item.keywords:\n            item.add_marker(skip)\n`,
+      },
+      true,
+      true,
+    ],
+    [
+      'a hook goes on early',
+      {
+        'tests/conftest.py': `${EACH}        if "fast" in item.keywords:\n            continue\n        item.add_marker(skip)\n`,
+      },
+      true,
+      true,
+    ],
+    [
+      'a hook has the skip in the other branch',
+      {
+        'tests/conftest.py': `${EACH}        if "fast" in item.keywords:\n            pass\n        else:\n            item.add_marker(skip)\n`,
+      },
+      true,
+      true,
+    ],
+    [
+      'a hook takes tests out of the list',
+      {
+        'tests/conftest.py': `${HOOK}    items[:] = [i for i in items if "slow" not in i.keywords]\n`,
+      },
+      true,
+      true,
+    ],
+    [
+      'a hook leaves that to a helper',
+      {
+        'tests/conftest.py': `def drop(item):\n    pytest.skip("slow")\n\n\n${HOOK}    for item in items:\n        if "x" in item.keywords:\n            print(item)\n        drop(item)\n`,
+      },
+      true,
+      true,
+    ],
+    [
+      'a hook does so in the folder of other tests',
+      {
+        'tests/a/conftest.py': `${HOOK}    items.clear()\n`,
+        'tests/a/test_a.py': `${USE}def test_a():\n    ask("q")\n`,
+      },
+      false,
+      false,
+    ],
+    [
+      'a hook only gives marks',
+      {
+        'tests/conftest.py': `${HOOK}    for item in items:\n        item.add_marker(pytest.mark.asyncio)\n`,
+      },
+      false,
+      false,
+    ],
+    [
+      'the settings leave out a mark',
+      {
+        'pytest.ini': '[pytest]\naddopts = -ra -m "not slow and not gpu"\n',
+      },
+      false,
+      true,
+    ],
+    [
+      'the settings leave out a mark that a hook gives',
+      {
+        'pyproject.toml':
+          '[tool.pytest.ini_options]\naddopts = ["-ra", "-m", "not live"]\n',
+        'tests/conftest.py': `${HOOK}    for item in items:\n        item.add_marker(pytest.mark.live)\n`,
+      },
+      true,
+      true,
+    ],
+    [
+      'the settings take only tests with a mark',
+      { 'pytest.ini': '[pytest]\naddopts = -m fast\n' },
+      true,
+      true,
+    ],
+    [
+      'the settings leave out nothing',
+      {
+        'pytest.ini':
+          '[pytest]\naddopts = -ra\nmarkers =\n    slow: use -m "not slow"\n',
+      },
+      false,
+      false,
+    ],
+    [
+      'another file is left out',
+      {
+        'tests/conftest.py':
+          'collect_ignore = []\nif sys.platform == "win32":\n    collect_ignore.extend(["test_unix.py", "gpu"])\n',
+      },
+      false,
+      false,
+    ],
+    [
+      'the file is left out',
+      { 'tests/conftest.py': 'collect_ignore = ["test_ask.py"]\n' },
+      true,
+      true,
+    ],
+    [
+      'files with such a name are left out',
+      { 'tests/conftest.py': 'collect_ignore_glob = ["*_ask.py"]\n' },
+      true,
+      true,
+    ],
+    [
+      'the files to leave out are worked out',
+      { 'tests/conftest.py': 'collect_ignore = list(files_to_leave())\n' },
+      true,
+      true,
+    ],
+  ])('when %s', async (_, more, isOut, isSlowOut) => {
+    const test = 'def test_ask():\n    assert ask("q")\n';
+    const slow = `@pytest.mark.slow\n${test}`;
+    const want = (isLeft: boolean) => (isLeft ? `unknown ${TEST}` : 'present');
+    expect([
+      await gate({ ...more, [TEST]: USE + test }),
+      await gate({ ...more, [TEST]: USE + slow }),
+    ]).toEqual([want(isOut), want(isSlowOut)]);
+  });
+
+  it('stays fast on a hook that asks for many marks', () => {
+    const ask = '    if "slow" in item.keywords:\n        pytest.skip("")\n';
+    const hook = `def pytest_runtest_setup(item):\n${big(ask)}`;
+    expect(timeFor('', hook)).toBeLessThan(4_000);
+  });
 });

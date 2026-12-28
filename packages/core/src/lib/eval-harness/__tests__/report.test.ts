@@ -481,6 +481,7 @@ describe('the detector limits', () => {
       [
         'the step need not run that test (`pytest other/`);',
         'a test that ends before the call',
+        '`-k`, `--ignore` or `testpaths`',
       ],
     ],
   ];

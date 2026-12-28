@@ -9,6 +9,15 @@ import type { Lexed } from './lex';
 import { type Block, blocksOf, stringsIn } from './python-blocks';
 import type { Bound, PythonGraph } from './python-imports';
 import {
+  allLeftOut,
+  isIgnoredBy,
+  isLeftOut,
+  leftOutBySettings,
+  marksIn,
+  mayLeaveOut,
+  readHook,
+} from './python-left-out';
+import {
   nameIn,
   type PythonNames,
   pythonNames,
@@ -200,6 +209,9 @@ export function pythonProofs({
     reachedFrom({ graph: users, from: inTests.filter(does) });
   const skipping = leadingTo((n) => isLineAt(n, MAY_SKIP));
   const noTests = leadingTo((n) => isLineAt(n, NO_TEST));
+  const dropping = leadingTo((n) =>
+    linesAt(n).some((l) => mayLeaveOut(l, MAY_SKIP))
+  );
   /** What runs for each test of a file, or below a `conftest.py`. */
   const forAllIn = oncePerKey((file) =>
     (read.get(file)?.blocks ?? [])
@@ -211,26 +223,58 @@ export function pythonProofs({
     const given = (read.get(file)?.bound ?? []).flatMap(({ to }) =>
       to.flatMap((t) => forAllIn(t.file).filter((x) => x.block.name === t.name))
     );
-    return [...forAllIn(file), ...given].map(({ from, block }) =>
-      nameIn(from, block.name)
-    );
+    return [...forAllIn(file), ...given].map(({ from, block }) => {
+      const node = nameIn(from, block.name);
+      const { by, gives } = readHook({
+        block,
+        lexed: read.get(from)!.lexed,
+        constants: () =>
+          [...reachedFrom({ graph: names.sure, from: [node] })].flatMap((n) =>
+            n === node
+              ? []
+              : linesAt(n).flatMap((line) =>
+                  stringsIn(read.get(fileOf(n))!.lexed, line).map((x) => x.text)
+                )
+          ),
+        maySkip: MAY_SKIP,
+      });
+      const isOpen = names.maybe.get(node)!.some((n) => dropping.has(n));
+      return { by: isOpen ? null : by, gives };
+    });
+  });
+  const bySettings = leftOutBySettings(settings);
+  /** The names that have or give a mark by which tests are left out. */
+  const markedBy = oncePerKey((marks) => {
+    const by = new Set(marks.split(' ').filter(Boolean));
+    return leadingTo((n) => isLeftOut(by, marksIn(linesAt(n))));
   });
   /** What happens before each test of a file. */
   const readFile = (file: string) => {
     const above = loadedFor(file).filter(isTestSide);
+    const hooks = [file, ...above].flatMap(hooksOf);
+    const by = allLeftOut([bySettings, ...hooks.map((h) => h.by)]);
+    const marked = markedBy([...(by ?? [])].sort().join(' '));
     const tops = [file, ...above].map((f) => nameIn(f, TOP));
     const hasAsync =
       settings.some((text) => ASYNC.test(text)) ||
       [file, ...above].some((f) => ASYNC.test(read.get(f)!.lexed.code));
     return {
       hasAsync,
+      marked,
       isOut:
-        [...tops, ...[file, ...above].flatMap(hooksOf)].some((n) =>
-          skipping.has(n)
+        isLeftOut(
+          by,
+          hooks.flatMap((h) => h.gives)
         ) ||
+        tops.some((n) => skipping.has(n) || marked.has(n)) ||
         isLineAt(tops[0], NO_TEST) ||
         [file, ...above].some((f) =>
           RENAMES_SKIP.test(read.get(f)!.lexed.code)
+        ) ||
+        above.some((f) =>
+          linesAt(nameIn(f, TOP)).some((line) =>
+            isIgnoredBy({ line, lexed: read.get(f)!.lexed, file })
+          )
         ),
       isOff: isLineAt(tops[0], IS_OFF),
     };
@@ -252,7 +296,7 @@ export function pythonProofs({
       const nodes = blocks.map((b) => nameIn(file, b.name));
       const isOut = isEval
         ? nodes.some((n) => isLineAt(n, IS_OFF))
-        : nodes.some((n) => skipping.has(n)) ||
+        : nodes.some((n) => skipping.has(n) || around.marked.has(n)) ||
           // A class takes it over from the class that it extends.
           nodes.slice(1).some((n) => noTests.has(n)) ||
           (!around.hasAsync && has(blocks[0], /^\s*async\b/));
