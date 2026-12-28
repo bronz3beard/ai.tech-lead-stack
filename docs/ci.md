@@ -95,13 +95,26 @@ An eval sends the cases to a real model. It is optional, and CI does not run it.
 pnpm run prompt:eval                                         # every prompt
 pnpm run prompt:eval --prompt hr-jd-drafter                  # one prompt
 pnpm run prompt:eval --prompt hr-jd-drafter --model <name>   # on this model
+pnpm run critic:eval                                         # the reflexion critic
+pnpm run critic:eval --model <name>                          # on this model
 ```
 
-It sends each case with the prompt as system text and prints `PASS` or `FAIL`.
-Under a `FAIL` it shows the rule and the whole answer, so you can see whether
-the prompt is weak, the answer is wrong, or the check refuses a right answer. It
-ends with exit code 1 when a case failed. A local model answers with thinking
-off.
+`prompt:eval` sends each case with the prompt as system text and prints `PASS`
+or `FAIL`. Under a `FAIL` it shows the rule and the whole answer, so you can see
+whether the prompt is weak, the answer is wrong, or the check refuses a right
+answer. It ends with exit code 1 when a case failed.
+
+`critic:eval` asks the critic of the reflexion loop about ten plans in
+[`defect-library/plans/`](../defect-library/plans) and compares its answers with
+the right ones. With a key that is ten paid calls to Claude; it asks no other
+cloud model. It prints how many it got right, writes one row per plan to
+`defect-library/critic-labels/<model>.jsonl`, and names the model in
+[`.ai/judge-calibration.json`](../.ai/judge-calibration.json), which
+[eval-harness](eval-harness.md) reads. Never edit those two by hand. A result
+holds for the model it names and says nothing about another one. Ten plans is a
+small sample, and it measures the critic, not the texts the loop writes.
+
+A local model answers both with thinking off.
 
 [`packages/core/scripts/eval-model.ts`](../packages/core/scripts/eval-model.ts)
 chooses the model:
