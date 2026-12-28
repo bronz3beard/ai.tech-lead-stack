@@ -37,3 +37,172 @@ export const MAY_NOT_RUN: [string, string, (test: string) => string][] = [
     (t) => t.replace('{ Ask', '{ if os.Getenv("KEY") == "" { return }; Ask'),
   ],
 ];
+/** The same from another file, which the test uses or its tool loads. The
+ * language, what it is, the change of the test, and the other files. */
+export const SWITCHED_OFF: [
+  string,
+  string,
+  (test: string) => string,
+  Record<string, string>,
+][] = [
+  [
+    'Go',
+    'a TestMain that ends early',
+    (t) => t,
+    {
+      'ask/main_test.go':
+        'package ask\n\nfunc TestMain(m *testing.M) {\n	if os.Getenv("KEY") == "" {\n		os.Exit(0)\n	}\n	os.Exit(m.Run())\n}\n',
+    },
+  ],
+  [
+    'Go',
+    'a helper that skips',
+    (t) => t.replace('{ Ask', '{ needKey(t); Ask'),
+    {
+      'ask/key_test.go':
+        'package ask\n\nfunc needKey(t *testing.T) { t.Skip("no key") }\n',
+    },
+  ],
+  [
+    'Go',
+    'a helper of another package that skips',
+    (t) => t.replace('{ Ask', '{ testutil.Need(t); Ask'),
+    {
+      'testutil/key.go':
+        'package testutil\n\nfunc Need(t *testing.T) { t.Skip("no key") }\n',
+    },
+  ],
+  [
+    'Java',
+    'a base class that assumes something',
+    (t) => t.replace('class AskTest', 'class AskTest extends Base'),
+    {
+      'src/test/java/shop/Base.java':
+        'package shop;\nclass Base { @BeforeEach void up() { assumeTrue(Key.isSet()); } }\n',
+    },
+  ],
+  [
+    'Kotlin',
+    'a rule that disables tests',
+    (t) => t.replace('class AskTest', '@ExtendWith(Key::class) class AskTest'),
+    {
+      'src/test/kotlin/shop/Key.kt':
+        'package shop\nclass Key : ExecutionCondition { fun a() = ConditionEvaluationResult.disabled("no key") }\n',
+    },
+  ],
+  [
+    'C#',
+    'a base class that skips',
+    (t) => t.replace('class AskTests', 'class AskTests : Base'),
+    {
+      'tests/Base.cs':
+        'public class Base { public Base() { Assert.Skip("no key"); } }\n',
+    },
+  ],
+  [
+    'Ruby',
+    'a helper that skips every test',
+    (t) => t,
+    {
+      'spec/spec_helper.rb':
+        'RSpec.configure { |c| c.before { skip "no key" } }\n',
+    },
+  ],
+  [
+    'PHP',
+    'a base class that skips',
+    (t) => t,
+    {
+      'tests/TestCase.php':
+        '<?php\nabstract class TestCase extends Base { protected function setUp(): void { $this->markTestSkipped("no key"); } }\n',
+    },
+  ],
+  [
+    'Rust',
+    'a helper that asks for a setting',
+    (t) =>
+      t
+        .replace(/\n\n#/, '\nmod common;\n\n#')
+        .replace('ask(', 'if common::no_key() { return; } ask('),
+    {
+      'tests/common/mod.rs':
+        'pub fn no_key() -> bool { std::env::var("KEY").is_err() }\n',
+    },
+  ],
+  [
+    'Swift',
+    'a base class that skips',
+    (t) => t.replace(': XCTestCase', ': Base'),
+    {
+      'Tests/AppTests/Base.swift':
+        'class Base: XCTestCase { override func setUp() throws { throw XCTSkip("no key") } }\n',
+    },
+  ],
+  [
+    'Dart',
+    'a helper that skips',
+    (t) =>
+      `import 'key.dart';\n${t.replace("ask('q')", "{ needKey(); ask('q'); }")}`,
+    {
+      'test/key.dart':
+        "void needKey() { if (key == '') markTestSkipped('no key'); }\n",
+    },
+  ],
+  [
+    'Elixir',
+    'a setup that skips',
+    (t) => t.replace('  test', '  setup {Shop.Key, :need}\n  test'),
+    {
+      'test/support/key.ex':
+        'defmodule Shop.Key do\n  def need(_), do: {:ok, skip: true}\nend\n',
+    },
+  ],
+];
+/** Other files of tests that switch off nothing here. */
+export const NOT_SWITCHED_OFF: [string, string, Record<string, string>][] = [
+  [
+    'Go',
+    'a TestMain that runs all',
+    {
+      'ask/main_test.go':
+        'package ask\n\nfunc TestMain(m *testing.M) {\n	setUp()\n	os.Exit(m.Run())\n}\n',
+    },
+  ],
+  [
+    'Go',
+    'another test that is skipped',
+    {
+      'ask/b_test.go':
+        'package ask\n\nfunc TestB(t *testing.T) { t.Skip("later") }\n',
+    },
+  ],
+  [
+    'Go',
+    'a TestMain of another package',
+    {
+      'db/main_test.go':
+        'package db\n\nfunc TestMain(m *testing.M) { os.Exit(0) }\n',
+    },
+  ],
+  [
+    'Java',
+    'another test with a name used here',
+    {
+      'src/test/java/shop/BTest.java':
+        'package shop;\nclass BTest { @Disabled @Test void ask() { } }\n',
+    },
+  ],
+  [
+    'Java',
+    'a helper with a method that has a common name',
+    {
+      'src/test/java/web/Env.java':
+        'package web;\nclass Env { static String ask() { return System.getenv("URL"); } }\n',
+    },
+  ],
+  [
+    'Ruby',
+    'the usual helper of Rails',
+    { 'spec/spec_helper.rb': 'ENV["RAILS_ENV"] ||= "test"\n' },
+  ],
+];

@@ -1,7 +1,11 @@
 /** Ordinary code that once got a wrong tick or a wrong gap. */
 import type { Files } from './fixtures/graph-of';
 import { CASES } from './fixtures/language-cases';
-import { MAY_NOT_RUN } from './fixtures/skipped-tests';
+import {
+  MAY_NOT_RUN,
+  NOT_SWITCHED_OFF,
+  SWITCHED_OFF,
+} from './fixtures/skipped-tests';
 import { ciText, verdictsOf } from './fixtures/verdicts-of';
 
 const GO = CASES.Go;
@@ -143,6 +147,22 @@ const ROWS: [string, string, Files, Want][] = [
     changed(name, change),
     'unknown',
   ]),
+  ...SWITCHED_OFF.map(
+    ([name, what, change, files]): [string, string, Files, Want] => [
+      `${name}: ${what}`,
+      name,
+      { ...changed(name, change), ...files },
+      'unknown',
+    ]
+  ),
+  ...NOT_SWITCHED_OFF.map(
+    ([name, what, files]): [string, string, Files, Want] => [
+      `${name}: ${what}`,
+      name,
+      { ...changed(name, (t) => t), ...files },
+      'present',
+    ]
+  ),
   // The test goes through a running program or a container.
   [
     'a Spring test of a web address',

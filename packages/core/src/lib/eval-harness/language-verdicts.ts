@@ -63,6 +63,9 @@ interface Test {
   unit: Unit;
   /** The file it is in. */
   file: string;
+  holds: boolean;
+  /** Has a mark that may leave out the tests that use it. */
+  isSwitch: boolean;
   /** Holds a test, and nothing says that it may not run. */
   isSure: boolean;
   /** Starts a program, calls a web address or gets its objects from a
@@ -137,6 +140,14 @@ const mayNotRun = (u: Unit, text: string) =>
   // Left out by the filter that keeps evals away from pull requests.
   (u.language === 'dotnet' &&
     /"kind"\s{0,9},\s{0,9}"eval"/.test(u.lexed.uncommented));
+
+/** Helpers that a tool loads for every test. */
+const FOR_ALL =
+  /(?:^|\/)(?:\w+_helper\.(?:rb|exs)|support\/.*\.rb|(?:Pest|bootstrap)\.php)$/;
+/** Whether a file for tests may leave out the tests that use it. */
+const maySkipUsers = (u: Unit) =>
+  MAY_SKIP.test(u.lexed.code) || /\bdisabled\(/.test(u.lexed.code);
+const TEST_MAIN = /^func TestMain\(/m;
 
 const PROGRAM =
   /\bexec\.Command\b|\bProcessBuilder\b|\bgetRuntime\b|\bProcess(?:\.(?:Start|start|run)\b|\()|\bCommand::|\bsubprocess\b|\bPopen\b|\bchild_process\b|\bSystem\.cmd\b|\bOpen3\b|\b(?:proc_open|shell_exec|passthru|system|spawn|popen)\b|\bcargo_bin\b|\bassert_cmd\b/;
@@ -435,8 +446,8 @@ export function languageVerdicts({
   const project = runsTest(texts);
   // An unread setting may leave any test out.
   const isBlind = unread.some(isProjectFile);
-  const testsOf = once((language) =>
-    units
+  const testsOf = once((language) => {
+    const found = units
       .filter((u) => u.language === language)
       .flatMap((unit): Test[] => {
         const holds =
@@ -444,14 +455,17 @@ export function languageVerdicts({
           (TEST_MARKS[language]?.test(unit.lexed.code) ?? false);
         const file = fileOf(unit);
         const mayReach = isOutside(unit);
+        const isSwitch = maySkipUsers(unit);
         return holds ||
           isTestPath(file) ||
           file !== unit.file ||
-          (mayReach && isHelper(unit))
+          ((mayReach || isSwitch) && isHelper(unit))
           ? [
               {
                 unit,
                 file,
+                holds,
+                isSwitch,
                 isSure:
                   holds &&
                   !isNamedEval(file) &&
@@ -460,8 +474,42 @@ export function languageVerdicts({
               },
             ]
           : [];
-      })
-  );
+      });
+    const switches = found.filter((x) => x.isSwitch);
+    const mayBeOff = reachedFrom({
+      graph: sureUsers,
+      from: switches.map((x) => x.unit.file),
+    });
+    /** What helpers without a test of their own declare. A test file has names
+     * that mean nothing elsewhere. */
+    const names = new Set(
+      switches
+        .filter((x) => !x.holds)
+        .flatMap((x) => x.unit.declares)
+        .map((name) => name.slice(name.lastIndexOf('.') + 1))
+    );
+    const usesSwitch = ({ words, names: own }: Unit) =>
+      [...words].some((w) => names.has(w) && !own.includes(w));
+    const isAllOff = found.some(
+      (x) => FOR_ALL.test(x.file) && /skip/i.test(x.unit.lexed.code)
+    );
+    /** Folders whose tests start in a `TestMain` that may end early. */
+    const mains = new Set(
+      found
+        .filter(({ unit: { lexed } }) => TEST_MAIN.test(lexed.code))
+        .filter((x) => x.isSwitch || /Exit\(0\)/.test(x.unit.lexed.code))
+        .map((x) => path.posix.dirname(x.file))
+    );
+    return found.map((x) => ({
+      ...x,
+      isSure:
+        x.isSure &&
+        !isAllOff &&
+        !mayBeOff.has(x.unit.file) &&
+        !usesSwitch(x.unit) &&
+        !mains.has(path.posix.dirname(x.file)),
+    }));
+  });
   const strangers = [...texts, ...otherTests].filter(isStranger);
   /** By language and by which workflows a change of the file starts. */
   const ciOf = once((key) => {
