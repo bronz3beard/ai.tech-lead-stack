@@ -35,13 +35,16 @@ const maxTokens = 3000
 if len(prompt) > maxTokens*4 {
 	return "", fmt.Errorf("the input has %d bytes; %d tokens are about %d", len(prompt), maxTokens, maxTokens*4)
 }`,
-  retry: `for attempt := 1; attempt <= 2; attempt++ {
+  retry: `// Put the type Answer above the loop, and this line for the code below it:
+// var answer Answer
+for attempt := 1; attempt <= 2; attempt++ {
 	panic("${NOT_WRITTEN}")
 	// text, err := the answer of your own call
 	// if err != nil {
 	// 	return "", err
 	// }
-	// if json.Unmarshal([]byte(text), &answer) == nil && answer.Status != "" {
+	// answer = Answer{} // empty again: a first try can have filled a part of it
+	// if json.Unmarshal([]byte(text), &answer) == nil && answer.ReplaceWithYourFields != "" {
 	// 	break
 	// }
 	// if attempt == 2 {

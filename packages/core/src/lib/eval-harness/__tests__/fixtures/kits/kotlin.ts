@@ -1,4 +1,4 @@
-import type { KitRows } from './rows';
+import { indented, type KitRows, uncomment } from './rows';
 
 const CALL = `val params = ChatCompletionCreateParams.builder().model("qwen3:8b").addUserMessage(prompt).build()
     val text = client.chat().completions().create(params).choicesOrThrow()[0].messageOrThrow().contentOrThrow()
@@ -7,6 +7,18 @@ const FILE = 'core/src/main/kotlin/shop/Ask.kt';
 // Java files, which a Kotlin project runs as they are.
 const TEST = 'core/src/test/java/shop/AskTest.java';
 const EVAL = 'core/src/test/java/shop/AskEval.java';
+
+const SHAPE = `    data class Answer(
+        @JsonProperty("replaceWithYourFields") val replaceWithYourFields: String,
+    )
+`;
+const CHECK = [
+  'val answer = ObjectMapper()',
+  '    .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)',
+  '    .readValue(text, Answer::class.java)',
+];
+const ABOVE =
+  '    // Put the class Answer above the loop, and this line for the code below it:\n';
 
 const testsIn = (folder: string) =>
   `<project><build>
@@ -59,35 +71,34 @@ fun ask(prompt: String): String {
       ],
     ],
     'CL-TYPE': [
-      [
-        FILE,
-        '@JsonProperty("replaceWithYourFields") val replaceWithYourFields',
-        '@JsonProperty("status") val status',
-      ],
-      ...[
-        'val answer = ObjectMapper()',
-        '    .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)',
-        '    .readValue(text, Answer::class.java)',
-      ].map((line) => [FILE, `// ${line}`, line] as const),
+      ...uncomment(FILE, CHECK),
       [
         FILE,
         '    val status = ObjectMapper().readTree(text).get("status").asText()\n',
         '',
       ],
-      [FILE, 'writeText(status)', 'writeText(answer.status)'],
+      [FILE, 'writeText(status)', 'writeText(answer.replaceWithYourFields)'],
     ],
     'LR7-context-budget': [],
     'LR7-retry': [
-      [FILE, `\n    ${CALL}    // AFTER`, '\n    // AFTER'],
-      [FILE, '    for (attempt', '    var text = ""\n    for (attempt'],
+      [FILE, `    ${CALL}`, ''],
+      [FILE, SHAPE, ''],
+      [FILE, indented('    ', CHECK), ''],
+      [FILE, ABOVE, `${SHAPE}${ABOVE}`],
+      ...uncomment(FILE, ['lateinit var answer: Answer']),
+      [FILE, '            TODO("Not written yet")\n', ''],
       [
         FILE,
-        `            TODO("Not written yet")
-`,
-        `            ${CALL.replace('val text', 'text').replaceAll('\n    ', '\n            ')}            ObjectMapper().readTree(text)
-            break
-`,
+        '// val text = the answer of your own call\n',
+        CALL.replaceAll('\n    ', '\n            '),
       ],
+      [
+        FILE,
+        '            // answer = the check of that answer, without "val"\n',
+        indented('            ', CHECK).replace('val answer', 'answer'),
+      ],
+      ...uncomment(FILE, ['break']),
+      [FILE, 'return text', 'return answer.replaceWithYourFields'],
     ],
   },
   packages: ['junit-jupiter', 'jackson-databind'],

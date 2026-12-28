@@ -1,14 +1,27 @@
-import type { KitRows } from './rows';
+import { indented, type KitRows, uncomment } from './rows';
 
+const FILE = 'src/ask.php';
 const CALL = `$response = $client->responses()->create(['model' => 'qwen3:8b', 'input' => $prompt]);
     $text = $response->outputText;
 `;
 const READ = `    $data = json_decode($text, true, 512, JSON_THROW_ON_ERROR);
 `;
 
+const SHAPE = `    $fields = ['replaceWithYourFields' => 'is_string']; // the test of each: is_string, is_int, is_numeric, is_bool, is_array
+`;
+const CHECK = [
+  '$answer = json_decode($text, true, 512, JSON_THROW_ON_ERROR);',
+  'foreach ($fields as $field => $isRight) {',
+  '    if (!$isRight($answer[$field] ?? null)) {',
+  '        throw new \\JsonException("The answer does not fit: $text");',
+  '    }',
+  '}',
+];
+const ABOVE = '    // Put $fields above the loop.\n';
+
 export const php: KitRows = {
   language: 'php',
-  file: 'src/ask.php',
+  file: FILE,
   code: `<?php
 
 namespace App\\Ai;
@@ -48,25 +61,32 @@ ${READ}    file_put_contents('answer.txt', $data['status']);
       ],
     ],
     'CL-TYPE': [
-      ['src/ask.php', 'replaceWithYourFields', 'status'],
-      ['src/ask.php', '// $answer = json', '$answer = json'],
-      ['src/ask.php', '// foreach ', 'foreach '],
-      ['src/ask.php', '//     if ', '    if '],
-      ['src/ask.php', '//         throw ', '        throw '],
-      ['src/ask.php', '//     }', '    }'],
-      ['src/ask.php', '// }', '}'],
-      ['src/ask.php', READ, ''],
-      ['src/ask.php', "$data['status']", "$answer['status']"],
+      ...uncomment(FILE, CHECK),
+      [FILE, READ, ''],
+      [FILE, "$data['status']", "$answer['replaceWithYourFields']"],
     ],
     'LR7-context-budget': [],
     'LR7-retry': [
-      ['src/ask.php', `    ${CALL}    // AFTER\n${READ}`, '    // AFTER\n'],
+      [FILE, `    ${CALL}`, ''],
+      [FILE, SHAPE, ''],
+      [FILE, indented('    ', CHECK), ''],
+      [FILE, ABOVE, `${SHAPE}${ABOVE}`],
       [
-        'src/ask.php',
+        FILE,
         "            throw new \\LogicException('Not written yet');\n",
-        `            ${CALL.replace('\n    ', '\n            ')}        ${READ}            break;
-`,
+        '',
       ],
+      [
+        FILE,
+        '// $text = the answer of your own call;\n',
+        CALL.replace('\n    ', '\n            '),
+      ],
+      [
+        FILE,
+        '            // $answer = json_decode($text, true, 512, JSON_THROW_ON_ERROR); then the check of its fields\n',
+        indented('            ', CHECK),
+      ],
+      ...uncomment(FILE, ['break;']),
     ],
   },
   names: [

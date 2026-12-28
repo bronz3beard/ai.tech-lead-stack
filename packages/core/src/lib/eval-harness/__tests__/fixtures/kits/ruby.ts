@@ -1,12 +1,23 @@
-import type { KitRows } from './rows';
+import { indented, type KitRows, uncomment } from './rows';
 
+const FILE = 'lib/ask.rb';
 const CALL = `response = CLIENT.responses.create(model: "qwen3:8b", input: prompt)
   text = response.output_text
 `;
 
+const SHAPE =
+  '  fields = { "replaceWithYourFields" => String } # the class of each: String, Numeric, Array, Hash\n';
+const CHECK = [
+  'answer = JSON.parse(text)',
+  'unless answer.is_a?(Hash) && fields.all? { |name, type| type === answer[name] }',
+  '  raise JSON::ParserError, "The answer does not fit: #{text}"',
+  'end',
+];
+const ABOVE = '  # Put "fields" above these lines.\n';
+
 export const ruby: KitRows = {
   language: 'ruby',
-  file: 'lib/ask.rb',
+  file: FILE,
   code: `require "json"
 require "openai"
 
@@ -40,24 +51,27 @@ end
       ],
     ],
     'CL-TYPE': [
-      ['lib/ask.rb', 'replaceWithYourFields', 'status'],
-      ['lib/ask.rb', '# answer = JSON', 'answer = JSON'],
-      ['lib/ask.rb', '# unless answer', 'unless answer'],
-      ['lib/ask.rb', '#   raise JSON', '  raise JSON'],
-      ['lib/ask.rb', '# end', 'end'],
-      ['lib/ask.rb', '  data = JSON.parse(text)\n', ''],
-      ['lib/ask.rb', 'data["status"]', 'answer["status"]'],
+      ...uncomment(FILE, CHECK),
+      [FILE, '  data = JSON.parse(text)\n', ''],
+      [FILE, 'data["status"]', 'answer["replaceWithYourFields"]'],
     ],
     'LR7-context-budget': [],
     'LR7-retry': [
-      ['lib/ask.rb', `  ${CALL}  # AFTER`, '  # AFTER'],
+      [FILE, `  ${CALL}`, ''],
+      [FILE, SHAPE, ''],
+      [FILE, indented('  ', CHECK), ''],
+      [FILE, ABOVE, `${SHAPE}${ABOVE}`],
+      [FILE, '    raise NotImplementedError, "Not written yet"\n', ''],
       [
-        'lib/ask.rb',
-        '    raise NotImplementedError, "Not written yet"\n',
-        `    ${CALL.replace('\n  ', '\n    ')}    data = JSON.parse(text)
-`,
+        FILE,
+        '# text = the answer of your own call\n',
+        CALL.replace('\n  ', '\n    '),
       ],
-      ['lib/ask.rb', '  # AFTER\n  data = JSON.parse(text)\n', '  # AFTER\n'],
+      [
+        FILE,
+        '    # answer = JSON.parse(text), then the check of its fields\n',
+        indented('    ', CHECK),
+      ],
     ],
   },
   names: [

@@ -27,6 +27,7 @@ if prompt.length > max_tokens * 4
   raise ArgumentError, "The input has #{prompt.length} characters; #{max_tokens} tokens are about #{max_tokens * 4}."
 end`,
   retry: `# Needs: require "json"
+# Put "fields" above these lines.
 attempt = 0
 begin
   attempt += 1

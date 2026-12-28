@@ -1,7 +1,16 @@
+import { commentMark } from '../../../lex';
 import type { Files } from '../graph-of';
 
 /** What the developer does after the paste: in `file`, `from` becomes `to`. */
 export type Edit = readonly [file: string, from: string, to: string];
+
+/** Takes the comment marks off `lines`, which have to stand there as they are. */
+export const uncomment = (file: string, lines: readonly string[]): Edit[] =>
+  lines.map((line) => [file, `${commentMark(file)} ${line}`, line]);
+
+/** `lines` with `indent` before each one. */
+export const indented = (indent: string, lines: readonly string[]) =>
+  lines.map((line) => `${indent}${line}\n`).join('');
 
 /** The test data of one language. `kits.test.ts` runs it, so a new language
  * needs a file like `python.ts` and no test code. */
@@ -16,7 +25,8 @@ export interface KitRows {
   code: string;
   /** The rest of the repository, such as `go.mod`. */
   project?: Files;
-  /** By check: the part only the developer can write. */
+  /** By check: the part only the developer can write. The second try repeats the
+   * check of the answer, so it is pasted into the file that has that one. */
   written: Readonly<Record<string, readonly Edit[]>>;
   /** The packages its recipes need. A recipe names each one and the version it
    * was tried with: `pytest (tried with 9.2)`. */

@@ -1,8 +1,18 @@
-import type { KitRows } from './rows';
+import { indented, type KitRows, uncomment } from './rows';
+
+const FILE = 'app/ask.py';
+const CALL = [
+  'response = client.responses.create(model="qwen3:8b", input=prompt)',
+  'text = response.output_text',
+];
+const CHECK = ['answer = Answer.model_validate_json(text)'];
+const SHAPE = `    class Answer(BaseModel):
+        replace_with_your_fields: str
+`;
 
 export const python: KitRows = {
   language: 'python',
-  file: 'app/ask.py',
+  file: FILE,
   code: `import json
 from openai import OpenAI
 
@@ -11,9 +21,7 @@ client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
 
 def ask(prompt):
     # BEFORE
-    response = client.responses.create(model="qwen3:8b", input=prompt)
-    text = response.output_text
-    # AFTER
+${indented('    ', CALL)}    # AFTER
     data = json.loads(text)
     with open("answer.txt", "w") as file:
         file.write(data["status"])
@@ -27,30 +35,28 @@ def ask(prompt):
       ['evals/eval_ask.py', '# from app.ask import', 'from app.ask import'],
     ],
     'CL-TYPE': [
-      ['app/ask.py', 'replace_with_your_fields', 'status'],
-      ['app/ask.py', '# answer = Answer', 'answer = Answer'],
-      ['app/ask.py', '    data = json.loads(text)\n', ''],
-      ['app/ask.py', 'data["status"]', 'answer.status'],
+      [FILE, 'import json\n', 'import json\nfrom pydantic import BaseModel\n'],
+      ...uncomment(FILE, CHECK),
+      [FILE, '    data = json.loads(text)\n', ''],
+      [FILE, 'data["status"]', 'answer.replace_with_your_fields'],
     ],
     'LR7-context-budget': [],
     'LR7-retry': [
+      [FILE, indented('    ', CALL), ''],
+      [FILE, SHAPE, ''],
+      [FILE, indented('    ', CHECK), ''],
       [
-        'app/ask.py',
-        '            raise NotImplementedError("Not written yet")\n',
-        `            response = client.responses.create(model="qwen3:8b", input=prompt)
-            text = response.output_text
-            json.loads(text)
-            break
-`,
+        FILE,
+        '    # Put the class Answer above the loop.\n',
+        `${SHAPE}    # Put the class Answer above the loop.\n`,
       ],
+      [FILE, '            raise NotImplementedError("Not written yet")\n', ''],
       [
-        'app/ask.py',
-        `
-    response = client.responses.create(model="qwen3:8b", input=prompt)
-    text = response.output_text
-`,
-        '\n',
+        FILE,
+        '            # text = the answer of your own call\n',
+        indented('            ', CALL),
       ],
+      ...uncomment(FILE, [...CHECK, 'break']),
     ],
   },
   packages: ['pytest', 'pydantic'],

@@ -206,11 +206,13 @@ try {
 if (prompt.length() > maxTokens * 4)
     throw new IllegalArgumentException(
         "The input has " + prompt.length() + " characters; " + maxTokens + " tokens are about " + maxTokens * 4 + ".");`,
-  retry: `for (int attempt = 1; attempt <= 2; attempt++) {
+  retry: `// Put the record Answer above the loop, and this line for the code below it:
+// Answer answer = null;
+for (int attempt = 1; attempt <= 2; attempt++) {
     try {
         throw new UnsupportedOperationException("${NOT_WRITTEN}");
-        // text = the answer of your own call
-        // answer = the check of that answer
+        // String text = the answer of your own call;
+        // answer = the check of that answer, without "Answer answer;"
         // break;
     } catch (IllegalStateException e) { // what the check throws when the answer does not fit
         if (attempt == 2) throw e;
@@ -244,11 +246,13 @@ require(prompt.length <= maxTokens * 4) {
     "The input has \${prompt.length} characters; $maxTokens tokens are about \${maxTokens * 4}."
 }`,
   retry: `// Needs: import com.fasterxml.jackson.core.JsonProcessingException
+// Put the class Answer above the loop, and this line for the code below it:
+// lateinit var answer: Answer
 for (attempt in 1..2) {
     try {
         TODO("${NOT_WRITTEN}")
-        // text = the answer of your own call
-        // answer = the check of that answer
+        // val text = the answer of your own call
+        // answer = the check of that answer, without "val"
         // break
     } catch (e: JsonProcessingException) { // what the check throws when the answer does not fit
         if (attempt == 2) throw e

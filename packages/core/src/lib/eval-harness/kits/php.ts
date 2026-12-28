@@ -43,7 +43,8 @@ foreach ($fields as $field => $isRight) {
 if (strlen($prompt) > $maxTokens * 4) {
     throw new \\InvalidArgumentException(sprintf('The input has %d bytes; %d tokens are about %d.', strlen($prompt), $maxTokens, $maxTokens * 4));
 }`,
-  retry: `for ($attempt = 1; $attempt <= 2; $attempt++) {
+  retry: `// Put $fields above the loop.
+for ($attempt = 1; $attempt <= 2; $attempt++) {
     try {
         throw new \\LogicException('${NOT_WRITTEN}');
         // $text = the answer of your own call;

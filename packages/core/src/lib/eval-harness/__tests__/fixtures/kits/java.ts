@@ -1,4 +1,4 @@
-import type { KitRows } from './rows';
+import { indented, type KitRows, uncomment } from './rows';
 
 const CALL = `var params = ChatCompletionCreateParams.builder().model("qwen3:8b").addUserMessage(prompt).build();
         String text = client.chat().completions().create(params).choicesOrThrow().get(0).messageOrThrow().contentOrThrow();
@@ -6,6 +6,22 @@ const CALL = `var params = ChatCompletionCreateParams.builder().model("qwen3:8b"
 const FILE = 'core/src/main/java/shop/Ask.java';
 const TEST = 'core/src/test/java/shop/AskTest.java';
 const EVAL = 'core/src/test/java/shop/AskEval.java';
+
+const SHAPE = '        record Answer(String replaceWithYourFields) {}\n';
+const CHECK = [
+  'Answer answer;',
+  'try {',
+  '    answer = new ObjectMapper()',
+  '        .enable(',
+  '            DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES,',
+  '            DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)',
+  '        .readValue(text, Answer.class);',
+  '} catch (JsonProcessingException e) {',
+  '    throw new IllegalStateException("The answer does not fit: " + text, e);',
+  '}',
+];
+const ABOVE =
+  '        // Put the record Answer above the loop, and this line for the code below it:\n';
 
 export const java: KitRows = {
   language: 'java',
@@ -59,46 +75,42 @@ public class Ask {
       ],
     ],
     'CL-TYPE': [
-      [
-        FILE,
-        'record Answer(String replaceWithYourFields)',
-        'record Answer(String status)',
-      ],
-      ...[
-        'Answer answer;',
-        'try {',
-        '    answer = new ObjectMapper()',
-        '        .enable(',
-        '            DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES,',
-        '            DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)',
-        '        .readValue(text, Answer.class);',
-        '} catch (JsonProcessingException e) {',
-        '    throw new IllegalStateException("The answer does not fit: " + text, e);',
-        '}\n',
-      ].map((line) => [FILE, `// ${line}`, line] as const),
+      ...uncomment(FILE, CHECK),
       [
         FILE,
         '        String status = new ObjectMapper().readTree(text).get("status").asText();\n',
         '',
       ],
-      [FILE, 'answer.txt"), status)', 'answer.txt"), answer.status())'],
+      [
+        FILE,
+        'answer.txt"), status)',
+        'answer.txt"), answer.replaceWithYourFields())',
+      ],
     ],
     'LR7-context-budget': [],
     'LR7-retry': [
-      [FILE, `\n        ${CALL}        // AFTER`, '\n        // AFTER'],
+      [FILE, `        ${CALL}`, ''],
+      [FILE, SHAPE, ''],
+      [FILE, indented('        ', CHECK), ''],
+      [FILE, ABOVE, `${SHAPE}${ABOVE}`],
+      ...uncomment(FILE, ['Answer answer = null;']),
       [
         FILE,
-        '        for (int attempt',
-        '        String text = "";\n        for (int attempt',
+        '                throw new UnsupportedOperationException("Not written yet");\n',
+        '',
       ],
       [
         FILE,
-        `                throw new UnsupportedOperationException("Not written yet");
-`,
-        `                ${CALL.replace('String text', 'text').replaceAll('\n        ', '\n                ')}                if (!text.startsWith("{")) throw new IllegalStateException(text);
-                break;
-`,
+        '// String text = the answer of your own call;\n',
+        CALL.replaceAll('\n        ', '\n                '),
       ],
+      [
+        FILE,
+        '                // answer = the check of that answer, without "Answer answer;"\n',
+        indented('                ', CHECK.slice(1)),
+      ],
+      ...uncomment(FILE, ['break;']),
+      [FILE, 'return text;', 'return answer.replaceWithYourFields();'],
     ],
   },
   packages: ['junit-jupiter', 'jackson-databind'],

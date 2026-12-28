@@ -87,13 +87,15 @@ var answer = JsonSerializer.Deserialize<Answer>(text, options) ?? throw new Json
 if (prompt.Length > maxTokens * 4)
     throw new ArgumentException($"The input has {prompt.Length} characters; {maxTokens} tokens are about {maxTokens * 4}.");`,
   retry: `// Needs: using System.Text.Json;
+// Put this line above the loop, for the code below it:
+// Answer answer = null!;
 for (var attempt = 1; attempt <= 2; attempt++)
 {
     try
     {
         throw new NotImplementedException("${NOT_WRITTEN}");
-        // text = the answer of your own call
-        // answer = the check of that answer
+        // var text = the answer of your own call;
+        // answer = the check of that answer, without "var"
         // break;
     }
     catch (JsonException) when (attempt == 1)

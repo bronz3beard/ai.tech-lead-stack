@@ -1,5 +1,6 @@
-import type { KitRows } from './rows';
+import { type KitRows, uncomment } from './rows';
 
+const FILE = 'src/ai/ask.rs';
 const CALL = `let request = CreateResponseArgs::default().model("qwen3:8b").input(prompt).build()?;
     let response = client.responses().create(request).await?;
     let text = response.output_text().unwrap_or_default();
@@ -8,9 +9,11 @@ const READ = `let data: serde_json::Value = serde_json::from_str(&text)?;
 `;
 const STATUS = 'data["status"].as_str().unwrap_or_default()';
 
+const CHECK = 'let answer: Answer = serde_json::from_str(&text)?;';
+
 export const rust: KitRows = {
   language: 'rust',
-  file: 'src/ai/ask.rs',
+  file: FILE,
   code: `use async_openai::{Client, config::OpenAIConfig, types::responses::CreateResponseArgs};
 
 pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
@@ -43,29 +46,28 @@ pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
       ],
     ],
     'CL-TYPE': [
-      ['src/ai/ask.rs', 'replace_with_your_fields', 'status'],
-      ['src/ai/ask.rs', '// let answer: Answer', 'let answer: Answer'],
-      ['src/ai/ask.rs', `    ${READ}`, ''],
-      ['src/ai/ask.rs', STATUS, 'answer.status'],
+      ...uncomment(FILE, [CHECK]),
+      [FILE, `    ${READ}`, ''],
+      [FILE, STATUS, '&answer.replace_with_your_fields'],
     ],
     'LR7-context-budget': [],
     'LR7-retry': [
+      [FILE, `    ${CALL}`, ''],
+      [FILE, `    ${CHECK}\n`, ''],
+      [FILE, '        panic!("Not written yet");\n', ''],
       [
-        'src/ai/ask.rs',
-        `    ${CALL}    // AFTER\n    ${READ}`,
-        '    // AFTER\n',
+        FILE,
+        '// let text = the answer of your own call;\n',
+        CALL.replaceAll('\n    ', '\n        '),
       ],
-      [
-        'src/ai/ask.rs',
-        '        panic!("Not written yet");\n',
-        `        ${CALL.replaceAll('\n    ', '\n        ')}        match serde_json::from_str::<serde_json::Value>(&text) {
-            Ok(data) => break (text, data),
-            Err(error) if attempt == 2 => return Err(error.into()),
-            Err(_) => {}
-        }
-`,
-      ],
-      ['src/ai/ask.rs', 'let answer = loop', 'let (text, data) = loop'],
+      ...uncomment(FILE, [
+        'match serde_json::from_str::<Answer>(&text) {',
+        '    Ok(answer) => break answer,',
+        '    Err(error) if attempt == 2 => return Err(error.into()),',
+        '    Err(_) => {} // it does not fit: once more',
+        '}',
+      ]),
+      [FILE, 'Ok(text)', 'Ok(answer.replace_with_your_fields)'],
     ],
   },
   names: [

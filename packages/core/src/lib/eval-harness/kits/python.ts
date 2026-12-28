@@ -40,7 +40,8 @@ from pydantic import BaseModel`,
   limit: `MAX_TOKENS = 3000
 if len(prompt) / 4 > MAX_TOKENS:
     raise ValueError(f"The input has {len(prompt)} characters; {MAX_TOKENS} tokens are about {MAX_TOKENS * 4}.")`,
-  retry: `for attempt in (1, 2):
+  retry: `# Put the class Answer above the loop.
+for attempt in (1, 2):
     try:
         raise NotImplementedError("${NOT_WRITTEN}")
         # text = the answer of your own call

@@ -1,5 +1,5 @@
 import { kitPlace, packageOf, pascal } from '../kits/kit';
-import { lex } from '../lex';
+import { commentMark, lex } from '../lex';
 import { solutionFor } from '../solutions';
 import { type Files, graphOf } from './fixtures/graph-of';
 import { csharp } from './fixtures/kits/csharp';
@@ -145,7 +145,14 @@ describe.each(LANGUAGES)(
     it.each(Object.entries(rows.written))(
       'has code for %s that counts once the developer has written their part',
       async (requirement, edits) => {
-        const repo: Files = { ...rows.project, [file]: code };
+        const start: Files = { ...rows.project, [file]: code };
+        const repo =
+          requirement === 'LR7-retry'
+            ? edited(
+                paste({ repo: start, file, requirement: 'CL-TYPE' }),
+                rows.written['CL-TYPE']
+              )
+            : start;
         const pasted = paste({ repo, file, requirement });
         // Steps in a comment are no code.
         const codeOf = (files: Files) =>
@@ -171,6 +178,30 @@ describe.each(LANGUAGES)(
         }
       }
     );
+
+    it.each(Object.entries(rows.written))(
+      'is tried for %s as its comments say: only their marks come off',
+      (_, edits) => {
+        const mark = `${commentMark(file)} `;
+        for (const [, from, to] of edits)
+          // Some lines say in words what goes there.
+          if (from.startsWith(mark) && !/your own call|the check of/.test(from))
+            expect(to).toBe(from.slice(mark.length));
+        const named = (texts: string[]) =>
+          texts.join('\n').match(/your_?fields/gi)?.length ?? 0;
+        expect(named(edits.map(([, , to]) => to))).toBeGreaterThanOrEqual(
+          named(edits.map(([, from]) => from))
+        );
+      }
+    );
+
+    it('reads in the second try only fields that its answer has', () => {
+      const [shape, retry] = ['CL-TYPE', 'LR7-retry'].map(
+        (requirement) => filesFor({ file, requirement })[0].code
+      );
+      for (const [, name] of retry.matchAll(/\banswer\.(\w+)/gi))
+        expect(shape).toContain(name);
+    });
 
     it('has code for every check that needs some', () => {
       expect(Object.keys(rows.written).sort()).toEqual(

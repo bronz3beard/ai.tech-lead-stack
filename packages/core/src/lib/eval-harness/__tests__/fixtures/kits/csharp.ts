@@ -1,13 +1,17 @@
-import type { KitRows } from './rows';
+import { indented, type KitRows, uncomment } from './rows';
 
 const CALL = `ChatCompletion completion = await Client.CompleteChatAsync(prompt);
         var text = completion.Content[0].Text;
 `;
-const TYPE = `        record Answer
+const SHAPE = `        record Answer
         {
             public required string ReplaceWithYourFields { get; init; }
         }
 `;
+const CHECK = [
+  'var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { RespectNullableAnnotations = true };',
+  'var answer = JsonSerializer.Deserialize<Answer>(text, options) ?? throw new JsonException("The answer is null.");',
+];
 const FILE = 'src/Shop/Ai/Ask.cs';
 const TEST = 'tests/Shop.Tests/AskTests.cs';
 const EVAL = 'tests/Shop.Tests/AskEval.cs';
@@ -59,38 +63,47 @@ public static class Ask
       ],
     ],
     'CL-TYPE': [
-      [FILE, TYPE, ''],
+      [FILE, SHAPE, ''],
       [
         FILE,
         '    public static async Task<string>',
-        `${TYPE.replace('ReplaceWithYourFields', 'Status').replace(/^ {4}/gm, '')}
+        `${SHAPE.replace(/^ {4}/gm, '')}
     public static async Task<string>`,
       ],
-      [FILE, '// var options', 'var options'],
-      [FILE, '// var answer', 'var answer'],
+      ...uncomment(FILE, CHECK),
       [
         FILE,
         '        var status = JsonDocument.Parse(text).RootElement.GetProperty("status").GetString();\n',
         '',
       ],
-      [FILE, '"answer.txt", status)', '"answer.txt", answer.Status)'],
+      [
+        FILE,
+        '"answer.txt", status)',
+        '"answer.txt", answer.ReplaceWithYourFields)',
+      ],
     ],
     'LR7-context-budget': [],
     'LR7-retry': [
-      [FILE, `\n        ${CALL}        // AFTER`, '\n        // AFTER'],
+      [FILE, `        ${CALL}`, ''],
+      [FILE, indented('        ', CHECK), ''],
+      ...uncomment(FILE, ['Answer answer = null!;']),
       [
         FILE,
-        '        for (var attempt',
-        '        var text = "";\n        for (var attempt',
+        '                throw new NotImplementedException("Not written yet");\n',
+        '',
       ],
       [
         FILE,
-        `                throw new NotImplementedException("Not written yet");
-`,
-        `                ${CALL.replace('var text', 'text').replaceAll('\n        ', '\n                ')}                JsonDocument.Parse(text);
-                break;
-`,
+        '// var text = the answer of your own call;\n',
+        CALL.replaceAll('\n        ', '\n                '),
       ],
+      [
+        FILE,
+        '                // answer = the check of that answer, without "var"\n',
+        indented('                ', CHECK).replace('var answer', 'answer'),
+      ],
+      ...uncomment(FILE, ['break;']),
+      [FILE, 'return text;', 'return answer.ReplaceWithYourFields;'],
     ],
   },
   packages: ['xunit'],

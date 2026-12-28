@@ -1,5 +1,6 @@
-import type { KitRows } from './rows';
+import { indented, type KitRows, uncomment } from './rows';
 
+const FILE = 'ask/ask.go';
 const CALL = `response, err := client.Responses.New(context.Background(), responses.ResponseNewParams{
 		Model: "qwen3:8b",
 		Input: responses.ResponseNewParamsInputUnion{OfString: openai.String(prompt)},
@@ -10,9 +11,25 @@ const CALL = `response, err := client.Responses.New(context.Background(), respon
 	text := response.OutputText()
 `;
 
+const SHAPE = `	type Answer struct {
+		ReplaceWithYourFields string \`json:"replaceWithYourFields"\`
+	}
+`;
+const CHECK = [
+  'var answer Answer',
+  'if err := json.Unmarshal([]byte(text), &answer); err != nil {',
+  '\treturn "", fmt.Errorf("the answer does not fit: %w", err)',
+  '}',
+  'if answer.ReplaceWithYourFields == "" { // the same for every field you use',
+  '\treturn "", fmt.Errorf("a field is missing in the answer: %s", text)',
+  '}',
+];
+const ABOVE =
+  '\t// Put the type Answer above the loop, and this line for the code below it:\n';
+
 export const go: KitRows = {
   language: 'go',
-  file: 'ask/ask.go',
+  file: FILE,
   code: `package ask
 
 import (
@@ -58,18 +75,9 @@ func Ask(prompt string) (string, error) {
       ['evals/ask/main.go', '\tpanic("Not written yet")\n', ''],
     ],
     'CL-TYPE': [
-      ['ask/ask.go', 'ReplaceWithYourFields string', 'Status string'],
-      ['ask/ask.go', 'json:"replaceWithYourFields"', 'json:"status"'],
-      ['ask/ask.go', '// var answer Answer', 'var answer Answer'],
-      ['ask/ask.go', '// if err := json.', 'if err := json.'],
-      ['ask/ask.go', '// \treturn "", fmt', '\treturn "", fmt'],
-      ['ask/ask.go', '// }', '}'],
-      ['ask/ask.go', '// if answer.Replace', 'if answer.Replace'],
-      ['ask/ask.go', 'answer.ReplaceWithYourFields', 'answer.Status'],
-      ['ask/ask.go', '// \treturn "", fmt', '\treturn "", fmt'],
-      ['ask/ask.go', '// }', '}'],
+      ...uncomment(FILE, CHECK),
       [
-        'ask/ask.go',
+        FILE,
         `	var data map[string]string
 	if err := json.Unmarshal([]byte(text), &data); err != nil {
 		return "", err
@@ -77,33 +85,34 @@ func Ask(prompt string) (string, error) {
 `,
         '',
       ],
-      ['ask/ask.go', 'data["status"]', 'answer.Status'],
+      [FILE, 'data["status"]', 'answer.ReplaceWithYourFields'],
     ],
     'LR7-context-budget': [],
     'LR7-retry': [
-      ['ask/ask.go', `	${CALL}	// AFTER`, '	// AFTER'],
+      [FILE, `	${CALL}`, ''],
+      [FILE, SHAPE, ''],
+      [FILE, indented('\t', CHECK), ''],
+      [FILE, ABOVE, `${SHAPE}${ABOVE}`],
+      ...uncomment(FILE, ['var answer Answer']),
+      [FILE, '\t\tpanic("Not written yet")\n', ''],
       [
-        'ask/ask.go',
-        `		panic("Not written yet")
-`,
-        `		${CALL.replaceAll('\n\t', '\n\t\t')}		if json.Unmarshal([]byte(text), &data) == nil {
-			break
-		}
-		if attempt == 2 {
-			return "", fmt.Errorf("the answer does not fit: %s", text)
-		}
-`,
+        FILE,
+        '// text, err := the answer of your own call\n',
+        CALL.replaceAll('\n\t', '\n\t\t'),
       ],
-      [
-        'ask/ask.go',
-        `	var data map[string]string
-	if err := json.Unmarshal([]byte(text), &data); err != nil {
-		return "", err
-	}
-	return text, os`,
-        '	return data["status"], os',
-      ],
-      ['ask/ask.go', '	for attempt', '	var data map[string]string\n	for attempt'],
+      ...uncomment(FILE, [
+        'if err != nil {',
+        '\treturn "", err',
+        '}',
+        'answer = Answer{} // empty again: a first try can have filled a part of it',
+        'if json.Unmarshal([]byte(text), &answer) == nil && answer.ReplaceWithYourFields != "" {',
+        '\tbreak',
+        '}',
+        'if attempt == 2 {',
+        '\treturn "", fmt.Errorf("the answer does not fit: %s", text)',
+        '}',
+      ]),
+      [FILE, 'return text, os', 'return answer.ReplaceWithYourFields, os'],
     ],
   },
   names: [
