@@ -343,6 +343,24 @@ describe.each(LANGUAGES)('$language: $file', ({ file, code, ...rows }) => {
     }
   );
 
+  it.each(['CL-GATE', 'CL-EVAL'])(
+    'says for %s whether the code does its work for real',
+    (requirement) => {
+      const { files } = solutionFor({
+        place: { class: 'text-generation', file, line: 1 },
+        requirement,
+        sources: sourcesIn({ ...rows.project, [file]: code }),
+      });
+      const isEval = requirement === 'CL-EVAL';
+      const says = files[isEval ? 1 : 0].code.replace(/\s*\n(?:\/\/|#) /g, ' ');
+      expect(
+        says.includes(
+          'An eval asks the real model through your own function. Does that function also save or send something? Then the eval does it too: call only the part that asks the model.'
+        )
+      ).toBe(isEval);
+    }
+  );
+
   it('names the packages it needs and the versions they were tried with', () => {
     const sources = sourcesIn({ ...rows.project, [file]: code });
     const text = CHECKS.flatMap(

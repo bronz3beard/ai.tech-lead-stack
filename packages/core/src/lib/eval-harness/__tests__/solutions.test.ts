@@ -1466,6 +1466,18 @@ describe('the starting test', () => {
     }
   );
 
+  it.each(['CL-GATE', 'CL-EVAL'])(
+    'says for %s whether the code does its work for real',
+    (requirement) => {
+      const says = filesFor(F, requirement)[0].code.replace(/\n\/\/ /g, ' ');
+      expect(
+        says.includes(
+          'An eval asks the real model through your own function. Does that function also save or send something? Then the eval does it too: call only the part that asks the model.'
+        )
+      ).toBe(requirement === 'CL-EVAL');
+    }
+  );
+
   it('fails on its own line until someone writes the check', () => {
     const it = 'globalThis.it = (_, test) => test();\n';
     const run = runNode({ 't.mjs': it + filesFor(F)[0].code }, 't.mjs');

@@ -317,6 +317,8 @@ export const newFile = (path: string, code: string) => ({
 
 const FAKE_MODEL = `A test asks no real model. Give the function a stand-in for its client or its command, or
 let the client call a small server that the test starts: it always sends the same answer.`;
+const REAL_MODEL = `An eval asks the real model through your own function. Does that function also save or send
+something? Then the eval does it too: call only the part that asks the model.`;
 const MOVE_OUT = `Is the call in main, outside of any function, or in a function that gives nothing back?
 Then first move it, with the lines that read its answer, to a function that returns the
 answer, and call that one from the old place.`;
@@ -335,7 +337,7 @@ export const toFinish = ({
   withTop({
     ...file,
     top: [
-      ...(isTest ? [FAKE_MODEL] : []),
+      isTest ? FAKE_MODEL : REAL_MODEL,
       MOVE_OUT,
       ...(/\bask(?:Async)?\b/i.test(file.code) ? [OWN_NAME] : []),
     ].join('\n'),
