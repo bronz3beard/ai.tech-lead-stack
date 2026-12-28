@@ -1,9 +1,11 @@
 /**
- * What a Python test gives the product: the names and lists in it that surely
- * hold nothing. Pure.
+ * What a Python test gives the product: the names, lists and requests in it that
+ * surely hold nothing, and the lines that never run because of one. Pure.
  */
+import type { Line } from './python-blocks';
 import {
   CALLS,
+  CONDITION,
   FILLS,
   LOOP,
   MAKES,
@@ -19,6 +21,7 @@ import {
   readNothing,
 } from './python-nothing';
 import { addTo, oncePer, type Part, type pythonParts } from './python-parts';
+import type { Statement } from './python-uses';
 
 /** A longer way, a longer line or more values no person wrote. */
 const MAX_DEPTH = 5;
@@ -27,7 +30,7 @@ const MAX_VALUES = 50;
 
 export function pythonGiven({
   parts: names,
-  filled: { filled },
+  filled: { filled, bodyOf },
 }: {
   parts: ReturnType<typeof pythonParts>;
   filled: ReturnType<typeof pythonFilled>;
@@ -95,5 +98,48 @@ export function pythonGiven({
     return known.get(name)!;
   };
   const readIn = (part: Part) => readNothing((name) => valueIn(part, name));
-  return { readIn };
+  /** Where the statements of a test start that never run: in a loop over
+   * nothing, and in a test for each case of none. */
+  const idleIn = oncePer((part: Part): ReadonlySet<number> => {
+    const { truthOf } = readIn(part);
+    const idle = new Set<number>();
+    const read = (body: readonly Statement[], isIn: boolean) => {
+      for (const { line, body: inside } of body) {
+        if (isIn) idle.add(line.at);
+        const { text } = line;
+        const code =
+          inside.length > 0 && text.length <= MAX_TEXT
+            ? (LOOP.exec(text)?.[2] ?? CONDITION.exec(text)?.[1])
+            : undefined;
+        const isNever = !!code && truthOf(code) === false;
+        read(inside, isIn || isNever);
+      }
+    };
+    const hasNoCase = part.lines.some((line) =>
+      /^\s*@[\w.\s]*\bparametrize\s*\([^,]*,\s*[[(]\s*[\])]/.test(line.text)
+    );
+    read(bodyOf(part), hasNoCase);
+    return idle;
+  });
+
+  /** What a request in a line sends, when each value in it is nothing. */
+  const emptyRequest = (part: Part, line: Line): Values | null => {
+    const text = filled(part, line);
+    const from = /\b(?:json|data|params)\s*=\s*(?=\{)/.exec(text);
+    if (!from) return null;
+    const texts = names.textsIn(part, line);
+    const { valueOf } = readIn(part);
+    const values: Values = new Map();
+    let at = from.index + from[0].length + 1;
+    for (const piece of insideOf(text, at - 1).split(/(?<=,)/)) {
+      const [key] = /^\s*["'][^"']*["']\s*:/.exec(piece) ?? [];
+      const value = key && valueOf(piece.slice(key.length).replace(/,$/, ''));
+      if (/\S/.test(piece) && !value) return null;
+      const name = texts.find((t) => t.at >= line.at + at)?.text;
+      if (value) values.set(name!, value);
+      at += piece.length;
+    }
+    return values;
+  };
+  return { readIn, idleIn, emptyRequest };
 }
