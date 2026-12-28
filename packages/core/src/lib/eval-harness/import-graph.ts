@@ -1,7 +1,7 @@
 /**
  * Relative imports between the scanned files (plan E2a; resolution starts in
- * E1i for the MCP tool handlers). `.js`→`.ts` as the core jest
- * `moduleNameMapper`, extensionless specifiers, and folder index files.
+ * E1i for the MCP tool handlers), by `import` or a written `require`: a built
+ * ending (`.js`→`.ts`), no ending, and folder index files.
  */
 import path from 'node:path';
 
@@ -12,10 +12,12 @@ import { CODE_FILE } from './package-scripts';
 import { isTestPath } from './walk';
 
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs'];
-const TS_FOR: Record<string, string> = {
-  '.js': '.ts',
-  '.mjs': '.mts',
-  '.cjs': '.cts',
+/** The ending of a built file → those of its source. */
+const TS_FOR: Record<string, string[]> = {
+  '.js': ['.ts', '.tsx'],
+  '.jsx': ['.tsx'],
+  '.mjs': ['.mts'],
+  '.cjs': ['.cts'],
 };
 
 /** The scanned file a relative specifier points at, else null. */
@@ -34,16 +36,19 @@ export function resolveImport({
   const ext = path.posix.extname(base);
   const candidates = [
     base,
-    ...(TS_FOR[ext] ? [base.slice(0, -ext.length) + TS_FOR[ext]] : []),
+    ...(TS_FOR[ext] ?? []).map((e) => base.slice(0, -ext.length) + e),
     ...EXTENSIONS.map((e) => base + e),
     ...EXTENSIONS.map((e) => `${base}/index${e}`),
   ];
   return candidates.find((c) => files.has(c)) ?? null;
 }
 
-/** What a file imports to run: a type is gone before the program starts. */
-export const codeImportsOf = (sf: ts.SourceFile): string[] =>
-  importsOf(sf).flatMap((i) => (i.typeOnly ? [] : [i.specifier]));
+/** What a file imports or requires to run: a type is gone before the program
+ * starts. */
+export const codeImportsOf = (sf: ts.SourceFile): string[] => [
+  ...importsOf(sf).flatMap((i) => (i.typeOnly ? [] : [i.specifier])),
+  ...requiresOf(sf),
+];
 
 /** Each parsed file → the parsed files it imports relatively, sorted. */
 export function importGraph(
@@ -93,9 +98,9 @@ export function filesByName(files: Iterable<string>): Map<string, string[]> {
   return out;
 }
 
-/** The files `sf` may import in a way the graph does not follow: the target of
- * a relative `require`, and every file with the last name of a path that
- * `mayBeFile`, because the alias settings are not read. */
+/** The files `sf` may import: the target of a relative path, and every file with
+ * the last name of another path that `mayBeFile`. The graph does not follow
+ * those, because the alias settings are not read. */
 export function importedOtherwise({
   sf,
   files,
@@ -107,8 +112,7 @@ export function importedOtherwise({
   byName: ReadonlyMap<string, readonly string[]>;
   mayBeFile: (specifier: string) => boolean;
 }): string[] {
-  const used = [...codeImportsOf(sf), ...requiresOf(sf)];
-  return used.flatMap((specifier) => {
+  return codeImportsOf(sf).flatMap((specifier) => {
     const exact = resolveImport({ from: sf.fileName, specifier, files });
     if (exact) return [exact];
     if (!mayBeFile(specifier)) return [];

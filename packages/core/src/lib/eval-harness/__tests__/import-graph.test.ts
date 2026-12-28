@@ -12,6 +12,8 @@ const files = new Set([
   'src/handlers/index.ts',
   'src/lib/util.mjs',
   'src/view.tsx',
+  'src/lib/job.mts',
+  'src/lib/old.cts',
 ]);
 
 describe('resolveImport', () => {
@@ -22,6 +24,10 @@ describe('resolveImport', () => {
       'src/handlers/run.ts',
     ],
     ['an extensionless specifier', './view', 'src/view.tsx'],
+    ['a .js specifier to a .tsx file', './view.js', 'src/view.tsx'],
+    ['a .jsx specifier', './view.jsx', 'src/view.tsx'],
+    ['a .mjs specifier', './lib/job.mjs', 'src/lib/job.mts'],
+    ['a .cjs specifier', './lib/old.cjs', 'src/lib/old.cts'],
     ['an exact file', './lib/util.mjs', 'src/lib/util.mjs'],
     ['a folder with an index file', './handlers', 'src/handlers/index.ts'],
     ['a parent folder', '../src/a', 'src/a.ts'],
@@ -65,6 +71,18 @@ import { type D, d } from './d';`;
     );
     const all = [...sources, parseSource({ path: 'src/x.ts', text })];
     expect(importGraph(all).get('src/x.ts')).toEqual(['src/d.ts']);
+  });
+
+  it('follows a relative require with a written path', () => {
+    const text = `const { a } = require('./a');
+const load = (n: string) => require(\`./\${n}\`);
+const b = require(name);
+const zod = require('zod');`;
+    const all = ['a', 'b', 'zod'].map((n) =>
+      parseSource({ path: `src/${n}.ts`, text: '' })
+    );
+    const x = parseSource({ path: 'src/x.cjs', text });
+    expect(importGraph([...all, x]).get('src/x.cjs')).toEqual(['src/a.ts']);
   });
 
   it('gives the files that import a file directly, without tests', () => {
