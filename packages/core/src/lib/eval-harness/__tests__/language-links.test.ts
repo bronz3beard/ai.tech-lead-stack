@@ -670,6 +670,16 @@ describe.each(HOSTILE)('a hostile 1 MB %s', (file, parts) => {
     expect(timeOf(file, text)).toBeLessThan(2_000);
   });
 });
+it('the words of a test are read once, however many calls ask for them', () => {
+  const [test, call] = units({
+    'a_test.go': `package a\n${'func TestAsk(t *testing.T) { total(1) }\n'.repeat(25_000)}`,
+    'summary.go': 'package b\nfunc Summary() {}\n',
+  });
+  const started = process.cpuUsage();
+  for (let i = 0; i < 400; i++) expect(mentions(test, call)).toBe(false);
+  const { user, system } = process.cpuUsage(started);
+  expect((user + system) / 1000).toBeLessThan(2_000);
+});
 it.each(['a.rs', 'a.swift'])('a string of # in %s is read once', (file) => {
   const text = `let s = "${'#'.repeat(200_000)} end";\n`;
   expect(timeOf(file, text)).toBeLessThan(2_000);

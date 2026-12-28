@@ -771,9 +771,16 @@ export function linksOf(units: readonly Unit[]): { sure: Graph; maybe: Graph } {
 }
 
 const partsOf = (text: string) => text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+/** What each file says, cut into parts once: every AI call asks each test. */
+const SAID = new WeakMap<Unit, ReadonlySet<string>>();
+function saidIn(u: Unit): ReadonlySet<string> {
+  const said = SAID.get(u) ?? new Set(partsOf(u.lexed.uncommented));
+  SAID.set(u, said);
+  return said;
+}
 /** Whether `u` names `to` in any way, strings and parts of a name included. */
 export function mentions(u: Unit, to: Unit): boolean {
-  const said = new Set(partsOf(u.lexed.uncommented));
+  const said = saidIn(u);
   const stem = path.posix.basename(to.file).replace(/\.[^.]+$/, '');
   return [stem, ...to.names].some((name) => {
     const parts = partsOf(name);
