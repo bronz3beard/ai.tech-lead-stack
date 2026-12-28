@@ -83,6 +83,8 @@ it.each([
   ['e.kt', 'x x '],
   ['e.rb', 'x |> x '],
   ['e.rb', 'puts xN\n'],
+  ['e.go', 'for _, x := range x {\n'],
+  ['e.kt', 'x.map { x -> x }\n'],
 ])('stays fast on a hostile eval: %s, %j', (file, part) => {
   let n = 0;
   const text = `x := ask(1)\n${part.repeat(199_000 / part.length)}`.replace(

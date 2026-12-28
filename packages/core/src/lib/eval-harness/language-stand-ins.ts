@@ -13,7 +13,8 @@ const MAX_TEXT = 4_000;
 /** More of them no person wrote. */
 const MAX_USES = 3_000;
 const MAX_NAMES = 100;
-const TYPES =
+/** The types that a file declares. */
+export const TYPES =
   /\b(?:class|struct|object|record|actor|enum|type|defmodule)\s+([\w.]+)|(?<![\w.])([A-Z]\w*)\s*=\s*(?:Struct|Class|Data)\.\w/g;
 /** An object of a class without a name; Java: `new Client() { … }`. */
 const NAMELESS =

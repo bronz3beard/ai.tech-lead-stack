@@ -8,13 +8,15 @@
 import { ANSWER } from './language-answer';
 import {
   assignmentIn,
+  boundIn,
   type Call,
   callsIn,
   pathsIn,
   rootOf,
 } from './language-expressions';
 import type { Unit } from './language-links';
-import { type Code, codeOf, split } from './language-statements';
+import { TYPES } from './language-stand-ins';
+import { type Code, closing, codeOf, split } from './language-statements';
 
 /** Where an eval asks for something of the product that leads to the call. */
 export interface Asked {
@@ -43,10 +45,20 @@ const KEEPS =
 /** They stop on an answer that is not there. */
 const UNWRAPS =
   /^(?:unwrap\w*|expect|context|with_context|map_err|ok_or\w*|orElse\w*|or_else)$/;
+const ADDS =
+  /^(?:add|push|append|put|set|insert|store|array_push|TryAdd|Enqueue)(?:All|_?back|Last)?!?$/i;
+const EACH = /^(?:each\w*|for_?each\w*)$/i;
+/** The parameters of a function without a name. */
+const LAMBDA =
+  /(\w+|\([^()]*\))\s*(?:async\s*)?(?:->|=>)|\|([^|]*)\||\bfn\b([^>]*)->|\bfunc(?:tion)?\s*\(([^()]*)\)|^\s*\(?([\w\s,]+)\)?\s+in\b/g;
 const IS_LAMBDA = /[=-]>|\bfunc(?:tion)?\b|\bfn\b|\|/;
 /** An answer beside a sign that compares. */
 const COMPARES =
   /_answer(?:[\w.?!]|\([^()]*\)|\[[^[\]]*\])*[\s)]*(?:[!=]==?|=~|!~|[<>]=?\s)|(?:[!=]==?|=~|!~|\s[<>]=?|\bin)[\s(]*_answer/;
+/** A list, a map or an object that holds an answer. */
+const LITERAL =
+  /(?:(?:\bnew\s+)?[\w.<>&*[\]]{0,99}\s?%?\{|(?<![\w)\]>])\[|(?<![\w)\]>?!]\s?)\()([^(){}[\]]*_answer[^(){}[\]]*)[)}\]]/g;
+const ASKS = new RegExp(`${COMPARES.source}|&&|\\|`);
 /** `answer.isEmpty` */
 const LOOKS_AT = /_answer(?:\.\w+)*\.(?:is|has)[A-Z_]\w*/;
 const STOPS = /\b(?:throw|raise|panic|die|abort)\b/;
@@ -66,6 +78,11 @@ const bare = (name: string) => name.replace(/[?!]$/, '');
 const hasAnswer = (text: string) => /\b_answer\b/.test(text);
 /** `answers` of `this.answers.all`. */
 const lastRoot = (name: string) => rootOf(name.replace(/^(?:this|self)\./, ''));
+const wordsOf = (text: string): string[] => text.match(/[\p{L}_]\w*/gu) ?? [];
+const lambdaIn = (text: string) =>
+  [...text.matchAll(LAMBDA)].flatMap((m) =>
+    wordsOf(m.slice(1).find(Boolean) ?? '')
+  );
 
 /** A word before a bracket that belongs to no call: `return (new A()).ask(q)`. */
 const WORD =
@@ -83,6 +100,8 @@ interface Own {
   asks: Map<number, Set<string>>;
   /** Names that hold an answer. */
   held: Set<string>;
+  /** Statements whose block gets an answer from them. */
+  gets: Set<number>;
 }
 
 /** The innermost statement around a place. */
@@ -116,7 +135,7 @@ export function onlyShows({
         const i = statementAt(code, a.at);
         asks.set(i, (asks.get(i) ?? new Set()).add(a.name));
       }
-    return [{ code, asks, held: new Set() }];
+    return [{ code, asks, held: new Set(), gets: new Set() }];
   });
   // Nobody can tell what is done in one that is too large to be read.
   const size = files.reduce((sum, f) => sum + f.code.text.length, 0);
@@ -124,6 +143,11 @@ export function onlyShows({
     f.code.statements.every((s) => s.text.length <= MAX_TEXT)
   );
   if (size > MAX_SIZE || !isRead) return true;
+  const types = new Set(
+    units.flatMap(({ body }) =>
+      [...body.matchAll(TYPES)].map((m) => (m[1] ?? m[2]).split('.').at(-1)!)
+    )
+  );
   const isOwn = (name: string) => files.some((f) => f.code.named.has(name));
   let isChanged = true;
   const add = <T>(set: Set<T>, item: T) => {
@@ -132,7 +156,7 @@ export function onlyShows({
   };
 
   /** The text of a statement, with `_answer` for each answer in it. */
-  const marked = ({ code, asks, held }: Own, i: number) => {
+  const marked = ({ code, asks, held, gets }: Own, i: number) => {
     const { statements, syntax } = code;
     // `let` is no name of a call elsewhere.
     let text = statements[i].text.replace(/\.let(?=\s*\()/g, '.also');
@@ -156,6 +180,8 @@ export function onlyShows({
         ANSWER
       );
     const names = [...held];
+    for (let p = statements[i].parent; p >= 0; p = statements[p].parent)
+      if (gets.has(p)) names.push('it', '\\$0');
     if (names.length > 0)
       text = text.replace(
         new RegExp(
@@ -170,7 +196,7 @@ export function onlyShows({
   /** What a call that gets an answer does with it: `judges` when it may judge
    * it, `keeps` when it gives it back in some form, `ends` when it shows it;
    * null without an answer. */
-  const useOf = (text: string, c: Call) => {
+  const useOf = (own: Own, text: string, c: Call) => {
     const before = text.slice(0, c.from);
     const to = text.slice(c.from, c.close - c.args.length);
     const isPiped = /_answer\s*\|>\s*$/.test(before.slice(-99));
@@ -184,10 +210,34 @@ export function onlyShows({
         ? 'judges'
         : 'ends';
     if (isOwn(bare(c.name))) return 'judges';
-    if (IS_LAMBDA.test(c.args)) return 'judges';
     if (isOn && UNWRAPS.test(c.name)) return 'keeps';
+    // `json.Unmarshal([]byte(answer), &reply)`
+    const filled = /&(\w+)\s*$/.exec(c.args)?.[1];
+    if (filled) add(own.held, filled);
+    // `answers.forEach(System.out::println)`
+    const isShower = (arg: string) =>
+      SHOWS.test(
+        arg
+          .replace(/^&|\/\d$/g, '')
+          .replace(/::/g, '.')
+          .replace(/^\./, '')
+      );
+    if (isOn && c.args.trim() !== '' && args.every(isShower)) return 'ends';
+    if (ADDS.test(c.name)) {
+      const list = pathsIn(/^\w+\s*\(/.test(to) ? args[0] : to)[0] ?? '';
+      // `out.append(q).append(answer)`, `Map.put(answers, …)`
+      if (isOn || /^\p{Lu}/u.test(list)) return 'keeps';
+      if (list) add(own.held, lastRoot(list));
+      return 'ends';
+    }
+    const head = c.args.slice(0, c.args.search(IS_LAMBDA) + 1);
+    if (isOn || hasAnswer(head))
+      for (const name of lambdaIn(c.args)) add(own.held, name);
+    if (EACH.test(c.name)) return 'ends';
     if (
       KEEPS.test(c.name) ||
+      types.has(c.name) ||
+      (isOn && IS_LAMBDA.test(c.args)) ||
       (/\bnew\s+$/.test(before.slice(-99)) && !to.includes(')'))
     )
       return 'keeps';
@@ -202,17 +252,20 @@ export function onlyShows({
   };
   /** The statement with `_answer` for all that is made of an answer, and
    * without what is done with it; null when a call in it may judge it. */
-  const reduced = (source: string): string | null => {
+  const reduced = (own: Own, source: string): string | null => {
     let text = source;
     for (let n = 0; n < MAX_CALLS; n++) {
       const before = text;
       for (const call of callsIn(text)) {
-        const use = useOf(text, call);
+        const use = useOf(own, text, call);
         if (use === 'judges') return null;
         if (!use) continue;
         text = put(text, call, use === 'ends' ? '_own' : ANSWER);
         break;
       }
+      text = text.replace(LITERAL, (all, inner) =>
+        ASKS.test(inner) ? all : ANSWER
+      );
       if (text.includes('|>'))
         text = text
           .replace(/[^|;=]{0,300}\|>\s*_answer\b/g, ANSWER)
@@ -228,12 +281,21 @@ export function onlyShows({
     const next = statements[last + 1];
     return next?.parent !== parent || text.slice(end, next.at).includes('}');
   };
-  /** Whether statement `i` may judge the answers in it. */
+  /** The head of a loop or a condition and what it runs on the same line. */
+  const partsOf = ({ syntax }: Code, text: string) => {
+    const head = /^(?:else\s+)?(?:if|for|foreach|while)\s*(?=\()/.exec(text);
+    if (head && /^(?:java|kotlin|csharp|php|dart)$/.test(syntax)) {
+      const end = closing(text, head[0].length) + 1;
+      return [text.slice(0, end), text.slice(end).trim()];
+    }
+    return [text];
+  };
+  /** Whether a part of statement `i` may judge the answers in it. */
   const mayJudge = (own: Own, i: number, source: string): boolean => {
     const { code } = own;
     const { statements, syntax, heads } = code;
     if (!hasAnswer(source)) return false;
-    const rest = reduced(source);
+    const rest = reduced(own, source);
     if (rest === null) return true;
     const text = rest
       .replace(/\berr\w*\s*[!=]=\s*nil|\bnil\s*[!=]=\s*err\w*/g, '')
@@ -262,8 +324,18 @@ export function onlyShows({
           add(own.held, lastRoot(name));
       return false;
     }
-    if (isLoop || !IS_ALONE.test(text))
-      return syntax === 'ruby' || !IS_MADE.test(text);
+    if (isLoop) {
+      for (const name of boundIn(written, syntax)) add(own.held, name);
+      return false;
+    }
+    // `answers.forEach { println(it) }`
+    if (/_answer[^;]*(?:\{\}|\bdo\b|\{\s*\|)/.test(text)) {
+      add(own.gets, i);
+      const first = statements[i + 1]?.text ?? '';
+      for (const name of [...lambdaIn(text), ...lambdaIn(first)])
+        add(own.held, name);
+    }
+    if (!IS_ALONE.test(text)) return syntax === 'ruby' || !IS_MADE.test(text);
     // What stands last in a block may be given back.
     return (
       statements[i].parent >= 0 && GIVES_LAST.test(syntax) && isLast(code, i)
@@ -278,7 +350,8 @@ export function onlyShows({
         const text = marked(own, i);
         // It asks in a way that is not read.
         if (own.asks.has(i) && !hasAnswer(text)) return false;
-        if (mayJudge(own, i, text)) return false;
+        if (partsOf(own.code, text).some((part) => mayJudge(own, i, part)))
+          return false;
       }
   }
   return true;
