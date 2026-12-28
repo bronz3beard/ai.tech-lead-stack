@@ -197,15 +197,24 @@ export const java: Kit = {
 the clients of OpenAI and Anthropic bring it), with
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;`,
+import com.fasterxml.jackson.databind.cfg.CoercionAction;
+import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.type.LogicalType;`,
     fields: 'record Answer(String replaceWithYourFields) {}',
-    // Without the two settings Jackson fills a missing field with null or 0.
+    // Without these settings Jackson fills a missing field with null or 0, and
+    // makes a text of a number.
     check: `Answer answer;
 try {
-    answer = new ObjectMapper()
+    answer = JsonMapper.builder()
         .enable(
             DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES,
             DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+        .withCoercionConfig(LogicalType.Textual, textField -> textField
+            .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
+            .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
+            .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
+        .build()
         .readValue(text, Answer.class);
 } catch (JsonProcessingException e) {
     throw new IllegalStateException("The answer does not fit: " + text, e);
@@ -249,13 +258,23 @@ export const kotlin: Kit = {
 OpenAI and Anthropic bring it), with
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.databind.DeserializationFeature
-import com.fasterxml.jackson.databind.ObjectMapper`,
+import com.fasterxml.jackson.databind.cfg.CoercionAction
+import com.fasterxml.jackson.databind.cfg.CoercionInputShape
+import com.fasterxml.jackson.databind.json.JsonMapper
+import com.fasterxml.jackson.databind.type.LogicalType`,
     fields: `data class Answer(
     @JsonProperty("replaceWithYourFields") val replaceWithYourFields: String,
 )`,
-    // Kotlin itself refuses null for a String; a missing number would be 0.
-    check: `val answer = ObjectMapper()
+    // Kotlin itself refuses null for a String; a missing number would be 0, and a
+    // number for a String would become a text.
+    check: `val answer = JsonMapper.builder()
     .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+    .withCoercionConfig(LogicalType.Textual) {
+        it.setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
+            .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
+            .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail)
+    }
+    .build()
     .readValue(text, Answer::class.java)`,
   },
   // Private, so that each file of a package can have its own.
