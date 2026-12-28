@@ -53,9 +53,10 @@ export function scoreTouchpoints({
 }) {
   return touchpoints.map((touchpoint) => {
     const optionsSeen = !unreadOptions?.has(touchpoint.id);
-    const maybe = notes
-      .filter((n) => n.touchpointId === touchpoint.id && n.state === 'unknown')
-      .map((n) => n.rung);
+    const own = notes.filter((n) => n.touchpointId === touchpoint.id);
+    const inState = (state: Note['state']) =>
+      own.filter((n) => n.state === state).map((n) => n.rung);
+    const maybe = inState('unknown');
     const requirements = requiredFor({
       touchpoint,
       ladder,
@@ -80,6 +81,7 @@ export function scoreTouchpoints({
       optionsSeen,
       gateSeen: seenGates?.has(touchpoint.file),
       maybe,
+      absent: inState('absent'),
     });
     const score = scoreTouchpoint({
       // A prompt's blast is only the modes it lists, not something it does.

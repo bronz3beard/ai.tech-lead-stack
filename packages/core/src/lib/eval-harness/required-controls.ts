@@ -139,6 +139,7 @@ export function unknownFor({
   gateSeen = false,
   optionsSeen = true,
   maybe = [],
+  absent = [],
 }: {
   touchpoint: Touchpoint;
   requirements: Requirements;
@@ -153,6 +154,9 @@ export function unknownFor({
   optionsSeen?: boolean;
   /** Rungs a detector could not tell (its `unknown` notes). */
   maybe?: readonly string[];
+  /** Rungs a detector looked for and did not find (its `absent` notes). In a
+   * file that is not parsed, only these are known to be missing. */
+  absent?: readonly string[];
 }): string[] {
   if (t.class === 'prompt' && !promptChecksSeen)
     return requirements.required
@@ -164,7 +168,9 @@ export function unknownFor({
     ...requirements.required
       .filter((id) => !present.includes(id))
       .filter(
-        (id) => !parsed || maybe.includes(id) || (id === 'CL-TYPE' && !read)
+        (id) =>
+          maybe.includes(id) ||
+          (parsed ? id === 'CL-TYPE' && !read : !absent.includes(id))
       )
       .filter((id) => id !== 'CL-GATE' || !gateSeen)
       .map((id) => `control:${id}`),

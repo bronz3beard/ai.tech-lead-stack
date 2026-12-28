@@ -9,6 +9,7 @@ import path from 'node:path';
 
 import { z } from 'zod';
 
+import { listFiles } from '../stack/scan';
 import { assertTlsFolder, readTlsFile, writeTlsFile } from '../tls-files';
 import { TLS_OUTPUT } from '../tls-output';
 import { collectControls } from './collect-controls';
@@ -24,6 +25,7 @@ import {
 } from './graph-schema';
 import { buildInventory } from './inventory';
 import type { InventoryFile } from './inventory-schema';
+import { evalEvidence, languageNotes } from './language-checks';
 import { pythonCi } from './detect-gates';
 import { mayCheckPrompt } from './prompt-evidence';
 import { pythonTests } from './python-tests';
@@ -75,10 +77,11 @@ export async function runHarness({
     manifests: meta.manifests,
   });
   const texts = [...others.code, ...others.tests];
+  const configs = await readCapped({ root, files: walked.pythonConfigs });
   const python = pythonTests({
     texts,
     unread: others.unread,
-    configs: await readCapped({ root, files: walked.pythonConfigs }),
+    configs,
     projects: pythonProjects(inventory.stack),
   });
   const sources = new Map(
@@ -144,11 +147,31 @@ export async function runHarness({
       )
   );
   const calls = { touchpoints: inventory.touchpoints, sources };
+  const evals = evalEvidence({
+    files: await listFiles(root),
+    texts: [
+      ...texts,
+      ...[...sources].map(([file, sf]) => ({ file, text: sf.text })),
+    ],
+    settings: [
+      ...configs.texts,
+      ...meta.workflows.flatMap((wf) =>
+        'error' in wf
+          ? []
+          : [{ file: wf.file, text: [...wf.runs, ...wf.unread].join('\n') }]
+      ),
+    ],
+    manifests: meta.manifests,
+  });
   return buildGraph({
     generatedAt: now.toISOString(),
     inventory,
     ladder,
     ...found,
+    notes: [
+      ...found.notes,
+      ...languageNotes({ touchpoints: found.touchpoints, evals }),
+    ],
     sources: [...findings.sources, aiImpact.source, retroSource],
     findings: findings.findings,
     aiImpact: aiImpact.summary,

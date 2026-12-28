@@ -180,22 +180,18 @@ describe('a repo in several languages', () => {
     expect(
       graph.touchpoints.map((t) => [t.id, t.present.join(), own(t)])
     ).toEqual([
-      ['svc/app.py#responses.create:1', '', 'control:CL-EVAL control:CL-JUDGE'],
+      ['svc/app.py#responses.create:1', '', 'control:CL-JUDGE'],
       [
         'svc/app.py#chat:1',
         '',
-        'control:CL-TYPE control:CL-EVAL control:CL-JUDGE lr7:context-budget lr7:retry lr7:schema-tools',
+        'control:CL-TYPE control:CL-JUDGE lr7:context-budget lr7:retry lr7:schema-tools',
       ],
       [
         'svc/auth/login.py#chat:1',
         'CL-GATE',
-        'control:CL-TYPE control:CL-EVAL control:CL-JUDGE lr7:context-budget lr7:retry lr7:schema-tools',
+        'control:CL-TYPE control:CL-JUDGE lr7:context-budget lr7:retry lr7:schema-tools',
       ],
-      [
-        'tools/ask.lua#endpoint:1',
-        '',
-        'control:CL-EVAL control:CL-JUDGE blast',
-      ],
+      ['tools/ask.lua#endpoint:1', '', 'control:CL-JUDGE blast'],
       ['web/chat.ts#generateText:1', '', ''],
       [
         'web/raw.ts#endpoint:1',
@@ -204,7 +200,13 @@ describe('a repo in several languages', () => {
       ],
     ]);
     const gaps = graph.gaps.map((g) => `${g.touchpointId} ${g.requirement}`);
-    expect(gaps).not.toContainEqual(expect.stringMatching(/\.(py|lua)#/));
+    // Nothing in the repository is named an eval, so that one is known.
+    expect(gaps.filter((g) => /\.(py|lua)#/.test(g)).sort()).toEqual(
+      graph.touchpoints
+        .filter((t) => /\.(py|lua)$/.test(t.file))
+        .map((t) => `${t.id} CL-EVAL`)
+        .sort()
+    );
     expect(gaps).toContain('web/raw.ts#endpoint:1 CL-GATE');
     expect(gaps).not.toContain('web/raw.ts#endpoint:1 CL-TYPE');
     expect(graph.couldNotSee).toContain(
@@ -273,11 +275,13 @@ describe('a repo in several languages', () => {
     const line = report
       .split('\n')
       .find((l) => l.startsWith('| `svc/app.py#chat:1` |'));
-    expect(line).toContain('| CL-TYPE ? | CL-EVAL ? |');
+    expect(line).toContain('| CL-TYPE ? | CL-EVAL ✗ |');
     expect(line).toContain('LR7-retry ?');
     // Any of these may be missing, which would raise the priority.
-    expect(line).toMatch(/≥ 0 \(unknown: .*lr7:schema-tools\) \|$/);
-    expect(report).toMatch(/\| `tools\/ask\.lua#endpoint:1` .*≥ 0 \(unknown: /);
+    expect(line).toMatch(/≥ 0\.17 \(unknown: .*lr7:schema-tools\) \|$/);
+    expect(report).toMatch(
+      /\| `tools\/ask\.lua#endpoint:1` .*≥ 0\.5 \(unknown: /
+    );
   });
 });
 
