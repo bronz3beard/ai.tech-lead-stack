@@ -1,4 +1,7 @@
+import { unitsOf } from '../language-links';
+import { onlyShows } from '../language-shown';
 import { CASES } from './fixtures/language-cases';
+import { timeOf } from './fixtures/time-of';
 import { verdictsOf } from './fixtures/verdicts-of';
 
 /** Per language: an eval, and what prints the answer in it. */
@@ -69,3 +72,22 @@ describe.each(Object.entries(EVALS))(
     });
   }
 );
+
+/** The largest eval that is read: 200 KB. */
+it.each([
+  ['e.go', 'xN := xN\n'],
+  ['e.go', 'fmt.Println(xN)\n'],
+  ['e.go', 'f(x, '],
+  ['e.go', 'x == '],
+  ['e.rb', 'x << xN\n'],
+  ['e.kt', 'x x '],
+])('stays fast on a hostile eval: %s, %j', (file, part) => {
+  let n = 0;
+  const text = `x := ask(1)\n${part.repeat(199_000 / part.length)}`.replace(
+    /(?<=x)N/g,
+    () => `${n++ % 3_000 || ''}`
+  );
+  const units = unitsOf([{ file, text }]);
+  const asked = [{ file, at: text.indexOf('ask'), name: 'ask' }];
+  expect(timeOf(() => onlyShows({ units, asked }))).toBeLessThan(8_000);
+});

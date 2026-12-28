@@ -24,6 +24,52 @@ func Ask(ctx context.Context, client openai.Client, question string) (string, er
 	}
 	return res.Choices[0].Message.Content, nil
 }
+>>> no eval tick: Go, an eval that prints each answer
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+func main() {
+	if os.Getenv("OPENAI_API_KEY") == "" {
+		log.Fatal("no key")
+	}
+	client := openai.NewClient()
+	for _, q := range []string{"What is the capital of France?", "And of Italy?"} {
+		answer, err := ask.Ask(context.Background(), client, q)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("%s: %s\n", q, answer)
+	}
+}
+>>> no eval tick: Go, a test that only logs the answer
+--- evals/ask_test.go
+package evals
+
+import (
+	"context"
+	"testing"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+func TestCapital(t *testing.T) {
+	answer, err := ask.Ask(context.Background(), openai.NewClient(), "What is the capital of France?")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("answer: %s", answer)
+}
 >>> eval tick: Go, an eval that counts the right answers
 --- evals/main.go
 package main
@@ -318,6 +364,47 @@ public class Asker {
         return client.responses().create(params).outputText();
     }
 }
+>>> no eval tick: Java, an eval that prints each answer
+--- src/main/java/evals/AnswersEval.java
+package evals;
+
+import java.util.List;
+import shop.Asker;
+
+public class AnswersEval {
+    public static void main(String[] args) {
+        if (args.length < 1) {
+            System.err.println("usage: AnswersEval <question>");
+            System.exit(2);
+        }
+        Asker asker = new Asker();
+        for (String question : List.of(args)) {
+            try {
+                String answer = asker.ask(question);
+                System.out.println(question + " -> " + answer.trim());
+            } catch (RuntimeException e) {
+                System.err.println("failed: " + e.getMessage());
+                System.exit(1);
+            }
+        }
+    }
+}
+>>> no eval tick: Java, a test that shows the answer
+--- src/test/java/evals/AnswersEvalTest.java
+package evals;
+
+import org.junit.jupiter.api.Test;
+import shop.Asker;
+
+class AnswersEvalTest {
+    private final Asker asker = new Asker();
+
+    @Test
+    void capital() {
+        String answer = asker.ask("What is the capital of France?");
+        System.out.println(answer);
+    }
+}
 >>> eval tick: Java, a method that counts the right answers
 --- src/main/java/evals/AnswersEval.java
 package evals;
@@ -504,6 +591,24 @@ class Asker(private val client: OpenAIClient) {
     return client.responses().create(params).outputText()
   }
 }
+>>> no eval tick: Kotlin, an eval that prints each answer
+--- src/main/kotlin/evals/AnswersEval.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import shop.Asker
+
+fun main(args: Array<String>) {
+  if (args.isEmpty()) {
+    println("usage: evals <question>")
+    return
+  }
+  val asker = Asker(OpenAIOkHttpClient.fromEnv())
+  for (question in args) {
+    val answer = asker.ask(question)
+    println("$question: $answer")
+  }
+}
 >>> eval tick: Kotlin, an eval that counts the right answers
 --- src/main/kotlin/evals/AnswersEval.kt
 package evals
@@ -604,6 +709,17 @@ public class Asker
         var res = await _client.CompleteChatAsync(question);
         return res.Value.Content[0].Text;
     }
+}
+>>> no eval tick: C#, an eval that prints each answer
+--- evals/Program.cs
+using OpenAI.Chat;
+using Shop;
+
+var asker = new Asker(new ChatClient("gpt-4o-mini", Environment.GetEnvironmentVariable("OPENAI_API_KEY")));
+foreach (var question in new[] { "What is the capital of France?", "And of Italy?" })
+{
+    var answer = await asker.Ask(question);
+    Console.WriteLine($"{question}: {answer}");
 }
 >>> eval tick: C#, an eval that counts the right answers
 --- evals/Program.cs
@@ -768,6 +884,18 @@ end
 
 show "What is the capital of France?"
 show "And of Italy?"
+>>> no eval tick: Ruby, a time that is measured
+--- evals/run.rb
+require "benchmark"
+require_relative "../lib/replier"
+
+replier = Replier.new
+ARGV.each do |question|
+  answer = nil
+  time = Benchmark.realtime { answer = replier.reply(question) }
+  printf("%-40s %.2fs %s\n", question, time, answer)
+  $stdout.puts answer.to_s.strip
+end
 >>> no eval tick: Ruby, a table that is printed
 --- evals/run.rb
 require_relative "../lib/replier"
@@ -920,6 +1048,20 @@ pub async fn ask<C: Config>(client: &Client<C>, question: &str) -> Result<String
     let res = client.responses().create(request(question)).await?;
     Ok(res.output_text())
 }
+>>> no eval tick: Rust, an eval that prints each answer
+--- examples/evals.rs
+use async_openai::Client;
+use shop::ask;
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let client = Client::new();
+    for question in ["What is the capital of France?", "And of Italy?"] {
+        let answer = ask::ask(&client, question).await?;
+        println!("{question}: {answer}");
+    }
+    Ok(())
+}
 >>> eval tick: Rust, an eval that ensures the answer
 --- examples/evals.rs
 use async_openai::Client;
@@ -1018,6 +1160,21 @@ public struct Asker {
         return try await client.chats(query: query).choices[0].message.content ?? ""
     }
 }
+>>> no eval tick: Swift, an eval that prints each answer
+--- Sources/evals/main.swift
+import App
+import Foundation
+import OpenAI
+
+guard let key = ProcessInfo.processInfo.environment["OPENAI_API_KEY"] else {
+    print("no key")
+    exit(1)
+}
+let asker = Asker(client: OpenAI(apiToken: key))
+for question in ["What is the capital of France?", "And of Italy?"] {
+    let answer = try await asker.ask(question)
+    print("\(question): \(answer)")
+}
 >>> eval tick: Swift, an eval that counts the right answers
 --- Sources/evals/main.swift
 import App
@@ -1094,6 +1251,24 @@ class Asker {
     return res.choices.first.message.content!.first.text!;
   }
 }
+>>> no eval tick: Dart, an eval that prints each answer
+--- evals/run.dart
+import 'dart:io';
+
+import 'package:dart_openai/dart_openai.dart';
+import 'package:shop/asker.dart';
+
+Future<void> main(List<String> args) async {
+  if (args.isEmpty) {
+    stderr.writeln('usage: run <question>');
+    exit(2);
+  }
+  final asker = Asker(OpenAI.instance);
+  for (final question in args) {
+    final answer = await asker.ask(question);
+    print('$question: $answer');
+  }
+}
 >>> eval tick: Dart, an eval that counts the right answers
 --- evals/run.dart
 import 'dart:io';
@@ -1151,6 +1326,12 @@ defmodule Shop.Ask do
     {:ok, res} = OpenaiEx.Chat.Completions.create(client, %{model: "gpt-4o-mini", messages: [%{role: "user", content: question}]})
     res["choices"]
   end
+end
+>>> no eval tick: Elixir, an eval that prints each answer
+--- evals/run.exs
+for question <- ["What is the capital of France?", "And of Italy?"] do
+  answer = Shop.Ask.ask(question)
+  IO.puts("#{question}: #{answer}")
 end
 >>> eval tick: Elixir, an eval that counts the right answers
 --- evals/run.exs
