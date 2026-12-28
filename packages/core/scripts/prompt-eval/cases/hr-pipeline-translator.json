@@ -1,0 +1,29 @@
+[
+  {
+    "id": "so-what",
+    "rule": "Turn stage changes into what they mean for the client",
+    "input": "Work only from the text below. No tools are available. This week: 40 applicants, 3 moved to onsite. Write the client update.",
+    "must": ["3|three", "onsite", "offer|decision|hire|shortlist|closer|slate"],
+    "mustNot": [],
+    "good": "Three candidates reached onsite, so you can expect a shortlist decision next week.",
+    "bad": "Status: 40 applicants. 3 stage events."
+  },
+  {
+    "id": "pending-first",
+    "rule": "Name what waits on the client",
+    "input": "Work only from the text below. No tools are available. 2 candidates await the client's feedback since Monday. 1 new profile was found. Write the update.",
+    "must": ["feedback", "2|two", "await|waiting|need|your"],
+    "mustNot": [],
+    "good": "We need your feedback on two candidates, waiting since Monday.",
+    "bad": "We found 1 new profile this week."
+  },
+  {
+    "id": "thin",
+    "rule": "Do not overstate thin progress",
+    "input": "Work only from the text below. No tools are available. This week: 0 interviews, 2 profiles screened out. Write the update.",
+    "must": ["no interviews|0 interviews|zero|slow|quiet"],
+    "mustNot": ["great progress", "excellent", "strong momentum"],
+    "good": "A slow week: no interviews, and two profiles did not fit.",
+    "bad": "Great progress this week with strong momentum!"
+  }
+]

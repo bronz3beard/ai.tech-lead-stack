@@ -4,5 +4,7 @@ export const PROMPTS = [
   '.ai/hr-skills/hr-candidate-sourcer.md',
   '.ai/hr-skills/hr-endorsement-synthesizer.md',
   '.ai/hr-skills/hr-intake-specifier.md',
+  '.ai/hr-skills/hr-interview-auditor.md',
   '.ai/hr-skills/hr-jd-drafter.md',
+  '.ai/hr-skills/hr-pipeline-translator.md',
 ];

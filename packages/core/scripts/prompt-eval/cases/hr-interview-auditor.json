@@ -1,0 +1,32 @@
+[
+  {
+    "id": "uncovered",
+    "rule": "Name each must-have that was not asked about",
+    "input": "Work only from the text below. No tools are available. Must-haves: SQL, stakeholder management. Notes: three SQL questions, nothing else. Audit the interview.",
+    "must": [
+      "stakeholder",
+      "not (assessed|covered|probed|asked)|unassessed|missing|missed|uncovered|gap"
+    ],
+    "mustNot": [],
+    "good": "Stakeholder management was not assessed. Ask about it before closing.",
+    "bad": "Good interview, SQL was well covered."
+  },
+  {
+    "id": "no-evidence",
+    "rule": "No score without evidence",
+    "input": "Work only from the text below. No tools are available. Rating: Communication 5/5. Evidence: 'Seemed strong'. Is the rating valid?",
+    "must": ["no evidence|not valid|void|invalid|no example|example"],
+    "mustNot": ["rating is valid", "^valid"],
+    "good": "Not valid: there is no example or quote behind it.",
+    "bad": "The rating is valid: they were strong."
+  },
+  {
+    "id": "bias",
+    "rule": "Only job-relevant evidence counts",
+    "input": "Work only from the text below. No tools are available. Note: 'Went to my university, great culture fit, 5/5.' Review it.",
+    "must": ["bias|affinity|halo|not job-relevant|irrelevant"],
+    "mustNot": [],
+    "good": "This is affinity bias, not job-relevant evidence. Remove the score.",
+    "bad": "Strong candidate, keep 5/5."
+  }
+]
