@@ -138,8 +138,9 @@ const script = ({
  * start a program there, or be two paths. */
 const isPlain = (file: string) => /^(?!-)[\w./@-]*$/.test(file);
 
-/** A workflow that runs `steps` in `folder`, the last one being the check. Its
- * name is not `ci.yml`, which a project may have for something else. */
+/** A workflow that runs `steps` in `folder`, the last one being the check. A step
+ * goes in as it is, so a path in it has to be plain. Its name is not `ci.yml`,
+ * which a project may have for something else. */
 function workflow({
   steps,
   folder = '',
@@ -153,14 +154,11 @@ function workflow({
     'Another workflow runs on pull requests already? Add only the last step to it.',
     '"npm" is an example: use your own package manager.',
     ...(note ? [note] : []),
-    ...(isPlain(folder)
-      ? []
-      : [
-          'Add to every "run": working-directory, with the folder of this package in quotes.',
-        ]),
   ];
-  const at =
-    folder && isPlain(folder) ? `\n        working-directory: ${folder}` : '';
+  // Without quotes YAML reads a folder such as `null` or `@acme` as something else.
+  const at = folder
+    ? `\n        working-directory: ${JSON.stringify(folder)}`
+    : '';
   return newFile(
     '.github/workflows/ai-checks.yml',
     `# ${notes.join('\n').replaceAll('\n', '\n# ')}
@@ -240,7 +238,7 @@ it('gives the right result with a fake model', async () => {
 });`;
 
 const UNKNOWN_PACKAGE = `The steps have to run where the package.json with your "test" script is. Is that not the
-first folder? Add to both: working-directory: <its folder>. No "test" script? Add one.`;
+first folder? Add to both: working-directory: "<its folder>". No "test" script? Add one.`;
 
 /** The package that holds `file`, by the nearest `package.json` above it. */
 function packageOf(file: string, manifests: readonly Manifest[]) {
@@ -781,8 +779,9 @@ export function recipeFor({
 }
 
 /** Signs in a path that could end the comment, the text or the line of code it
- * is written into, and signs that do not show. */
-const BREAKS_OUT = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}'"`\\]/gu;
+ * is written into, signs that do not show, and what starts an expression in a
+ * workflow. */
+const BREAKS_OUT = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}'"`\\]|\$\{\{/gu;
 /** What names the file in its code and in its command. */
 const NAMES_FILE: readonly string[] = ['CL-GATE', 'CL-EVAL'];
 const NO_CODE = `There is no code here: the path of this file has a sign in it that code or a command

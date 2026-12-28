@@ -623,21 +623,15 @@ describe('the pull request job', () => {
   );
 
   it.each([
-    'my app',
-    'x: y',
-    'a\u00a0b',
-    '$' + '{{ github.token }}',
-    '- name',
-    '#x',
-  ])('says in words where to run for a folder called %s', (name) => {
-    const file = `packages/${name}/f.ts`;
-    const { dirs, text } = jobOf(
-      { [`packages/${name}/package.json`]: PKG, [file]: POSTED },
-      file
-    );
-    expect(dirs).toEqual(['', '']);
-    expect(text).toContain('# Add to every "run": working-directory');
-    expect(text).not.toContain(name);
+    ...['@acme/web', 'null', 'true', '123', '%a', '- name', '#x'],
+    ...['my app', 'key: value', 'a\u00a0b', '$(id)', '[a]', '&a', '*', '!a'],
+  ])('runs in a folder called %s', async (name) => {
+    const file = `${name}/f.ts`;
+    const repo = { [`${name}/package.json`]: PKG, [file]: POSTED };
+    const { dirs, built } = jobOf(repo, file);
+    expect(dirs).toEqual([name, name]);
+    const written = withImport(`${name}/f.test.ts`)(built);
+    expect(await gapsIn(written)).not.toContain(`${file} CL-GATE`);
   });
 
   it('says what it does not know when nobody gives it the packages', () => {
@@ -1431,31 +1425,30 @@ it('names the real file and line', () => {
   expect(files.map((f) => f.path)).toEqual(['src/f.ts:7']);
 });
 
-it.each(['\n', '\r', '\0', '\u2028', '\u2029', '\u202e', "'", '"', '`', '\\'])(
-  'gives no code for a path with %j in it, in any language',
-  (sign) => {
-    const name = `a${sign}LIVE`;
-    const own = ROWS.map((row) => ({
-      ...row,
-      file:
-        path.posix.basename(row.file) === 'SKILL.md'
-          ? `.claude/skills/${name}/SKILL.md`
-          : row.file.replace(/\w+(?=\.\w+$)/, () => name),
-    }));
-    const inGo = own
-      .filter((row) => row.cls !== 'prompt')
-      .map((row) => ({ ...row, file: `${name}.go` }));
-    for (const { cls, requirement, file } of [...own, ...inGo]) {
-      const place = { class: cls, file, line: 3 };
-      const { files } = solutionFor({ place, requirement });
-      expect(files.map((f) => f.path)).toEqual([
-        `${file.replace(sign, '?')}:3`,
-      ]);
-      expect(files[0].code).toContain('There is no code here');
-      expect(files[0].code).not.toContain('LIVE');
-    }
+it.each([
+  ...['\n', '\r', '\0', '\u2028', '\u2029', '\u202e', "'", '"', '`', '\\'],
+  // GitHub would put a value in its place, also inside quotes.
+  '$' + '{{',
+])('gives no code for a path with %j in it, in any language', (sign) => {
+  const name = `a${sign}LIVE`;
+  const own = ROWS.map((row) => ({
+    ...row,
+    file:
+      path.posix.basename(row.file) === 'SKILL.md'
+        ? `.claude/skills/${name}/SKILL.md`
+        : row.file.replace(/\w+(?=\.\w+$)/, () => name),
+  }));
+  const inGo = own
+    .filter((row) => row.cls !== 'prompt')
+    .map((row) => ({ ...row, file: `${name}.go` }));
+  for (const { cls, requirement, file } of [...own, ...inGo]) {
+    const place = { class: cls, file, line: 3 };
+    const { files } = solutionFor({ place, requirement });
+    expect(files.map((f) => f.path)).toEqual([`${file.replace(sign, '?')}:3`]);
+    expect(files[0].code).toContain('There is no code here');
+    expect(files[0].code).not.toContain('LIVE');
   }
-);
+});
 
 it.each([' ', '$(', '${', '#{', '?>', ';', '&', '|', '*', ':'])(
   'gives another language no test and no eval for a path with %j in it',

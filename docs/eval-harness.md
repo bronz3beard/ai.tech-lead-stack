@@ -642,9 +642,9 @@ other the recipe says what to add by hand. A test or an eval in another language
 names its file in a command, so there the same holds for the file.
 
 `solutionFor` can get the `package.json` files of the project. With them the
-pull request job runs in the folder of the package that holds the file, and a
-package without a `test` script gets one. Without them the job says what to look
-up.
+pull request job runs in the folder of the package that holds the file, whose
+name is written in quotes, and a package without a `test` script gets one.
+Without them the job says what to look up.
 
 An eval has the name of the whole path of its file, with `--` between the parts:
 `src/chat/index.ts` gives `src--chat--index`. When a sign of the path has to go,
