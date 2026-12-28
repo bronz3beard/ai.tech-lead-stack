@@ -5,8 +5,17 @@
  * that lets it go on. Pure.
  */
 import type { Line } from './python-blocks';
-import { nodeOf } from './python-called';
-import { DEF, type pythonFilled, type Values } from './python-filled';
+import { nodeOf, type pythonCalled } from './python-called';
+import {
+  CALLS,
+  DEF,
+  FILLS,
+  MAKES,
+  NAME,
+  type pythonFilled,
+  SETS,
+  type Values,
+} from './python-filled';
 import { anyNamed } from './python-names';
 import {
   cutAt,
@@ -24,24 +33,42 @@ import {
   type Use,
 } from './python-uses';
 
+/** How a block ends: at the call, or where that cannot be told; because of the
+ * values; in any case; with an error; only this round of a loop; or not. */
+type End = 'call' | 'empty' | 'left' | 'error' | 'round' | null;
 interface State {
   part: Part;
   values: Values;
+  /** The lists that the function makes itself. */
+  made: Set<string>;
+  /** Whether something that leads to the call did not run. */
+  isCut: boolean;
+  depth: number;
 }
 
+/** `a, b = …`, `a += …`; `with … as a:` */
+const TARGETS = /^[^=(!<>[]*=(?!=)/;
+const AS = /\bas\s+\(?(\w+)/g;
+const FAILS = /^\s*raise\b|(?<!\w)(?:abort|_?exit)\s*\(/;
 /** `self.assertRaises(ValueError, ask, "")` */
 /** `return text and ask(text)` */
 const START = /^\s*(?:return|yield|await|\w+\s*=(?!=))\s*/;
+/** A longer way, or a longer line, no person wrote. */
+const MAX_DEPTH = 5;
+const MAX_TEXT = 5000;
+const MAX_NAMES = 50;
 /** The characters of functions that are read, each with other values. */
 const MAX_SIZE = 10_000_000;
 
 export function pythonGuards({
   parts: names,
-  filled: { filled },
+  called: { calledAs },
+  filled: { filled, bodyOf },
   leads,
   isCallAt,
 }: {
   parts: ReturnType<typeof pythonParts>;
+  called: ReturnType<typeof pythonCalled>;
   filled: ReturnType<typeof pythonFilled>;
   /** The names that may lead to an AI call. */
   leads: ReadonlySet<string>;
@@ -49,6 +76,9 @@ export function pythonGuards({
   isCallAt: (part: Part, line: Line) => boolean;
 }) {
   let left = MAX_SIZE;
+  const sizeOf = oncePer((part: Part) =>
+    part.lines.reduce((n, l) => n + l.text.length, 1)
+  );
   /** What the parameters of a function hold when they are not given. */
   const defaultsOf = oncePer((part: Part): Values => {
     const head = part.lines.find((l) => DEF.test(l.text));
@@ -142,6 +172,93 @@ export function pythonGuards({
     }
     return false;
   };
+  const readLine = (line: Line, state: State): End => {
+    const { text } = line;
+    const { part, depth } = state;
+    const isCall = isCallAt(part, line);
+    const found = foundIn(line);
+    if (text.length > MAX_TEXT || found.length > MAX_NAMES) return 'call';
+    for (const own of found) {
+      const { use } = own;
+      const name = [use.root, ...use.chain].join('.');
+      const all = use.isCalled ? calledAs(part, name) : [];
+      const isLeading = doesLead(part, use) || (isCall && use.isCalled);
+      if (!isLeading && all.length === 0) continue;
+      if (isLeftOut(text, own, state)) {
+        state.isCut ||= isLeading;
+        continue;
+      }
+      const valuesFor =
+        all.length > 0 &&
+        readCall(text.slice(use.at, own.end), readFor(state).valueOf);
+      const ends = valuesFor
+        ? all.map((p) => endOf(p, valuesFor(p), depth + 1))
+        : [];
+      if (ends.length > 0 && ends.every((e) => e === 'error')) return 'error';
+      if (!isLeading) continue;
+      if (ends.length === 0 || ends.includes(null)) return 'call';
+      state.isCut = true;
+    }
+    const [, claim] = /^\s*assert\b([\s\S]*)$/.exec(text) ?? [];
+    const asked = claim && (cutAt(claim, /,/)?.[0] ?? claim);
+    if (asked && readFor(state).truthOf(asked) === false) return 'error';
+    if (FAILS.test(text)) return 'error';
+    if (/^\s*return\b/.test(text)) return 'left';
+    if (/^\s*(?:break|continue)\b/.test(text)) return 'round';
+    const [, name, value] = SETS.exec(text) ?? [];
+    const given = name ? readFor(state).valueOf(value) : null;
+    forget(text, state);
+    if (name) state.values.set(name, given);
+    if (name && MAKES.test(value)) state.made.add(name);
+    return null;
+  };
+  const forget = (text: string, { values, made }: State) => {
+    const handed = CALLS.test(text) ? (text.match(NAME) ?? []) : [];
+    for (const name of handed) if (made.has(name)) values.set(name, null);
+    for (const [, name] of text.matchAll(FILLS)) values.set(name, null);
+    for (const name of TARGETS.exec(text)?.[0].match(NAME) ?? [])
+      values.set(name, null);
+    for (const [, name] of text.matchAll(AS)) values.set(name, null);
+  };
+  const readBody = (body: readonly Statement[], state: State): End => {
+    for (const { word, line, body: inside } of body) {
+      const end =
+        readLine(line, state) ?? (word ? readBody(inside, state) : null);
+      if (end) return end;
+    }
+    return null;
+  };
 
-  return { isWay, leadsIn, readCall, isLeftOut };
+  const known = new Map<Part, Map<string, 'empty' | 'error' | null>>();
+  /** Whether a function surely leaves before a call, with some values; null when
+   * it may come there. */
+  const endOf = (
+    part: Part,
+    values: Values,
+    depth = 0
+  ): 'empty' | 'error' | null => {
+    if (part.kind !== 'def' || depth > MAX_DEPTH) return null;
+    if ([...values.values()].every((v) => v === null)) return null;
+    const all = known.get(part) ?? new Map<string, 'empty' | 'error' | null>();
+    known.set(part, all);
+    const key = JSON.stringify([...values]);
+    const before = all.get(key);
+    if (before !== undefined) return before;
+    // Functions that call each other come back here.
+    all.set(key, null);
+    if ((left -= sizeOf(part)) < 0) return null;
+    const state: State = {
+      part,
+      values: new Map(values),
+      made: new Set(),
+      isCut: false,
+      depth,
+    };
+    const end = readBody(bodyOf(part), state);
+    const isEmpty = end === 'empty' || (end !== 'call' && state.isCut);
+    all.set(key, end === 'error' ? end : isEmpty ? 'empty' : null);
+    return all.get(key)!;
+  };
+
+  return { isWay, leadsIn, readCall, endOf };
 }
