@@ -64,6 +64,21 @@ describe('unitsOf: Go', () => {
     expect(links(files, 'src/test/java/AskTest.java').sure).toEqual(ask);
     expect(links(files, 'tools/Run.java')).toEqual({ sure: [], may: ask });
   });
+  it('gives no sure link to a file with two namespaces', () => {
+    const files = {
+      'a.cs':
+        'namespace A\n{\n  class X {}\n}\nnamespace B\n{\n  class Ask {}\n}\n',
+      't.cs': 'using A;\nclass T { Ask a; }\n',
+    };
+    expect(links(files, 't.cs')).toEqual({ sure: [], may: ['a.cs'] });
+  });
+  it('knows a C# class with no namespace everywhere', () => {
+    const files = {
+      'Ask.cs': 'class Ask {}\n',
+      't.cs': 'namespace T;\nclass T { Ask a; }\n',
+    };
+    expect(links(files, 't.cs').sure).toEqual(['Ask.cs']);
+  });
   it('reads no file of a language it has no rule for', () => {
     expect(units({ 'a.lua': 'function ask() end' })).toEqual([]);
   });
@@ -217,6 +232,42 @@ const LINKS: Record<string, LinkCase> = {
     },
     twin: 'lib/src/main/kotlin/app/Ask.kt',
   },
+  'C#': {
+    repo: {
+      'src/Ask.cs':
+        'using System;\n\nnamespace Shop.Ai\n{\n    public sealed class Ask\n    {\n        public enum Status { Ok }\n    }\n}\n',
+    },
+    from: 'tests/AskTests.cs',
+    uses: {
+      'a namespace it uses':
+        'using Shop.Ai;\nclass T { void A() { Ask.Go("q"); } }',
+      'the same namespace':
+        'namespace Shop.Ai;\nclass T { object a = new Ask(); }',
+      'a namespace inside it': 'namespace Shop.Ai.Tests;\nclass T { Ask a; }',
+      'another name for it': 'using Q = Shop.Ai.Ask;\nclass T { Q a; }',
+      'its static members': 'using static Shop.Ai.Ask;\nclass T { }',
+      'the full name': 'class T { Shop.Ai.Ask a; }',
+      'Windows line ends': 'using Shop.Ai;\r\nclass T { Ask a; }\r\n',
+    },
+    not: {
+      'something else': 'using Shop.Ai;\nclass T { Total a; }',
+      'a longer word': 'using Shop.Ai;\nclass T { AskAll a; ReAsk b; }',
+      'a comment': 'using Shop.Ai;\n/* Ask */ class T { } // Ask.Go()',
+      'a string':
+        'using Shop.Ai;\nclass T { string a = "Ask", b = @"\nAsk\n"; }',
+      'no namespace': 'class T { Ask a; }',
+      'a namespace that starts the same':
+        'using Shop.Aisle;\nclass T { Ask a; }',
+      'a method of that name':
+        'using Shop.Ai;\nclass T { Task<int> Ask() { return Ask(); } }',
+      'a property of that name':
+        'using Shop.Ai;\nclass T { public string Ask { get; } }',
+      'a nested name': 'using Shop.Ai;\nclass T { Status a; }',
+      'its own class':
+        'using Shop.Ai;\nnamespace Tests;\nclass T { class Ask { } Ask a; }',
+    },
+    twin: 'old/Ask.cs',
+  },
 };
 describe.each(Object.entries(LINKS))('linksOf: %s', (_, c) => {
   const [file] = Object.keys(c.repo);
@@ -291,6 +342,17 @@ const HOSTILE: [string, string[]][] = [
       'class A\n',
       'fun <',
       'a<',
+    ],
+  ],
+  [
+    'a.cs',
+    [
+      '\n',
+      'using a.',
+      'using a;\n',
+      'using a = ',
+      'namespace a\n',
+      'namespace a.',
     ],
   ],
 ];

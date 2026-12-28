@@ -207,6 +207,33 @@ function readJvm({ file, lexed: { code } }: { file: string; lexed: Lexed }) {
   };
 }
 
+const dotnetNames = outerNames(
+  '(?:record[ \\t]+(?:class|struct)|class|interface|record|struct|enum|module|type)[ \\t]+'
+);
+function readDotnet({ file, lexed: { code } }: { file: string; lexed: Lexed }) {
+  const imports = new Map<string, string>();
+  const open: string[] = [];
+  for (const [, alias, name] of code.matchAll(
+    /^[ \t]*(?:global[ \t]+)?(?:using|open)[ \t]+(?:(\w+)[ \t]*=[ \t]*)?([\w.]+)[ \t]*(?:;|\r?$)/gm
+  ))
+    if (alias) imports.set(alias, name);
+    else open.push(name);
+  const declared = /^[ \t]*namespace[ \t]+([\w.]+)/gm;
+  const homes = [...new Set([...code.matchAll(declared)].map((m) => m[1]))];
+  // Of two namespaces in one file, no telling which one holds a name.
+  const home = homes.length > 1 ? `./${file}` : (homes[0] ?? '');
+  // The namespaces around it are open too, up to the one with no name.
+  const parts = homes.length === 1 ? home.split('.', MAX_DEPTH) : [''];
+  const around = parts.map((_, i) => parts.slice(0, i).join('.'));
+  return {
+    names: dotnetNames(code),
+    home,
+    imports,
+    open: [...open, ...around],
+    code: code.replace(declared, blank),
+  };
+}
+
 const RULES: Readonly<Record<string, Rule>> = {
   go: {
     manifest: 'go.mod',
@@ -224,6 +251,11 @@ const RULES: Readonly<Record<string, Rule>> = {
     order: 'type name',
     importLine: /^[ \t]*import\b.*$/gm,
     read: readJvm,
+  },
+  dotnet: {
+    order: 'type name',
+    importLine: /^[ \t]*(?:global[ \t]+)?(?:using|open)[ \t][^;(\n]*/gm,
+    read: readDotnet,
   },
 };
 
