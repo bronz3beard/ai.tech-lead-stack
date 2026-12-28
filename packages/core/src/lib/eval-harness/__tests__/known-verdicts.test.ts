@@ -40,6 +40,17 @@ const SKILLS = {
   '.ai/skills/a.md': prompt('a'),
   '.ai/skills/b.md': prompt('b'),
 };
+const mcp = (handler: string, head = '') =>
+  `import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n${head}server.setRequestHandler(CallToolRequestSchema, ${handler});\n`;
+const agent = (body: string) =>
+  `import { spawnSync } from 'node:child_process';\nexport function go(q, S) {\n  const argv = ['codex', 'exec', q];\n${body}\n}\n`;
+const RUN = '  const r = spawnSync(argv[0], argv.slice(1));\n';
+const SERVER = {
+  'src/server/index.ts': mcp('async (r) => r'),
+  'package.json': pkg({ test: 'node --test' }),
+};
+const starts = (file: string) =>
+  `import { spawn } from 'node:child_process';\nspawn('node', ['dist/${file}']);\n`;
 
 /** `wrong today`: the script gives another answer; the fix removes the mark. */
 type Case = [string, string, Files, string, string, Verdict, 'wrong today'?];
@@ -47,16 +58,39 @@ type Case = [string, string, Files, string, string, Verdict, 'wrong today'?];
 const CASES: Case[] = [
   ['D2', 'a prompt has no call to bound', SKILLS, '.ai/skills/a.md', BUDGET, 'not-applicable', 'wrong today'],
   ['D2', 'a local call with an unbounded prompt', { 'a.ts': LOCAL, 'b.ts': call('  return generateText({ model, prompt: q });') }, 'b.ts', BUDGET, 'gap'],
+  ['D15', 'a limit passed on by a spread', { 'a.ts': LOCAL, 'b.ts': call('  const o = truncate({ prompt: q });\n  return generateText({ model, ...o });') }, 'b.ts', BUDGET, 'met'],
+  ['D15', 'a limit set outside the callback', { 'a.ts': LOCAL, 'b.ts': call('  const o = truncate({ prompt: q });\n  return withRetry(async () => generateText({ model, ...o }));') }, 'b.ts', BUDGET, 'met'],
   ['D2', 'a local call with a bounded prompt', { 'a.ts': LOCAL, 'b.ts': call('  const p = truncateToTokens(q, 9);\n  return generateText({ model, prompt: p });') }, 'b.ts', BUDGET, 'met'],
   ['D2', 'a local agent command, whose options no rule reads', { 'a.ts': "export const argv = ['ollama', 'run', 'm', 'q'];\n" }, 'a.ts', BUDGET, 'not-applicable', 'wrong today'],
   ['D3', 'an eval names the prompt', { ...SKILLS, 'package.json': pkg({ eval: 'node e.mjs' }), 'e.mjs': "read('.ai/skills', 'a.md');\n" }, '.ai/skills/a.md', 'CL-EVAL', 'met'],
   ['D3', 'an eval names another prompt of the folder', { ...SKILLS, 'package.json': pkg({ eval: 'node e.mjs' }), 'e.mjs': "read('.ai/skills', 'a.md');\n" }, '.ai/skills/b.md', 'CL-EVAL', 'unknown', 'wrong today'],
+  ['D3', 'an eval names another prompt by its path', { ...SKILLS, 'package.json': pkg({ eval: 'node e.mjs' }), 'e.mjs': "read('.ai/skills/a.md');\n" }, '.ai/skills/b.md', 'CL-EVAL', 'gap', 'wrong today'],
   ['D3', 'an eval names the prompt by an imported constant', { ...SKILLS, 'package.json': pkg({ eval: 'tsx e.ts' }), 'n.ts': "export const NAME = 'a';\n", 'e.ts': "import { NAME } from './n';\nread('.ai/skills', `${NAME}.md`);\n" }, '.ai/skills/a.md', 'CL-EVAL', 'met'],
   ['D3', 'no eval at all', { ...SKILLS, 'package.json': pkg({}) }, '.ai/skills/a.md', 'CL-EVAL', 'gap'],
   ['D12', 'a CI check runs a program that names the folder', { ...SKILLS, 'package.json': pkg({ 'validate:all': 'bash v.sh' }), [WF]: CI.replace('npm test', 'npm run validate:all'), 'v.sh': './node_modules/.bin/tsx tools/v.ts --check\n', 'tools/v.ts': "read('.ai/skills');\n" }, '.ai/skills/a.md', 'CL-GATE', 'unknown', 'wrong today'],
   ['D12', 'a test names the prompt folder', { ...SKILLS, 'package.json': pkg({ test: 'jest' }), [WF]: CI, 'a.test.ts': "check(join(root, '.ai', 'skills'));\n" }, '.ai/skills/a.md', 'CL-GATE', 'unknown', 'wrong today'],
   ['D12', 'nothing names the prompt folder', { ...SKILLS, 'package.json': pkg({ test: 'jest' }), [WF]: CI, 'a.test.ts': 'check(1);\n' }, '.ai/skills/a.md', 'CL-GATE', 'gap'],
   ['D12', 'a validate script names the folder', { ...SKILLS, 'package.json': pkg({ validate: 'v .ai/skills/*.md' }) }, '.ai/skills/a.md', 'CL-TYPE', 'met'],
+  ['D4', 'a CI test starts the built server', { ...SERVER, [WF]: CI, 's.test.mjs': starts('server.mjs') }, 'src/server/index.ts', 'CL-GATE', 'unknown', 'wrong today'],
+  ['D4', 'that test runs on no pull request', { ...SERVER, 's.test.mjs': starts('server.mjs') }, 'src/server/index.ts', 'CL-GATE', 'gap'],
+  ['D4', 'a CI test starts another program', { ...SERVER, [WF]: CI, 's.test.mjs': starts('other.mjs') }, 'src/server/index.ts', 'CL-GATE', 'gap'],
+  ['D4', 'a CI test imports the server', { ...SERVER, [WF]: CI, 's.test.mjs': "import './src/server/index.ts';\n" }, 'src/server/index.ts', 'CL-GATE', 'met'],
+  ['D4', 'a CI that is not read', { ...SERVER, '.gitlab-ci.yml': 'a: 1\n' }, 'src/server/index.ts', 'CL-GATE', 'unknown', 'wrong today'],
+  ['D4', 'a CI test imports it by a path alias', { ...SERVER, [WF]: CI, 's.test.ts': "import '@/server/index';\n" }, 'src/server/index.ts', 'CL-GATE', 'unknown', 'wrong today'],
+  ['D4', 'a CI test requires it', { ...SERVER, [WF]: CI, 's.test.js': "require('./src/server/index.ts');\n" }, 'src/server/index.ts', 'CL-GATE', 'unknown', 'wrong today'],
+  ['D5', 'the callback checks the arguments', { 's.ts': mcp('async (r) => run(S.parse(r.params.arguments))') }, 's.ts', 'CL-TYPE', 'met', 'wrong today'],
+  ['D5', 'a handler in another file checks them', { 's.ts': mcp('async (r) => save(r.params.arguments)', "import { save } from './h';\n"), 'h.ts': 'export function save(args) {\n  return S.safeParse(args);\n}\n' }, 's.ts', 'CL-TYPE', 'met', 'wrong today'],
+  ['D5', 'one of two handlers only casts them', { 's.ts': mcp('async (r) => r.x ? save(r.params.arguments) : load(r.params.arguments)', "import { save, load } from './h';\n"), 'h.ts': 'export function save(args) {\n  return S.safeParse(args);\n}\nexport function load(args) {\n  return args.id as string;\n}\n' }, 's.ts', 'CL-TYPE', 'gap'],
+  ['D5', 'the handler comes from a package', { 's.ts': mcp('dispatch', "import { dispatch } from 'tools';\n") }, 's.ts', 'CL-TYPE', 'unknown', 'wrong today'],
+  ['D8', 'generated text is only returned', { 'b.ts': call("  const { text } = await generateText({ model, prompt: q });\n  await writeFile('x', q);\n  return text;") }, 'b.ts', 'CL-TYPE', 'unknown', 'wrong today'],
+  ['D8', 'generated text is parsed as JSON, unchecked', { 'b.ts': call("  const { text } = await generateText({ model, prompt: q });\n  await writeFile('x', q);\n  return JSON.parse(text);") }, 'b.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'generated text is parsed and checked', { 'b.ts': call("  const { text } = await generateText({ model, prompt: q });\n  await writeFile('x', q);\n  return S.parse(JSON.parse(text));") }, 'b.ts', 'CL-TYPE', 'met'],
+  ['D8', 'an agent command that is only returned', { 'a.ts': agent('  return argv;') }, 'a.ts', 'CL-TYPE', 'unknown', 'wrong today'],
+  ['D8', 'an agent runs here, output unchecked', { 'a.ts': agent(`${RUN}  return r.stdout;`) }, 'a.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'an agent runs here, output checked', { 'a.ts': agent(`${RUN}  return S.parse(JSON.parse(r.stdout));`) }, 'a.ts', 'CL-TYPE', 'met', 'wrong today'],
+  ['D2', 'the caller limits the input of a local call', { 'a.ts': LOCAL, 'b.ts': call('  return generateText({ model, prompt: q });'), 'c.ts': "import { go } from './b';\nexport const ask = (q) => go(m, truncateToTokens(q, 9), S);\n" }, 'b.ts', BUDGET, 'unknown', 'wrong today'],
+  ['D13', 'a cloud client behind a key check', { 'a.ts': LOCAL, 'b.ts': "import { createAnthropic } from '@ai-sdk/anthropic';\nimport { generateText } from 'ai';\nconst anthropic = key ? createAnthropic({ apiKey: key }) : null;\nexport const go = (q) => generateText({ model: anthropic(id), prompt: q });\n" }, 'b.ts', BUDGET, 'not-applicable', 'wrong today'],
+  ['D13', 'a client that may be the local one', { 'b.ts': "import { createOpenAI } from '@ai-sdk/openai';\nimport { createAnthropic } from '@ai-sdk/anthropic';\nimport { generateText } from 'ai';\nconst any = cloud ? createAnthropic({}) : createOpenAI({ baseURL: 'http://localhost:11434/v1' });\nexport const go = (q) => generateText({ model: any(id), prompt: q });\n" }, 'b.ts', BUDGET, 'gap'],
 ];
 
 for (const [defect, name, files, file, requirement, expected, open] of CASES)
