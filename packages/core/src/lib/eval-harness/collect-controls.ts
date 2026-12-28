@@ -5,8 +5,6 @@
  * literal model id. P15 (TPR/TNR, computed from labels) and P21 (same-model
  * judge) are reported per judge. Pure: the caller reads the files.
  */
-import { isBuiltin } from 'node:module';
-
 import type ts from 'typescript';
 
 import {
@@ -54,6 +52,11 @@ export interface Check {
   detail: string;
 }
 
+/** The modules of Node. Written out, for `node:module`, which lists them, can
+ * load any module, and the harness imports nothing that can. */
+const NODE_MODULE =
+  /^(?:node:.*|(?:assert|async_hooks|buffer|child_process|cluster|console|constants|crypto|dgram|diagnostics_channel|dns|domain|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|sys|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)(?:\/.*)?)$/;
+
 /** Each file → the files, without the tests, that may import it in a way the
  * import graph does not follow. An installed package is no file of the repo. */
 function otherImporters({
@@ -68,7 +71,7 @@ function otherImporters({
     manifests.flatMap((m) => m.packages ?? []).filter((p) => !own.has(p))
   );
   const mayBeFile = (specifier: string) =>
-    !isBuiltin(specifier) &&
+    !NODE_MODULE.test(specifier) &&
     !installed.has(/^(?:@[^/]+\/)?[^/]*/.exec(specifier)![0]);
   const byName = filesByName(sources.keys());
   const graph = [...sources].map(([file, sf]): [string, string[]] => [
