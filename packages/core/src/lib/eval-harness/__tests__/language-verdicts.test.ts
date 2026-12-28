@@ -113,7 +113,8 @@ it('stays fast on hostile 1 MB files', () => {
     for (const part of list) {
       const c = CASES[name];
       const long = part.repeat(Math.max(1, 1_000_000 / part.length));
-      const started = Date.now();
+      // Not the time on the clock: other programs may keep the machine busy.
+      const started = process.cpuUsage();
       verdictsOf({
         files: {
           ...c.project,
@@ -127,7 +128,8 @@ it('stays fast on hostile 1 MB files', () => {
         file: c.file,
         ci: ciText([c.run]),
       });
-      const ms = Date.now() - started;
+      const { user, system } = process.cpuUsage(started);
+      const ms = Math.round((user + system) / 1000);
       if (ms > 2_000) slow.push(`${name} ${JSON.stringify(part)} ${ms}`);
     }
   expect(slow).toEqual([]);
