@@ -8,7 +8,7 @@
  * output cannot fit `--max-bytes`. `inventory` and `run` print the discovered stack on stderr;
  * `inventory` prints; `run` writes
  * `graph.json` and `report.md` under the target's
- * `.tls/output/eval-harness/<date>/`; `summary` prints the latest ranked gaps and
+ * `.tls/output/eval-harness/<date>/`; `summary` prints the latest grouped entries and ranked gaps and
  * `show <touchpointId>` one touchpoint's subgraph, both byte-capped (LR4);
  * full mode only: `pass-prompt <touchpointId>` writes one model-pass prompt,
  * `pass-wrap <touchpointId>` wraps the model's raw answer, and `merge` validates the answers and rewrites `report.md` (LR5). No model,
@@ -24,6 +24,11 @@ import { z } from 'zod';
 import { LADDER_REPO_PATH } from '../src/lib/control-ladder/control-ladder-schema';
 import { readLadderFile } from '../src/lib/control-ladder/ladder-file';
 import { CapExceeded, capJson } from '../src/lib/eval-harness/cap';
+import {
+  entryView,
+  gapEntries,
+  topEntries,
+} from '../src/lib/eval-harness/gap-groups';
 import { buildInventory } from '../src/lib/eval-harness/inventory';
 import { resolveModelClass } from '../src/lib/eval-harness/model-class';
 import { assertTableIdsInLadder } from '../src/lib/eval-harness/required-controls';
@@ -175,9 +180,10 @@ function maxBytesOf(text: string): number {
   return parsed.data;
 }
 
-/** Ranked gaps from the latest `graph.json`. The gaps are the point, so
- * `couldNotSee`, then `checks`, are dropped before any gap, and the lowest
- * priority gap goes first; `sources` (with not-run statuses) always stays. */
+/** The first ten grouped entries and the ranked gaps of the latest
+ * `graph.json`. `couldNotSee`, then `checks`, are dropped before any gap, the
+ * lowest priority first, and `top` goes last; `sources` (with not-run
+ * statuses) and the counts always stay. */
 async function summary(root: string, maxBytes: number) {
   const graph = await readLatestGraph(root).catch((error: Error) =>
     fail(2, error.message)
@@ -187,6 +193,8 @@ async function summary(root: string, maxBytes: number) {
     mode: graph.mode,
     sources: graph.sources.map((s) => ({ id: s.id, status: s.status })),
     gapCount: graph.gaps.length,
+    entryCount: gapEntries(graph).length,
+    top: topEntries(graph).map(entryView),
     gaps: graph.gaps,
     checks: graph.checks,
     couldNotSee: graph.couldNotSee,
@@ -194,7 +202,7 @@ async function summary(root: string, maxBytes: number) {
   printCapped({
     value,
     maxBytes,
-    dropOrder: ['couldNotSee', 'checks', 'gaps'],
+    dropOrder: ['couldNotSee', 'checks', 'gaps', 'top'],
   });
 }
 

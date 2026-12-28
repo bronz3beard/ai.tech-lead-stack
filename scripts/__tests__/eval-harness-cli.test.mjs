@@ -252,6 +252,42 @@ test('summary drops couldNotSee, then checks, before any ranked gap', () => {
   assert.equal(out.gaps.length, out.gapCount);
 });
 
+test('summary opens with at most ten grouped entries and cuts them last', () => {
+  const call =
+    "import { generateText } from 'ai';\nimport { writeFile } from 'node:fs/promises';\nexport const go = (model) => (writeFile('x', 'y'), generateText({ model }));\n";
+  const dir = repo(
+    Object.fromEntries(
+      Array.from({ length: 12 }, (_, i) => [`part${i}/chat.ts`, call])
+    )
+  );
+  assert.equal(run('run', '--root', dir, '--now', NOW).status, 0);
+  const summary = (bytes) => {
+    const r = run('summary', '--root', dir, '--max-bytes', String(bytes));
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(Buffer.byteLength(r.stdout.trimEnd()) <= bytes, r.stdout);
+    return JSON.parse(r.stdout);
+  };
+  const all = summary(1000000);
+  assert.equal(all.top?.length, 10);
+  assert.ok(all.entryCount > 10);
+  assert.equal(all.top[0].places, 1);
+  // Room for the entries and nothing else, less one byte: one entry goes.
+  const cut = ['couldNotSee', 'gaps'].map((field) => ({
+    field,
+    kept: 0,
+    dropped: all[field].length,
+  }));
+  const bare = { ...all, couldNotSee: [], gaps: [], truncated: cut };
+  const least = summary(Buffer.byteLength(JSON.stringify(bare)) - 1);
+  assert.deepEqual(
+    least.truncated.map((t) => t.field),
+    ['couldNotSee', 'gaps', 'top']
+  );
+  assert.deepEqual(least.gaps, []);
+  assert.deepEqual(least.top, all.top.slice(0, least.top.length));
+  assert.ok(least.top.length >= 8, 'only the last entries go');
+});
+
 test('summary exits 41 when even the fixed fields exceed --max-bytes', () => {
   assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
   const r = run('summary', '--root', target, '--max-bytes', '50');

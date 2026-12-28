@@ -33,15 +33,15 @@ an older version, and `npx -y tech-lead-stack@latest init` updates it.
 
 `eval-harness <command> [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]`
 
-| Command                      | Does                                                                                                                  |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `inventory`                  | Prints the inventory (stack, touchpoints, mode) as JSON.                                                              |
-| `run`                        | Inventory, controls, sources, graph and scores; writes `graph.json` and `report.md`.                                  |
-| `summary`                    | Prints the ranked gaps of the latest `graph.json`, at most `--max-bytes` (default 8000).                              |
-| `show <touchpointId>`        | Prints one touchpoint with its gaps, notes, controls, checks, linked findings and retro entries, capped the same way. |
-| `pass-prompt <touchpointId>` | Full mode: writes the exact model-pass prompt to `passes/<slug>.prompt.txt`.                                          |
-| `pass-wrap <touchpointId>`   | Full mode: wraps the model's raw `<slug>.answer.txt` into `<slug>.json`.                                              |
-| `merge`                      | Full mode: validates the pass files; when none fails, rewrites `report.md` with them.                                 |
+| Command                      | Does                                                                                                                               |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `inventory`                  | Prints the inventory (stack, touchpoints, mode) as JSON.                                                                           |
+| `run`                        | Inventory, controls, sources, graph and scores; writes `graph.json` and `report.md`.                                               |
+| `summary`                    | Prints the first ten grouped entries (`top`) and the ranked gaps of the latest `graph.json`, at most `--max-bytes` (default 8000). |
+| `show <touchpointId>`        | Prints one touchpoint with its gaps, notes, controls, checks, linked findings and retro entries, capped the same way.              |
+| `pass-prompt <touchpointId>` | Full mode: writes the exact model-pass prompt to `passes/<slug>.prompt.txt`.                                                       |
+| `pass-wrap <touchpointId>`   | Full mode: wraps the model's raw `<slug>.answer.txt` into `<slug>.json`.                                                           |
+| `merge`                      | Full mode: validates the pass files; when none fails, rewrites `report.md` with them.                                              |
 
 Every command prints `mode: script-only` or `mode: full` on stderr (the model
 class picks it, below), then checks the ladder before it runs the command.
@@ -603,8 +603,12 @@ Each unmet requirement is a **gap** with a fixed `failureMode` (what was looked
 for and not found, and what may happen; the script sees no harm),
 `cheapestControl` (the title of its [solution](#what-to-build)) and effort (`S`,
 `M`, `L`) from `gap-text.ts`; a gap on a non-deterministic rung (`CL-JUDGE`)
-also carries a one-line `whyNotDeterministic`. A rung is met only by a control
-of the same id: a test does not stand in for a type.
+also carries a one-line `whyNotDeterministic`. Gaps with the same folder,
+touchpoint class and requirement form one **entry**, because one fix closes
+them; skills with a folder each (`<folder>/<name>/SKILL.md`) count as one
+folder. Entries are ranked by their highest priority, then by the number of
+places. A rung is met only by a control of the same id: a test does not stand in
+for a type.
 
 - `exposure` = the sum of the joined findings' severity weights: critical 4,
   high 3, medium 2, low 1, info 0.
@@ -721,9 +725,9 @@ computed in v1.
 `summary` and `show` are byte-capped for a model's context: N bytes is at most N
 tokens on any tokenizer. When the JSON is too big, whole lists are cut from the
 end in a fixed order and each cut is recorded in `truncated`. `summary` cuts
-`couldNotSee`, then `checks`, then the lowest-priority gaps; `sources` and
-`gapCount` always stay. `show` cuts `retroEntries`, `findings`, `controls`,
-`checks`, `notes`, then `gaps`.
+`couldNotSee`, then `checks`, then the lowest-priority gaps, then the last
+entries of `top`; `sources`, `gapCount` and `entryCount` always stay. `show`
+cuts `retroEntries`, `findings`, `controls`, `checks`, `notes`, then `gaps`.
 
 ## Model passes (full mode)
 
