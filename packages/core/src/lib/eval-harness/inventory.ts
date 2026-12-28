@@ -392,15 +392,14 @@ export async function buildInventory({
     ];
     if (lines.length)
       unreadAi.push({ file, names: [...unmatched, ...unreadStarts], lines });
+    const isPython = file.endsWith('.py') && found.touchpoints.length > 0;
+    const signals = isPython ? pythonSignals({ file, lexed }) : [];
     for (const { modelId, address, ...t } of found.touchpoints) {
       const place = {
         ...t,
         ...NO_CALL_FACTS,
         modelId,
-        ...blastOf([
-          ...pathSignals(file),
-          ...(file.endsWith('.py') ? pythonSignals({ file, lexed }) : []),
-        ]),
+        ...blastOf([...pathSignals(file), ...signals]),
       };
       if (address === undefined) touchpoints.push(place);
       else unsure.push({ asksItself, place });
