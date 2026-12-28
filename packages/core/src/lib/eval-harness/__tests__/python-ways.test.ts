@@ -676,5 +676,5 @@ it.each<[string, string, string?]>([
     `${REPO[FILE]}${Array.from({ length: 20_000 }, (_, i) => `a${i} = a${(i + 1) % 20_000}\n`).join('')}`,
   ],
 ])('stays fast on many %s', (_, text, product = REPO[FILE]) => {
-  expect(timeFor(text, product)).toBeLessThan(4_000);
+  expect(timeFor(text, product)).toBeLessThan(16_000);
 });

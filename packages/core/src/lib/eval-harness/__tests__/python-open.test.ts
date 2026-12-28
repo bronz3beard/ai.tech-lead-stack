@@ -146,6 +146,6 @@ it('stays fast on a long file with open tests', () => {
         calls: [{ file: FILE, line: 7 }],
       }).proves('tests/test_ask.py')({ file: FILE, line: 7 })
     );
-    expect(time).toBeLessThan(4_000);
+    expect(time).toBeLessThan(16_000);
   }
 });

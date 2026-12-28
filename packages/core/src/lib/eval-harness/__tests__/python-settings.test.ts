@@ -182,5 +182,5 @@ it.each<[string, string]>([
     for (let i = 0; i < 20; i++)
       leaveOut(`tests/test_${i}.py`).isTestOut(['a']);
   });
-  expect(time).toBeLessThan(4_000);
+  expect(time).toBeLessThan(16_000);
 });

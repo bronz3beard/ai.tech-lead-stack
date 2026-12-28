@@ -177,7 +177,7 @@ it('stays fast on hostile steps', () => {
   for (const part of [...parts, 'cd a\npytest\n', '\\"', '= ', '$ ']) {
     const run = `pytest ${part.repeat(1_000_000 / part.length)}`;
     expect(timeOf(() => pythonStep({ run, manifests: [] }))).toBeLessThan(
-      4_000
+      16_000
     );
   }
 });

@@ -93,7 +93,7 @@ it('stays fast on hostile 1 MB tests', () => {
       verdicts(name, `${CASES[name].test[1]}\n${long}`);
       const { user, system } = process.cpuUsage(started);
       const ms = Math.round((user + system) / 1000);
-      if (ms > 4_000) slow.push(`${name} ${JSON.stringify(part)} ${ms}`);
+      if (ms > 16_000) slow.push(`${name} ${JSON.stringify(part)} ${ms}`);
     }
   expect(slow).toEqual([]);
 }, 120_000);

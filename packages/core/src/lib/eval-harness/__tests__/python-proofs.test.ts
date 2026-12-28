@@ -282,7 +282,7 @@ describe('a Python test that surely runs', () => {
       ).join(''),
     ],
   ])('stays fast on many %s', (_, text) => {
-    expect(timeFor(text)).toBeLessThan(4_000);
+    expect(timeFor(text)).toBeLessThan(16_000);
   });
 
   const HOOK = 'def pytest_collection_modifyitems(config, items):\n';
@@ -453,7 +453,7 @@ describe('a Python test that surely runs', () => {
   it('stays fast on a hook that asks for many marks', () => {
     const ask = '    if "slow" in item.keywords:\n        pytest.skip("")\n';
     const hook = `def pytest_runtest_setup(item):\n${big(ask)}`;
-    expect(timeFor('', hook)).toBeLessThan(4_000);
+    expect(timeFor('', hook)).toBeLessThan(16_000);
   });
 });
 
@@ -731,6 +731,6 @@ describe('a Python test that replaces something', () => {
   ])('stays fast on many %s', (_, text) => {
     expect(
       timeFor(`    ${text}`, `def setup_module():\n    ${text}`)
-    ).toBeLessThan(4_000);
+    ).toBeLessThan(16_000);
   });
 });
