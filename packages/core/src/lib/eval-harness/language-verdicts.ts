@@ -153,7 +153,7 @@ const maySkip = ({ language, lexed: { code } }: Unit) =>
 /** Attributes and annotations that tie a test to a system or a setting, by the
  * words that their names have in every test library. */
 const ON_A_CONDITION =
-  /(?:[@[]\\?|,\s{0,9}(?=\w{1,99}\())(?:\w{1,60}[.\\]){0,9}\w{0,60}?(?:Platform|Condition(?:al)?|Requires?|Only|Unless|If)(?![a-z])|@Test\([^()]{0,500}\benabled\b/;
+  /(?:[@[]\\?|,\s{0,9}(?=\w{1,99}\())(?:\w{1,60}[.\\]){0,9}\w{0,60}?(?:Platform|JreRange|Condition(?:al)?|Requires?|Only|Unless|If)(?![a-z])|@Test\([^()]{0,500}\benabled\b/;
 const HAS_ATTRIBUTES = new Set(['jvm', 'dotnet', 'php', 'dart']);
 /** The systems and processors of `go tool dist list`, and older ones: Go takes
  * a file that ends in one only there. */

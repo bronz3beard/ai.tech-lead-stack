@@ -82,6 +82,7 @@ it('stays fast on hostile 1 MB tests', () => {
       'a.a if a\n',
     ],
     Elixir: ['Shop.Ask.ask(a) ', 'if a do\n  ', '-> ', 'test "a" do\n'],
+    Swift: ['@available(macOS 15, *) ', '@available(macOS 15, *)\n', 'iOS '],
     'C#': ['[Fact]\n', 'Ask a = Ask.Go(a);\n', 'a ? Ask.Go() : ', '(a) => {'],
   };
   const slow: string[] = [];

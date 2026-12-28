@@ -23,6 +23,8 @@ interface Part {
   /** Whether something inside it may have left it. */
   isLeft: boolean;
   isTest: boolean;
+  /** Whether marks for a newer system stand right before it. */
+  isNewer: boolean;
   /** Holds tests or functions: the file, a class, a group of tests. */
   isHolder: boolean;
   /** What `CONDITION` said about the first `size` signs of its text. */
@@ -65,6 +67,26 @@ const NEXT =
 const ATTRIBUTE = /^\s*(?:@[\w.:]+\s*(?:\([\s\S]*\))?|#?!?\[[\s\S]*\])\s*$/;
 const TYPE =
   /^\s*(?:(?:public|private|protected|internal|abstract|final|open|sealed|static|partial|data|export|pub(?:\([^()]*\))?)\s+)*(?:class|module|object|companion|interface|trait|extension|namespace|defmodule|impl|mod|struct|enum)\b/;
+/** Swift: the newest of the systems that every Mac with an Xcode of today has:
+ * Xcode 15 asks for macOS 13. The others are of the same year. */
+const OLDEST: Readonly<Record<string, number>> = {
+  ...{ macOS: 13, OSX: 13, macCatalyst: 16 },
+  ...{ iOS: 16, iPadOS: 16, tvOS: 16, watchOS: 9 },
+};
+/** `@available(macOS 15, *)`: what it stands on need not be there. */
+const isForNewer = (text: string) =>
+  [...text.matchAll(/@available\s{0,9}\(([^()]*)\)/g)].some(
+    ([, list]) =>
+      /\bunavailable\b/.test(list) ||
+      [
+        ...list.matchAll(
+          /\b(\w{1,9}OS|OSX|macCatalyst)[A-Za-z]{0,30}[\s,]{1,9}(?:introduced:\s{0,9})?(\d+)/g
+        ),
+      ].some(([, system, version]) => Number(version) > (OLDEST[system] ?? 0))
+  );
+/** Marks without what they stand on. */
+const ONLY_MARKS =
+  /^(?![\s\S]*\b(?:func|class|struct|enum|extension|actor|init|var|let)\b)\s*@/;
 const IGNORED_LINE = /^\s*#(?:pragma|region|endregion|nullable)\b/;
 
 /** In a statement, what follows one of these may not run. */
@@ -106,7 +128,7 @@ function openBrackets(text: string) {
 function isCondition({ text, asks }: Part) {
   if (asks.size !== text.length) {
     asks.size = text.length;
-    asks.isCondition = CONDITION.test(text);
+    asks.isCondition = CONDITION.test(text) || isForNewer(text);
   }
   return asks.isCondition;
 }
@@ -188,6 +210,7 @@ const newPart = (more: Pick<Part, 'parent' | 'indent' | 'isClear'>): Part => ({
   hasBlock: false,
   isLeft: false,
   isTest: false,
+  isNewer: false,
   isHolder: false,
   asks: { size: 0, isCondition: false },
   ...more,
@@ -214,6 +237,7 @@ function piecesOf({ code, lexed, language }: Code): Piece[] | null {
   const braces: { part: Part; wasLeft?: boolean }[] = [];
   /** Whether attributes of a test stand right before the next statement. */
   let isMarked = false;
+  let isNewer = false;
   const close = () => {
     const { text, parent } = top;
     if (!parent) return;
@@ -224,6 +248,9 @@ function piecesOf({ code, lexed, language }: Code): Piece[] | null {
         p.isHolder = true;
     isMarked =
       (top.isTest || isMarked) && (!/\w/.test(text) || ATTRIBUTE.test(text));
+    isNewer =
+      (top.isNewer || isForNewer(text)) &&
+      (!/\w/.test(text) || ONLY_MARKS.test(text));
     const goesThrough =
       isCondition(top) || PLAIN_BLOCK.test(text) || openBrackets(text) < 0;
     if (LEAVES.test(text) || (top.isLeft && goesThrough)) parent.isLeft = true;
@@ -232,10 +259,15 @@ function piecesOf({ code, lexed, language }: Code): Piece[] | null {
   const open = (indent: number) => {
     while (top.opens === 0 && top.indent >= indent) close();
     const isClear =
-      top.isClear && !top.isLeft && (top === root || !isCondition(top));
+      top.isClear &&
+      !top.isLeft &&
+      !isNewer &&
+      (top === root || !isCondition(top));
     top = newPart({ parent: top, indent, isClear });
     top.isTest = isMarked;
+    top.isNewer = isNewer;
     isMarked = false;
+    isNewer = false;
   };
   let next = 0;
   for (const [i, line] of lines.entries()) {

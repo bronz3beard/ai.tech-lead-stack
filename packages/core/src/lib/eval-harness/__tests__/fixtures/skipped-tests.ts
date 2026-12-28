@@ -102,6 +102,11 @@ export const MAY_NOT_RUN: [string, string, (test: string) => string][] = [
     (t) => t.replace('@Test', '@RequiresKey("OPENAI") @Test'),
   ],
   [
+    'Java',
+    'only for some versions of Java',
+    (t) => t.replace('@Test', '@EnabledForJreRange(min = JRE.JAVA_25) @Test'),
+  ],
+  [
     'PHP',
     'only on some systems',
     (t) =>
