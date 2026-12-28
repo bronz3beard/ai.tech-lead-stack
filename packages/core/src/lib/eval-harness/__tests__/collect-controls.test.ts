@@ -74,6 +74,30 @@ describe('markJudges', () => {
     expect(role({ 'src/app.ts': text })).toBe(wanted);
   });
 
+  it('an entry file that only entry files of evals import stays a judge', () => {
+    const names = ['a', 'b', 'c'];
+    const roles = (graph: [string, string[]][]) =>
+      markJudges({
+        touchpoints: names.map((n) => tp(`${n}.ts`, null)),
+        manifests: [
+          {
+            dir: '',
+            scripts: Object.fromEntries(
+              names.map((n) => [`eval:${n}`, `tsx ${n}.ts`])
+            ),
+          },
+        ],
+        graph: new Map(graph),
+      }).map((t) => t.role[0]);
+    const chain: [string, string[]][] = [
+      ['b.ts', ['a.ts']],
+      ['c.ts', ['b.ts']],
+    ];
+    expect(roles(chain)).toEqual(['j', 'j', 'j']);
+    expect(roles([...chain, ['x.test.ts', ['c.ts']]])[2]).toBe('j');
+    expect(roles([...chain, ['app.ts', ['b.ts']]])).toEqual(['s', 's', 'j']);
+  });
+
   it('a helper of an eval, when only a test imports it by an alias', () => {
     const text = "import { url } from '@/llm';";
     expect(role({ 'src/a.test.ts': text })).toBe('judge');

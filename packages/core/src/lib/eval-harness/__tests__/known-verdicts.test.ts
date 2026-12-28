@@ -98,6 +98,7 @@ const CASES: Case[] = [
   ['D14', 'a model address that the app gets by an alias', { 'package.json': pkg({ eval: 'tsx e.ts' }), 'e.ts': "import './llm';\n", 'llm.ts': ADDRESS, 'app.ts': "import { url } from '@/llm';\n" }, 'llm.ts', 'CL-JUDGE', 'gap'],
   ['D14', 'a model address in a package that the app imports', { 'package.json': pkg({ eval: 'tsx e.ts' }), 'e.ts': "import './packages/llm/src/index';\n", 'packages/llm/package.json': '{"name":"@me/llm"}', 'packages/llm/src/index.ts': ADDRESS, 'app/package.json': '{"dependencies":{"@me/llm":"workspace:*"}}', 'app/a.ts': "import { url } from '@me/llm';\n" }, 'packages/llm/src/index.ts', 'CL-JUDGE', 'gap'],
   ['D14', 'a model address with the name of an installed package', { 'package.json': '{"scripts":{"eval":"tsx e.ts"},"devDependencies":{"ollama":"1"}}', 'e.ts': "import './evals/ollama';\n", 'evals/ollama.ts': ADDRESS, 'app.ts': "import ollama from 'ollama';\nimport { x } from 'node:ollama';\n" }, 'evals/ollama.ts', 'CL-JUDGE', 'not-applicable'],
+  ['D14', 'a model call in an audit script that the app also imports', { 'package.json': pkg({ audit: 'tsx e.ts' }), 'e.ts': call('  return generateText({ model, prompt: q });'), 'app.ts': "import { go } from './e';\ngo(1);\n" }, 'e.ts', 'CL-JUDGE', 'gap'],
   ['D14', 'the model call inside an eval script', { 'package.json': pkg({ eval: 'tsx e.ts' }), 'e.ts': call('  return generateText({ model, prompt: q });') }, 'e.ts', 'CL-EVAL', 'not-applicable'],
 ];
 

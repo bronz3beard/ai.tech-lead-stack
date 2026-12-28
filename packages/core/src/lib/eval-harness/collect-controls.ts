@@ -79,7 +79,8 @@ function otherImporters({
 }
 
 /** Code touchpoints in the entry file of an eval or audit script are judges,
- * and so is a model's address in a helper that only those files import. */
+ * and so is a model's address in a helper that only those files import. An
+ * entry file that the app imports too is a part of the app. */
 export function markJudges({
   touchpoints,
   manifests,
@@ -94,11 +95,17 @@ export function markJudges({
   const judges = new Set(judgeFiles({ manifests }));
   const importers = importersOf(graph);
   const others = otherImporters({ sources, manifests });
-  const isJudgeHelper = (file: string) =>
-    importers.has(file) &&
+  const isUsedByJudgesOnly = (file: string) =>
     [importers, others].every((by) =>
       (by.get(file) ?? []).every((f) => judges.has(f))
     );
+  const isJudgeHelper = (file: string) =>
+    importers.has(file) && isUsedByJudgesOnly(file);
+  // An entry file that falls out may be the only judge that imports another.
+  for (let left = -1; left !== judges.size;) {
+    left = judges.size;
+    for (const f of judges) if (!isUsedByJudgesOnly(f)) judges.delete(f);
+  }
   return touchpoints.map((t): Touchpoint =>
     t.class !== 'prompt' &&
     (judges.has(t.file) || (t.callee === 'endpoint' && isJudgeHelper(t.file)))
