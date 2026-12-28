@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import ts from 'typescript';
 
@@ -9,6 +10,7 @@ import type { TouchpointClass } from '../inventory-schema';
 import { CODE_FILE } from '../package-scripts';
 import { type Solution, solutionFor } from '../solutions';
 import { type Files, graphOf } from './fixtures/graph-of';
+import { typeErrors } from './fixtures/type-errors';
 
 interface Row {
   cls: TouchpointClass;
@@ -26,8 +28,9 @@ const PKG = '{"scripts":{"test":"jest"}}';
 /** Code that calls a local model. */
 const call = (body: string) =>
   `import { embed, generateText, Output } from 'ai';\nimport { z } from 'zod';\nimport { createOpenAI } from '@ai-sdk/openai';\nconst model = createOpenAI({ baseURL: 'http://localhost:11434/v1' })('qwen3:8b');\nexport async function f(system: string, prompt: string) {\n${body}\n}\n`;
-const agent = (body: string) =>
-  `import { spawnSync } from 'node:child_process';\nimport { z } from 'zod';\nexport function f(q: string) {\nconst argv = ['codex', 'exec', q];\nconst run = spawnSync(argv[0], argv.slice(1));\n${body}\n}\n`;
+const SPAWNED = 'spawnSync(argv[0], argv.slice(1))';
+const agent = (body: string, run = SPAWNED) =>
+  `import { execFileSync, spawn, spawnSync } from 'node:child_process';\nimport { z } from 'zod';\nexport function f(q: string) {\nconst argv = ['codex', 'exec', q];\nconst run = ${run};\n${body}\n}\n`;
 const mcp = (body: string) =>
   `import { z } from 'zod';\nimport { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';\nimport { Server } from '@modelcontextprotocol/sdk/server/index.js';\nconst server = new Server({ name: 'x', version: '1' }, {});\nconst go = (p: string) => p;\nserver.setRequestHandler(CallToolRequestSchema, async (request) => {\n${body}\n});\n`;
 
@@ -53,6 +56,14 @@ const withImport = (file: string) => (built: Files) => ({
 const withCheck = (built: Files) => ({
   ...built,
   [F]: built[F].replace(/^\/\/ (?=const |if |  return )/gm, ''),
+});
+/** Takes the comment off the lines for one way to run a command. */
+const withRun = (way: string) => (built: Files) => ({
+  ...built,
+  [F]: built[F].replace(
+    new RegExp(`(// ${way}.*\\n)((?:// (?:if|const) .*\\n?)+)`),
+    (_, head: string, lines: string) => head + lines.replace(/^\/\/ /gm, '')
+  ),
 });
 const inJs = (code: string) => code.replaceAll(': string', '');
 const PROMPT = '---\nname: a\ndescription: b\nmodes: [mcp]\n---\nDo it.\n';
@@ -242,8 +253,22 @@ const ROWS: Row[] = [
       'package.json': PKG,
     },
     body: (code) => agent(`${code}\nreturn JSON.parse(run.stdout.toString());`),
-    written: withCheck,
+    written: withRun('spawnSync'),
   },
+  ...[
+    'execFileSync(argv[0], argv.slice(1))',
+    "execFileSync('codex', ['exec', q])",
+  ].map((run): Row => ({
+    cls: 'agent-cli',
+    requirement: 'CL-TYPE',
+    file: F,
+    repo: {
+      [F]: agent('return JSON.parse(run.toString());', run),
+      'package.json': PKG,
+    },
+    body: (code) => agent(`${code}\nreturn JSON.parse(run.toString());`, run),
+    written: withRun('execFileSync'),
+  })),
   {
     cls: 'mcp-tool-surface',
     requirement: 'CL-TYPE',
@@ -346,6 +371,54 @@ it.each(ROWS)(
     expect(await gapsIn(built)).not.toContain(`${file} ${requirement}`);
   }
 );
+
+describe('the check of what an agent command printed', () => {
+  const place = { class: 'agent-cli', file: F, line: 1 } as const;
+  const [{ code }] = solutionFor({ place, requirement: 'CL-TYPE' }).files;
+  /** The pasted check, with a program that prints `says` for the agent. */
+  const checked = (way: string, says: string, end = '') => {
+    const run =
+      way === 'spawnSync' ? SPAWNED : `${way}(argv[0], argv.slice(1))`;
+    const text = agent(`${code}\nreturn answer;`, run).replace(
+      "['codex', 'exec', q]",
+      `[process.execPath, '-e', ${JSON.stringify(`console.log(${JSON.stringify(says)});${end}`)}]`
+    );
+    return withRun(way)({
+      [F]: text.replace('replaceWithYourFields', 'verdict'),
+    });
+  };
+  const outputOf = (files: Files) =>
+    runNode(
+      {
+        ...files,
+        'node_modules/zod/index.mjs': `export { z } from ${JSON.stringify(pathToFileURL(require.resolve('zod')))};`,
+        'node_modules/zod/package.json': '{"main":"index.mjs"}',
+        'run.ts':
+          "import { f } from './src/f.ts';\nconsole.log(f('').verdict);",
+      },
+      'run.ts'
+    ).output;
+
+  it.each(['spawnSync', 'execFileSync'])('works for %s', (way) => {
+    const right = checked(way, '{"verdict":"ok"}');
+    expect(typeErrors({ [way]: right })).toEqual([]);
+    expect(outputOf(right)).toBe('ok\n');
+    expect(outputOf(checked(way, '{"verdict":7}'))).toContain('ZodError');
+    expect(outputOf(checked(way, 'Sure!'))).toContain('SyntaxError');
+    const failed = checked(way, '{"verdict":"ok"}', 'process.exit(3)');
+    expect(outputOf(failed)).toMatch(/The agent failed|Command failed/);
+  });
+
+  it('says that the report cannot see a check of output that comes later', async () => {
+    const later = agent(
+      "run.stdout.on('data', () => {});",
+      'spawn(argv[0], argv.slice(1))'
+    );
+    const { touchpoints } = await graphOf({ [F]: later, 'package.json': PKG });
+    expect(touchpoints[0].unknown).toContain('control:CL-TYPE');
+    expect(code).toMatch(/spawn, exec, .*later[^]*it could not tell\.$/);
+  });
+});
 
 describe('in a project that has files of its own', () => {
   const place = { class: 'text-generation', file: F, line: 1 } as const;

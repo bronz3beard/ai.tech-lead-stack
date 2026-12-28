@@ -57,13 +57,20 @@ const Vector = z.array(z.number()).length(0);
 // Then take the comment off this check, and use only "vector" from here on:
 // const vector = Vector.parse(embedding);`;
 
-const AGENT_OUTPUT = `// After the command, in the same function; "run" is what spawnSync returned.
-if (run.status !== 0) throw new Error(\`The agent failed: \${run.stderr}\`);
+// The place does not say how its command is run, so the lines for each way are here.
+const AGENT_OUTPUT = `// After the command, in the same function; "run" is what it returned.
 // Needs: import { z } from 'zod'. First name every field you use here, and ask for
 // this JSON and nothing else in the prompt:
 const Answer = z.object({ replaceWithYourFields: z.string() });
-// Then take the comment off this check, and use only "answer" from here on:
-// const answer = Answer.parse(JSON.parse(run.stdout.toString()));`;
+// Then take the comment off the lines for your command, and use only "answer" from here on.
+// spawnSync:
+// if (run.status !== 0) throw new Error(\`The agent failed: \${run.error ?? run.stderr}\`);
+// const answer = Answer.parse(JSON.parse(run.stdout.toString()));
+// execFileSync or execSync, which stop by themselves when the command fails:
+// const answer = Answer.parse(JSON.parse(run.toString()));
+// spawn, exec, execFile or $, which give their output later: wait until the command has
+// ended with code 0, then check what it printed in the same way. The report cannot see
+// that check, so it goes on saying that it could not tell.`;
 
 const CHECK_PROMPTS = `import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
