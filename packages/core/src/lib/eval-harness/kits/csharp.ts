@@ -197,16 +197,19 @@ public class ${name}
 
     record Case(string Id, string Input, string[] Must, string[] MustNot);
 
-    /// <summary>Calls the real model, so a run of all tests leaves it out.</summary>
-    class EvalFactAttribute : FactAttribute
+    /// <summary>[RunEvals.Fact] calls the real model, so a run of all tests leaves it out.</summary>
+    static class RunEvals
     {
-        public EvalFactAttribute()
+        public class FactAttribute : Xunit.FactAttribute
         {
-            if (Environment.GetEnvironmentVariable("RUN_EVALS") != "1") Skip = "It runs with RUN_EVALS=1.";
+            public FactAttribute()
+            {
+                if (Environment.GetEnvironmentVariable("RUN_EVALS") != "1") Skip = "It runs with RUN_EVALS=1.";
+            }
         }
     }
 
-    [EvalFact]
+    [RunEvals.Fact]
     public async Task KnownCases()
     {
         // Write your own cases in this file. It is looked for from each folder above the tests:

@@ -38,6 +38,7 @@ const FOLLOWED: Readonly<
     go: 'could not tell',
     java: 'could not tell',
     kotlin: 'could not tell',
+    csharp: 'could not tell',
     ruby: 'could not tell',
     php: 'could not tell',
     rust: 'could not tell',
