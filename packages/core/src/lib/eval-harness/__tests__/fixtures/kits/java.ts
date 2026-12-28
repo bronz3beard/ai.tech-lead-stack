@@ -4,8 +4,8 @@ const CALL = `var params = ChatCompletionCreateParams.builder().model("qwen3:8b"
         String text = client.chat().completions().create(params).choicesOrThrow().get(0).messageOrThrow().contentOrThrow();
 `;
 const FILE = 'core/src/main/java/shop/Ask.java';
-const TEST = 'core/src/test/java/shop/AskTest.java';
-const EVAL = 'core/src/test/java/shop/AskEval.java';
+const TEST = 'core/src/test/java/shop/Ask0d98d36cTest.java';
+const EVAL = 'core/src/test/java/shop/Ask0d98d36cEval.java';
 
 const SHAPE = '        record Answer(String replaceWithYourFields) {}\n';
 const CHECK = [
@@ -139,14 +139,14 @@ public class Ask {
       eval: EVAL,
       holds: [
         '\npackage shop;\n',
-        'class AskTest {',
+        'class Ask0d98d36cTest {',
         '// String text = Ask.ask(',
         // Without it, Gradle 9 starts no test.
         'testRuntimeOnly("org.junit.platform:junit-platform-launcher")',
         'actions/setup-java@v6',
         '- run: ./gradlew test',
-        '// Run it with: RUN_EVALS=1 ./gradlew :core:test --tests AskEval --rerun\n',
-        'class AskEval {',
+        '// Run it with: RUN_EVALS=1 ./gradlew :core:test --tests Ask0d98d36cEval --rerun\n',
+        'class Ask0d98d36cEval {',
         '// return Ask.ask(',
         // From the folder of the module, where the tests run.
         'new File("../evals/core--src--main--java--shop--Ask-ddb1d6d2.json")',
@@ -160,25 +160,25 @@ public class Ask {
         'services/shop/pom.xml': '',
         'services/shop/core/pom.xml': '',
       },
-      test: 'services/shop/core/src/test/java/com/example/shop/ai/OrderAskTest.java',
-      eval: 'services/shop/core/src/test/java/com/example/shop/ai/OrderAskEval.java',
+      test: 'services/shop/core/src/test/java/com/example/shop/ai/OrderAskDdc3757dTest.java',
+      eval: 'services/shop/core/src/test/java/com/example/shop/ai/OrderAskDdc3757dEval.java',
       holds: [
         '\npackage com.example.shop.ai;\n',
-        'class OrderAskTest {',
+        'class OrderAskDdc3757dTest {',
         '- run: mvn -B test\n        working-directory: "services/shop"',
-        '// Run it in services/shop with: RUN_EVALS=1 mvn test -Dtest=OrderAskEval -pl core -am',
+        '// Run it in services/shop with: RUN_EVALS=1 mvn test -Dtest=OrderAskDdc3757dEval -pl core -am',
         'new File("../evals/core--src--main--java--com--example--shop--ai--OrderAsk-670db51c.json")',
       ],
     },
     {
       file: 'src/main/java/Ask.java',
       code: 'public class Ask {}\n',
-      test: 'src/test/java/AskTest.java',
-      eval: 'src/test/java/AskEval.java',
+      test: 'src/test/java/Ask0d98d36cTest.java',
+      eval: 'src/test/java/Ask0d98d36cEval.java',
       holds: [
         '\nimport static',
         '- run: ./gradlew test # with Maven: mvn -B test',
-        ' ./gradlew test --tests AskEval --rerun\n// or, with Maven: RUN_EVALS=1 mvn test -Dtest=AskEval\n',
+        ' ./gradlew test --tests Ask0d98d36cEval --rerun\n// or, with Maven: RUN_EVALS=1 mvn test -Dtest=Ask0d98d36cEval\n',
         'new File("evals/src--main--java--Ask-fdb4562b.json")',
       ],
     },

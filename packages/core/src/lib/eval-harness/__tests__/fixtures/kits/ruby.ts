@@ -34,9 +34,13 @@ end
 `,
   written: {
     'CL-GATE': [
-      ['spec/ask_spec.rb', '# require_relative "../', 'require_relative "../'],
       [
-        'spec/ask_spec.rb',
+        'spec/lib_ask_e2addae0_spec.rb',
+        '# require_relative "../',
+        'require_relative "../',
+      ],
+      [
+        'spec/lib_ask_e2addae0_spec.rb',
         'raise NotImplementedError, "Not written yet"',
         `answer = Struct.new(:output_text).new('{"status":"ok"}')
     allow(CLIENT).to receive_message_chain(:responses, :create).and_return(answer)
@@ -85,7 +89,7 @@ end
   names: [
     {
       file: 'lib/ask.rb',
-      test: 'spec/ask_spec.rb',
+      test: 'spec/lib_ask_e2addae0_spec.rb',
       eval: 'evals/lib_ask_e2addae0_eval.rb',
       holds: [
         '# require_relative "../lib/ask"\n',
@@ -98,7 +102,7 @@ end
     {
       file: 'services/api/lib/shop/my-ask.rb',
       project: { 'services/api/Gemfile': 'source "https://rubygems.org"\n' },
-      test: 'services/api/spec/my_ask_spec.rb',
+      test: 'services/api/spec/lib_shop_my_ask_a49abe30_spec.rb',
       eval: 'services/api/evals/lib_shop_my_ask_a49abe30_eval.rb',
       holds: [
         '# require_relative "../lib/shop/my-ask"\n',

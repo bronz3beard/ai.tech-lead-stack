@@ -872,6 +872,8 @@ name for a prompt and for code in another language, because `client.py` can
 stand beside `client.ts`. Only files that differ in nothing but their ending,
 such as `chat.ts` and `chat.tsx`, do. On a disk that ignores letter case, as on
 most Macs and on Windows, `Chat.tsx` and `chat.ts` in one folder share them too.
+In another language a test has such a name too, because most of them stop when
+two tests have one name: the class for `src/ask.php` is `SrcAsk6dec709dTest`.
 The pull request job is in `ai-checks.yml`. The first line of each new file, and
 of each list a person fills in, says to keep the file when it exists and to add
 to it.

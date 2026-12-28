@@ -3,9 +3,9 @@ import path from 'node:path';
 import {
   type Kit,
   type KitPlace,
+  nameInPackage,
   NOT_WRITTEN,
   packageOf,
-  pascal,
   runWith,
   TOO_FEW,
 } from './kit';
@@ -62,7 +62,7 @@ for attempt := 1; attempt <= 2; attempt++ {
 	// }
 }`,
   test: (place) => {
-    const { file, name } = place;
+    const { file } = place;
     const own = packageLine(place);
     return own
       ? [
@@ -72,7 +72,7 @@ for attempt := 1; attempt <= 2; attempt++ {
 
 import "testing"
 
-func Test${pascal(name)}(t *testing.T) {
+func Test${nameInPackage(place)}(t *testing.T) {
 	// 1. Call the function to test with a model that always gives the same answer:
 	// text, err := Ask("a question")
 	// 2. Check the result here, in place of this line:

@@ -134,7 +134,7 @@ func Ask(prompt string) (string, error) {
       eval: 'evals/ask--ask-0ad31c96/main.go',
       holds: [
         'package ask\n',
-        'func TestAsk(',
+        'func TestAsk9a86ce19(',
         '- run: go test ./...',
         '// Run it with: go run ./evals/ask--ask-0ad31c96\n',
         '\t// "example.com/shop/ask"\n',
@@ -149,7 +149,7 @@ func Ask(prompt string) (string, error) {
       eval: 'services/api/evals/my-ask--ask_all-1b82aeba/main.go',
       holds: [
         'package ask\n',
-        'func TestAskAll(',
+        'func TestAskAll752fa095(',
         '- run: go test ./...\n        working-directory: "services/api"',
         '// Run it in services/api with: go run ./evals/my-ask--ask_all-1b82aeba\n',
         '\t// ask "example.com/shop/my-ask"\n',

@@ -32,9 +32,9 @@ pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
   },
   written: {
     'CL-GATE': [
-      ['tests/ask.rs', '// use my_crate', 'use my_crate'],
+      ['tests/src_ai_ask_190ac689.rs', '// use my_crate', 'use my_crate'],
       [
-        'tests/ask.rs',
+        'tests/src_ai_ask_190ac689.rs',
         'panic!("Not written yet");',
         `let runtime = tokio::runtime::Runtime::new().unwrap();
     let text = runtime.block_on(ask("a question")).unwrap();
@@ -89,7 +89,7 @@ pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
         'Cargo.toml': '[package]\nname = "my-crate"\n',
         'src/lib.rs': 'pub mod ai;\n',
       },
-      test: 'tests/ask.rs',
+      test: 'tests/src_ai_ask_190ac689.rs',
       eval: 'examples/src_ai_ask_190ac689_eval.rs',
       holds: [
         '// use my_crate::ai::ask::ask;\n',
@@ -106,7 +106,7 @@ pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
         'crates/api/Cargo.toml': '[package]\nname = "api"\n',
         'crates/api/src/lib.rs': 'pub mod ai;\n',
       },
-      test: 'crates/api/tests/ai.rs',
+      test: 'crates/api/tests/src_ai_mod_c92933ff.rs',
       eval: 'crates/api/examples/src_ai_mod_c92933ff_eval.rs',
       holds: [
         '// use api::ai::Asker;\n',
@@ -120,7 +120,7 @@ pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
       file: 'crates/ask/src/lib.rs',
       code: 'pub fn ask() {}\n',
       project: { 'crates/ask/Cargo.toml': '[package]\nname = "ask"\n' },
-      test: 'crates/ask/tests/ask.rs',
+      test: 'crates/ask/tests/src_lib_b1a35a68.rs',
       eval: 'crates/ask/examples/src_lib_b1a35a68_eval.rs',
       holds: ['// use ask::ask;\n'],
     },
@@ -128,7 +128,7 @@ pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
       file: 'src/lib.rs',
       code: 'pub fn ask() {}\n',
       project: { 'Cargo.toml': '[package]\nname = "my-crate"\n' },
-      test: 'tests/lib.rs',
+      test: 'tests/src_lib_b1a35a68.rs',
       eval: 'examples/src_lib_b1a35a68_eval.rs',
       holds: ['// use my_crate::ask;\n'],
     },
@@ -161,7 +161,7 @@ pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
         'Cargo.toml':
           '[package]\nname = "my-crate"\n\n[lib]\npath = "src/shop.rs"\n',
       },
-      test: 'tests/ask.rs',
+      test: 'tests/src_ask_f9ad5c3a.rs',
       eval: 'examples/src_ask_f9ad5c3a_eval.rs',
       holds: ['// use my_crate::ask::ask;\n'],
     },

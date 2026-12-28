@@ -40,10 +40,10 @@ ${READ}    file_put_contents('answer.txt', $data['status']);
 `,
   written: {
     'CL-GATE': [
-      ['tests/AskTest.php', '// require_once', 'require_once'],
-      ['tests/AskTest.php', '// use function', 'use function'],
+      ['tests/SrcAsk6dec709dTest.php', '// require_once', 'require_once'],
+      ['tests/SrcAsk6dec709dTest.php', '// use function', 'use function'],
       [
-        'tests/AskTest.php',
+        'tests/SrcAsk6dec709dTest.php',
         "self::fail('Not written yet');",
         `$message = ['content' => [['text' => '{"status":"ok"}']]];
         $answer = \\OpenAI\\Responses\\Responses\\CreateResponse::fake(['output' => [1 => $message]]);
@@ -97,11 +97,11 @@ ${READ}    file_put_contents('answer.txt', $data['status']);
     {
       file: 'src/ask.php',
       code: '<?php\nnamespace App\\Ai;\nfunction ask() {}\n',
-      test: 'tests/AskTest.php',
+      test: 'tests/SrcAsk6dec709dTest.php',
       eval: 'evals/src--ask-6dec709d.php',
       holds: [
         "// require_once __DIR__ . '/../src/ask.php';\n// use function App\\Ai\\ask;\n",
-        'final class AskTest extends TestCase',
+        'final class SrcAsk6dec709dTest extends TestCase',
         '- run: vendor/bin/phpunit tests',
         '// Run it with: php evals/src--ask-6dec709d.php\n',
         "// require_once __DIR__ . '/../vendor/autoload.php';\n",
@@ -113,11 +113,11 @@ ${READ}    file_put_contents('answer.txt', $data['status']);
       file: 'services/api/src/Ai/OrderAsk.php',
       code: '<?php\nnamespace Shop\\Ai;\nfinal class OrderAsk\n{\n    public function ask() {}\n}\n',
       project: { 'services/api/composer.json': '{}\n' },
-      test: 'services/api/tests/OrderAskTest.php',
+      test: 'services/api/tests/SrcAiOrderAsk74bdee85Test.php',
       eval: 'services/api/evals/src--Ai--OrderAsk-74bdee85.php',
       holds: [
         '// 1. Load the code to test:\n// use Shop\\Ai\\OrderAsk;\n',
-        'final class OrderAskTest extends TestCase',
+        'final class SrcAiOrderAsk74bdee85Test extends TestCase',
         'phpunit tests\n        working-directory: "services/api"',
         '// Run it in services/api with: php evals/src--Ai--OrderAsk-74bdee85.php\n',
       ],
@@ -125,11 +125,11 @@ ${READ}    file_put_contents('answer.txt', $data['status']);
     {
       file: 'lib/my-ask.php',
       code: '<?php\nfunction ask() {}\n',
-      test: 'tests/MyAskTest.php',
+      test: 'tests/LibMyAsk512e9c68Test.php',
       eval: 'evals/lib--my-ask-512e9c68.php',
       holds: [
         "// require_once __DIR__ . '/../lib/my-ask.php';\nuse PHPUnit",
-        'final class MyAskTest extends TestCase',
+        'final class LibMyAsk512e9c68Test extends TestCase',
         "file_get_contents('evals/lib--my-ask-512e9c68.json')",
       ],
     },
@@ -137,9 +137,9 @@ ${READ}    file_put_contents('answer.txt', $data['status']);
       // No class can be called 2faTest.
       file: 'src/2fa.php',
       code: '<?php\nfunction ask() {}\n',
-      test: 'tests/_2faTest.php',
+      test: 'tests/Src2faC4f599a1Test.php',
       eval: 'evals/src--2fa-c4f599a1.php',
-      holds: ['final class _2faTest extends', "'/../src/2fa.php'"],
+      holds: ['final class Src2faC4f599a1Test extends', "'/../src/2fa.php'"],
     },
   ],
 };

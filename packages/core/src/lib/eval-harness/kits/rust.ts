@@ -77,7 +77,7 @@ let answer = loop {
   test: (place) =>
     ifLibrary(place, () => [
       {
-        path: `tests/${snake(place.name)}.rs`,
+        path: `tests/${snake(place.evalName)}.rs`,
         code: `// 1. Name the function to test. It has to be "pub", in a crate with a src/lib.rs:
 ${useOf(place)}
 

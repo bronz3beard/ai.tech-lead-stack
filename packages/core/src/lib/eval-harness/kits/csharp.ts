@@ -140,7 +140,7 @@ for (var attempt = 1; attempt <= 2; attempt++)
   test: (place) => {
     const start = startOf(place);
     if (typeof start === 'string') return start;
-    const name = `${pascal(place.name)}Tests`;
+    const name = `${pascal(place.evalName)}Tests`;
     return [
       {
         path: `${start.folder}/${name}.cs`,
@@ -173,7 +173,7 @@ public class ${name}
   eval: (place) => {
     const start = startOf(place);
     if (typeof start === 'string') return start;
-    const name = `${pascal(place.name)}Eval`;
+    const name = `${pascal(place.evalName)}Eval`;
     return [
       {
         path: `${start.folder}/${name}.cs`,

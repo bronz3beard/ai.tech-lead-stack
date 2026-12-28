@@ -5,8 +5,8 @@ const CALL = `val params = ChatCompletionCreateParams.builder().model("qwen3:8b"
 `;
 const FILE = 'core/src/main/kotlin/shop/Ask.kt';
 // Java files, which a Kotlin project runs as they are.
-const TEST = 'core/src/test/java/shop/AskTest.java';
-const EVAL = 'core/src/test/java/shop/AskEval.java';
+const TEST = 'core/src/test/java/shop/AskF6d164fcTest.java';
+const EVAL = 'core/src/test/java/shop/AskF6d164fcEval.java';
 
 const SHAPE = `    data class Answer(
         @JsonProperty("replaceWithYourFields") val replaceWithYourFields: String,
@@ -128,10 +128,10 @@ fun ask(prompt: String): String {
       eval: EVAL,
       holds: [
         '\npackage shop;\n',
-        'class AskTest {',
+        'class AskF6d164fcTest {',
         '// String text = AskKt.ask(',
         '- run: ./gradlew test',
-        './gradlew :core:test --tests AskEval --rerun\n',
+        './gradlew :core:test --tests AskF6d164fcEval --rerun\n',
         '// return AskKt.ask(',
         'new File("../evals/core--src--main--kotlin--shop--Ask-ce6b5a1d.json")',
       ],
@@ -141,30 +141,30 @@ fun ask(prompt: String): String {
       file: 'app/src/main/kotlin/ai/order-ask.kt',
       code: 'package com.example.shop.ai\n\nsuspend fun ask(prompt: String) = prompt\n',
       project: { 'app/pom.xml': '' },
-      test: 'app/src/test/java/com/example/shop/ai/OrderAskTest.java',
-      eval: 'app/src/test/java/com/example/shop/ai/OrderAskEval.java',
+      test: 'app/src/test/java/com/example/shop/ai/OrderAskDfb48395Test.java',
+      eval: 'app/src/test/java/com/example/shop/ai/OrderAskDfb48395Eval.java',
       holds: [
         '\npackage com.example.shop.ai;\n',
         '// String text = Order_askKt.ask(',
         '// Java cannot call a suspend function',
         '- run: mvn -B test\n        working-directory: "app"',
-        'Run it in app with: RUN_EVALS=1 mvn test -Dtest=OrderAskEval\n',
+        'Run it in app with: RUN_EVALS=1 mvn test -Dtest=OrderAskDfb48395Eval\n',
       ],
     },
     {
       file: 'src/main/java/shop/Ask.kt',
       code: 'package shop\n\nclass Ask { fun ask(prompt: String) = prompt }\n',
       project: { 'build.gradle.kts': '' },
-      test: 'src/test/java/shop/AskTest.java',
-      eval: 'src/test/java/shop/AskEval.java',
+      test: 'src/test/java/shop/AskF6d164fcTest.java',
+      eval: 'src/test/java/shop/AskF6d164fcEval.java',
       holds: ['// String text = new Ask().ask(', '// return new Ask().ask('],
     },
     {
       file: 'src/main/kotlin/shop/Ask.kt',
       code: 'package shop\n\nclass Client\n\nobject Ask { fun ask(prompt: String) = prompt }\n',
       project: { 'build.gradle.kts': '' },
-      test: 'src/test/java/shop/AskTest.java',
-      eval: 'src/test/java/shop/AskEval.java',
+      test: 'src/test/java/shop/AskF6d164fcTest.java',
+      eval: 'src/test/java/shop/AskF6d164fcEval.java',
       holds: [
         '// String text = Ask.INSTANCE.ask(',
         '// return Ask.INSTANCE.ask(',
@@ -175,8 +175,8 @@ fun ask(prompt: String): String {
       file: 'src/main/kotlin/shop/ask.kt',
       code: 'package shop\n\nfun ask(prompt: String) = prompt\n',
       project: { 'build.gradle.kts': '' },
-      test: 'src/test/java/shop/AskTest.java',
-      eval: 'src/test/java/shop/AskEval.java',
+      test: 'src/test/java/shop/Ask3fde8b2bTest.java',
+      eval: 'src/test/java/shop/Ask3fde8b2bEval.java',
       holds: ['// String text = AskKt.ask(', '// return AskKt.ask('],
     },
     {
@@ -186,8 +186,8 @@ fun ask(prompt: String): String {
       project: {
         'pom.xml': testsIn('${project.basedir}/src/test/kotlin'),
       },
-      test: 'src/test/kotlin/shop/AskTest.java',
-      eval: 'src/test/kotlin/shop/AskEval.java',
+      test: 'src/test/kotlin/shop/AskF6d164fcTest.java',
+      eval: 'src/test/kotlin/shop/AskF6d164fcEval.java',
       holds: [
         '- run: mvn -B test',
         '"evals/src--main--kotlin--shop--Ask-a8438bfb.json"',
@@ -204,8 +204,8 @@ fun ask(prompt: String): String {
           '<!-- <testSourceDirectory>a</testSourceDirectory> -->',
         'web/pom.xml': testsIn('tests'),
       },
-      test: 'shop/core/src/test/kotlin/shop/AskTest.java',
-      eval: 'shop/core/src/test/kotlin/shop/AskEval.java',
+      test: 'shop/core/src/test/kotlin/shop/AskF6d164fcTest.java',
+      eval: 'shop/core/src/test/kotlin/shop/AskF6d164fcEval.java',
       holds: [
         '-pl shop/core -am',
         'new File("../../evals/shop--core--src--main--kotlin--shop--Ask-f9137e39.json")',
@@ -233,9 +233,9 @@ fun ask(prompt: String): String {
       file: 'src/main/kotlin/shop/2fa.kt',
       code: 'package shop\n\nfun ask(prompt: String) = prompt\n',
       project: { 'build.gradle.kts': '' },
-      test: 'src/test/java/shop/_2faTest.java',
-      eval: 'src/test/java/shop/_2faEval.java',
-      holds: ['class _2faTest {', '// String text = _2faKt.ask('],
+      test: 'src/test/java/shop/_2fa7bc75ba8Test.java',
+      eval: 'src/test/java/shop/_2fa7bc75ba8Eval.java',
+      holds: ['class _2fa7bc75ba8Test {', '// String text = _2faKt.ask('],
     },
   ],
 };

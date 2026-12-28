@@ -13,8 +13,8 @@ const CHECK = [
   'var answer = JsonSerializer.Deserialize<Answer>(text, options) ?? throw new JsonException("The answer is null.");',
 ];
 const FILE = 'src/Shop/Ai/Ask.cs';
-const TEST = 'tests/Shop.Tests/AskTests.cs';
-const EVAL = 'tests/Shop.Tests/AskEval.cs';
+const TEST = 'tests/Shop.Tests/SrcShopAiAskF3f15899Tests.cs';
+const EVAL = 'tests/Shop.Tests/SrcShopAiAskF3f15899Eval.cs';
 
 /** A project that uses the one in `src/<name>`, as `dotnet add reference` writes
  * it. */
@@ -136,11 +136,11 @@ public static class Ask
         '//   dotnet add tests/Shop.Tests reference src/Shop\n',
         '//   dotnet sln add tests/Shop.Tests\n',
         '\n// using Shop.Ai;\n',
-        'public class AskTests\n',
+        'public class SrcShopAiAskF3f15899Tests\n',
         '// var text = await Ask.AskAsync(',
         'actions/setup-dotnet@v6',
         '- run: dotnet test',
-        '// Run it with: dotnet test tests/Shop.Tests -e RUN_EVALS=1 --filter AskEval\n',
+        '// Run it with: dotnet test tests/Shop.Tests -e RUN_EVALS=1 --filter SrcShopAiAskF3f15899Eval\n',
         '// return Ask.AskAsync(',
         '"evals/src--Shop--Ai--Ask-f3f15899.json"',
       ],
@@ -155,14 +155,14 @@ public static class Ask
         'api/test/Shop.UnitTests/Shop.UnitTests.csproj': '',
         'api/test/Web.Tests/Web.Tests.csproj': '',
       },
-      test: 'api/test/Shop.UnitTests/OrderAskTests.cs',
-      eval: 'api/test/Shop.UnitTests/OrderAskEval.cs',
+      test: 'api/test/Shop.UnitTests/SrcShopOrderAskE97fd33bTests.cs',
+      eval: 'api/test/Shop.UnitTests/SrcShopOrderAskE97fd33bEval.cs',
       holds: [
         '// Needs xunit (tried with 2.9).\n',
         '\n// using Shop.Orders;\n',
-        'public class OrderAskTests\n',
+        'public class SrcShopOrderAskE97fd33bTests\n',
         '- run: dotnet test\n        working-directory: "api"',
-        '// Run it in api with: dotnet test test/Shop.UnitTests -e RUN_EVALS=1 --filter OrderAskEval\n',
+        '// Run it in api with: dotnet test test/Shop.UnitTests -e RUN_EVALS=1 --filter SrcShopOrderAskE97fd33bEval\n',
       ],
     },
     {
@@ -175,12 +175,12 @@ public static class Ask
         'src/Web/Web.csproj': '',
         'tests/Web.Tests/Web.Tests.csproj': using('Web'),
       },
-      test: 'tests/Core.Tests/AskTests.cs',
-      eval: 'tests/Core.Tests/AskEval.cs',
+      test: 'tests/Core.Tests/SrcCoreAsk1e6331f9Tests.cs',
+      eval: 'tests/Core.Tests/SrcCoreAsk1e6331f9Eval.cs',
       holds: [
         '//   dotnet new xunit -o tests/Core.Tests\n',
         '//   dotnet add tests/Core.Tests reference src/Core\n',
-        '--filter AskEval\n',
+        '--filter SrcCoreAsk1e6331f9Eval\n',
       ],
     },
     {
@@ -194,8 +194,8 @@ public static class Ask
         'tests/Web.Tests/Web.Tests.csproj': using('Web'),
         'tests/AllTests/AllTests.csproj': using('Core'),
       },
-      test: 'tests/AllTests/AskTests.cs',
-      eval: 'tests/AllTests/AskEval.cs',
+      test: 'tests/AllTests/SrcCoreAsk1e6331f9Tests.cs',
+      eval: 'tests/AllTests/SrcCoreAsk1e6331f9Eval.cs',
       holds: ['// Needs xunit (tried with 2.9).\n'],
     },
     {
@@ -209,8 +209,8 @@ public static class Ask
         'web/src/Core/Core.csproj': '',
         'web/tests/Core.Tests/Core.Tests.csproj': using('Core'),
       },
-      test: 'billing/tests/Core.Tests/AskTests.cs',
-      eval: 'billing/tests/Core.Tests/AskEval.cs',
+      test: 'billing/tests/Core.Tests/SrcCoreAsk1e6331f9Tests.cs',
+      eval: 'billing/tests/Core.Tests/SrcCoreAsk1e6331f9Eval.cs',
       holds: ['Make it first, in billing:\n'],
     },
     {
@@ -222,8 +222,8 @@ public static class Ask
         'src/Core/Core.csproj': '',
         'tests/Core.Tests/Core.Tests.csproj': using('Core'),
       },
-      test: 'tests/Core.Tests/AskTests.cs',
-      eval: 'tests/Core.Tests/AskEval.cs',
+      test: 'tests/Core.Tests/AskC82a9469Tests.cs',
+      eval: 'tests/Core.Tests/AskC82a9469Eval.cs',
       holds: [
         'Run it in src/Core with: dotnet test ../../tests/Core.Tests -e',
         // Looked for in each folder above the tests, so up to the repository.
@@ -235,8 +235,8 @@ public static class Ask
       file: 'src/Contest/Ask.cs',
       code: 'namespace Contest;\n\npublic static class Ask { }\n',
       project: { 'Shop.sln': '', 'src/Contest/Contest.csproj': '' },
-      test: 'tests/Contest.Tests/AskTests.cs',
-      eval: 'tests/Contest.Tests/AskEval.cs',
+      test: 'tests/Contest.Tests/SrcContestAsk595ccd77Tests.cs',
+      eval: 'tests/Contest.Tests/SrcContestAsk595ccd77Eval.cs',
       holds: ['//   dotnet add tests/Contest.Tests reference src/Contest\n'],
     },
     {
@@ -247,16 +247,16 @@ public static class Ask
         'src/shop.contest/shop.contest.csproj': '',
         'test/shop.tests/shop.tests.csproj': '',
       },
-      test: 'test/shop.tests/AskTests.cs',
-      eval: 'test/shop.tests/AskEval.cs',
+      test: 'test/shop.tests/SrcShopAsk4b1d0315Tests.cs',
+      eval: 'test/shop.tests/SrcShopAsk4b1d0315Eval.cs',
       holds: ['- run: dotnet test test/shop.tests'],
     },
     {
       file: 'api/src/Shop/Ask.cs',
       code: 'namespace Shop;\n\npublic static class Ask { }\n',
       project: { 'api/Shop.sln': '', 'api/src/Shop/Shop.csproj': '' },
-      test: 'api/tests/Shop.Tests/AskTests.cs',
-      eval: 'api/tests/Shop.Tests/AskEval.cs',
+      test: 'api/tests/Shop.Tests/SrcShopAskC0ace2b6Tests.cs',
+      eval: 'api/tests/Shop.Tests/SrcShopAskC0ace2b6Eval.cs',
       holds: [
         'Make it first, in api:\n//   dotnet new xunit -o tests/Shop.Tests\n',
       ],
@@ -266,8 +266,8 @@ public static class Ask
       file: 'Ask.cs',
       code: 'namespace App;\n\npublic static class Ask { }\n',
       project: { 'Shop.sln': '', 'App.csproj': '' },
-      test: 'tests/App.Tests/AskTests.cs',
-      eval: 'tests/App.Tests/AskEval.cs',
+      test: 'tests/App.Tests/AskC82a9469Tests.cs',
+      eval: 'tests/App.Tests/AskC82a9469Eval.cs',
       holds: [
         '- run: dotnet test Shop.sln',
         '//   dotnet sln Shop.sln add tests/App.Tests\n',
@@ -278,8 +278,8 @@ public static class Ask
       file: 'Ask.cs',
       code: 'public static class Ask { }\n',
       project: { 'App.csproj': '' },
-      test: 'tests/App.Tests/AskTests.cs',
-      eval: 'tests/App.Tests/AskEval.cs',
+      test: 'tests/App.Tests/AskC82a9469Tests.cs',
+      eval: 'tests/App.Tests/AskC82a9469Eval.cs',
       holds: [
         '//   dotnet add tests/App.Tests reference .\n',
         'Compile Remove="tests/**"',

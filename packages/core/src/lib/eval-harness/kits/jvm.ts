@@ -4,9 +4,9 @@ import { kotlinClassOf } from '../language-links';
 import {
   type Kit,
   type KitPlace,
+  nameInPackage,
   NOT_WRITTEN,
   packageOf,
-  pascal,
   runWith,
   TOO_FEW,
 } from './kit';
@@ -104,7 +104,7 @@ const plainCall = ({ unit }: KitPlace) =>
 const test: Kit['test'] = (place) => {
   const at = moduleOf(place);
   if (typeof at === 'string') return at;
-  const name = `${pascal(place.name)}Test`;
+  const name = `${nameInPackage(place)}Test`;
   return [
     {
       path: `${at.tests}/${name}.java`,
@@ -161,7 +161,7 @@ function runOne({
 const evalOf: Kit['eval'] = (place) => {
   const at = moduleOf(place);
   if (typeof at === 'string') return at;
-  const name = `${pascal(place.name)}Eval`;
+  const name = `${nameInPackage(place)}Eval`;
   // Both tools run the tests of a module in its folder.
   const cases = path.posix.relative(at.module, place.cases);
   return [

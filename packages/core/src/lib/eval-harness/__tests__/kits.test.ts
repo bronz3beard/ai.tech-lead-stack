@@ -422,6 +422,53 @@ describe('the names a language can use', () => {
     expect(packageOf(place)).toBe('');
   });
 
+  // pytest, PHPUnit, the compilers of Go, Kotlin and C#, and cargo stop at two
+  // tests of one name; with RSpec the second would go into the file of the first.
+  it.each<[string, string, Files]>([
+    ['app/a/ask.py', 'app/b/ask.py', {}],
+    ['lib/a/ask.rb', 'lib/b/ask.rb', {}],
+    ['src/a/ask.php', 'src/b/ask.php', {}],
+    [
+      'src/a/ask.rs',
+      'src/b/ask.rs',
+      { 'Cargo.toml': '[package]\nname = "x"\n', 'src/lib.rs': '' },
+    ],
+    ['Shop/A/Ask.cs', 'Shop/B/Ask.cs', { 'Shop/Shop.csproj': '' }],
+    ['src/main/java/Ask.java', 'src/main/java/Ask.kt', {}],
+    ['ask/my-ask.go', 'ask/my_ask.go', { 'go.mod': 'module x\n' }],
+  ])(
+    'gives %s and %s tests that can stand side by side',
+    (one, two, project) => {
+      const TEXTS: Files = {
+        cs: 'class Ask {}\n',
+        go: 'package ask\n',
+        java: 'class Ask {}\n',
+        kt: 'fun ask() = 1\n',
+        php: '<?php\nfunction ask() {}\n',
+        py: '',
+        rb: '',
+        rs: 'pub fn ask() {}\n',
+      };
+      for (const requirement of ['CL-GATE', 'CL-EVAL']) {
+        const names = [one, two].map((file) => {
+          const text = TEXTS[file.split('.')[1]];
+          const { files } = solutionFor({
+            place: { class: 'text-generation', file, line: 1 },
+            requirement,
+            sources: sourcesIn({ ...project, [file]: text }),
+          });
+          const { path, code } = files.find((f) =>
+            /\.(?!json|yml)\w+$/.test(f.path)
+          )!;
+          // In Go the name of the function has to differ too.
+          return [path, /func (Test\w+)/.exec(code)?.[1] ?? path];
+        });
+        expect(names[0][0]).not.toBe(names[1][0]);
+        expect(names[0][1]).not.toBe(names[1][1]);
+      }
+    }
+  );
+
   it('gives a Go eval a folder that an import path can name', () => {
     const file = 'ask/señal.go';
     const sources = sourcesIn({
@@ -600,7 +647,7 @@ describe('a name that a command could read as something else', () => {
       'My Shop.sln': '',
       'src/A/A.csproj': '',
     });
-    expect(test.path).toBe('tests/A.Tests/AskTests.cs');
+    expect(test.path).toBe('tests/A.Tests/SrcAAsk162b2b79Tests.cs');
     expect(workflow.code).toMatch(/run: dotnet test$/m);
   });
 });

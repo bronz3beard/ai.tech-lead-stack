@@ -47,7 +47,7 @@ rescue JSON::ParserError # what both raise when the answer does not fit
 end`,
   test: (place) => [
     {
-      path: `spec/${snake(place.name)}_spec.rb`,
+      path: `spec/${snake(place.evalName)}_spec.rb`,
       code: `# Needs rspec (tried with 3.13).
 # 1. Load the file to test (in Rails: require "rails_helper"):
 ${loadOf(place)}

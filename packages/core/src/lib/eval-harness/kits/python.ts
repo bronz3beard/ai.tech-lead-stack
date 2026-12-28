@@ -84,9 +84,10 @@ for attempt in (1, 2):
     except ValueError:  # what pydantic and json raise when the answer does not fit
         if attempt == 2:
             raise`,
-  test: ({ file, name }) => [
+  test: ({ file, name, evalName }) => [
     {
-      path: `tests/test_${snake(name)}.py`,
+      // pytest stops at two test files of one name, also in different folders.
+      path: `tests/test_${snake(evalName)}.py`,
       code: `# Needs pytest (tried with 9.2).
 # 1. Import the function to test:
 ${importOf(file)}

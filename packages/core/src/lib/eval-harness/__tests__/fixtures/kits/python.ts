@@ -30,7 +30,11 @@ ${indented('    ', CALL)}    # AFTER
 `,
   written: {
     'CL-GATE': [
-      ['tests/test_ask.py', '# from app.ask import', 'from app.ask import'],
+      [
+        'tests/test_app_ask_ee470481.py',
+        '# from app.ask import',
+        'from app.ask import',
+      ],
     ],
     'CL-EVAL': [
       [
@@ -70,7 +74,7 @@ ${indented('    ', CALL)}    # AFTER
   names: [
     {
       file: 'app/ask.py',
-      test: 'tests/test_ask.py',
+      test: 'tests/test_app_ask_ee470481.py',
       eval: 'evals/eval_app_ask_ee470481.py',
       holds: [
         '# from app.ask import ask',
@@ -82,7 +86,7 @@ ${indented('    ', CALL)}    # AFTER
     },
     {
       file: 'src/app/ask.py',
-      test: 'tests/test_ask.py',
+      test: 'tests/test_src_app_ask_2fd4c00b.py',
       eval: 'evals/eval_src_app_ask_2fd4c00b.py',
       holds: [
         '# from app.ask import ask',
@@ -92,20 +96,20 @@ ${indented('    ', CALL)}    # AFTER
     },
     {
       file: 'app/__init__.py',
-      test: 'tests/test_app.py',
+      test: 'tests/test_app___init___9cec7b11.py',
       eval: 'evals/eval_app___init___9cec7b11.py',
       holds: ['# from app import ask', 'def test_app():'],
     },
     {
       // A framework gives this name, and it says enough.
       file: 'app/route.py',
-      test: 'tests/test_route.py',
+      test: 'tests/test_app_route_1a4392d7.py',
       eval: 'evals/eval_app_route_1a4392d7.py',
       holds: ['def test_route():'],
     },
     {
       file: 'app/my-ask.py',
-      test: 'tests/test_my_ask.py',
+      test: 'tests/test_app_my_ask_805f0467.py',
       eval: 'evals/eval_app_my_ask_805f0467.py',
       holds: [
         'import_module("app.my-ask").ask',
@@ -115,14 +119,14 @@ ${indented('    ', CALL)}    # AFTER
     },
     {
       file: 'lambda/ask.py',
-      test: 'tests/test_ask.py',
+      test: 'tests/test_lambda_ask_a26ca3bd.py',
       eval: 'evals/eval_lambda_ask_a26ca3bd.py',
       holds: ['import_module("lambda.ask").ask'],
     },
     {
       file: 'services/api/app/ask.py',
       project: { 'services/api/pyproject.toml': '[project]\nname = "api"\n' },
-      test: 'services/api/tests/test_ask.py',
+      test: 'services/api/tests/test_app_ask_ee470481.py',
       eval: 'services/api/evals/eval_app_ask_ee470481.py',
       holds: [
         '# from app.ask import ask',
@@ -137,7 +141,7 @@ ${indented('    ', CALL)}    # AFTER
       // Here pyproject.toml only sets up the tools.
       file: 'app/ask.py',
       project: { 'pyproject.toml': '[tool.ruff]\n', 'requirements.txt': '' },
-      test: 'tests/test_ask.py',
+      test: 'tests/test_app_ask_ee470481.py',
       eval: 'evals/eval_app_ask_ee470481.py',
       holds: ['- run: pip install -r requirements.txt pytest # or'],
     },

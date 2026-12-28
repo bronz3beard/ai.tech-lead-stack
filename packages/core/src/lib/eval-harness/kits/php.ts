@@ -64,9 +64,10 @@ for ($attempt = 1; $attempt <= 2; $attempt++) {
         }
     }
 }`,
+  // PHPUnit stops at two test classes of one name, also in different folders.
   test: (place) => [
     {
-      path: `tests/${pascal(place.name)}Test.php`,
+      path: `tests/${pascal(place.evalName)}Test.php`,
       code: `<?php
 
 // Needs phpunit/phpunit (tried with 12.5).
@@ -74,7 +75,7 @@ for ($attempt = 1; $attempt <= 2; $attempt++) {
 ${loadOf(place)}
 use PHPUnit\\Framework\\TestCase;
 
-final class ${pascal(place.name)}Test extends TestCase
+final class ${pascal(place.evalName)}Test extends TestCase
 {
     public function test${pascal(place.name)}(): void
     {

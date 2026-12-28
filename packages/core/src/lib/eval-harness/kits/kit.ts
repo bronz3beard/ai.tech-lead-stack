@@ -18,9 +18,9 @@ export type Files = { path: string; code: string }[];
 export interface KitPlace {
   /** From the folder of the project: `app/ask.py`. */
   file: string;
-  /** What its test and the classes for it are called: `ask`. */
+  /** For a name inside its test, which can stand in others too: `ask`. */
   name: string;
-  /** What its eval is called: `app--ask-ee470481`. */
+  /** What its test and its eval are called: `app--ask-ee470481`. */
   evalName: string;
   /** The cases of its eval: `evals/app--ask-ee470481.json`. */
   cases: string;
@@ -169,7 +169,7 @@ export const snake = (name: string) => name.replace(/\W+/g, '_');
 const SAYS_NOTHING =
   /(?:^|\/)(?:__init__\.py|__main__\.py|(?:mod|lib|main)\.rs|index\.php)$/;
 
-/** What a test and its class are called: the name of the file, or that of its
+/** A name for what is in the file: its own, or that of its
  * folder when the file is an `__init__.py` or a `mod.rs`. */
 function nameOf(file: string) {
   const { dir, name } = path.posix.parse(file);
@@ -197,6 +197,11 @@ export function evalName(file: string) {
   const hash = createHash('sha256').update(file).digest('hex').slice(0, 8);
   return `${text || 'call'}-${hash}`;
 }
+
+/** What a test and an eval are called that stand in the package of their file:
+ * no other file there gives this name, and no person does, as with `AskTest`. */
+export const nameInPackage = ({ file }: KitPlace) =>
+  pascal(evalName(path.posix.basename(file)));
 
 /** The project that holds `file`: its folder, '' for the repository, and the
  * file that marks it. */
