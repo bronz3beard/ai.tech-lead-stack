@@ -452,6 +452,16 @@ describe('mergePasses', () => {
     expect(r.attempts).toEqual({});
   });
 
+  it('drops a file of an earlier run at once, for a place that is not asked about', () => {
+    const old = {
+      name: `${slugFor(f)}.json`,
+      text: JSON.stringify({ ...JSON.parse(pass(a).text), touchpointId: f }),
+    };
+    const r = merge([old, pass(b)]);
+    expect(r).toMatchObject({ failed: [], dropped: [old.name], attempts: {} });
+    expect(r.merged.map((p) => p.touchpointId)).toEqual([b]);
+  });
+
   it('merges a file that is valid on its retry', () => {
     const r = merge([pass(a)], { [pass(a).name]: 1 });
     expect(r.merged.map((p) => p.touchpointId)).toEqual([a]);

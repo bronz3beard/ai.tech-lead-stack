@@ -156,8 +156,8 @@ For each id, one at a time:
 Then run `./.ai/rtk-run run eval-harness merge [--root <dir>]`. On exit 1,
 answer each named prompt once more, `pass-wrap` it and `merge` again. A file
 that fails twice is dropped by the script: report it as dropped and never retry
-it. A file whose place is not in `modelChecks` is left from an earlier run
-today: make no prompt for it; the second `merge` drops it.
+it. It also drops a file left from an earlier run today whose place is no longer
+in `modelChecks`; that needs no new answer.
 
 `report.md` then has each verdict right under its entry, as advice: "the gap is
 **true**", **false** or **unsure**, with a quoted line. It changes no entry. On

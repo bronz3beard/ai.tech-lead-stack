@@ -233,7 +233,8 @@ export function wrapAnswer({
 }
 
 /** One pass file checked against the script's prompt: the pass, or why it
- * cannot be merged. */
+ * cannot be merged. `isOld`: its place is not asked about in this run, so no
+ * new answer can make it valid. */
 export function passErrors({
   graph,
   code,
@@ -242,7 +243,7 @@ export function passErrors({
   graph: GraphFile;
   code: CodeOf;
   file: { name: string; text: string };
-}): { pass?: ModelPass; errors: string[] } {
+}): { pass?: ModelPass; errors: string[]; isOld?: true } {
   let json: unknown;
   try {
     json = JSON.parse(file.text);
@@ -260,7 +261,7 @@ export function passErrors({
   const pass = parsed.data;
   const id = pass.touchpointId;
   if (!passTargets(graph).some((t) => t.touchpointId === id))
-    return { errors: [`${id} is not one of the first places`] };
+    return { errors: [`${id} is not one of the first places`], isOld: true };
   const errors = [];
   if (file.name !== `${slugFor(id)}.json`)
     errors.push(`the pass for ${id} must be named ${slugFor(id)}.json`);
@@ -277,8 +278,8 @@ export function passErrors({
 }
 
 /** The one-retry rule (LR5). A file's first invalid result fails (attempts 1)
- * and nothing merges; its second is dropped. `attempts` is empty once every
- * pass is merged or dropped. Pure: the caller reads and deletes files. */
+ * and nothing merges; its second is dropped, and so is a file of an earlier run
+ * at once. `attempts` is empty once every pass is merged or dropped. Pure: the caller reads and deletes files. */
 export function mergePasses({
   graph,
   code,
@@ -294,9 +295,9 @@ export function mergePasses({
   const failed: { file: string; errors: string[] }[] = [];
   const dropped: string[] = [];
   for (const file of [...files].sort((x, y) => (x.name < y.name ? -1 : 1))) {
-    const { pass, errors } = passErrors({ graph, code, file });
+    const { pass, errors, isOld } = passErrors({ graph, code, file });
     if (pass) valid.push(pass);
-    else if ((attempts[file.name] ?? 0) >= 1) dropped.push(file.name);
+    else if (isOld || (attempts[file.name] ?? 0) >= 1) dropped.push(file.name);
     else failed.push({ file: file.name, errors });
   }
   const next = Object.fromEntries(failed.map((f) => [f.file, 1]));
