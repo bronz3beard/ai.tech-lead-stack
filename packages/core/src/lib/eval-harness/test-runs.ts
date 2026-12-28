@@ -9,6 +9,7 @@
 import path from 'node:path';
 
 import { oncePer } from './ast';
+import { globFits } from './globs';
 import {
   isPlaceUnknown,
   type Manifest,
@@ -363,10 +364,7 @@ function names({
       file.startsWith(`${own}/`) ||
       (isPart && file.includes(pattern.replace(/^\.\//, '')))
     );
-  const stars = pattern.match(/\*+/g) ?? [];
-  const isRead =
-    !/[$\\()|^[\]!]/.test(pattern) && pattern.length < 500 && stars.length <= 3;
-  return isRead ? path.posix.matchesGlob(file, own) : null;
+  return /[$\\()|^[\]!]/.test(pattern) ? null : globFits(own, file);
 }
 
 /** They look for the words of a path from its start, not anywhere. */

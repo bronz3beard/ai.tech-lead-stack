@@ -12,6 +12,7 @@ import { z } from 'zod';
 import type ts from 'typescript';
 
 import { CHECK_KEY, type Control, manifestFile } from './detect-controls';
+import { globFits } from './globs';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
 import {
@@ -325,7 +326,7 @@ export function hookControls({
     .map((h) => {
       const rung = h.action === HUMAN_ACTION ? 'CL-HUMAN' : 'CL-GATE';
       const hit = touchpoints.filter((t) =>
-        h.diffContains.some((glob) => path.matchesGlob(t.file, glob))
+        h.diffContains.some((glob) => globFits(glob, t.file))
       );
       return {
         id: `${rung}:${h.file}`,

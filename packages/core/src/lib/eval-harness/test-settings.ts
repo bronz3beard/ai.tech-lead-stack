@@ -10,6 +10,7 @@ import ts from 'typescript';
 
 import { importsOf, parseSource, unwrap } from './ast';
 import { declaredAs } from './classify-provider';
+import { globFits } from './globs';
 import { resolveImport } from './import-graph';
 import { type Manifest, under } from './package-scripts';
 
@@ -40,32 +41,21 @@ const regex: Fits = ({ pattern, file, root }) => {
     return null;
   }
 };
-/** The same for a pattern with stars; `{1..9999999}` stands for that many. */
-const glob = (pattern: string, file: string): boolean | null => {
-  const isLong =
-    pattern.length > 200 ||
-    (pattern.match(/\*+/g) ?? []).length > 4 ||
-    (pattern.match(/\{/g) ?? []).length > 3;
-  if (isLong || /\*\(|\{[^}]*\.\./.test(pattern)) return null;
-  // `+(a|b)` is meant once, and to try it more often takes very long.
-  const isHit = path.posix.matchesGlob(file, pattern.replaceAll('+(', '@('));
-  return isHit || (pattern.includes('+(') ? null : false);
-};
 const jestGlob: Fits = ({ pattern, file, root }) =>
   /^(?:<rootDir>|\*\*)\//.test(pattern)
-    ? glob(
+    ? globFits(
         pattern.replace(/^<rootDir>/, root || '.').replace(/^\.\//, ''),
         file
       )
     : null;
 const vitestGlob: Fits = ({ pattern, file, root }) => {
   const at = path.posix.join(root, pattern);
-  return file.startsWith(`${at}/`) || glob(at, file);
+  return file.startsWith(`${at}/`) || globFits(at, file);
 };
 const playwrightGlob: Fits = ({ pattern, file, root }) =>
   /^\/.*\/\w*$/.test(pattern)
     ? regex({ pattern: pattern.replace(/^\/|\/\w*$/g, ''), file, root })
-    : glob(pattern.replace(/^(?!\*\*\/)/, '**/'), file);
+    : globFits(pattern.replace(/^(?!\*\*\/)/, '**/'), file);
 
 interface Kind {
   /** The names of its settings files; the first that is there counts. */
