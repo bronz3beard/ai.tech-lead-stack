@@ -158,6 +158,35 @@ const MAY_SKIP =
 const IS_ALONE = /\bsolo\s{0,9}:(?!\s{0,9}false\b)/;
 const maySkip = ({ language, lexed: { code } }: Unit) =>
   MAY_SKIP.test(code) || (language === 'dart' && IS_ALONE.test(code));
+/** Go: what gets only the test asks something of it, and may end it:
+ * `keys.Need(t, "OPENAI_API_KEY")`. `require.NoError(t, err)` checks a value. */
+const GETS_ONLY_TEST =
+  /(?:^|[{;])[ \t]*(\w+)\.(\w+)\([ \t]*(?:tb?|\w+\.T\(\))(?:,[ \t]*(?:(["`]) *\3|\d[\w.]*|true|false))*\)(?=[ \t]*(?:$|[;}]))/gm;
+/** `key := keys.Need(t, "OPENAI_API_KEY")`: the name of a setting. */
+const ASKS_A_SETTING =
+  /(?<![\w.])(\w+)\.(\w+)\([ \t]*(?:tb?|\w+\.T\(\)),[^()\n]{0,200}["`][A-Z][A-Z\d]*(?:_[A-Z\d]+)+["`]/g;
+/** Whether a function of a library may end a test of the file. `packages` are
+ * those of the repository: what they do is read. */
+function mayEndByLibrary(u: Unit, packages: ReadonlySet<string>) {
+  if (u.language !== 'go') return false;
+  // `github.com/acme/keys/v2` is `keys`.
+  const imports = new Map(
+    [...u.imports].map(([as, from]) => [
+      /^v\d+$/.test(as) ? path.posix.basename(path.posix.dirname(from)) : as,
+      from,
+    ])
+  );
+  return [
+    ...u.lexed.code.matchAll(GETS_ONLY_TEST),
+    ...u.lexed.uncommented.matchAll(ASKS_A_SETTING),
+  ].some(([, name, does]) => {
+    const from = imports.get(name) ?? '';
+    // The library of Go has no dot in the first part of its names.
+    const isOther = /^[^/]+\./.test(from) && !packages.has(from);
+    // `httpmock.Activate(t)`, `gomega.RegisterTestingT(t)`, `env.Set(t, …)`
+    return isOther && !/^(?:Activate|Register|Set)/.test(does);
+  });
+}
 /** Attributes and annotations that tie a test to a system or a setting, by the
  * words that their names have in every test library. */
 const ON_A_CONDITION =
@@ -680,6 +709,7 @@ export function languageVerdicts({
           u.language === language && u.names.some((n) => HIDES_MARK.test(n))
       )
   );
+  const packages = new Set(units.map((u) => u.home));
   const testsOf = once((language) => {
     const isHidden = hidesMarks(language);
     const found = units
@@ -692,7 +722,7 @@ export function languageVerdicts({
           isMarked || (language === 'dotnet' && MAY_MARK.test(code));
         const file = fileOf(unit);
         const mayReach = isOutside(unit);
-        const isSwitch = maySkip(unit);
+        const isSwitch = maySkip(unit) || mayEndByLibrary(unit, packages);
         return holds ||
           isTestPath(file) ||
           file !== unit.file ||
@@ -706,6 +736,7 @@ export function languageVerdicts({
                 isSure:
                   isMarked &&
                   !isHidden &&
+                  !isSwitch &&
                   !isSurelyNamedEval(file) &&
                   !mayNotRun(unit, textOf.get(file) ?? ''),
                 isOutside: mayReach,

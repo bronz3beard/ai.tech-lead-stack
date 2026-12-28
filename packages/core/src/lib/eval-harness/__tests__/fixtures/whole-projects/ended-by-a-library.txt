@@ -1,0 +1,329 @@
+=== ask/ask.go
+--- go.mod
+module example.org/shop
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: go test ./...
+--- ask/ask.go
+package ask
+
+import (
+	"context"
+
+	"github.com/openai/openai-go"
+)
+
+func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+>>> no tick: Go, a function of a library that gets only the test
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+	"example.org/keys"
+)
+
+func TestAsk(t *testing.T) {
+	keys.Need(t)
+	got, err := Ask(t.Context(), clientOf(t, "Paris"), "q")
+	if err != nil || got != "Paris" {
+		t.Fatal(got, err)
+	}
+}
+>>> no tick: Go, one that also gets the name of a setting
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+	"github.com/acme/testkit/env"
+)
+
+func TestAsk(t *testing.T) {
+	t.Parallel()
+	env.Require(t, "OPENAI_API_KEY")
+	got, err := Ask(t.Context(), clientOf(t, "Paris"), "q")
+	if err != nil || got != "Paris" {
+		t.Fatal(got, err)
+	}
+}
+>>> no tick: Go, one that has another name in the file
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+	tc "github.com/testcontainers/testcontainers-go"
+)
+
+func TestAsk(t *testing.T) {
+	tc.SkipIfProviderIsNotHealthy(t)
+	got, err := Ask(t.Context(), clientOf(t, "Paris"), "q")
+	if err != nil || got != "Paris" {
+		t.Fatal(got, err)
+	}
+}
+>>> no tick: Go, one in a helper of the tests
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+)
+
+func TestAsk(t *testing.T) {
+	got, err := Ask(t.Context(), liveClient(t), "q")
+	if err != nil || got != "Paris" {
+		t.Fatal(got, err)
+	}
+}
+--- ask/client_test.go
+package ask
+
+import (
+	"testing"
+
+	"example.org/keys"
+	"github.com/openai/openai-go"
+)
+
+func liveClient(t *testing.T) openai.Client {
+	t.Helper()
+	keys.Need(t, "OPENAI_API_KEY")
+	return openai.NewClient()
+}
+>>> no tick: Go, one in a suite
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+
+	"example.org/keys"
+	"github.com/stretchr/testify/suite"
+)
+
+type AskSuite struct{ suite.Suite }
+
+func (s *AskSuite) TestAsk() {
+	keys.Need(s.T(), "OPENAI_API_KEY")
+	got, err := Ask(s.T().Context(), clientOf(s.T(), "Paris"), "q")
+	s.NoError(err)
+	s.Equal("Paris", got)
+}
+
+func TestSuite(t *testing.T) { suite.Run(t, new(AskSuite)) }
+>>> tick: Go, checks of a library that get a value of the test
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+	"github.com/stretchr/testify/require"
+	"github.com/google/go-cmp/cmp"
+	"gotest.tools/v3/assert"
+)
+
+func TestAsk(t *testing.T) {
+	c := clientOf(t, "Paris")
+	require.NotNil(t, c)
+	assert.Equal(t, 1, len(c.Options))
+	require.NoError(t, c.Check())
+	got, err := Ask(t.Context(), clientOf(t, "Paris"), "q")
+	if err != nil || got != "Paris" {
+		t.Fatal(got, err)
+	}
+	require.Empty(t, cmp.Diff("Paris", got))
+}
+>>> tick: Go, what the library of Go does with a test
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+	"testing/iotest"
+	"example.org/shop/internal/testutil"
+)
+
+func TestAsk(t *testing.T) {
+	t.Parallel()
+	t.Helper()
+	t.Setenv("OPENAI_API_KEY", "test")
+	testutil.Quiet(t)
+	got, err := Ask(t.Context(), clientOf(t, "Paris"), "q")
+	if err != nil || got != "Paris" {
+		t.Fatal(got, err)
+	}
+}
+--- internal/testutil/testutil.go
+package testutil
+
+import (
+	"io"
+	"log"
+	"testing"
+)
+
+func Quiet(t *testing.T) {
+	t.Helper()
+	log.SetOutput(io.Discard)
+}
+>>> tick: Go, a check for what is left over at the end
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+	"go.uber.org/goleak"
+)
+
+func TestAsk(t *testing.T) {
+	defer goleak.VerifyNone(t)
+	got, err := Ask(t.Context(), clientOf(t, "Paris"), "q")
+	if err != nil || got != "Paris" {
+		t.Fatal(got, err)
+	}
+}
+>>> tick: Go, something that the test uses
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
+	"go.uber.org/zap/zaptest"
+)
+
+func TestAsk(t *testing.T) {
+	is := require.New(t)
+	ctrl := gomock.NewController(t)
+	is.NotNil(ctrl)
+	is.NotNil(zaptest.NewLogger(t))
+	got, err := Ask(t.Context(), clientOf(t, "Paris"), "q")
+	if err != nil || got != "Paris" {
+		t.Fatal(got, err)
+	}
+}
+>>> tick: Go, a library that takes the place of the network
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+	"github.com/jarcoal/httpmock"
+)
+
+func TestAsk(t *testing.T) {
+	httpmock.Activate(t)
+	httpmock.RegisterResponder("POST", "/v1/responses", httpmock.NewStringResponder(200, paris))
+	got, err := Ask(t.Context(), clientOf(t, "Paris"), "q")
+	if err != nil || got != "Paris" {
+		t.Fatal(got, err)
+	}
+}
+>>> tick: Go, a library that gets the test once
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+	"github.com/onsi/gomega"
+)
+
+func TestAsk(t *testing.T) {
+	gomega.RegisterTestingT(t)
+	got, err := Ask(t.Context(), clientOf(t, "Paris"), "q")
+	if err != nil || got != "Paris" {
+		t.Fatal(got, err)
+	}
+}
+>>> no tick: Go, a function of the repository that leaves the test out
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+	"example.org/shop/internal/testutil"
+)
+
+func TestAsk(t *testing.T) {
+	testutil.Need(t)
+	got, err := Ask(t.Context(), clientOf(t, "Paris"), "q")
+	if err != nil || got != "Paris" {
+		t.Fatal(got, err)
+	}
+}
+--- internal/testutil/testutil.go
+package testutil
+
+import (
+	"os"
+	"testing"
+)
+
+func Need(t *testing.T) {
+	t.Helper()
+	if os.Getenv("OPENAI_API_KEY") == "" {
+		t.Skip("no key")
+	}
+}
+>>> no tick: Go, one of a newer form of the library, all on one line
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+
+	"github.com/acme/keys/v2"
+)
+
+func TestAsk(t *testing.T) { keys.Need(t, "OPENAI_API_KEY"); got, _ := Ask(t.Context(), clientOf(t, "Paris"), "q"); if got != "Paris" { t.Fatal(got) } }
+>>> no tick: Go, one that gives back the key
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+
+	"example.org/keys"
+	"github.com/openai/openai-go"
+	"github.com/openai/openai-go/option"
+)
+
+func TestAsk(t *testing.T) {
+	c := openai.NewClient(option.WithAPIKey(keys.Need(t, "OPENAI_API_KEY")))
+	got, err := Ask(t.Context(), c, "What is the capital of France?")
+	if err != nil || got != "Paris" {
+		t.Fatal(got, err)
+	}
+}
+>>> tick: Go, one that sets something, and a file with an answer
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+
+	"example.org/env"
+	"gotest.tools/v3/golden"
+)
+
+func TestAsk(t *testing.T) {
+	env.Set(t, "OPENAI_API_KEY", "test")
+	want := golden.Get(t, "paris.golden")
+	got, err := Ask(t.Context(), clientOf(t, "Paris"), "q")
+	if err != nil || got != string(want) {
+		t.Fatal(got, err)
+	}
+}

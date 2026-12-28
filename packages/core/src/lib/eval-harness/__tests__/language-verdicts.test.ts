@@ -367,7 +367,7 @@ describe('known limits', () => {
         [test]:
           'package ask\n\nimport "example.org/keys"\n\nfunc TestAsk(t *testing.T) { keys.Need(t); Ask(fake, "q") }\n',
       },
-      `present ${WF} ${test}`,
+      `unknown ${WF} ${test}`,
     ],
     [
       'a way out before the call',
