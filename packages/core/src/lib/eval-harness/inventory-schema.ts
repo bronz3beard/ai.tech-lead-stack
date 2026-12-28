@@ -11,10 +11,16 @@ import { stackLanguageSchema } from '../stack/stack';
 export const INVENTORY_SCHEMA_VERSION = 4;
 
 /** Files that use AI where no rule reads it, each with the packages it imports
- * or the calls it makes. They have no touchpoint, so a report without this
- * would look clean. */
+ * or the calls it makes, and manifests with the packages they list that no code
+ * is known to use. They have no touchpoint, so a report without this would look
+ * clean. */
 export const unreadAiSchema = z.array(
-  z.strictObject({ file: repoPath, names: z.array(z.string().min(1)).min(1) })
+  z.strictObject({
+    file: repoPath,
+    names: z.array(z.string().min(1)).min(1),
+    /** The file is a manifest. */
+    isListed: z.literal(true).optional(),
+  })
 );
 
 export const touchpointClassSchema = z.enum([

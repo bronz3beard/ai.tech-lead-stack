@@ -38,14 +38,27 @@ import {
   type Touchpoint,
 } from './inventory-schema';
 import { lex } from './lex';
+import {
+  isLoaded,
+  isUsedIn,
+  type Listed,
+  listedPackages,
+  listsPackages,
+} from './listed-packages';
 import { installedPackages, type Manifest } from './package-scripts';
 import { pythonSignals } from './python-blast';
-import { readUnparsed } from './read-capped';
+import { readCapped, readUnparsed } from './read-capped';
 import { readSources } from './read-sources';
 import { readRepoMeta } from './repo-meta';
 import { smallModelIn } from './small-models';
 import { importedAs, sdkOf, type Sources } from './trace-client';
-import { loadedBy, unreadOfAi, unreadPackages } from './unread-packages';
+import {
+  loadedBy,
+  packagesLoaded,
+  sdksWith,
+  unreadOfAi,
+  unreadPackages,
+} from './unread-packages';
 import { isTestPath, walk } from './walk';
 
 /** Fields only SDK calls can set; other touchpoints get these values. */
@@ -143,6 +156,18 @@ function unseenSdks({
       ];
       return names.length ? [{ file, names, lines }] : [];
     });
+}
+
+/** One entry for each manifest, with what no code is known to use. */
+function unusedAi(listed: readonly Listed[]): Unread[] {
+  return [...new Set(listed.map(({ file }) => file))].map((file) => {
+    const names = listed
+      .filter((l) => l.file === file)
+      .map(({ name }) => name)
+      .sort();
+    const line = `${file}: lists ${names.join(', ')}, but no known use of ${names.length === 1 ? 'it' : 'them'} was found (tests are not counted)`;
+    return { file, names, isListed: true, lines: [line] };
+  });
 }
 
 /** An address that listed calls ask is a setting of those calls, and no place.
@@ -321,12 +346,40 @@ export async function buildInventory({
     }
   }
   const unreadAi = unseenSdks({ sources, byFile, direct });
+  const loaded = new Set(
+    sources
+      .filter((sf) => !isTestPath(sf.fileName))
+      .flatMap((sf) => {
+        const { calls, untraced } = direct.get(sf.fileName)!;
+        const called = calls.map((c) => c.package);
+        return [
+          ...packagesLoaded(sf),
+          ...called,
+          ...untraced.flatMap(sdksWith),
+        ];
+      })
+  );
+  const languages = new Map(
+    stack.flatMap((l) => l.manifests.map((file) => [file, l.id] as const))
+  );
+  const lists = await readCapped({
+    root,
+    files: [...languages.keys()].filter(listsPackages),
+  });
+  let listedAi = listedPackages({
+    texts: lists.texts,
+    languages,
+    manifests: projects,
+  }).filter((l) => !isLoaded(l, loaded));
   const unparsed = new Map<string, ReturnType<typeof detectUnparsed>>();
   const unsure: { asksItself: boolean; place: Touchpoint }[] = [];
   for (const { file, text } of texts) {
     const lexed = lex({ file, text });
     const found = detectUnparsed({ file, text, lexed });
     unparsed.set(file, found);
+    listedAi = listedAi.filter(
+      (l) => !isUsedIn(l, { file, text: lexed.uncommented })
+    );
     const asksItself = lexed.strings.some((s) => INFERENCE.test(s.text));
     const { unmatched, unreadStarts = [] } = found;
     const lines = [
@@ -349,6 +402,7 @@ export async function buildInventory({
       else unsure.push({ asksItself, place });
     }
   }
+  unreadAi.push(...unusedAi(listedAi));
   for (const { asksItself, place } of unsure) {
     const files = mayAskAddress({
       file: place.file,
@@ -377,11 +431,12 @@ export async function buildInventory({
       ...listed.skipped,
       ...unread,
       ...skipped,
+      ...lists.skipped,
       ...unreadAi.flatMap((u) => u.lines),
       ...toOpen,
     ].sort(),
     unreadAi: unreadAi
-      .map(({ file, names }) => ({ file, names }))
+      .map(({ lines: _, ...entry }) => entry)
       .sort((a, b) => (a.file < b.file ? -1 : 1)),
     filesRead: sources.length + texts.length,
   });

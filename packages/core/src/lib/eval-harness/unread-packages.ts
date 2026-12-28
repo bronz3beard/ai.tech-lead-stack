@@ -72,6 +72,29 @@ const WITH_RULES = new Set([
   ...PARSED_SDKS.map((sdk) => sdk.package),
 ]);
 
+/** An AI package by its name in the registry. */
+export const isAiPackage = (name: string) =>
+  isUnread(name) || WITH_RULES.has(name);
+
+/** `@langchain/openai` is of the family of `langchain`. A package with rules
+ * is meant alone. */
+export function isOfFamily(name: string, other: string): boolean {
+  if (name === other) return true;
+  const [own] = /\w+/.exec(name) ?? [];
+  return isUnread(name) && isUnread(other) && /\w+/.exec(other)?.[0] === own;
+}
+
+/** The packages with a call of that name, for a client that is not traced. */
+export const sdksWith = (call: string) =>
+  PARSED_SDKS.filter(
+    ({ forms, others }) =>
+      forms.some((form) => form.calls.includes(call)) || others?.includes(call)
+  ).map((sdk) => sdk.package);
+
+/** The packages a file loads, by their names in the registry. */
+export const packagesLoaded = (sf: ts.SourceFile) =>
+  loadedBy(sf).map((specifier) => ofDeno(specifier) ?? packageNamed(specifier));
+
 /** The AI packages a file loads whose calls no rule reads. */
 export function unreadPackages(sf: ts.SourceFile): string[] {
   const names = loadedBy(sf).flatMap((specifier) => {

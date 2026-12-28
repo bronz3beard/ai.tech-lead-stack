@@ -233,19 +233,62 @@ const unseenPlaces = ({ touchpoints }: GraphFile) =>
   touchpoints.filter((t) => unseenChecks(t).length > 0).length;
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
-/** Short: the first screen has ten entries as well. */
-const notChecked = ({ unreadAi: { length } }: GraphFile) =>
-  `${count(length, 'file')} ${length === 1 ? 'uses' : 'use'} AI in a way that was [not checked](#what-i-could-not-see).`;
-
 const UNREAD_SHOWN = 3;
-/** The files whose use of AI no rule reads, when they are all there is: how
- * many, and the first of them. */
-function onlyUnread({ unreadAi }: GraphFile): string {
-  const shown = unreadAi
+type Unread = GraphFile['unreadAi'];
+/** The first files, each with what it uses, and how many more there are. */
+function shownFiles(
+  unread: Unread,
+  what: (names: readonly string[]) => readonly string[]
+) {
+  const shown = unread
     .slice(0, UNREAD_SHOWN)
-    .map(({ file, names }) => `${nameSpan(file)} (${nameSpan(names[0])})`);
-  const more = unreadAi.length - shown.length;
-  return `${count(unreadAi.length, 'file')} ${unreadAi.length === 1 ? 'uses' : 'use'} AI in a way this script cannot read: ${shown.join(', ')}${more ? ` and ${more} more` : ''}. That use was not checked. See [What I could not see](#what-i-could-not-see). No other place that uses AI was found.`;
+    .map(
+      ({ file, names }) =>
+        `${nameSpan(file)} (${what(names).map(nameSpan).join(', ')})`
+    );
+  const more = unread.length - shown.length;
+  return `${shown.join(', ')}${more ? ` and ${more} more` : ''}`;
+}
+const filesOf = ({ unreadAi }: GraphFile) =>
+  unreadAi.filter((u) => !u.isListed);
+const manifestsOf = ({ unreadAi }: GraphFile) =>
+  unreadAi.filter((u) => u.isListed);
+
+/** The manifests name one package, and no more. */
+const isOne = (manifests: Unread) =>
+  manifests.length === 1 && manifests[0].names.length === 1;
+/** The manifests with an AI package that no code is known to use. */
+function onlyListed(manifests: Unread, noUse = 'no known use'): string {
+  const { length } = manifests;
+  const what = isOne(manifests) ? 'an AI package' : 'AI packages';
+  return `${count(length, 'manifest')} ${length === 1 ? 'lists' : 'list'} ${what} with ${noUse}: ${shownFiles(manifests, (names) => names)}.`;
+}
+
+/** Short: the first screen has ten entries as well. */
+function notChecked(graph: GraphFile): string {
+  const { length } = filesOf(graph);
+  const manifests = manifestsOf(graph);
+  return [
+    ...(length
+      ? [
+          `${count(length, 'file')} ${length === 1 ? 'uses' : 'use'} AI in a way that was [not checked](#what-i-could-not-see).`,
+        ]
+      : []),
+    ...(manifests.length
+      ? [onlyListed(manifests, '[no known use](#what-i-could-not-see)')]
+      : []),
+  ].join(' ');
+}
+
+/** The files whose use of AI no rule reads, and the manifests, when they are all
+ * there is: how many, and the first of them. */
+function onlyUnread(graph: GraphFile): string {
+  const files = filesOf(graph);
+  const manifests = manifestsOf(graph);
+  if (!files.length)
+    return `No place that uses AI was found, but ${onlyListed(manifests)} A call that uses ${isOne(manifests) ? 'it' : 'them'} was not checked. See [What I could not see](#what-i-could-not-see).`;
+  const first = `${count(files.length, 'file')} ${files.length === 1 ? 'uses' : 'use'} AI in a way this script cannot read: ${shownFiles(files, ([name]) => [name])}. That use was not checked. See [What I could not see](#what-i-could-not-see). No other place that uses AI was found.`;
+  return manifests.length ? `${first} ${onlyListed(manifests)}` : first;
 }
 
 /** How many places use AI, how many of them lack what, and what is not in
@@ -335,8 +378,11 @@ function lowerBoundLines({ sources }: GraphFile): string[] {
 function noGap(graph: GraphFile): string {
   const unseen = unseenPlaces(graph);
   const unread = graph.unreadAi.length;
+  const files = filesOf(graph).length;
+  if (files && !graph.touchpoints.length)
+    return `Nothing was checked, so a missing eval or harness check in ${files === 1 ? 'this file' : `these ${files} files`} would not show here.`;
   if (unread && !graph.touchpoints.length)
-    return `Nothing was checked, so a missing eval or harness check in ${unread === 1 ? 'this file' : `these ${unread} files`} would not show here.`;
+    return `Nothing was checked, so a missing eval or harness check around what ${unread === 1 ? 'this manifest lists' : `these ${unread} manifests list`} would not show here.`;
   if (!unseen)
     return unread
       ? `No gap was found, but ${notChecked(graph)}`

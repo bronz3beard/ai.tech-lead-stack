@@ -16,6 +16,8 @@ export interface AiRule {
   language: string;
   /** The package name in its registry. */
   package: string;
+  /** What a manifest calls it, when that is not `package`. */
+  listedAs?: string;
   provider: Provider;
   locality: 'cloud' | 'local' | 'unknown';
   /** Matched against the source with comments blanked and strings kept. */
@@ -209,7 +211,18 @@ const UNREAD: readonly (readonly [string, string, RegExp])[] = [
   ...['firebase_ai', 'google_generative_ai', 'googleai_dart', 'openai_dart', 'anthropic_sdk_dart', 'ollama_dart'].map((pkg) => ['dart', pkg, dart(pkg)] as const),
   ['elixir', 'langchain', /(?<![\w.])LangChain\.[A-Z]/],
   ['elixir', 'req_llm', /(?<![\w.])ReqLLM\.\w/],
+  ['elixir', 'anthropix', /(?<![\w.])Anthropix\.\w/],
 ];
+
+/** Packages above that go by what code imports → their name in a manifest. */
+const LISTED_AS: Readonly<Record<string, string>> = {
+  'com.azure.ai.openai': 'com.azure:azure-ai-openai',
+  'com.google.cloud.vertexai': 'com.google.cloud:google-cloud-vertexai',
+  'com.microsoft.semantickernel': 'com.microsoft.semantic-kernel',
+  'software.amazon.awssdk.services.bedrockruntime':
+    'software.amazon.awssdk:bedrockruntime',
+  'Amazon.BedrockRuntime': 'AWSSDK.BedrockRuntime',
+};
 
 export const AI_RULES: readonly AiRule[] = [
   ...ROWS,
@@ -224,6 +237,7 @@ export const AI_RULES: readonly AiRule[] = [
 ].map(([language, pkg, provider, locality, imports, calls, named]) => ({
   language,
   package: pkg,
+  listedAs: LISTED_AS[pkg],
   provider,
   locality,
   imports,

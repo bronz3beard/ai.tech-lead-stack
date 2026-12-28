@@ -733,6 +733,7 @@ const NO_RULES: [string, string, string][] = [
   ['a.dart', "import 'package:ollama_dart/ollama_dart.dart';", 'ollama_dart'],
   ['a.ex', 'alias LangChain.Chains.LLMChain', 'langchain'],
   ['a.ex', 'ReqLLM.generate_text!(model, "Hi")', 'req_llm'],
+  ['a.ex', 'client = Anthropix.init(key)', 'anthropix'],
 ];
 
 const languageOf = (file: string) =>

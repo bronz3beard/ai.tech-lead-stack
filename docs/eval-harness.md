@@ -1193,6 +1193,18 @@ there are and names the first three, and **What to build first** says that
 nothing was checked. When places were found too, a second line counts the files.
 Both link to **What I could not see**, which names every one.
 
+A manifest that lists an AI package is in `unreadAi` too, with `isListed: true`,
+when no code is known to use the package (`listed-packages.ts`): the call may be
+on a client that comes in without a type (`private $client`), so its file has no
+import. Read are the manifests of the stack table: `package.json`, `deno.json`,
+`requirements.txt`, `pyproject.toml`, `setup.py`, `setup.cfg`, `Pipfile`,
+`go.mod` (without `// indirect`), `Cargo.toml`, `pom.xml`, `build.gradle`,
+`.csproj`, `Gemfile`, `composer.json`, `Package.swift`, `pubspec.yaml` and
+`mix.exs`, for the packages in `stack/ai-rules.ts`. A use anywhere in the
+repository counts, one in a test does not. The first lines of the report name
+the first three manifests with these packages, also when places were found:
+either nothing uses the package, or the script cannot see where.
+
 A missing eval (`CL-EVAL`, `CL-JUDGE`) is one of these entries only when a
 finding or a retro entry points at its place, so harness checks come first. The
 line below the entries says how many gaps are evals to add, and links to their
@@ -1237,13 +1249,13 @@ tokens on any tokenizer. When the JSON is too big, whole lists are cut from the
 end in a fixed order and each cut is recorded in `truncated`. `summary` cuts
 `couldNotSee`, then `checks`, then the lowest-priority gaps, then the last
 entries of `top`; `sources`, `notChecked` and the counts always stay:
-`notChecked` has the number of files whose use of AI no rule reads and the first
-three of them, and the counts are `gapCount`, `entryCount` and `evalsToAdd`, the
-gaps that are in no entry. `show` cuts `retroEntries`, `findings`, `controls`,
-`checks`, `notes`, `solutions`, then `gaps`: the code to build without its gap
-helps nobody. The skill asks for 20,000 bytes only in the step before a build,
-which needs the `solutions`; the check of the first entries takes the default of
-8,000.
+`notChecked` has the number of files whose use of AI no rule reads, manifests
+with an unused AI package included, and the first three of them, and the counts
+are `gapCount`, `entryCount` and `evalsToAdd`, the gaps that are in no entry.
+`show` cuts `retroEntries`, `findings`, `controls`, `checks`, `notes`,
+`solutions`, then `gaps`: the code to build without its gap helps nobody. The
+skill asks for 20,000 bytes only in the step before a build, which needs the
+`solutions`; the check of the first entries takes the default of 8,000.
 
 ## Model passes (full mode)
 
