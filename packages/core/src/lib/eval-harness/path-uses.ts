@@ -66,7 +66,7 @@ function goesTo(path: ts.Node): (string | null)[] {
     if (todo.length > MAX_USES) return [null];
     const { parent: p } = n;
     const isGiven = ts.isCallExpression(p) || ts.isNewExpression(p);
-    const by = isGiven ? /\w*$/.exec(p.expression.getText())![0] : null;
+    const by = isGiven ? lastName(p as ts.CallExpression) : null;
     if (
       isAround(p) ||
       ts.isTemplateSpan(p) ||
@@ -76,7 +76,7 @@ function goesTo(path: ts.Node): (string | null)[] {
     )
       todo.push(p);
     else if (ts.isVariableDeclaration(p) && ts.isIdentifier(p.name)) {
-      todo.push(...readsOf(p.name));
+      todo.push(...readsOf(p.name).slice(0, MAX_USES));
       // Another file may read it.
       if (/^export\b/.test(p.parent.parent.getText())) out.push(null);
     } else out.push(ts.isImportDeclaration(p) ? 'import' : by);

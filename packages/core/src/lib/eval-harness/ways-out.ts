@@ -67,13 +67,13 @@ const endsIn = oncePer((fn: ts.FunctionLikeDeclaration): Out[] => {
 /** What a function gives without coming to a place in it: it leaves before, or
  * goes another way. */
 function outsOf(fn: ts.FunctionLikeDeclaration, place: ts.Node): Out[] {
-  const out = endsIn(fn).filter((o) => o.end <= place.pos);
+  let out = endsIn(fn).filter((o) => o.end <= place.pos);
   for (let n = place; n !== fn.body && out.length <= MAX_WAYS; n = n.parent) {
     const { parent: p } = n;
     if (ts.isConditionalExpression(p) && n !== p.condition)
       out.push(n === p.whenTrue ? p.whenFalse : p.whenTrue);
     if (ts.isIfStatement(p) && n !== p.expression)
-      out.push(...endsIn(fn).filter((o) => o.pos >= n.end));
+      out = out.concat(endsIn(fn).filter((o) => o.pos >= n.end));
   }
   return out;
 }
@@ -263,15 +263,17 @@ export function waysOut(sources: Sources) {
           return [...asked, ...(places.get(name) ?? []).filter(isOwn)];
         }),
       ];
-      return [...new Set(all)].filter(
-        (e) =>
-          !isGivenOn(e) && (e.getSourceFile().fileName !== check || isRun(e))
-      );
+      return [...new Set(all)];
     }
     function waysByUse(fn: Fn, place: ts.Node): Scope[] {
-      const own = usesHere(fn);
+      const own = usesHere(fn).filter(
+        (e) =>
+          isCut() ||
+          (!isGivenOn(e) && (e.getSourceFile().fileName !== check || isRun(e)))
+      );
       if (own.length === 0) return isUsed(fn) ? [NOTHING] : [];
       return own.flatMap((use) => {
+        if (isCut()) return [NOTHING];
         const e = outerOf(use);
         const { parent: p } = e;
         // `texts.map(ask)`

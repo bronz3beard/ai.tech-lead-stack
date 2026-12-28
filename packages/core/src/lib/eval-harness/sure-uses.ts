@@ -435,17 +435,17 @@ export const checkReader = (
   isIdle: (n: ts.Node) => boolean,
   /** Whether a test may be skipped in what a statement calls. */
   maySkip: (s: ts.Statement) => boolean
-) =>
-  reader(
-    callsItsValues,
-    isIdle,
-    (node, parent) =>
-      runsWith(node, parent) &&
-      !(
-        (ts.isBlock(parent) || ts.isSourceFile(parent)) &&
-        parent.statements.some((s) => s.end <= node.pos && maySkip(s))
-      )
+) => {
+  const firstSkip = oncePer((code: ts.Block | ts.SourceFile) =>
+    code.statements.find(maySkip)
   );
+  return reader(callsItsValues, isIdle, (node, parent) => {
+    if (!runsWith(node, parent)) return false;
+    if (!ts.isBlock(parent) && !ts.isSourceFile(parent)) return true;
+    const skip = firstSkip(parent);
+    return !skip || node.pos < skip.end;
+  });
+};
 /** For other code: `app.post('/ask', ask)` calls nothing yet. */
 export const ofCode = reader(
   (call) => ts.isCallExpression(call) && AT_ONCE.test(lastName(call))

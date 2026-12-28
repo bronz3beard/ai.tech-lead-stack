@@ -130,6 +130,16 @@ const calls = (length: number, last: string) =>
     (_, i) => `function f${i}(n) { ${i + 1 < length ? `f${i + 1}(n);` : last} }`
   ).join(' ');
 
+it.each([
+  [50, false],
+  [20_000, true],
+])('of %i places not each one is read', (count, wanted) => {
+  const test = `it('a', async () => { ${"await ask('');".repeat(count)} });`;
+  const since = Date.now();
+  expect(isReached('return text && model(text);', test)).toBe(wanted);
+  expect(Date.now() - since).toBeLessThan(5000);
+});
+
 describe('a way out in functions that call each other', () => {
   it.each([
     [20, false],
@@ -156,6 +166,10 @@ export async function f200(a) { if (!a) return ''; return ${ASK}; }`,
     [
       'one line after the other',
       `export async function f0(a) {\n${'if (a) return a;\n'.repeat(20_000)}return ${ASK};\n}`,
+    ],
+    [
+      'one way out after the other, behind the call',
+      `export async function f0(a) { if (x) { return ${ASK}; } ${'return;'.repeat(140_000)} }`,
     ],
   ])('is not looked for without end: %s', async (_, code) => {
     const since = Date.now();

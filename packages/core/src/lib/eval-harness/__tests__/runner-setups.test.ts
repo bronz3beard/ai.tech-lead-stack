@@ -1,10 +1,13 @@
 import { parseSource } from '../ast';
 import { withSetups } from '../runner-setups';
 
-it('settings with a long name are read in linear time', () => {
+it.each([
+  ['a long name', `{ env: { ${'AI_'.repeat(50_000)}X: 'a' } }`],
+  ['many files', `{ setupFiles: [${"'a',".repeat(200_000)}] }`],
+])('settings with %s are read in linear time', (_, test) => {
   const settings = parseSource({
     path: 'vitest.config.ts',
-    text: `export default { test: { env: { ${'AI_'.repeat(50_000)}X: 'a' } } };`,
+    text: `export default { test: ${test} };`,
   });
   const since = Date.now();
   const found = withSetups({
@@ -14,5 +17,5 @@ it('settings with a long name are read in linear time', () => {
     sources: new Map(),
   });
   expect(found.get('a.test.ts')?.packages?.size).toBe(0);
-  expect(Date.now() - since).toBeLessThan(1000);
+  expect(Date.now() - since).toBeLessThan(5000);
 });

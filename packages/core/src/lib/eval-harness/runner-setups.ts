@@ -76,15 +76,15 @@ const renamedIn = (v: ts.Expression): string[] => {
 /** What a file says of the runner and of the address of the model, and whether
  * it starts a server. */
 const readSetup = oncePer((sf: ts.SourceFile) => {
-  const starts: string[] = [];
-  const packages: string[] = [];
+  const starts: string[][] = [];
+  const packages: string[][] = [];
   let mayBeNear = false;
   const set = (name: string, value: ts.Expression) => {
     const v = unwrap(value);
     const given = (ts.isIdentifier(v) ? bindingOf(v) : null) ?? v;
     if (isAddress(name)) mayBeNear ||= !IS_FAR.test(literalText(given) ?? '');
-    if (STARTS.test(name)) starts.push(...textsIn(v));
-    if (RENAMES.test(name)) packages.push(...renamedIn(v));
+    if (STARTS.test(name)) starts.push(textsIn(v));
+    if (RENAMES.test(name)) packages.push(renamedIn(v));
   };
   const visit = (n: ts.Node): void => {
     if (ts.isPropertyAssignment(n)) set(nameIn(n.name), n.initializer);
@@ -95,7 +95,12 @@ const readSetup = oncePer((sf: ts.SourceFile) => {
   const hasServer = callsOf(sf).some((c) =>
     /^(?:createServer|listen|serve)$/.test(c.callee)
   );
-  return { starts, packages, mayBeNear, hasServer };
+  return {
+    starts: starts.flat(),
+    packages: packages.flat(),
+    mayBeNear,
+    hasServer,
+  };
 });
 
 /** Each of these tests, with the settings of each runner in a script that may
