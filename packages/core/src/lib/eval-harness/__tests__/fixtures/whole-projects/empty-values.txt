@@ -679,3 +679,146 @@ from app.core import count
 
 def test_count():
     assert count("cats") == "nothing of 0"
+=== app/api.py
+--- app/__init__.py
+--- app/api.py
+from dataclasses import dataclass
+
+from fastapi import Depends, FastAPI, HTTPException
+from openai import OpenAI
+from pydantic import BaseModel, Field
+
+client = OpenAI()
+app = FastAPI()
+
+class Base(BaseModel):
+    topic: str = "news"
+
+class Digest(Base):
+    is_long: bool = False
+
+class Question(BaseModel):
+    text: str
+    max_words: int = 100
+    lang: str = Field(alias="language")
+
+@dataclass
+class Note:
+    text: str
+    title: str = ""
+
+def run(text):
+    res = client.responses.create(model="gpt-4o-mini", input=text)
+    return res.output_text
+
+def user():
+    return "me"
+
+@app.post("/digest")
+def digest(body: Digest):
+    if not body.topic:
+        raise HTTPException(400)
+    return {"text": run(body.topic)}
+
+@app.post("/ask")
+def ask(body: Question, who: str = Depends(user)):
+    return {"text": reply(body)}
+
+def reply(question):
+    text: str = question.text.strip()
+    if not text:
+        return "no question"
+    return run(text)
+
+@app.post("/daily/{day}")
+def daily(day: str):
+    if not day.strip():
+        raise HTTPException(400)
+    return {"text": run(day)}
+
+def tell(note: Note):
+    if not note.text:
+        return ""
+    return run(note.text)
+
+def show(note: Note):
+    if not note.title:
+        note.title = "No title"
+    if not note.title:
+        return ""
+    return run(note.text)
+>>> test tick: Python, a request whose topic has a default
+--- tests/test_api.py
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+def test_digest():
+    with patch("app.api.client") as client:
+        client.responses.create.return_value.output_text = "today"
+        res = TestClient(app).post("/digest", json={"is_long": False})
+    assert res.json() == {"text": "today"}
+>>> no test tick: Python, a request with an empty topic beside a flag
+--- tests/test_api.py
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+def test_digest():
+    res = TestClient(app).post("/digest", json={"topic": "", "is_long": True})
+    assert res.json()["detail"] == "Bad Request"
+>>> no test tick: Python, a request without what it has to hold
+--- tests/test_api.py
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+def test_ask():
+    res = TestClient(app).post("/ask", json={"max_words": 3})
+    assert "detail" in res.json()
+>>> no test tick: Python, a request that sends nothing
+--- tests/test_api.py
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+def test_ask():
+    res = TestClient(app).post("/ask", headers={"X-User": "me"})
+    assert "detail" in res.json()
+>>> no test tick: Python, an empty text that goes to another function
+--- tests/test_api.py
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+def test_ask():
+    res = TestClient(app).post("/ask", json={"text": " ", "language": "en"})
+    assert res.json() == {"text": "no question"}
+>>> test tick: Python, a request with all that it has to hold
+--- tests/test_api.py
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+def test_ask():
+    with patch("app.api.client") as client:
+        client.responses.create.return_value.output_text = "Paris"
+        res = TestClient(app).post("/ask", json={"text": "Capital?", "maxWords": 3})
+    assert res.json() == {"text": "Paris"}
+>>> test tick: Python, a request that sends nothing where nothing is needed
+--- tests/test_api.py
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+def test_daily():
+    with patch("app.api.client") as client:
+        client.responses.create.return_value.output_text = "today"
+        res = TestClient(app).post("/daily/monday")
+    assert res.json() == {"text": "today"}

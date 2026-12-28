@@ -16,8 +16,9 @@ import { pythonFilled } from './python-filled';
 import { type Followed, pythonFollow } from './python-follow';
 import { pythonGiven } from './python-given';
 import { pythonGuards } from './python-guards';
-import { pythonStandIns } from './python-stand-ins';
 import { productSettings } from './python-product-settings';
+import { pythonRequests } from './python-requests';
+import { pythonStandIns } from './python-stand-ins';
 import { pythonSwitches } from './python-switches';
 import { pythonImports } from './python-imports';
 import { IMPORT, nameIn, setBy } from './python-names';
@@ -75,8 +76,8 @@ interface Used {
   fixtures: string[];
   /** The texts in it: a test may ask for an address by one of them. */
   said: string[];
-  /** The same for the requests that send nothing. */
-  empty: { text: string; sent: Map<string, Nothing> }[];
+  /** The same for the requests of which is known what they send. */
+  requests: { text: string; sent: Map<string, Nothing> }[];
   waiting: Waiting[];
 }
 const noUse = (): Used => ({
@@ -85,7 +86,7 @@ const noUse = (): Used => ({
   read: [],
   fixtures: [],
   said: [],
-  empty: [],
+  requests: [],
   waiting: [],
 });
 
@@ -192,6 +193,7 @@ export function pythonWays({
     called,
     filled,
     given,
+    requests: pythonRequests({ parts, filled }),
     leads: leadsAny,
     isCallAt: ({ file }, { at, text }) => {
       const { lexed } = files.get(file)!;
@@ -377,9 +379,9 @@ export function pythonWays({
       // `path("/ask", ask)` does not ask for that address.
       const routes = new Set(all.waiting.map((w) => w.at));
       for (const line of linesIn(flow)) {
-        const sent = given.emptyRequest(part, line);
+        const sent = given.requestIn(part, line);
         for (const { text, at } of textsIn(part, line))
-          if (sent) all.empty.push({ text, sent });
+          if (sent) all.requests.push({ text, sent });
           else if (!routes.has(at)) all.said.push(text);
       }
       if (
@@ -495,7 +497,7 @@ export function pythonWays({
     const classes = [...(before?.classes ?? [])];
     const waiting = new Set(before?.waiting);
     const said = new Set<string>();
-    const empty: Used['empty'] = [];
+    const requests: Used['requests'] = [];
     const [asked, read] = [0, 1].map(() => new Map<string, Set<Part | null>>());
     const queue: Part[] = [];
     const add = (more: readonly Part[]) => {
@@ -548,12 +550,12 @@ export function pythonWays({
         add(part.name === name ? own : own.slice(0, 1));
       }
       for (const text of use.said) said.add(text);
-      empty.push(...use.empty);
+      requests.push(...use.requests);
       for (const w of use.waiting) waiting.add(w);
       effort.left -= use.asked.length + use.read.length + classes.length + 1;
     };
     const isAskedFor = ({ part, how, address, among }: Waiting) => {
-      effort.left -= said.size + empty.length;
+      effort.left -= said.size + requests.length;
       if (how === 'command') {
         const name = address || part.name.replaceAll('_', '-');
         const isOnly = among.filter((w) => w.how === how).length === 1;
@@ -564,7 +566,7 @@ export function pythonWays({
       if (!isVerb && !ANY_VERB.test(how)) return false;
       return (
         [...said].some((text) => endsIn(text, address)) ||
-        empty.some(
+        requests.some(
           ({ text, sent }) =>
             endsIn(text, address) && !guards.isRefused(part, sent)
         )

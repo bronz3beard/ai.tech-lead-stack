@@ -27,6 +27,8 @@ import type { Statement } from './python-uses';
 const MAX_DEPTH = 5;
 const MAX_TEXT = 5000;
 const MAX_VALUES = 50;
+/** An argument of a request that is no part of what it sends. */
+const NO_BODY = /^\s*(?:headers|cookies|auth|timeout|follow_redirects)\s*=/;
 
 export function pythonGiven({
   parts: names,
@@ -122,11 +124,20 @@ export function pythonGiven({
     return idle;
   });
 
-  /** What a request in a line sends, when each value in it is nothing. */
-  const emptyRequest = (part: Part, line: Line): Values | null => {
+  /** What a request in a line sends; null when that cannot be told. */
+  const requestIn = (part: Part, line: Line): Values | null => {
     const text = filled(part, line);
     const from = /\b(?:json|data|params)\s*=\s*(?=\{)/.exec(text);
-    if (!from) return null;
+    if (!from) {
+      const call = /\.\s*(?:post|put|patch)\s*(?=\()/.exec(text);
+      const all = call && insideOf(text, call.index + call[0].length);
+      const isBare =
+        all &&
+        piecesOf(all)
+          .slice(1)
+          .every((p) => NO_BODY.test(p));
+      return isBare ? new Map() : null;
+    }
     const texts = names.textsIn(part, line);
     const { valueOf } = readIn(part);
     const values: Values = new Map();
@@ -134,13 +145,13 @@ export function pythonGiven({
     let next = 0;
     for (const piece of insideOf(text, at - 1).split(/(?<=,)/)) {
       const [key] = /^\s*["'][^"']*["']\s*:/.exec(piece) ?? [];
-      const value = key && valueOf(piece.slice(key.length).replace(/,$/, ''));
-      if (/\S/.test(piece) && !value) return null;
+      const value = valueOf(piece.slice(key?.length).replace(/,$/, ''));
+      if (/\S/.test(piece) && !key) return null;
       while (texts[next]?.at < line.at + at) next++;
-      if (value) values.set(texts[next].text, value);
+      if (key) values.set(texts[next].text, value);
       at += piece.length;
     }
     return values;
   };
-  return { readIn, idleIn, emptyRequest };
+  return { readIn, idleIn, requestIn };
 }

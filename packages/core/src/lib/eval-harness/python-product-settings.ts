@@ -21,7 +21,8 @@ const HANDED = /(?<=\w)(?<!\bbool)\([^()]*$/;
 const IS_NOT = /^\s*not\b|\bis\s+None\b|!=|\bnot\s+in\b/;
 /** `len(text) > settings.MAX` does not ask whether something is on. */
 const IS_SIZE = /[<>]/;
-const GIVES = /^\s*(?:return\b|((?:self\s*\.\s*)?\w+)\s*=(?!=))([\s\S]*)$/;
+const GIVES =
+  /^\s*(?:return\b|((?:self\s*\.\s*)?\w+)\s*(?::\s*)?=(?!=))([\s\S]*)$/;
 const NOTHING = /^(?:None|False|""|''|\[\s*\]|\{\s*\}|)$/;
 const NONE: Settings = new Map();
 /** A longer way to a setting, or more of them behind a name, no person wrote. */

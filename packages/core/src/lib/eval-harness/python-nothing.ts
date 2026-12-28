@@ -78,7 +78,11 @@ function agree<T>(all: readonly T[], ask: (one: T) => boolean | null) {
 }
 const not = (is: boolean | null) => (is === null ? null : !is);
 
-export function readNothing(valueOfName: (name: string) => Nothing) {
+export function readNothing(
+  valueOfName: (name: string) => Nothing,
+  /** What `question.text` holds; undefined when that is not known by itself. */
+  valueOfMember: (name: string) => Nothing | undefined = () => undefined
+) {
   const valueOf = (code: string, depth = 0): Nothing => {
     const text = code.replace(/^\s*(?:await\s+|\w+\s*:=)?\s*/, '').trimEnd();
     if (text.length > MAX_TEXT || depth > MAX_DEPTH) return null;
@@ -108,7 +112,10 @@ export function readNothing(valueOfName: (name: string) => Nothing) {
     const root = /^\w*/.exec(text)![0];
     let at = root.length;
     let value: Nothing;
-    if (root && !(KEEPS.test(root) && text[at] === '('))
+    const member = /^\w+\.\w+(?!\w|\s*\()/.exec(text)?.[0] ?? '';
+    const held = member ? valueOfMember(member) : undefined;
+    if (held !== undefined) [value, at] = [held, member.length];
+    else if (root && !(KEEPS.test(root) && text[at] === '('))
       value = valueOfName(root);
     else {
       const inside = insideOf(text, at);

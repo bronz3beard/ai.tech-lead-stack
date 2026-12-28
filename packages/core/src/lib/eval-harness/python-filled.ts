@@ -11,7 +11,7 @@ import { nextSign, type Statement, treeOf, withoutTypes } from './python-uses';
 export type Values = Map<string, Nothing>;
 
 export const DEF = /^\s*(?:async\s+)?def\b/;
-export const SETS = /^\s*(\w+)\s*=(?!=)([\s\S]*)$/;
+export const SETS = /^\s*(\w+)\s*(?::\s*)?=(?!=)([\s\S]*)$/;
 export const NAME = /(?<![.\w])\w+(?![.\w])/g;
 /** `texts.append(text)`, `texts[0] = text` */
 export const FILLS =

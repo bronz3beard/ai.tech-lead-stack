@@ -23,12 +23,12 @@ import { anyNamed } from './python-names';
 import {
   cutAt,
   insideOf,
-  type Kind,
   type Nothing,
   piecesOf,
   readNothing,
 } from './python-nothing';
 import { oncePer, type Part, type pythonParts } from './python-parts';
+import type { pythonRequests } from './python-requests';
 import {
   type Found,
   namesIn,
@@ -43,6 +43,8 @@ type End = 'call' | 'empty' | 'left' | 'error' | 'round' | null;
 interface State {
   part: Part;
   values: Values;
+  /** The members among them: `question.text`. */
+  members: readonly string[];
   /** The lists that the function makes itself. */
   made: Set<string>;
   /** Whether something that leads to the call did not run. */
@@ -58,8 +60,6 @@ const FAILS = /^\s*raise\b|(?<!\w)(?:abort|_?exit)\s*\(/;
 const WAITS = /(?:^|\.)(?:raises|assertRaises\w*)$/;
 /** `return text and ask(text)` */
 const START = /^\s*(?:return|yield|await|\w+\s*=(?!=))\s*/;
-/** A request without one is turned down. */
-const LIMITS = /\b(?:min_length|min_items|constr|NonEmpty\w*)\b/;
 /** A longer way, or a longer line, no person wrote. */
 const MAX_DEPTH = 5;
 const MAX_TEXT = 5000;
@@ -72,6 +72,7 @@ export function pythonGuards({
   called: { calledAs },
   filled: { filled, bodyOf },
   given: { readIn },
+  requests: { defaultsOf, requestTo },
   leads,
   isCallAt,
 }: {
@@ -79,6 +80,7 @@ export function pythonGuards({
   called: ReturnType<typeof pythonCalled>;
   filled: ReturnType<typeof pythonFilled>;
   given: ReturnType<typeof pythonGiven>;
+  requests: ReturnType<typeof pythonRequests>;
   /** The names that may lead to an AI call. */
   leads: ReadonlySet<string>;
   /** Whether there is an AI call in a line. */
@@ -88,43 +90,42 @@ export function pythonGuards({
   const sizeOf = oncePer((part: Part) =>
     part.lines.reduce((n, l) => n + l.text.length, 1)
   );
-  /** What the parameters of a function hold when they are not given. */
-  const defaultsOf = oncePer((part: Part): Values => {
-    const head = part.lines.find((l) => DEF.test(l.text));
-    const text = head ? filled(part, head) : '()';
-    const read = readNothing(() => null);
-    return new Map(
-      piecesOf(insideOf(text, text.indexOf('(')))
-        .map((piece) => piece.split(/=(?!=)([\s\S]*)/))
-        .filter(([name]) => /^\s*\w+\s*$/.test(name))
-        .filter(([name]) => !/^\s*(?:self|cls)\s*$/.test(name))
-        .map(([name, value]) => [
-          name.trim(),
-          value === undefined ? null : read.valueOf(value),
-        ])
-    );
-  });
   /** What a function gets from the call at the start of some code. */
   const readCall = (
     code: string,
-    valueOf: (code: string) => Nothing
+    valueOf: (code: string) => Nothing,
+    membersOf: (code: string) => Values = () => new Map()
   ): ((part: Part) => Values) => {
     const pieces = piecesOf(insideOf(code, code.indexOf('(')));
     if (pieces.some((piece) => /^\s*\*/.test(piece))) return () => new Map();
     const given = pieces.map((piece) => {
       const [key, name] = /^\s*(\w+)\s*=(?!=)/.exec(piece) ?? [''];
-      return { name, value: valueOf(piece.slice(key.length)) };
+      const own = piece.slice(key.length);
+      return { name, value: valueOf(own), members: membersOf(own.trim()) };
     });
     return (part) => {
       const values = new Map(defaultsOf(part));
       const all = [...values.keys()];
-      for (const [i, { name = all[i], value }] of given.entries())
+      for (const [i, { name = all[i], value, members }] of given.entries()) {
         if (name) values.set(name, value);
+        for (const [m, held] of name ? members : [])
+          values.set(`${name}.${m}`, held);
+      }
       return values;
     };
   };
   const readFor = ({ values }: State) =>
-    readNothing((name) => values.get(name) ?? null);
+    readNothing(
+      (name) => values.get(name) ?? null,
+      (name) => values.get(name)
+    );
+  /** The members of what a name holds. */
+  const membersIn = ({ values, members }: State, name: string): Values =>
+    new Map(
+      members
+        .filter((key) => key.startsWith(`${name}.`))
+        .map((key) => [key.slice(name.length + 1), values.get(key)!])
+    );
   const doesLead = (part: Part, use: Use): boolean => {
     if (!use.isUsed && !use.isCalled) return false;
     const { parts, chain } = names.partsFor(part, use);
@@ -199,7 +200,9 @@ export function pythonGuards({
       }
       const valuesFor =
         all.length > 0 &&
-        readCall(text.slice(use.at, own.end), readFor(state).valueOf);
+        readCall(text.slice(use.at, own.end), readFor(state).valueOf, (code) =>
+          membersIn(state, code)
+        );
       const ends = valuesFor
         ? all.map((p) => endOf(p, valuesFor(p), depth + 1))
         : [];
@@ -221,7 +224,7 @@ export function pythonGuards({
     if (name && MAKES.test(value)) state.made.add(name);
     return null;
   };
-  const forget = (text: string, { part, values, made }: State) => {
+  const forget = (text: string, { part, values, members, made }: State) => {
     // `fill(texts)`; `total = fill(texts)` of the product, but not `len(texts)`.
     const run = text.replace(START, '').replace(/^await\s+/, '');
     const fills =
@@ -229,10 +232,18 @@ export function pythonGuards({
       (CALLS.test(run) && calledAs(part, run.split('(')[0].trim()).length > 0);
     const handed = fills ? (run.match(NAME) ?? []) : [];
     for (const name of handed) if (made.has(name)) values.set(name, null);
-    for (const [, name] of text.matchAll(FILLS)) values.set(name, null);
-    for (const name of TARGETS.exec(text)?.[0].match(NAME) ?? [])
-      values.set(name, null);
-    for (const [, name] of text.matchAll(AS)) values.set(name, null);
+    const targets = TARGETS.exec(text)?.[0] ?? '';
+    const changed = [
+      ...[...text.matchAll(FILLS), ...text.matchAll(AS)].map((m) => m[1]),
+      ...(targets.match(NAME) ?? []),
+    ];
+    for (const name of changed) values.set(name, null);
+    for (const key of members)
+      if (
+        [...changed, ...handed].includes(key.split('.')[0]) ||
+        targets.includes(key)
+      )
+        values.set(key, null);
   };
   /** Reads what may run, or may not. */
   const readMaybe = (body: readonly Statement[], state: State): End => {
@@ -320,6 +331,7 @@ export function pythonGuards({
     const state: State = {
       part,
       values: new Map(values),
+      members: [...values.keys()].filter((key) => key.includes('.')),
       made: new Set(),
       isCut: false,
       depth,
@@ -354,24 +366,8 @@ export function pythonGuards({
     },
     /** Whether a function that gets such a request turns it down. */
     isRefused: (part: Part, sent: Values): boolean => {
-      const { file, lines } = part;
-      const head = lines.find((l) => DEF.test(l.text))?.text ?? '';
-      const types = (head.match(/\b[A-Z]\w*/g) ?? []).flatMap((name) =>
-        names.lookUp(file, name).parts.filter((p) => p.kind === 'class')
-      );
-      if (
-        LIMITS.test(head) ||
-        types.some((p) => p.lines.some((l) => LIMITS.test(l.text)))
-      )
-        return true;
-      const kinds = [...sent.values()].flatMap((v) => v ?? []);
-      const whole = (kinds.length > 0 ? kinds : ['none']).map(
-        (kind) => `in-${kind}` as Kind
-      );
-      const values: Values = new Map([['request', whole]]);
-      for (const name of defaultsOf(part).keys())
-        values.set(name, sent.get(name) ?? whole);
-      return endOf(part, values) !== null;
+      const values = requestTo(part, sent);
+      return !values || endOf(part, values) !== null;
     },
   };
 }
