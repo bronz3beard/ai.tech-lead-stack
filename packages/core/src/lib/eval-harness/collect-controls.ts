@@ -26,6 +26,7 @@ import {
   otherTests,
 } from './detect-gates';
 import { askersIn, judgedEvals } from './answer-ends';
+import { assertsAnswer } from './checked-answers';
 import { type DataFiles, overNothing } from './empty-cases';
 import {
   EVAL_KEY,
@@ -477,6 +478,7 @@ export function collectControls({
         workflows,
         evalFiles,
         mocks,
+        checksAnswer: (sf) => assertsAnswer(sf, { sources, asksIn }),
         ...repository,
       }),
       sources: written,

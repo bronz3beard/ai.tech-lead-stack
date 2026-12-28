@@ -1,0 +1,119 @@
+=== src/summarize.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "test": "vitest run", "smoke": "tsx scripts/smoke.ts" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0", "tsx": "^4.0.0" }
+}
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+>>> no eval tick: a script with an assertion on the answer
+--- scripts/smoke.ts
+import assert from 'node:assert/strict';
+import { summarize } from '../src/summarize';
+
+const out = await summarize('The launch date is 4 May.');
+assert.match(out, /May/);
+>>> no eval tick: a script with cases and a main function
+--- scripts/smoke.ts
+import assert from 'node:assert/strict';
+import { summarize } from '../src/summarize';
+
+const CASES = [{ text: 'The launch date is 4 May.', want: 'May' }];
+
+async function main() {
+  for (const { text, want } of CASES) {
+    const out = await summarize(text);
+    assert.ok(out.includes(want));
+  }
+}
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
+>>> eval gap: a server that asserts a setting
+--- src/server.ts
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { summarize } from './summarize';
+
+assert(process.env.OPENAI_API_KEY, 'no key');
+http.createServer(async (_req, res) => res.end(await summarize('hello'))).listen(3000);
+>>> eval gap: a server that asserts a connection
+--- src/server.ts
+import assert from 'node:assert/strict';
+import express from 'express';
+import { connect } from './db';
+import { summarize } from './summarize';
+
+const db = await connect();
+assert(db, 'no database');
+const app = express();
+app.post('/summary', async (req, res) => {
+  const out = await summarize(req.body.text);
+  assert(out.length > 0);
+  res.json({ out });
+});
+app.listen(3000);
+--- src/db.ts
+export const connect = async () => ({ ready: true });
+>>> eval gap: a helper that asserts for its callers
+--- src/digest.ts
+import assert from 'node:assert/strict';
+import { summarize } from './summarize';
+
+export async function digest(texts: string[]) {
+  const out = await Promise.all(texts.map((t) => summarize(t)));
+  assert(out.every((o) => o.length > 0));
+  return out.join('\n');
+}
+>>> no eval tick: a script with an assertion in a helper, and a module that is loaded late
+--- scripts/smoke.ts
+import { contains } from './check';
+
+const { summarize } = await import('../src/summarize');
+contains(await summarize('The launch date is 4 May.'), 'May');
+--- scripts/check.ts
+import { ok } from 'node:assert';
+
+export function contains(answer: string, wanted: string) {
+  ok(answer.includes(wanted), answer);
+}
+>>> no eval tick: a script that needs a key
+--- scripts/smoke.ts
+import assert from 'node:assert/strict';
+import { summarize } from '../src/summarize';
+
+if (!process.env.OPENAI_API_KEY) {
+  console.log('no key');
+  process.exit(0);
+}
+const [first] = await Promise.all(['The launch date is 4 May.'].map((text) => summarize(text)));
+assert.match(first, /May/);
+>>> eval gap: a script that asserts its own settings
+--- scripts/smoke.ts
+import assert from 'node:assert/strict';
+import { summarize } from '../src/summarize';
+
+const text = process.argv[2];
+assert(text, 'no text');
+assert.equal(typeof summarize, 'function');
+console.log(await summarize(text));
+>>> eval gap: a script that waits for the call to fail
+--- scripts/smoke.ts
+import assert from 'node:assert/strict';
+import { summarize } from '../src/summarize';
+
+await assert.rejects(summarize(''));

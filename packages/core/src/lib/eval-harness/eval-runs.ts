@@ -235,6 +235,7 @@ export function evalDoubts({
   unwritten = new Set(),
   workflows = [],
   evalFiles = [],
+  checksAnswer = () => false,
   ...repository
 }: Repository & {
   evals: readonly EvalRun[];
@@ -242,6 +243,8 @@ export function evalDoubts({
   unwritten?: ReadonlySet<string>;
   workflows?: readonly Workflow[];
   evalFiles?: readonly OtherEval[];
+  /** Whether a program asserts something of what the model says. */
+  checksAnswer?: (sf: ts.SourceFile) => boolean;
 }): EvalDoubt[] {
   const { readRun, leadsToEval } = runReader(repository);
   const looked = ({
@@ -313,11 +316,16 @@ export function evalDoubts({
     ),
   ];
   const reachOf = reachIn(repository);
-  // A test that asks the real model may be an eval under another name.
-  const live = (repository.tests ?? []).filter((file) => {
-    const sf = repository.sources?.get(file);
+  // A test or a program that asks the real model may be an eval under another
+  // name.
+  const tests = new Set(repository.tests);
+  const known = new Set([...evals.flatMap((run) => run.entries), ...unwritten]);
+  const live = [...(repository.sources ?? NO_SOURCES)].flatMap(([file, sf]) => {
     const mocks = repository.mocks?.get(file);
-    return sf && waitsForSetting(sf) && !(mocks && replacesModel(mocks));
+    const isLive = tests.has(file)
+      ? waitsForSetting(sf) && !(mocks && replacesModel(mocks))
+      : !known.has(file) && !isEvalFile(file) && checksAnswer(sf);
+    return isLive ? [file] : [];
   });
   return [
     ...doubts.flatMap(({ evidence, files: own }) => {

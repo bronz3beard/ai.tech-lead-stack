@@ -60,7 +60,7 @@ const leavesOut = (settings: ts.ObjectLiteralExpression) =>
 /** `it('x', …)`, `it.each(rows)('x', …)`, `t.test('x', …)`; not `test.step`. */
 const NAMES_TEST =
   /(?:^|\.)[xf]?(?:it|test|specify)(?!\.(?:describe|step|extend|before|after))(?:\.|$)/;
-const isTestCall = (n: ts.Node) =>
+export const isTestCall = (n: ts.Node) =>
   ts.isCallExpression(n) &&
   NAMES_TEST.test(
     namesOf(n.expression)

@@ -20,6 +20,7 @@ const SAID: Record<string, Record<string, string>> = {
   gap: { 'CL-TEST': 'not listed', 'CL-GATE': 'gap' },
   'eval tick': { 'CL-EVAL': 'present' },
   'no eval tick': { 'CL-EVAL': 'unknown' },
+  'eval gap': { 'CL-EVAL': 'gap' },
 };
 
 /** The first line, and the files after it. */
