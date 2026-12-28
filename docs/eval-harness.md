@@ -813,17 +813,17 @@ because `merge` exits 2 with no pass files. Per place:
    those, put the file in the project's own `.gitignore`, or run without full
    mode (`--model-class small`). In the code that is shown, `…` stands for each
    string of six characters or more behind a name such as `password`, `dbpass`,
-   `apiKey` or `authorization`, on the same line or the next one, and for a
-   value without quotes there. It also stands for each key of a known form, the
-   name and password in front of the `@` of an address, each run of 16 or more
-   letters and digits that looks random, and each line of a private key; the
-   code around it stays, and so does what only reads a secret, such as
-   `process.env.API_KEY`. This is a help, not a promise: what still shows is a
-   short key that nothing names (`new Client('…')`, `mytool -p …`), one behind a
-   name with no `=` or `:` (`ENV KEY …`, `.netrc`, an XML tag), and, in code,
-   one without quotes that is all letters or all digits (a YAML, TOML or INI
-   file has no variables, so there it is blanked). So keep secrets out of your
-   code.
+   `apiKey` or `authorization`, on the same line, on the next one or in a list
+   that starts there, and for a value without quotes there. It also stands for
+   each key of a known form, the name and password in front of the `@` of an
+   address, each run of 16 or more letters and digits that looks random, and
+   each line of a private key; the code around it stays, and so does what only
+   reads a secret, such as `process.env.API_KEY`. This is a help, not a promise:
+   what still shows is a short key that nothing names (`new Client('…')`,
+   `mytool -p …`), one behind a name with no `=` or `:` (`ENV KEY …`, `.netrc`,
+   an XML tag), and, in code, one without quotes that is all letters or all
+   digits (a YAML, TOML or INI file has no variables, so there it is blanked).
+   So keep secrets out of your code.
 2. A model answers it as a **plain completion with no tools** and the answer is
    saved as `<slug>.answer.txt`. `ollama run <model> < <prompt> > <answer>` has
    no tool interface, so it proves this (LR5); on any other host the report says

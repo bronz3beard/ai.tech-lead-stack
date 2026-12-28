@@ -115,7 +115,7 @@ const VALUE = String.raw`([^\s"'\`,;()[\]{}<>|&\\]{1,400})(?<!:)(?![\w.([])`;
 
 const NAME_AND_SIGN = new RegExp(NAMED, 'g');
 const ASSIGNED = new RegExp(`(${NAMED}${QUOTE})${VALUE}`, 'g');
-const ALONE = new RegExp(String.raw`^(\s*)${VALUE}(?=[\s,;)\\]*$)`);
+const ALONE = new RegExp(String.raw`^(\s*(?:-\s+)?)${VALUE}(?=[\s,;)\\]*$)`);
 /** Also `curl -u name:<value>`. */
 const FLAG = new RegExp(
   String.raw`((?<![\w-])--?(?:u\s{0,9}[\w.@-]{1,80}:|([\w-]{1,80})(?:=|\s{1,9})))(?![-$<…])${VALUE}`,
@@ -131,6 +131,11 @@ const CODE_IN_STRING = /(\$\{\{?[\w.!?\s]*\}\}?|\$[A-Z_]+|\{[A-Za-z_][\w.]*\})/;
 
 /** A comment behind a sign, such as `= // old`; not the `//` of an address. */
 const COMMENT = /(?<=[^\w\s/#*]\s{1,9})(?:\/\/|\/\*|#).*$/;
+
+const ONLY_COMMENT = /^\s*(?:\/\/|\/?\*|#\s)/;
+/** What a line of a list holds besides its strings: signs, or one plain item. */
+const SIGNS = /^[\s,;+\\)\]}-]*$/;
+const PLAIN_ITEM = /^\s*(?:-\s(?!.*:(?:\s|$)).*|[^\s,:=(){}[\]]+\s*)$/;
 
 const hide = (text: string) =>
   text
@@ -204,6 +209,8 @@ export function blankSecrets(text: string, file = ''): string {
   let isNext = false;
   /** The indent of a YAML name whose value is the block below it. */
   let block = Infinity;
+  /** The sign behind a secret name that opened a list, until a line is no item. */
+  let list = '';
   const lines = text
     .replace(KEY_BLOCK, (key) => key.replace(/[^\r\n]+/g, HIDDEN))
     .split(/\r?\n/)
@@ -214,9 +221,15 @@ export function blankSecrets(text: string, file = ''): string {
         isNext = false;
         return line.slice(0, indent) + HIDDEN;
       }
+      const code = line.replace(COMMENT, '');
+      // What is left of the line without its comment and its strings.
+      const signs = ONLY_COMMENT.test(line) ? '' : code.replace(STRING, '');
+      // Behind a `{` of code a plain word is a field, not a value.
+      if (!SIGNS.test(signs) && (list === '{' || !PLAIN_ITEM.test(signs)))
+        list = '';
+      isNext ||= list !== '';
       const bare = isConfig ? blankBehindName(line, { isNext }) : line;
       const blank = blankLine(bare, isNext);
-      const code = line.replace(COMMENT, '');
       const name = secretNames(code).at(-1);
       const rest = name ? code.slice(name.index + name[0].length) : '';
       // Nothing but a sign, a bracket or a type comes after the name.
@@ -224,6 +237,9 @@ export function blankSecrets(text: string, file = ''): string {
         name !== undefined &&
         rest.length < 60 &&
         /(?:^|[=(:]|^["'`],)[^\w;{},]*$/.test(rest);
+      if (/[;)\]}]/.test(signs)) list = '';
+      if (name && rest.length < 60 && !ONLY_COMMENT.test(line))
+        list = /[=(:[{](?=\s*$)/.exec(rest)?.[0] ?? list;
       block = isNext && /:\s*[|>][-+\d]*\s*$/.test(rest) ? indent : Infinity;
       return blank;
     });
