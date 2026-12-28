@@ -255,9 +255,11 @@ export function valuesGiven(
 
   return {
     functionOf,
-    valueOf: (e: ts.Expression, scope: Scope): Value => {
+    /** With `part`, the value of that part of an object. */
+    valueOf: (e: ts.Expression, scope: Scope, part?: string): Value => {
       left = MAX_READ;
-      return read(e, scope);
+      const whole = read(e, scope);
+      return part ? partOf(whole, part) : whole;
     },
     bound: (at: Parameters<typeof bound>[0]): Scope => {
       left = MAX_READ;
