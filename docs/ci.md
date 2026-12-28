@@ -72,6 +72,15 @@ moved". `node scripts/launcher-lines.mjs` prints the lines of today's
 hand-written launchers that no skill holds; it skips the stubs named under
 `generated`.
 
+## Cases for the prompts
+
+`pnpm test` also checks the cases in
+[`packages/core/scripts/prompt-eval/cases/`](../packages/core/scripts/prompt-eval/cases).
+Each case tests one rule of an HR or PM prompt: an input, what an answer must
+say and must not say, one good answer and one bad one. The test shows that the
+good answer passes and the bad one fails, so it needs no model and no key. It
+does not show how a model answers.
+
 ## Pro-Tip: The "Profile Locked" Error
 
 If you get an error that the browser profile is "already in use," close your
