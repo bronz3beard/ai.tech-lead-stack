@@ -7,7 +7,7 @@
  */
 import ts from 'typescript';
 
-import { oncePer } from './ast';
+import { oncePer, unwrap } from './ast';
 import { functionBehind, isFunction } from './callees';
 import { namedAs, placesIn, usesOf } from './callers';
 import { outerOf } from './checks';
@@ -85,6 +85,14 @@ function isGivenBack(call: ts.Node): boolean {
     : ts.isReturnStatement(p) || isFunction(p);
 }
 
+/** `need(text);`, `await need(text);`, `const clean = need(text);` */
+const valuesIn = (s: ts.Statement): ts.Expression[] =>
+  ts.isVariableStatement(s)
+    ? s.declarationList.declarations.flatMap((d) => d.initializer ?? [])
+    : ts.isExpressionStatement(s)
+      ? [s.expression]
+      : [];
+
 export function waysOut(sources: Sources) {
   type Fn = ts.FunctionLikeDeclaration;
 
@@ -119,9 +127,12 @@ export function waysOut(sources: Sources) {
     /** The functions that are being read: none is read again in itself. */
     const open = new Set<Fn>();
     /** Whether a call surely throws: `assertText(text)`. */
-    function throwsIn(call: ts.CallExpression, scope: Scope): boolean {
-      const fn = functionOf(call.expression);
-      if (!fn?.body || !ts.isBlock(fn.body)) return false;
+    function throwsIn(e: ts.Expression, scope: Scope): boolean {
+      const call = unwrap(e);
+      const fn = ts.isCallExpression(call) && functionOf(call.expression);
+      if (!fn || !fn.body || !ts.isBlock(fn.body)) return false;
+      const isLater = ts.getCombinedModifierFlags(fn) & ts.ModifierFlags.Async;
+      if (isLater && !ts.isAwaitExpression(call.parent)) return false;
       if (open.has(fn) || open.size === MAX_DEPTH) return false;
       const given = call.arguments.map((a) => valueOf(a, scope));
       open.add(fn);
@@ -150,10 +161,7 @@ export function waysOut(sources: Sources) {
         if (is === undefined) return then && other;
         return is ? then : other;
       }
-      const call = ts.isExpressionStatement(s) && s.expression;
-      const isThrown =
-        call && ts.isCallExpression(call) && throwsIn(call, scope);
-      return isThrown ? 'throw' : null;
+      return valuesIn(s).some((e) => throwsIn(e, scope)) ? 'throw' : null;
     }
     const endIn = (all: readonly ts.Statement[], scope: Scope) => {
       for (const s of all) {
@@ -266,9 +274,11 @@ export function waysOut(sources: Sources) {
       return own.flatMap((use) => {
         const e = outerOf(use);
         const { parent: p } = e;
+        // `texts.map(ask)`
+        if (ts.isCallExpression(p) && p.expression !== e)
+          return waysByItem(p, fn);
         const ways = waysTo(e);
-        if (!ts.isCallExpression(p) || p.expression !== e)
-          return ways.length > 0 ? [NOTHING] : [];
+        if (!ts.isCallExpression(p)) return ways.length > 0 ? [NOTHING] : [];
         const isOwn = e.getSourceFile().fileName === check;
         return ways.flatMap((scope) => {
           const isOpen = p.arguments.some(ts.isSpreadElement);

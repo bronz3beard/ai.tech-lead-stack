@@ -53,6 +53,26 @@ describe('what a test gives comes to the call', () => {
       "ask('');",
       true,
     ],
+    // A function that throws, and one that is waited for
+    ...['function need(t) {', 'async function need(t) {'].flatMap(
+      (head): [string, string, boolean][] => {
+        const need = `${head} if (!t) throw new Error('none'); return t; }`;
+        const isAsync = head.startsWith('async');
+        return [
+          [`${need} need(text); return model(text);`, "ask('');", isAsync],
+          [`${need} await need(text); return model(text);`, "ask('');", false],
+          [`${need} const a = need(text); model(a);`, "ask('');", isAsync],
+          [`${need} const a = await need(text); model(a);`, "ask('');", false],
+          [`${need} const a = await need(text); model(a);`, "ask('a');", true],
+        ];
+      }
+    ),
+    // A function by its name
+    ['const one = (t) => model(t); text.map(one);', 'ask([]);', false],
+    ['const one = (t) => model(t); text.map(one);', "ask(['']);", true],
+    ['const one = (t) => t && model(t); text.map(one);', "ask(['']);", false],
+    ['const one = (t) => t && model(t); text.map(one);', "ask(['a']);", true],
+    ['const one = (t) => model(t); run(one);', 'ask([]);', true],
     // Functions that call themselves or each other
     [
       'function f(n) { if (n) f(n - 1); } f(3); return model(text);',
