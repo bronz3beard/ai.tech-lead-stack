@@ -3,6 +3,7 @@ import { unitsOf } from '../language-links';
 import { codeOf } from '../language-statements';
 import { ABOVE } from './fixtures/functions-above';
 import { CASES } from './fixtures/language-cases';
+import { LISTS } from './fixtures/lists-above';
 import { timeOf } from './fixtures/time-of';
 import { verdictsOf } from './fixtures/verdicts-of';
 
@@ -230,6 +231,30 @@ describe.each(Object.entries(ABOVE))(
         expect(testOf(own, '')).toBe(`present ${testFile}`);
       }
     );
+  }
+);
+
+describe.each(Object.entries(LISTS))(
+  'a test that gives an empty list: %s',
+  (_, { file, code, test: [testFile, test], more, ...own }) => {
+    const testOf = (lines: string | [string, string], list: string) => {
+      const [before, beside = ''] = [lines]
+        .flat()
+        .map((text, i) => text.replace(/^(?=.)/gm, i ? '  ' : '    '));
+      const files = {
+        ...more,
+        [file]: code.replace('…', () => before).replace('†', () => beside),
+        [testFile]: test.replace('‡', () => list),
+      };
+      return verdictsOf({ files, file })['CL-TEST'];
+    };
+    it.each(Object.entries(own.ends))('is no proof with %s', (_, lines) => {
+      expect(testOf(lines, own.empty)).toBeUndefined();
+      expect(testOf(lines, own.filled)).toBe(`present ${testFile}`);
+    });
+    it.each(Object.entries(own.goesOn))('is one with %s', (_, lines) => {
+      expect(testOf(lines, own.empty)).toBe(`present ${testFile}`);
+    });
   }
 );
 

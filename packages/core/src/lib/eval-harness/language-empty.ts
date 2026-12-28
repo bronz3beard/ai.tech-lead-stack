@@ -54,6 +54,8 @@ const IS_ELSE = /^(?:else|elsif)\b/;
 /** `let a = if text.is_empty() {`, `else if (…) {`, `elsif …` */
 const TEST =
   /(?:^|=\s*|\breturn\s+|\belse\s+|\bels)(if|unless)\b\s*([\s\S]*?)(?:\{\}|\bthen\b|,?\s*\bdo\b|$)/;
+/** `for (String text : history) {`; over nothing it runs no time and goes on. */
+const LOOP = /^(?:await\s+)?for(?:each)?\b/;
 const CHOOSES = /\b(?:when|cond|case|match|switch)\b/;
 const HAS_CHOICE = /\?(?![.\w])|&&|\|\||\?:|\b(?:if|unless|else|then|and|or)\b/;
 
@@ -190,6 +192,7 @@ function mayEnd({
     // before that of the call: `text.isEmpty() -> ""`.
     const isArm = /->|=>/.test(text) && CHOOSES.test(statements[parent].text);
     if (isAround || isArm) return true;
+    if (LOOP.test(text)) continue;
     if (/^(?:switch|case|match|when)\b/.test(text)) {
       if (LEAVES.test(code.text.slice(from, end))) return true;
       continue;
