@@ -64,16 +64,18 @@ the modern web pillar does not apply.
    `{ caseToRun: 'DL-003', jsonOutput: true, autoEscalate: false }`; `[]` gives
    `caseToRun: undefined` and two times `false`; `['--case']`,
    `['--case', '--json']` and `['--cases', 'DL-003']` each throw an error whose
-   text contains `--case`. Expected failure: TypeError, `readFlags` is not a
-   function, in all five cases, because the script does not export it yet. Why
-   <100 LOC: about 25 lines in one test file. Verification: Run
-   `pnpm --filter tech-lead-stack exec jest reflexion-eval` and confirm that
-   exactly the five new cases fail with that error and the ten old ones pass.
+   text contains `--case`. Expected failure: `readFlags` is not a function, in
+   all five cases, because the script does not export it yet; the three cases
+   that expect an error quote it as the message they received. Why <100 LOC:
+   about 25 lines in one test file. Verification: Run
+   `pnpm --filter tech-lead-stack exec jest src/lib/reflexion-eval.test.ts` and
+   confirm that exactly the five new cases fail for that reason and the ten old
+   ones pass.
 2. [S1] Read the flags with the platform. In
    `packages/core/scripts/reflexion-eval.ts`, add `readFlags` as described above
    and let it replace the loop in `main`. Why <100 LOC: about 20 lines in, 18
    out, one file. Verification: Run
-   `pnpm --filter tech-lead-stack exec jest reflexion-eval && pnpm run check-types`
+   `pnpm --filter tech-lead-stack exec jest src/lib/reflexion-eval.test.ts && pnpm run check-types`
    and confirm all fifteen cases pass, with no change to the test file. Then run
    `pnpm run reflexion:eval --cases DL-003; echo "exit $?"` with no API key set,
    and paste the output: it must say `Unknown option '--cases'` and a non-zero
@@ -82,15 +84,16 @@ the modern web pillar does not apply.
    `packages/core/src/lib/reflexion-eval.test.ts`, add a `selectCases` block
    with two made-up cases, `DL-001` and `DL-007`: `undefined` returns both,
    `'DL-007'` returns one, and `'DL-099'` and `''` each throw an error that ends
-   in `Known: DL-001, DL-007.` Expected failure: TypeError, `selectCases` is not
-   a function. Why <100 LOC: about 20 lines in one test file. Verification: Run
-   `pnpm --filter tech-lead-stack exec jest reflexion-eval` and confirm that
-   only the four new cases fail, with that error.
+   in `Known: DL-001, DL-007.` Expected failure: `selectCases` is not a
+   function, in all four cases. Why <100 LOC: about 20 lines in one test file.
+   Verification: Run
+   `pnpm --filter tech-lead-stack exec jest src/lib/reflexion-eval.test.ts` and
+   confirm that only the four new cases fail, for that reason.
 4. [S2] Name the ids that exist. In `packages/core/scripts/reflexion-eval.ts`,
    add `selectCases` and let `main` read all plans first and then select, in
    place of the `continue` inside the loop. The "No cases found" check stays for
    an empty folder. Why <100 LOC: about 15 lines in one file. Verification: Run
-   `pnpm --filter tech-lead-stack exec jest reflexion-eval && pnpm run check-types`
+   `pnpm --filter tech-lead-stack exec jest src/lib/reflexion-eval.test.ts && pnpm run check-types`
    and confirm all nineteen cases pass, with no change to the test file.
 5. [S2] Prove the whole change. No edits. Verification: Run
    `pnpm test && pnpm run check-types && pnpm run lint` and paste the summary:
