@@ -84,26 +84,37 @@ export function pythonClaims({
     }
     return by;
   });
+  /** What the stand-ins of a test were asked: by the method, `.create`, or by a
+   * word next to a name that stands alone. */
+  const asksIn = oncePer((own: readonly Part[]) => {
+    const by = new Map<string, boolean>();
+    const add = (name: string, isAsked: boolean) =>
+      by.set(name, isAsked || (by.get(name) ?? false));
+    for (const part of own) {
+      const alone = new Set<string>();
+      for (const { of, isNot } of looksIn(part)) {
+        if (of.length > 1) add(`.${of.at(-1)}`, !isNot);
+        else alone.add(`${isNot ? '!' : ''}${of[0]}`);
+      }
+      for (const look of alone) {
+        const name = look.replace('!', '');
+        for (const words of [[name], ...(saidIn(part).get(name) ?? [])])
+          for (const word of words.flatMap(wordsOf)) add(word, look === name);
+      }
+    }
+    return by;
+  });
   /** Whether a test saw that the model was asked, or that it was not; null when
    * it does not look. `chain` is how the product asks it: `client`, `create`. */
   const sawAsked = (
     own: readonly Part[],
     chain: readonly string[]
   ): boolean | null => {
-    const last = chain.at(-1)!;
-    const known = new Set(chain.flatMap(wordsOf));
-    const seen = new Set<boolean>();
-    for (const part of own)
-      for (const { of, isNot } of looksIn(part)) {
-        const isOfModel =
-          of.length > 1
-            ? of.at(-1) === last
-            : [[of[0]], ...(saidIn(part).get(of[0]) ?? [])].some((words) =>
-                words.flatMap(wordsOf).some((w) => known.has(w))
-              );
-        if (isOfModel) seen.add(!isNot);
-      }
-    return seen.has(true) || (seen.size > 0 ? false : null);
+    const asks = asksIn(own);
+    const seen = [`.${chain.at(-1)}`, ...chain.flatMap(wordsOf)].flatMap(
+      (name) => asks.get(name) ?? []
+    );
+    return seen.includes(true) || (seen.length > 0 ? false : null);
   };
 
   /** The calls in a line that lead to the model. */

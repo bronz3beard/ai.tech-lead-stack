@@ -8,7 +8,7 @@ import type { Gives, pythonClaims } from './python-claims';
 import { CONDITION, type pythonFilled } from './python-filled';
 import type { pythonGuards } from './python-guards';
 import { cutAt } from './python-nothing';
-import { oncePer, type Part, type pythonParts } from './python-parts';
+import { addTo, oncePer, type Part, type pythonParts } from './python-parts';
 import {
   type productSettings,
   type Settings,
@@ -108,14 +108,26 @@ export function pythonSwitches({
     return found;
   });
 
+  /** The lines of a function with a word, in small letters. */
+  const linesWith = oncePer((part: Part) => {
+    const by = new Map<string, Line[]>();
+    for (const line of part.lines) {
+      const texts = names.textsIn(part, line).map((t) => t.text);
+      const all = [line.text, ...texts].join(' ').toLowerCase();
+      for (const word of new Set(all.match(/\w+/g))) addTo(by, word, line);
+    }
+    return by;
+  });
   /** Whether a function of a test sets it so that the model is asked. */
   const isRightIn = oncePer(({ settings }: Switch) => {
     const words = [...settings].map(([name, isOn]) => {
       const said = name.replace(/\W/g, '\\$&');
-      return { word: new RegExp(`(?<!\\w)${said}(?!\\w)`, 'i'), isOn };
+      const first = /\w+/.exec(name.toLowerCase())?.[0] ?? '';
+      return { first, word: new RegExp(`(?<!\\w)${said}(?!\\w)`, 'i'), isOn };
     });
-    return oncePer((part: Part) =>
-      part.lines.some((line) => {
+    return oncePer((part: Part) => {
+      const near = words.flatMap((w) => linesWith(part).get(w.first) ?? []);
+      return near.some((line) => {
         const texts = names.textsIn(part, line);
         const named = words.filter(
           ({ word }) =>
@@ -126,8 +138,8 @@ export function pythonSwitches({
         const code = line.text.replace(/["']\s*["']|\braising\s*=\s*\w+/g, '');
         const isOff = TURNS_OFF.test(`${code} ${all}`);
         return named.some(({ isOn }) => isOn !== isOff);
-      })
-    );
+      });
+    });
   });
   /** For what runs with a test: its own code, and the product on the way. */
   return ({

@@ -888,7 +888,7 @@ it.each<[string, string, string]>([
 const MANY = 4_000;
 const each = (text: (i: number) => string) =>
   Array.from({ length: MANY }, (_, i) => text(i)).join('');
-it.each<[string, string, string, number]>([
+it.each<[string, string, string, number, ((i: number) => string)?]>([
   [
     'an eval that only prints',
     'evals/run.py',
@@ -901,28 +901,44 @@ it.each<[string, string, string, number]>([
     `def test_a():\n${each((i) => `    assert f${i}("q") == "a"\n`)}`,
     MANY,
   ],
-])('stays fast on many AI calls in %s', (_, file, text, want) => {
-  const product = `from openai import OpenAI\n\nclient = OpenAI()\n${each((i) => `\ndef f${i}(q):\n    return client.responses.create(input=q)\n`)}`;
-  const calls = product
-    .split('\n')
-    .flatMap((line, i) =>
-      line.includes('.create(')
-        ? [{ file: FILE, line: i + 1, callee: 'responses.create' }]
-        : []
-    );
-  let proven = 0;
-  const time = timeOf(() => {
-    const proves = pythonTests({
-      texts: [
-        { file: FILE, text: product },
-        { file, text: `from app.ask import *\n\n\n${text}` },
-      ],
-      unread: [],
-      projects: [''],
-      calls,
-    }).proves(file, { isEval: file !== TEST });
-    proven = calls.filter(proves).length;
-  });
-  expect(proven).toBe(want);
-  expect(time).toBeLessThan(3_000);
-});
+  [
+    'one test that asks its stand-in',
+    TEST,
+    `from unittest.mock import patch\n\n\n@patch("app.ask.client")\ndef test_a(fake):\n${each((i) => `    f${i}("q")\n    fake.assert_called()\n`)}`,
+    MANY,
+  ],
+  [
+    'one test with settings',
+    TEST,
+    `def test_a(monkeypatch):\n${each((i) => `    monkeypatch.setenv("K${i}", "")\n    assert f${i}("q") == "b${i}"\n`)}`,
+    MANY,
+    (i) => `    if os.getenv("K${i}"):\n        return q\n`,
+  ],
+])(
+  'stays fast on many AI calls in %s',
+  (_, file, text, want, guard = () => '') => {
+    const product = `from openai import OpenAI\n\nclient = OpenAI()\n${each((i) => `\ndef f${i}(q):\n${guard(i)}    return client.responses.create(input=q)\n`)}`;
+    const calls = product
+      .split('\n')
+      .flatMap((line, i) =>
+        line.includes('.create(')
+          ? [{ file: FILE, line: i + 1, callee: 'responses.create' }]
+          : []
+      );
+    let proven = 0;
+    const time = timeOf(() => {
+      const proves = pythonTests({
+        texts: [
+          { file: FILE, text: product },
+          { file, text: `from app.ask import *\n\n\n${text}` },
+        ],
+        unread: [],
+        projects: [''],
+        calls,
+      }).proves(file, { isEval: file !== TEST });
+      proven = calls.filter(proves).length;
+    });
+    expect(proven).toBe(want);
+    expect(time).toBeLessThan(3_000);
+  }
+);
