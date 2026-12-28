@@ -877,7 +877,7 @@ describe('the check of what an agent command printed', () => {
       "['codex', 'exec', q]",
       `[process.execPath, '-e', ${JSON.stringify(`console.log(${JSON.stringify(says)});${end}`)}]`
     );
-    return withRun(way.replace(/[()]/g, '\\$&'))({
+    return withRun(way.replace(/[\\()]/g, '\\$&'))({
       [F]: text.replace('replaceWithYourFields', 'verdict'),
     });
   };
@@ -2068,7 +2068,9 @@ describe('the eval of a prompt', () => {
       ...Object.fromEntries(files.map((f) => [f.path, f.code])),
       'package.json': PKG,
       'node_modules/ai/package.json': '{"type":"module","main":"index.js"}',
-      'node_modules/ai/index.js': `export const generateText = async () => ({ text: ${JSON.stringify(says)} });`,
+      'node_modules/ai/says.txt': says,
+      'node_modules/ai/index.js':
+        "import { readFileSync } from 'node:fs';\nconst text = readFileSync(new URL('says.txt', import.meta.url), 'utf8');\nexport const generateText = async () => ({ text });\n",
     };
     const program = `evals/${P_NAME}.mts`;
     const written = isDone
