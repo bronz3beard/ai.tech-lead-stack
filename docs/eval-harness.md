@@ -247,30 +247,33 @@ condition (`if:`, `if …; then`, a loop) or its failure is lost (`|| true`,
 `| tee`, `continue-on-error`); the runner names other paths, has a flag that may
 choose some tests (`-t`, `--project`, `--shard=1/4`) or a config with a name of
 its own; or something named after tests is run by a program outside the fixed
-list (`make test`, `nx test`, `docker run … npm test`, `node test/run.js`). A
-command in a comment or in a text (`echo "npm test"`), and one that only
-installs or lists (`npm install jest`, `jest --listTests`), runs nothing. A
-`validate*`, `lint*` or `check*` script may also run a TypeScript or JavaScript
-program, directly or through `.sh` files that may call each other. Such a file
-counts when a command runs it, by its name or with a shell (`bash`, `sh`, `zsh`,
-`source`), also behind a setting (`A=b`), `timeout 60`, `npx`, `dotenv --`,
-`xargs` and the like, and in the commands of `concurrently` and `bash -c`; one
-that is only named or read (`echo "bash x.sh"`, `shellcheck x.sh`,
-`bash -n x.sh`) does not, nor does the word after `--ignore`, `--exclude` and
-the like. Behind a program that may not run it (`docker run img ./x.sh`), a
-missing rung is unknown. When that program names the prompt or its folder, a
-missing `CL-TYPE` is unknown, and so is a missing `CL-GATE` when a pull request
-runs the script: naming a folder does not prove a check. A pull-request step
-that runs such a program (`node`, `tsx`, `ts-node`, `bun` or `deno`, also after
-`npx` or `pnpm exec`) or a `.sh` file, itself or through a package script with
-another name, makes both unknown in the same way: nothing says whether it is a
-check. A test that names the prompt or its folder in one path does the same. A
-test that imports `child_process` may start the code it names: when a pull
-request runs that test, a missing `CL-GATE` is unknown for the file at the path
-it names, or else for every file with the name of the program (`dist/server.mjs`
-may be built from `src/server/index.ts`), and for the files these import. A test
-that uses `require('./…')` or a path alias (`@/`, `~/`, `#`) does the same
-without starting anything; an alias is matched by its last name. An MCP server's
+list (`make test`, `nx test`, `docker run … npm test`, `node test/run.js`). The
+filters of the `pull_request` trigger (`paths`, `paths-ignore`, `branches`,
+`types`) are read too: a workflow that a change of the file never starts is no
+gate, and one that may not start leaves it unknown. A command in a comment or in
+a text (`echo "npm test"`), and one that only installs or lists
+(`npm install jest`, `jest --listTests`), runs nothing. A `validate*`, `lint*`
+or `check*` script may also run a TypeScript or JavaScript program, directly or
+through `.sh` files that may call each other. Such a file counts when a command
+runs it, by its name or with a shell (`bash`, `sh`, `zsh`, `source`), also
+behind a setting (`A=b`), `timeout 60`, `npx`, `dotenv --`, `xargs` and the
+like, and in the commands of `concurrently` and `bash -c`; one that is only
+named or read (`echo "bash x.sh"`, `shellcheck x.sh`, `bash -n x.sh`) does not,
+nor does the word after `--ignore`, `--exclude` and the like. Behind a program
+that may not run it (`docker run img ./x.sh`), a missing rung is unknown. When
+that program names the prompt or its folder, a missing `CL-TYPE` is unknown, and
+so is a missing `CL-GATE` when a pull request runs the script: naming a folder
+does not prove a check. A pull-request step that runs such a program (`node`,
+`tsx`, `ts-node`, `bun` or `deno`, also after `npx` or `pnpm exec`) or a `.sh`
+file, itself or through a package script with another name, makes both unknown
+in the same way: nothing says whether it is a check. A test that names the
+prompt or its folder in one path does the same. A test that imports
+`child_process` may start the code it names: when a pull request runs that test,
+a missing `CL-GATE` is unknown for the file at the path it names, or else for
+every file with the name of the program (`dist/server.mjs` may be built from
+`src/server/index.ts`), and for the files these import. A test that uses
+`require('./…')` or a path alias (`@/`, `~/`, `#`) does the same without
+starting anything; an alias is matched by its last name. An MCP server's
 `CL-TYPE` is unknown when a function that takes the tool arguments was not
 found, or when it reads them after a check whose failure may not stop it: the
 answer is only logged, is given to another function, or is tested by an `if`
@@ -353,7 +356,7 @@ test.
 | Prompt checks elsewhere     | a check in another language that names neither the prompt's file nor its folder, and lists files outside the fixed ways (a shell `find`, a library); a folder built from parts in a variable; shell code in a workflow step; `?` for an eval that names only the folder, and for a `.sh` file behind a program that may not run it (`docker`, `ssh`)                                                                                                                                                                                              | a string, program or test that names the folder for another reason gives `?`; a common file name used elsewhere, or a script that runs in a package, can tick          |
 | Judges                      | a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record; a judge in a file that the app imports too, or that has the name of a file the app imports by a path alias                                                                                                                                                                                                                                                                                                                    | a `chosenAtRun` record whose judge now runs on another model: the script cannot see which one ran                                                                      |
 | CI gate                     | CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a step that may run the test but need not (a condition, a lost failure, another path or flag, `make test`, `nx test`) gives `?` for that file; a runner outside the fixed list whose command and script say nothing of tests (`npm run ci` with `uvu`), and a test that starts the code through a package script, a bundle with another name (`dist/index.js`) or an alias import outside the test show as absent | the config of a runner is not read: it may leave the test out; another file with the name of a bundle or of an alias import gives `?`                                  |
-| Python tests and CI         | a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step outside the fixed list, an import by name or a module found in two places gives `?`                                                                                                                                                                                                                                                                                    | the step need not run that test (`pytest other/`, a `paths` filter); a `conftest.py` that is loaded but not used; an import only for types                             |
+| Python tests and CI         | a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step outside the fixed list, an import by name or a module found in two places gives `?`                                                                                                                                                                                                                                                                                    | the step need not run that test (`pytest other/`); a `conftest.py` that is loaded but not used; an import only for types                                               |
 | Blast radius                | one level of importers, so an `index.ts` that re-exports hides the real caller; Python reads the call's own file only                                                                                                                                                                                                                                                                                                                                                                                                                             | an importer that acts, but not on the answer; a type imported without the word `type`                                                                                  |
 | Python blast radius         | network or file libraries outside the fixed list (for example an SDK that writes); an `open` whose mode is held in a variable; effects in another file                                                                                                                                                                                                                                                                                                                                                                                            | an import that is never used; an `open("a")` of another object in a file that imports `pathlib`                                                                        |
 

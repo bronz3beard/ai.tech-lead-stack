@@ -117,7 +117,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'Python tests and CI',
     'a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step outside the fixed list, an import by name or a module found in two places gives `?`',
-    'the step need not run that test (`pytest other/`, a `paths` filter); a `conftest.py` that is loaded but not used; an import only for types',
+    'the step need not run that test (`pytest other/`); a `conftest.py` that is loaded but not used; an import only for types',
   ],
   [
     'Blast radius',

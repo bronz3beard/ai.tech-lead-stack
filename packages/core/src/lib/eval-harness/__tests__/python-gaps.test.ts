@@ -389,6 +389,22 @@ describe('CL-GATE of a Python call', () => {
     expect(ts.present).toContain('CL-GATE');
   });
 
+  it.each([
+    ['{ branches: [main] }', '✓'],
+    ["{ paths: ['svc/**'] }", '✓'],
+    ["{ paths: ['docs/**'] }", '?'],
+    ['{ types: [labeled] }', '?'],
+  ])(
+    'is no tick when it need not start for the change: %s',
+    async (on, mark) => {
+      const text = CI('pytest').replace(
+        'on: pull_request',
+        `on:\n  pull_request: ${on}`
+      );
+      expect((await gate({ ...TEST, ...MID, [WF]: text })).mark).toBe(mark);
+    }
+  );
+
   it('stays fast on a hostile 1 MB file', async () => {
     const started = Date.now();
     for (const part of ['a', 'a.', 'a/', 'a:', '-m a '])

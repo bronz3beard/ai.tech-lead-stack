@@ -5,6 +5,7 @@ import {
   hookControls,
   parseHook,
   parseWorkflow,
+  runsOn,
 } from '../detect-gates';
 import type { Manifest } from '../package-scripts';
 
@@ -35,6 +36,73 @@ describe('parseWorkflow', () => {
       error: expect.stringMatching(/./),
     });
   });
+});
+
+describe('runsOn', () => {
+  const when = (trigger: string, file = 'packages/a/src/ask.ts') =>
+    runsOn(
+      parseWorkflow({
+        file: 'ci.yml',
+        text: `on:\n  pull_request: ${trigger}\njobs: {}\n`,
+      }),
+      file
+    );
+
+  it.each([
+    '',
+    '{}',
+    '{ types: [opened, synchronize, reopened, ready_for_review] }',
+    '{ branches: [main] }',
+    "{ branches: ['release/**', 'v[0-9]+', master] }",
+    "{ branches: '**' }",
+    '{ branches-ignore: [gh-pages] }',
+    "{ paths: ['packages/a/**'] }",
+    "{ paths: ['**.ts'] }",
+    "{ paths: ['docs/**', '**/*.ts'] }",
+    "{ paths: ['**', '!docs/**'] }",
+    "{ paths-ignore: ['docs/**', '**.md'] }",
+  ])('always, for a change of the file: %s', (trigger) => {
+    expect(when(trigger)).toBe('always');
+  });
+  it.each([
+    '{ types: [closed] }',
+    "{ paths: ['packages/b/**'] }",
+    "{ paths: ['src/*.ts'] }",
+    "{ paths: ['packages/*.ts'] }",
+    "{ paths: ['**', '!packages/a/**'] }",
+    "{ paths-ignore: ['packages/**'] }",
+  ])('never: %s', (trigger) => {
+    expect(when(trigger)).toBe('never');
+  });
+  it.each([
+    // Not for each new commit, or only on demand.
+    '{ types: [opened] }',
+    '{ types: labeled }',
+    // Which branch pull requests go to is not in the files.
+    "{ branches: ['release/**'] }",
+    "{ branches: ['**', '!main'] }",
+    '{ branches-ignore: [main] }',
+    // Signs of a pattern that are not read here.
+    "{ paths: ['packages/[ab]/**'] }",
+    "{ paths-ignore: ['packages/a?/**'] }",
+  ])('maybe: %s', (trigger) => {
+    expect(when(trigger)).toBe('maybe');
+  });
+  it('stays fast on hostile filters', () => {
+    const long = 'a'.repeat(4_000);
+    const lists = [
+      ["'" + 'a**'.repeat(300_000) + "b'"],
+      ["'" + '*'.repeat(1_000_000) + "'"],
+      ["'a**a**a**b'"],
+      Array<string>(100_000).fill("'a**a*b'"),
+    ];
+    for (const list of lists)
+      for (const key of ['paths', 'paths-ignore', 'branches']) {
+        const started = Date.now();
+        when(`{ ${key}: [${list.join(',')}] }`, long);
+        expect(Date.now() - started).toBeLessThan(2_000);
+      }
+  }, 60_000);
 });
 
 describe('parseHook', () => {

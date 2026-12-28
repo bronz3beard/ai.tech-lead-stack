@@ -38,9 +38,18 @@ export type Workflow =
       /** What a pull request may run that is not read: actions outside the
        * known ones, reusable workflows, another shell or trigger. */
       unread: string[];
+      /** Set when some pull requests may not start it: see `runsOn`. */
+      filter?: Filter;
     }
   | { file: string; error: string };
 type When = 'always' | 'never' | 'maybe';
+interface Filter {
+  /** By its events and branches. */
+  when: When;
+  /** What `paths` and `paths-ignore` list. */
+  paths?: string[];
+  ignored?: string[];
+}
 export type Hook =
   | { file: string; id: string; action: string; diffContains: string[] }
   | { file: string; error: string };
@@ -96,6 +105,19 @@ const hookSchema = z.looseObject({
     .optional(),
 });
 
+const list = z
+  .union([z.string().transform((s) => [s]), z.array(z.coerce.string())])
+  .optional();
+const triggerSchema = z
+  .looseObject({
+    types: list,
+    branches: list,
+    'branches-ignore': list,
+    paths: list,
+    'paths-ignore': list,
+  })
+  .nullish();
+
 const message = (error: unknown) =>
   error instanceof z.ZodError ? z.prettifyError(error) : String(error);
 
@@ -118,10 +140,72 @@ const isSure = (s: { if?: unknown; 'continue-on-error'?: unknown }) =>
       String(s.if)
     ));
 
+/** Whether a pattern of a filter fits: `*` stays in a folder, `**` does not.
+ * Null for one with other signs, or with more to try than is worth it. */
+function fits(pattern: string, text: string): boolean | null {
+  const stars = pattern.match(/\*+/g) ?? [];
+  if (/[?+[\]\\]|\*{3}/.test(pattern) || stars.length > 3) return null;
+  if (text.length > 500) return null;
+  const source = pattern
+    .replace(/[.^${}()|]/g, '\\$&')
+    .replace(/\*\*\/?|\*/g, (s) =>
+      s === '*' ? '[^/]*' : s === '**' ? '.*' : '(?:.*/)?'
+    );
+  return new RegExp(`^${source}$`, 's').test(text);
+}
+/** Of a list in which the last pattern that fits decides. */
+const included = (patterns: readonly string[], text: string): When =>
+  patterns.reduce<When>((state, p) => {
+    const isNot = p.startsWith('!');
+    const isFit = fits(isNot ? p.slice(1) : p, text);
+    if (isFit === null) return (state === 'always') === isNot ? 'maybe' : state;
+    return isFit ? (isNot ? 'never' : 'always') : state;
+  }, 'never');
+
+/** Where pull requests usually go; the files do not say it. */
+const BASES = ['main', 'master', 'develop', 'dev', 'trunk'];
+/** More patterns than this are not tried. */
+const MAX_PATTERNS = 200;
+
+/** The filter of a `pull_request` trigger; none when it leaves nothing out. */
+function filterOf(trigger: unknown): Filter | undefined {
+  const t = triggerSchema.parse(trigger) ?? {};
+  const { types, branches, paths, 'paths-ignore': ignored } = t;
+  const notTo = [
+    ...(t['branches-ignore'] ?? []),
+    ...(branches ?? []).flatMap((b) => (b.startsWith('!') ? b.slice(1) : [])),
+  ];
+  const isLong = [branches, notTo, paths, ignored].some(
+    (l) => l && l.length > MAX_PATTERNS
+  );
+  if (isLong) return { when: 'maybe' };
+  const isUsual =
+    (!types || ['opened', 'synchronize'].every((e) => types.includes(e))) &&
+    (!branches || BASES.some((b) => included(branches, b) === 'always')) &&
+    !notTo.some((p) => BASES.some((b) => fits(p, b) !== false));
+  const when = isUsual
+    ? 'always'
+    : types?.every((e) => e === 'closed')
+      ? 'never'
+      : 'maybe';
+  return isUsual && !paths && !ignored ? undefined : { when, paths, ignored };
+}
+
 /** Whether a pull request that changes `file` starts the workflow. */
-export function runsOn(workflow: Workflow, _file: string): When {
+export function runsOn(workflow: Workflow, file: string): When {
   if ('error' in workflow) return 'maybe';
-  return workflow.pullRequest ? 'always' : 'never';
+  if (!workflow.pullRequest) return 'never';
+  if (!workflow.filter) return 'always';
+  const { when, paths, ignored = [] } = workflow.filter;
+  const left = ignored.map((p) => fits(p, file));
+  const all: When[] = [
+    when,
+    paths ? included(paths, file) : 'always',
+    left.includes(true) ? 'never' : left.includes(null) ? 'maybe' : 'always',
+  ];
+  return (
+    all.find((w) => w === 'never') ?? all.find((w) => w === 'maybe') ?? 'always'
+  );
 }
 
 export function parseWorkflow({
@@ -195,7 +279,11 @@ export function parseWorkflow({
       run === undefined ? [] : [{ run, dir, sure }]
     );
     const runs = own.map((s) => s.run);
-    return { file, pullRequest, runs, steps: own, unread };
+    const filter =
+      typeof on === 'object' && !Array.isArray(on) && pullRequest
+        ? filterOf(on.pull_request)
+        : undefined;
+    return { file, pullRequest, runs, steps: own, unread, filter };
   } catch (error) {
     return { file, error: message(error) };
   }

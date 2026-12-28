@@ -977,3 +977,205 @@ jobs:
       - uses: actions/github-script@v7
         with:
           script: core.info("npm test")
+>>> met: the workflow starts for { branches: [main] }
+--- .github/workflows/ci.yml
+on:
+  pull_request: { branches: [main] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> met: the workflow starts for { paths: ['src/**'] }
+--- .github/workflows/ci.yml
+on:
+  pull_request: { paths: ['src/**'] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> met: the workflow starts for { paths: ['**.ts', 'package.json'] }
+--- .github/workflows/ci.yml
+on:
+  pull_request: { paths: ['**.ts', 'package.json'] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> met: the workflow starts for { paths-ignore: ['docs/**', '**.md'] }
+--- .github/workflows/ci.yml
+on:
+  pull_request: { paths-ignore: ['docs/**', '**.md'] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> met: the workflow starts for { types: [opened, synchronize, reopened] }
+--- .github/workflows/ci.yml
+on:
+  pull_request: { types: [opened, synchronize, reopened] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> met: the workflow starts for { branches-ignore: ['gh-pages'] }
+--- .github/workflows/ci.yml
+on:
+  pull_request: { branches-ignore: ['gh-pages'] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> unknown: the workflow starts for { types: [labeled] }
+--- .github/workflows/ci.yml
+on:
+  pull_request: { types: [labeled] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> unknown: the workflow starts for { types: [opened] }
+--- .github/workflows/ci.yml
+on:
+  pull_request: { types: [opened] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> unknown: the workflow starts for { branches: ['release/**'] }
+--- .github/workflows/ci.yml
+on:
+  pull_request: { branches: ['release/**'] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> unknown: the workflow starts for { paths: ['src/[a-c].ts'] }
+--- .github/workflows/ci.yml
+on:
+  pull_request: { paths: ['src/[a-c].ts'] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> gap: the workflow starts for { types: [closed] }
+--- .github/workflows/ci.yml
+on:
+  pull_request: { types: [closed] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> gap: the workflow starts for { paths: ['docs/**'] }
+--- .github/workflows/ci.yml
+on:
+  pull_request: { paths: ['docs/**'] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> gap: the workflow starts for { paths: ['src/**', '!src/a.ts'] }
+--- .github/workflows/ci.yml
+on:
+  pull_request: { paths: ['src/**', '!src/a.ts'] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> gap: the workflow starts for { paths-ignore: ['src/**'] }
+--- .github/workflows/ci.yml
+on:
+  pull_request: { paths-ignore: ['src/**'] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+=== CL-GATE .ai/skills/a.md
+--- .ai/skills/a.md
+---
+name: a
+modes: [mcp]
+targets: [local]
+---
+Do it.
+--- package.json
+{ "scripts": { "lint": "@@" } }
+--- .github/workflows/ci.yml
+on:
+  pull_request: { paths: ['.ai/**'] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm run lint
+>>> met: a check of prompts starts for { paths: ['.ai/**'] }
+v .ai/skills
+>>> met: a check of prompts starts for { branches: [main] }
+v .ai/skills
+--- .github/workflows/ci.yml
+on:
+  pull_request: { branches: [main] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm run lint
+>>> unknown: a check of prompts starts for { types: [labeled] }
+v .ai/skills
+--- .github/workflows/ci.yml
+on:
+  pull_request: { types: [labeled] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm run lint
+>>> gap: a check of prompts starts for { paths: ['src/**'] }
+v .ai/skills
+--- .github/workflows/ci.yml
+on:
+  pull_request: { paths: ['src/**'] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm run lint
+>>> gap: a check of prompts starts for { types: [closed] }
+v .ai/skills
+--- .github/workflows/ci.yml
+on:
+  pull_request: { types: [closed] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm run lint
+>>> unknown: a test that names the folder starts for { paths: ['.ai/**'] }
+jest
+--- a.test.ts
+check(join(root, '.ai', 'skills'));
+>>> gap: a test that names the folder starts for { paths: ['src/**'] }
+jest
+--- .github/workflows/ci.yml
+on:
+  pull_request: { paths: ['src/**'] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm run lint
+--- a.test.ts
+check(join(root, '.ai', 'skills'));
