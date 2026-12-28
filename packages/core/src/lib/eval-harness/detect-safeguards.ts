@@ -80,7 +80,7 @@ const FORMAT_PARSERS = new Set(
 );
 /** By a package's or a global name: a `url` of this repository may be a
  * schema. */
-function isFormatParse({ expression: e }: ts.PropertyAccessExpression) {
+export function isFormatParse({ expression: e }: ts.PropertyAccessExpression) {
   if (!ts.isIdentifier(e) || !FORMAT_PARSERS.has(e.text)) return false;
   const d = declarationOf(e);
   if (d === null) return false;
