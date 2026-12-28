@@ -263,8 +263,12 @@ export function valuesGiven(
     }
     if (ts.isBinaryExpression(x)) return either(x, scope);
     if (ts.isPropertyAccessExpression(x)) {
-      if (x.expression.getText() === 'process.env')
-        return enclosingFunction(x) ? settingOf(x.name.text) : UNKNOWN;
+      if (x.expression.getText() === 'process.env') {
+        const { text: name } = x.name;
+        // A test sets its own after the code is loaded, its runner before.
+        const isSet = name === 'NODE_ENV' || !!enclosingFunction(x);
+        return isSet ? settingOf(name) : UNKNOWN;
+      }
       const on = read(x.expression, scope);
       if (isNone(on)) return ts.isOptionalChain(x) ? undefined : UNKNOWN;
       return partOf(on, x.name.text);
