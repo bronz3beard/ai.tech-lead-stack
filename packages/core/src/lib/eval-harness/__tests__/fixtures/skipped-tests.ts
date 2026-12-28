@@ -6,6 +6,16 @@ export const MAY_NOT_RUN: [string, string, (test: string) => string][] = [
   ['Go', 't.Skip', (t) => t.replace('{ Ask', '{ t.Skip("later"); Ask')],
   ['Java', '@Disabled', (t) => t.replace('@Test', '@Disabled @Test')],
   ['Kotlin', '@Ignore', (t) => t.replace('@Test', '@Ignore @Test')],
+  ...[
+    'xtest("asks")',
+    'test("!asks")',
+    'test("asks").config(enabled = false)',
+  ].map((off): [string, string, (test: string) => string] => [
+    'Kotlin',
+    `Kotest: ${off}`,
+    () =>
+      `package shop\nclass AskTest : FunSpec({\n  ${off} { ask(fake, "q") }\n  test("b") { }\n})\n`,
+  ]),
   ['C#', 'Skip =', (t) => t.replace('[Fact]', '[Fact(Skip = "later")]')],
   [
     'C#',

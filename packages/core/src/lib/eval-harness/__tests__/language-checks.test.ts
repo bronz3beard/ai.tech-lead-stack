@@ -134,6 +134,9 @@ describe('a step that may run tests of the language', () => {
         'mvn -a ',
         '-a ',
         'bundle exec ',
+        'rails db:a ',
+        'composer test\n',
+        '-f pom.xml ',
         '| ',
       ]) {
         const started = Date.now();

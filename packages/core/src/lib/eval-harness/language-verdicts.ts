@@ -12,6 +12,7 @@ import type { Touchpoint } from './inventory-schema';
 import {
   type Ci,
   ciFor,
+  composerTest,
   EVAL_TOOLS,
   isNamedEval,
   isSurelyNamedEval,
@@ -133,6 +134,13 @@ const MAY_SKIP =
 const SETS_ENV = /\bENV\[[^\]\n]{0,200}\]\s{0,9}(?:\|\|)?=(?![=~])/g;
 const maySkip = ({ lexed: { code } }: Unit) =>
   MAY_SKIP.test(code.replace(SETS_ENV, ''));
+/** Kotest runs no `xtest`, and none named `!…`; `f:…` stops all others. */
+const isOffInKotest = ({ code, strings }: Lexed) =>
+  /:\s{0,9}\w{1,20}Spec\(/.test(code) &&
+  (/\bx(?:test|then|should|scenario|expect|given|when|feature)\(|\benabled\s{0,9}=/i.test(
+    code
+  ) ||
+    strings.some((s) => /^(?:!|f:)/.test(s.text)));
 const mayNotRun = (u: Unit, text: string) =>
   maySkip(u) ||
   (u.language === 'go' &&
@@ -149,7 +157,8 @@ const mayNotRun = (u: Unit, text: string) =>
   // pull requests leaves out the others.
   (u.language === 'dotnet' &&
     (/\bExplicit\b/.test(u.lexed.code) ||
-      /"kind"\s{0,9},\s{0,9}"eval"/.test(u.lexed.uncommented)));
+      /"kind"\s{0,9},\s{0,9}"eval"/.test(u.lexed.uncommented))) ||
+  (u.language === 'jvm' && isOffInKotest(u.lexed));
 
 /** Helpers that a tool loads for every test. */
 const FOR_ALL =
@@ -540,6 +549,9 @@ export function languageVerdicts({
     }));
   });
   const strangers = [...texts, ...otherTests].filter(isStranger);
+  const composer = once((dir) =>
+    composerTest(textOf.get(path.posix.join(dir, 'composer.json')) ?? '')
+  );
   /** By language and by which workflows a change of the file starts. */
   const ciOf = once((key) => {
     const [language, ...starts] = key.split(' ');
@@ -549,7 +561,12 @@ export function languageVerdicts({
       const steps = wf.steps.map((s) => ({ ...s, sure: false }));
       return [{ ...wf, steps }];
     });
-    return ciFor({ language, workflows: started, otherCi });
+    return ciFor({
+      language,
+      workflows: started,
+      otherCi,
+      composer,
+    });
   });
   const namesIn = once((file) => [
     ...(byFile.get(file)?.names ??

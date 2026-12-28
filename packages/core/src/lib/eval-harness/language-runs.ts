@@ -81,7 +81,7 @@ const RULES: Readonly<Record<string, Rule>> = {
     settings: /^mix\.exs$|^test_helper\.exs$/,
     // `test: [...]` gives the command another meaning, unless it is in there.
     omits:
-      /\bexclude:|\btest_(?:paths|pattern)\b|\btest:\s{0,9}\[(?![^\]]{0,500}"test")/,
+      /\bexclude:|\bapps:|\btest_(?:paths|pattern)\b|\btest:\s{0,9}\[(?![^\]]{0,500}"test")/,
   },
 };
 /** Files without a language of their own that the rules read. */
@@ -89,6 +89,7 @@ export const isProjectFile = (file: string) => {
   const name = path.posix.basename(file);
   return (
     name === 'pubspec.yaml' ||
+    name === 'composer.json' ||
     Object.values(RULES).some((r) =>
       [r.project, r.lists, r.settings].some((p) => p?.test(name))
     ) ||
@@ -201,8 +202,17 @@ export function runsTest(texts: readonly Text[]) {
     language: string;
   }): boolean => {
     const top = run.dir || '.';
-    const rel = path.posix.relative(top, file);
     const rule = RULES[language];
+    const named = (dir: string, pattern?: RegExp) =>
+      (byDir.get(dir) ?? []).filter((f) => pattern?.test(f.name));
+    let rel = path.posix.relative(top, file);
+    // At the top of an umbrella `mix test` runs the tests of its apps only.
+    if (named(top, /^mix\.exs$/).some((f) => /\bapps_path:/.test(f.text))) {
+      const app = /^apps\/[^/]+\//.exec(rel)?.[0] ?? '';
+      const isApp = named(path.posix.join(top, app, '.'), /^mix\.exs$/).length;
+      if (!app || !isApp) return false;
+      rel = rel.slice(app.length);
+    }
     if (!rule || rel.startsWith('../') || !run.takes.test(rel)) return false;
     /** The folders above the test, from its own to that of the repository. */
     const above: string[] = [];
@@ -210,8 +220,6 @@ export function runsTest(texts: readonly Text[]) {
       above.push(d);
       if (d === '.') break;
     }
-    const named = (dir: string, pattern?: RegExp) =>
-      (byDir.get(dir) ?? []).filter((f) => pattern?.test(f.name));
     if (
       omitting.has(language) ||
       above.some((d) =>
@@ -230,8 +238,12 @@ export function runsTest(texts: readonly Text[]) {
       );
     const inRun = above.slice(0, above.indexOf(top) + 1);
     const project = inRun.find((d) => named(d, rule.project).length > 0) ?? top;
-    if (project === top) return true;
-    const lists = named(top, rule.lists);
+    /** `dotnet test Shop.sln` runs what that file names, and nothing else. */
+    const solution = / ([\w.-]+\.slnx?)(?= |$)/.exec(run.command)?.[1];
+    if (project === top) return !solution;
+    const lists = named(top, rule.lists).filter(
+      (f) => !solution || f.name === solution
+    );
     const isOnlyRoot =
       language === 'rust' &&
       !/ --(?:workspace|all)\b/.test(run.command) &&

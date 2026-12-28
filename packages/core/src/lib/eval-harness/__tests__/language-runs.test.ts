@@ -229,6 +229,36 @@ it.each<[string, ...Row]>([
       'tests/Shop.Tests/Shop.Tests.csproj': '<Project/>',
     },
   ],
+  [
+    'a project in the folder of the solution that does not name it',
+    'dotnet test Shop.sln',
+    'AskTests.cs',
+    {
+      'Shop.sln': SLN('src\\\\Shop\\\\Shop.csproj'),
+      'Tests.csproj': '<Project/>',
+    },
+  ],
+  [
+    'a test at the top of an umbrella',
+    'mix test',
+    'test/ask_test.exs',
+    { 'mix.exs': 'def project, do: [apps_path: "apps"]\n' },
+  ],
+  [
+    'a folder of an umbrella that is no app',
+    'mix test',
+    'apps/shop/test/ask_test.exs',
+    { 'mix.exs': 'def project, do: [apps_path: "apps"]\n' },
+  ],
+  [
+    'an umbrella that names its apps',
+    'mix test',
+    'apps/shop/test/ask_test.exs',
+    {
+      'mix.exs': 'def project, do: [apps_path: "apps", apps: [:web]]\n',
+      'apps/shop/mix.exs': 'defmodule Shop.MixProject do\nend\n',
+    },
+  ],
   ['any PHP test without settings', 'vendor/bin/phpunit', 'tests/AskTest.php'],
   [
     'a folder outside the suites of PHPUnit',

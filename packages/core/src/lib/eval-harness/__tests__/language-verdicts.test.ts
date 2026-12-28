@@ -123,6 +123,190 @@ it('says only what it knows of a prompt or a language it has no rules for', () =
   ]);
 });
 
+/** The steps of the workflows that GitHub, Rails and Laravel offer to start
+ * from, with the files they go with. */
+describe('a workflow that people start from', () => {
+  const setup = '      - uses: actions/checkout@v4\n';
+  const workflow = (...steps: string[]) =>
+    `name: CI\non:\n  push:\n    branches: [ "main" ]\n  pull_request:\n    branches: [ "main" ]\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n${setup}${steps
+      .map((run) => `      - name: A step\n        run: ${run}\n`)
+      .join('')}`;
+  const SOLUTION = {
+    'Shop.sln':
+      'Project("{FAE0}") = "Shop", "src\\\\Shop\\\\Shop.csproj", "{1}"\nProject("{FAE0}") = "Tests", "tests\\\\Tests.csproj", "{2}"\n',
+    'src/Shop/Shop.csproj': '<Project/>',
+    'tests/Tests.csproj': '<Project/>',
+  };
+  const umbrella = (c: (typeof CASES)[string]) => ({
+    'mix.exs':
+      'defmodule Shop.Umbrella do\n  def project, do: [apps_path: "apps"]\nend\n',
+    'apps/shop/mix.exs': 'defmodule Shop.MixProject do\nend\n',
+    [`apps/shop/${c.file}`]: c.code,
+    [`apps/shop/${c.test[0]}`]: c.test[1],
+  });
+  const composer = (test: string | string[]) => ({
+    'composer.json': JSON.stringify({ scripts: { test } }),
+  });
+  it.each<[string, string, string[], Record<string, string>?]>([
+    ['go.yml', 'Go', ['go build -v ./...', 'go test -v ./...']],
+    ['gradle.yml', 'Kotlin', ['./gradlew build']],
+    [
+      'maven.yml',
+      'Java',
+      ['mvn -B package --file pom.xml'],
+      { 'pom.xml': '<project/>' },
+    ],
+    [
+      'dotnet.yml',
+      'C#',
+      [
+        'dotnet restore',
+        'dotnet build --no-restore',
+        'dotnet test --no-build --verbosity normal',
+      ],
+    ],
+    ['dotnet test with its solution', 'C#', ['dotnet test Shop.sln'], SOLUTION],
+    [
+      'dotnet test with coverage',
+      'C#',
+      ['dotnet test --collect:"XPlat Code Coverage"'],
+    ],
+    ['rust.yml', 'Rust', ['cargo build --verbose', 'cargo test --verbose']],
+    ['swift.yml', 'Swift', ['swift build -v', 'swift test -v']],
+    ['dart.yml', 'Dart', ['dart pub get', 'dart analyze', 'dart test']],
+    ['elixir.yml', 'Elixir', ['mix deps.get', 'mix test']],
+    ['laravel.yml', 'PHP', ['php artisan key:generate', 'php artisan test']],
+    [
+      'php.yml',
+      'PHP',
+      ['composer validate --strict', 'composer run-script test'],
+      composer('vendor/bin/phpunit'),
+    ],
+    [
+      'composer test of Laravel',
+      'PHP',
+      ['composer test'],
+      composer(['@php artisan config:clear --ansi', '@php artisan test']),
+    ],
+  ])('%s ticks', (_, name, steps, more = {}) => {
+    const c = CASES[name];
+    const files = {
+      ...c.project,
+      [c.file]: c.code,
+      [c.test[0]]: c.test[1],
+      ...more,
+    };
+    const got = verdictsOf({ files, file: c.file, ci: workflow(...steps) });
+    expect(got['CL-GATE']).toBe(`present ${WF} ${c.test[0]}`);
+  });
+  it('stays fast when many steps run a long script', () => {
+    const c = CASES.PHP;
+    const started = process.cpuUsage();
+    const got = verdictsOf({
+      files: {
+        ...c.project,
+        [c.file]: c.code,
+        [c.test[0]]: c.test[1],
+        ...composer(Array(100_000).fill('phpunit')),
+      },
+      file: c.file,
+      ci: workflow(...Array(2_000).fill('composer test')),
+    });
+    const { user, system } = process.cpuUsage(started);
+    expect(got['CL-GATE']).toMatch(/^unknown/);
+    expect((user + system) / 1000).toBeLessThan(4_000);
+  }, 60_000);
+  it.each(['test', 'test test:system'])(
+    'ci.yml of Rails ticks: %s',
+    (tasks) => {
+      const files = {
+        'app/services/asker.rb': CASES.Ruby.code,
+        'test/services/asker_test.rb':
+          'require "test_helper"\nclass AskerTest < ActiveSupport::TestCase\n  test "asks" do\n    Asker.new.ask(fake, "q")\n  end\nend\n',
+      };
+      const got = verdictsOf({
+        files,
+        file: 'app/services/asker.rb',
+        ci: workflow(
+          'bin/brakeman --no-pager',
+          `bin/rails db:test:prepare ${tasks}`
+        ),
+      });
+      expect(got['CL-GATE']).toBe(`present ${WF} test/services/asker_test.rb`);
+    }
+  );
+  it('mix test ticks at the root of an umbrella', () => {
+    const c = CASES.Elixir;
+    const files = umbrella(c);
+    const at = (more: Record<string, string>) =>
+      verdictsOf({
+        files: { ...files, ...more },
+        file: `apps/shop/${c.file}`,
+        ci: workflow('mix deps.get', 'mix test'),
+      })['CL-GATE'];
+    expect(at({})).toBe(`present ${WF} apps/shop/${c.test[0]}`);
+    // Without the setting it is another project in a folder below.
+    expect(at({ 'mix.exs': 'defmodule Shop.MixProject do\nend\n' })).toMatch(
+      /^unknown/
+    );
+  });
+  it('a class of Kotest holds tests', () => {
+    const c = CASES.Kotlin;
+    const gate = (test: string) =>
+      verdictsOf({
+        files: {
+          [c.file]: c.code,
+          [c.test[0]]:
+            `package shop\nimport io.kotest.core.spec.style.FunSpec\nclass AskTest : FunSpec({\n  ${test}\n})\n`,
+        },
+        file: c.file,
+        ci: workflow('./gradlew build'),
+      })['CL-GATE'];
+    expect(gate('test("asks") { ask(fake, "q") }')).toBe(
+      `present ${WF} ${c.test[0]}`
+    );
+    expect(gate('beforeSpec { ask(fake, "q") }')).toMatch(/^unknown/);
+  });
+  it('is no tick when the words mean something else', () => {
+    const gate = (name: string, run: string, more: Record<string, string>) => {
+      const c = CASES[name];
+      const files = {
+        ...c.project,
+        [c.file]: c.code,
+        [c.test[0]]: c.test[1],
+        ...more,
+      };
+      return verdictsOf({ files, file: c.file, ci: workflow(run) })['CL-GATE'];
+    };
+    for (const [name, run, more] of [
+      ['Java', 'mvn -B package --file other/pom.xml', {}],
+      [
+        'C#',
+        'dotnet test Other.sln',
+        {
+          ...SOLUTION,
+          'Other.sln':
+            'Project("{FAE0}") = "Shop", "src\\\\Shop\\\\Shop.csproj", "{1}"\n',
+        },
+      ],
+      ['C#', 'dotnet test sub/Shop.sln', SOLUTION],
+      ['C#', 'dotnet test --filter:Total', {}],
+      ['PHP', 'composer test', composer('vendor/bin/phpunit --group fast')],
+      ['PHP', 'composer test', composer('phpstan analyse')],
+      ['PHP', 'composer test', { 'composer.json': '{' }],
+      ['PHP', 'composer test', composer('vendor/bin/phpunit; echo done')],
+      ['PHP', 'A=b composer test', composer('vendor/bin/phpunit')],
+      ['PHP', 'composer test -- --group fast', composer('vendor/bin/phpunit')],
+    ] as [string, string, Record<string, string>][])
+      expect([run, gate(name, run, more)]).toEqual([
+        run,
+        expect.stringMatching(/^(?:unknown|absent)/),
+      ]);
+    // What the Rakefile makes of it is not read.
+    expect(gate('Ruby', 'bundle exec rake', {})).toMatch(/^unknown/);
+  });
+});
+
 /** Each case is a row of the report's detector-limits table. */
 describe('known limits', () => {
   const go = CASES.Go;
@@ -218,6 +402,7 @@ it('stays fast on hostile 1 MB files', () => {
     Go: ['//go:build ', 'skip ', '"http://x" ', '{', '\n'],
     Java: ['@a.', '@Test ', 'get(', ' ', `@${'Spring'.repeat(160_000)}`],
     'C#': ['"kind" ', '[Fact', 'Process '],
+    Kotlin: [': FunSpec(', ': FunSpec({ a(', 'enabled '],
     Ruby: ['puts ', 'a.b ', ' ', '\n'],
     Rust: ['#[', '#[test', '#[test]\n', '#[test]fn a(){', '#[cfg(', 'fn '],
   };

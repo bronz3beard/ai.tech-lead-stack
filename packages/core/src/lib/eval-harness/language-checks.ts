@@ -86,8 +86,8 @@ const TEST_COMMANDS: Readonly<Record<string, RegExp>> = {
   rust: /^cargo (?:test|nextest)\b/,
   jvm: /^(?:mvn|\.\/mvnw|gradle|\.\/gradlew|sbt) (?:.* )?(?:test|check|build|verify|package|install)\b/,
   dotnet: /^dotnet test\b/,
-  ruby: /^(?:bundle exec |bin\/)?(?:rspec|(?:rake|rails) (?:test|spec)|ruby -Itest)\b/,
-  php: /^(?:php )?(?:\.?\/?vendor\/bin\/)?(?:phpunit|pest)\b|^composer (?:run )?test\b|^php artisan test\b/,
+  ruby: /^(?:bundle exec |bin\/)?(?:rspec|(?:rake|rails) (?:db:[\w:]+ )*(?:test|spec)|ruby -Itest)\b/,
+  php: /^(?:php )?(?:\.?\/?vendor\/bin\/)?(?:phpunit|pest)\b|^composer (?:run(?:-script)? )?test\b|^php artisan test\b/,
   swift: /^swift test\b|^xcodebuild (?:.* )?test\b/,
   dart: /^(?:dart|flutter) (?:pub run )?test\b/,
   elixir: /^mix test\b/,
@@ -174,7 +174,7 @@ const TOOLS: Readonly<Record<string, readonly Tool[]>> = {
   ],
   dotnet: [
     tool({
-      is: /^dotnet test(?= |$)/,
+      is: /^dotnet test(?: [\w.-]+\.slnx?)?(?= |$)/,
       flags: '--no-restore --no-build --nologo --blame',
       values:
         '-c --configuration -v --verbosity --logger -l --collect --results-directory',
@@ -189,7 +189,7 @@ const TOOLS: Readonly<Record<string, readonly Tool[]>> = {
       takes: /^spec\/(?:.*\/)?[^/]+_spec\.rb$/,
     }),
     tool({
-      is: /^(?:bundle exec |bin\/)?rails test(?= |$)/,
+      is: /^(?:bundle exec |bin\/)?rails (?:test|(?:db:[\w:]+ )+test(?: test:system)?)(?= |$)/,
       flags: '-v --verbose -b --backtrace -f --fail-fast',
       values: '--seed -s',
       takes: /^test\/(?!(?:system|dummy|fixtures)\/)(?:.*\/)?[^/]+_test\.rb$/,
@@ -234,8 +234,26 @@ const TOOLS: Readonly<Record<string, readonly Tool[]>> = {
 /** Settings before a command that leave no test out; `GOFLAGS` may. */
 const KNOWN_ENV =
   /^\s*(?:(?:CI|CGO_ENABLED|RAILS_ENV|RACK_ENV|APP_ENV|MIX_ENV|RUST_BACKTRACE|CARGO_TERM_COLOR)=\S*\s+)*(?!\s|\w+=)/;
-/** `dotnet test --filter "kind!=eval"`: all tests but the slow evals. */
-const NO_EVALS = / --filter (["']?)kind!=eval\1(?=\s|$)/g;
+/** `dotnet test --filter "kind!=eval"` runs all tests but the slow evals, and
+ * `mvn test --file pom.xml` names the file that Maven reads anyway. */
+const LEAVES_NONE_OUT =
+  / (?:--filter (["']?)kind!=eval\1|(?:--file|-f)[ =](?:\.\/)?pom\.xml)(?=\s|$)/g;
+/** A line that runs the `test` script of `composer.json`. */
+const COMPOSER_TEST = /^[ \t]*composer (?:run(?:-script)? )?test[ \t]*$/m;
+
+/** The commands of the `test` script of a `composer.json`, which ends at the
+ * first that fails; '' when they cannot be told. */
+export function composerTest(text: string): string {
+  let test: unknown;
+  try {
+    test = JSON.parse(text).scripts.test;
+  } catch {
+    return '';
+  }
+  const line = [test].flat().join(' && ').replace(/@php /g, 'php ');
+  // After a `;` the shell goes on, and a failed test is lost.
+  return /[;\n]/.test(line) || line.length > 2_000 ? '' : line;
+}
 
 /** The tool of a bare command that runs all tests. */
 function wholeRun(command: string, tools: readonly Tool[]): Tool | undefined {
@@ -245,7 +263,8 @@ function wholeRun(command: string, tools: readonly Tool[]): Tool | undefined {
   const args = command.replace(is, '').split(' ').slice(1);
   let isWhole = needs === undefined;
   for (let i = 0; i < args.length; i++) {
-    const [name] = args[i].split('=', 1);
+    // `--collect:TEXT` and `--collect=TEXT` are the same option.
+    const name = /^-[^=:]*/.exec(args[i])?.[0] ?? args[i];
     if (values.has(args[i])) i++;
     else if (needs?.test(args[i])) isWhole = true;
     else if (!flags.has(name) && !values.has(name)) return undefined;
@@ -299,11 +318,14 @@ export function ciFor({
   language,
   workflows,
   otherCi,
+  composer = () => '',
 }: {
   language: string;
   workflows: readonly Workflow[];
   /** CI files that are not read. */
   otherCi: readonly string[];
+  /** From `composerTest`, for a folder. */
+  composer?: (dir: string) => string;
 }): Ci {
   const read = commandReader(language);
   const unclear = new Set(otherCi);
@@ -317,7 +339,10 @@ export function ciFor({
     for (const { run, dir, sure } of workflow.steps)
       for (const { kind, counts } of commandsOf({
         // `exec` alone ends the shell, so it would not count.
-        text: run.replace(NO_EVALS, '').replace(/\bbundle exec /g, ''),
+        text: run
+          .replace(LEAVES_NONE_OUT, '')
+          .replace(/\bbundle exec /g, '')
+          .replace(COMPOSER_TEST, (line) => composer(dir) || line),
         read,
       }))
         if (kind === 'unknown') unclear.add(file);
@@ -337,7 +362,8 @@ export function ciFor({
 /** What marks a test in the code, for files whose name does not say it. */
 export const TEST_MARKS: Readonly<Record<string, RegExp>> = {
   go: /^func (?:Test|Fuzz|Example)\w*\(/m,
-  jvm: /@(?:\w+\.)*(?:Test|ParameterizedTest|RepeatedTest|TestFactory)\b|\bextends\s+(?:TestCase|\w*(?:Suite|Spec))\b/,
+  // The last one is Kotest: `class AskTest : FunSpec({ test("asks") { … } })`.
+  jvm: /@(?:\w+\.)*(?:Test|ParameterizedTest|RepeatedTest|TestFactory)\b|\bextends\s+(?:TestCase|\w*(?:Suite|Spec))\b|^(?=[\s\S]*?:\s{0,9}(?:Fun|Describe|Behavior|Should|Feature|Expect)Spec\()[\s\S]*?\b(?:test|it|then|should|scenario|expect)\(/,
   dotnet: /\[<?\s*(?:\w+\.)*(?:Fact|Theory|Test|TestCase|TestMethod)\s*[\](,>]/,
   ruby: /^[ \t]*(?:(?:it|specify|test)[ \t(]|def test_)/m,
   php: /\bfunction\s+test\w*\s*\(|#\[\s*Test\b|^[ \t]*(?:it|test)\s*\(/m,
