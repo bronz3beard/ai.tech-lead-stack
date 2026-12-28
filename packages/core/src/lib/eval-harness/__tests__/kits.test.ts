@@ -480,6 +480,83 @@ describe('the names a language can use', () => {
   });
 });
 
+describe('the JUnit 4 tests that a Java project has already', () => {
+  const FILE = 'core/src/main/java/shop/Ask.java';
+  const JUPITER =
+    "testImplementation 'org.junit.jupiter:junit-jupiter:5.14.0'\n";
+  const pasted = (project: Files) =>
+    ['CL-GATE', 'CL-EVAL'].map((requirement) => {
+      const { files } = solutionFor({
+        place: { class: 'text-generation', file: FILE, line: 1 },
+        requirement,
+        sources: sourcesIn({
+          ...project,
+          [FILE]: 'package shop;\nclass Ask {}\n',
+        }),
+      });
+      return files.find((f) => f.path.endsWith('.java'))!.code;
+    });
+  const ENGINE =
+    'org.junit.vintage:junit-vintage-engine (tried with 5.14 and 6.1';
+
+  it.each<[string, Files]>([
+    [
+      'the pom above the module',
+      {
+        'pom.xml':
+          '<dependency>\n <groupId>junit</groupId>\n <artifactId>junit</artifactId>\n</dependency>',
+        'core/pom.xml': '',
+      },
+    ],
+    [
+      'the build of the module, which has JUnit 5 too',
+      {
+        'core/build.gradle': `testImplementation 'junit:junit:4.13.2'\n${JUPITER}`,
+      },
+    ],
+    [
+      'a version catalogue',
+      {
+        'core/build.gradle.kts': 'testImplementation(libs.junit)\n',
+        'gradle/libs.versions.toml':
+          'junit = { group = "junit", name = "junit", version = "4.13.2" }\n',
+      },
+    ],
+  ])('keep running: %s names them', (_, project) => {
+    for (const code of pasted(project)) {
+      expect(code).toContain('// This project has JUnit 4');
+      expect(code).toContain(ENGINE);
+    }
+  });
+
+  it.each<[string, Files]>([
+    ['no project file is at hand', {}],
+    ['its build is elsewhere', { 'core/build.gradle': "id 'our-java'\n" }],
+    [
+      'only another module names a version',
+      { 'core/build.gradle': '', 'web/build.gradle': JUPITER },
+    ],
+  ])('are asked for when %s', (_, project) => {
+    for (const code of pasted(project)) {
+      expect(code).toContain('// Does this project have tests of JUnit 4');
+      expect(code).toContain(ENGINE);
+    }
+  });
+
+  it.each<[string, Files]>([
+    ['it has JUnit 5 only', { 'core/build.gradle': JUPITER }],
+    [
+      'it has the engine for them',
+      {
+        'core/build.gradle': `testImplementation 'junit:junit:4.13.2'\n${JUPITER}testRuntimeOnly 'org.junit.vintage:junit-vintage-engine:5.14.0'\n`,
+      },
+    ],
+  ])('need no word when %s', (_, project) => {
+    for (const code of pasted(project))
+      expect(code).not.toMatch(/JUnit 4|vintage/);
+  });
+});
+
 describe('a name that a command could read as something else', () => {
   const CODE = 'namespace Shop;\nclass Ask {}\n';
   const filesOf = (requirement: string, repo: Files) => {

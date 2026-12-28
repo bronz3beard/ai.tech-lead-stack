@@ -11,6 +11,10 @@ import {
   TOO_FEW,
 } from './kit';
 
+/** Whether what is set in the folder `dir` also counts for a module. */
+const isAbove = (dir: string, module: string) =>
+  !dir || `${module}/`.startsWith(`${dir}/`);
+
 /** Where a module has its Java tests. Maven runs only those in the folder that
  * its pom names, or else a pom above it. Null when that name cannot be read. */
 function testFolder({ marker, sources }: KitPlace, module: string) {
@@ -18,9 +22,7 @@ function testFolder({ marker, sources }: KitPlace, module: string) {
     .map(({ file, text }) => ({ ...path.posix.parse(file), text }))
     .filter(
       ({ base, dir }) =>
-        marker === 'pom.xml' &&
-        base === marker &&
-        (!dir || `${module}/`.startsWith(`${dir}/`))
+        marker === 'pom.xml' && base === marker && isAbove(dir, module)
     )
     .sort((a, b) => b.dir.length - a.dir.length)
     .flatMap(({ text }) => {
@@ -32,9 +34,36 @@ function testFolder({ marker, sources }: KitPlace, module: string) {
   return /^(?!\/|.*\.\.)[\w./-]+$/.test(folder) ? folder : null;
 }
 
+/** What the tests of JUnit 4 need once JUnit 5 is there: without it Maven and
+ * Gradle leave them out and stay green. '' when the project has JUnit 5 already
+ * and names no JUnit 4, or has this engine. */
+function oldTestsOf({ sources }: KitPlace, module: string) {
+  const builds = sources
+    .filter(({ file }) => {
+      const { base, dir } = path.posix.parse(file);
+      return (
+        base.endsWith('.versions.toml') ||
+        (/^pom\.xml$|\.gradle(?:\.kts)?$/.test(base) && isAbove(dir, module))
+      );
+    })
+    .map(({ text }) => text)
+    .join('\n');
+  if (builds.includes('junit-vintage-engine')) return '';
+  const isSeen =
+    /<groupId>\s*junit\s*<|["']junit:junit\b|\bgroup\s*[:=]\s*["']junit["']/.test(
+      builds
+    );
+  if (!isSeen && /junit[.-]jupiter/.test(builds)) return '';
+  return `
+// ${isSeen ? 'This project has JUnit 4 (junit:junit).' : 'Does this project have tests of JUnit 4 (junit:junit)?'}
+// Beside JUnit 5 those tests no longer run, and no error says so, unless you also add
+// org.junit.vintage:junit-vintage-engine (tried with 5.14 and 6.1: the version of junit-jupiter).`;
+}
+
 /** Gradle 9 has no launcher of its own, and without one it starts no test. */
-const JUNIT = `// Needs org.junit.jupiter:junit-jupiter (tried with 5.14 and 6.1). In Gradle also
-// testRuntimeOnly("org.junit.platform:junit-platform-launcher") and useJUnitPlatform().`;
+const junitFor = (place: KitPlace, module: string) =>
+  `// Needs org.junit.jupiter:junit-jupiter (tried with 5.14 and 6.1). In Gradle also
+// testRuntimeOnly("org.junit.platform:junit-platform-launcher") and useJUnitPlatform().${oldTestsOf(place, module)}`;
 
 const NO_MODULE =
   'There is no code here, because this file is not in src/main or its package is not known.';
@@ -79,7 +108,7 @@ const test: Kit['test'] = (place) => {
   return [
     {
       path: `${at.tests}/${name}.java`,
-      code: `${JUNIT}
+      code: `${junitFor(place, at.module)}
 ${plainCall(place)}${at.own && `package ${at.own};\n\n`}import static org.junit.jupiter.api.Assertions.fail;
 
 import org.junit.jupiter.api.Test;
@@ -138,7 +167,7 @@ const evalOf: Kit['eval'] = (place) => {
   return [
     {
       path: `${at.tests}/${name}.java`,
-      code: `${JUNIT}
+      code: `${junitFor(place, at.module)}
 // Needs com.fasterxml.jackson.core:jackson-databind (tried with 2.21).
 // ${runWith(place, runOne({ place, module: at.module, name }))}
 ${plainCall(place)}${at.own && `package ${at.own};\n\n`}import static org.junit.jupiter.api.Assertions.assertEquals;
