@@ -44,6 +44,10 @@ const CHECKS: Record<
       'if (q.trim().length() == 0) return null;',
       'if (q.equals("")) return "";',
       'validate(new Question(q));',
+      'if (0 == q.length()) return "";',
+      'if ("".equals(q)) return "";',
+      'if (MIN > q.length()) return "";',
+      'if (!!q.isEmpty()) return "";',
     ],
     goesOn: [
       'if (q.length() > 4000) throw new TooLong();',
@@ -53,6 +57,11 @@ const CHECKS: Record<
       'if (c == null) return "";',
       'if (q.startsWith("/")) return help();',
       'keep(new Question(q));',
+      'if (null == q) return "";',
+      'if (MAX < q.length()) return "";',
+      'if (tokens(q) > MAX) throw new TooLong();',
+      'if (MAX - tokens(q) < 0) throw new TooLong();',
+      'if (!!!q.isEmpty()) return "";',
     ],
   },
   Kotlin: {
@@ -292,6 +301,17 @@ it.each([
   const stops = () => stopsOf({ code: codeFor(file, text), at });
   expect(timeOf(stops)).toBeLessThan(8_000);
 });
+/** Just below the size of a function that is read. */
+it.each(['!', '!(', ' ', 'not ', '- '])(
+  'stays fast on a long condition: %j',
+  (part) => {
+    const signs = part.repeat(19_000 / part.length);
+    const text = `fun ask(x: String) {\nif (${signs}x) { return }\nq(x)\n}\n`;
+    const code = codeFor('a.kt', text);
+    const stops = () => stopsOf({ code, at: text.indexOf('q(x)') });
+    expect(timeOf(stops)).toBeLessThan(8_000);
+  }
+);
 it.each([
   ['t.rb', 'for x in ['],
   ['t.rb', 'def h(x)\n ask(x)\nend\nh(x)\n'],

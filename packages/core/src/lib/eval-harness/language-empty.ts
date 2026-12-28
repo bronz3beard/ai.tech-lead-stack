@@ -8,7 +8,6 @@ import {
   assignmentIn,
   callsIn,
   conditionOf,
-  NOT,
 } from './language-expressions';
 import { statementAt } from './language-shown';
 import {
@@ -64,7 +63,6 @@ const LISTS =
   /\[|(?:List|Map|Set|Array|Vec|Collection|Sequence|able|ary|array)\b/;
 const OF_BLANK = /empty|blank|missing|absent|white/i;
 const OF_NONE = /null|nil|none/i;
-const MEASURES = /len|size|count/i;
 const THROWS =
   /\b(?:throw|raise|panic!?|abort|bail!|ensure!|fatalError|error)(?!\w)/;
 /** Go, Rust and Elixir: a function gives its error back. */
@@ -93,25 +91,43 @@ const ON = /(?<![\w.@])([\p{L}_]\w*)[?!]?\s*\./gu;
 const CHOOSES = /\b(?:when|cond|case|match|switch)\b/;
 const HAS_CHOICE = /\?(?![.\w])|&&|\|\||\?:|\b(?:if|unless|else|then|and|or)\b/;
 
+/** The signs for "not" before a part of a condition. */
+const NOTS = /^(?:[\s(]*(?:!|not\b))+/;
+const isTurned = (part: string) =>
+  (NOTS.exec(part)?.[0].match(/!|not/g) ?? []).length % 2 === 1;
 /** Whether a part of a condition holds for a value that is empty; null when
  * nobody can tell. */
-function holdsFor(source: string, kind: Kind, isTrue: boolean): boolean | null {
+function holdsFor(q: {
+  part: string;
+  kind: Kind;
+  isTrue: boolean;
+  isAbout: (text: string) => boolean;
+}): boolean | null {
+  const says = saysFor({ ...q, part: q.part.replace(NOTS, '') });
+  return says === null ? null : says !== isTurned(q.part);
+}
+function saysFor({
+  part: source,
+  kind,
+  isTrue,
+  isAbout,
+}: Parameters<typeof holdsFor>[0]): boolean | null {
   const part = source
     .trim()
     .replace(/\.(?:[eE]quals|eql\?)\(([^()]*)\)/, ' == $1');
-  if (NOT.test(part)) {
-    const other = holdsFor(part.replace(NOT, ''), kind, isTrue);
-    return other === null ? null : !other;
-  }
   const m =
     /^([\s\S]*?)\s*([!=]==?|[<>]=?|\bis(?:\s+not)?\b)\s*([\s\S]*?)\)*$/.exec(
       part
     );
   if (m) {
-    const isTurned = /^\(*(?:["'\d]|null\b|nil\b)/.test(m[1]);
-    const [value, other] = isTurned ? [m[3], m[1]] : [m[1], m[3]];
-    if (/[<>]/.test(m[2]))
-      return MEASURES.test(value) ? m[2].startsWith('<') !== isTurned : null;
+    // `null == text`, `4000 < text.length()`
+    const isBehind = isAbout(m[3]) && !isAbout(m[1]);
+    const [value, other] = isBehind ? [m[3], m[1]] : [m[1], m[3]];
+    // What is empty is small, and `MAX - tokens(text)` is large.
+    if (/[<>]/.test(m[2])) {
+      const isSmaller = m[2].startsWith('<') !== isBehind;
+      return isSmaller !== /\s-\s/.test(value);
+    }
     // C#: `text is null or ""`
     const says = other
       .split(/\s+or\s+/)
@@ -283,13 +299,14 @@ function mayEnd({
     return split(parts)
       .filter(isAbout)
       .some((part) => {
+        const q = { part, isTrue, isAbout };
         if (has(part, made))
-          return holdsFor(part, kind, isTrue) !== false || !/[<>]/.test(part);
+          return holdsFor({ ...q, kind }) !== false || !/[<>]/.test(part);
         const isNone = has(part, little) || TAKES_ONE.test(part);
-        const says = holdsFor(part, isNone ? 'none' : kind, isTrue);
+        const says = holdsFor({ ...q, kind: isNone ? 'none' : kind });
         // `!isStarted(history)`
         if (isList && says === null)
-          return read(part, NOT.test(part) ? !wanted : wanted) === true;
+          return read(part, isTurned(part) !== wanted) === true;
         return isList || isNone ? says === wanted : says !== !wanted;
       });
   };
