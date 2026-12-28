@@ -170,7 +170,8 @@ public static class Ask
     {
       // Its class has another name than its file, and is not the first type.
       file: 'src/Shop/chat.service.cs',
-      code: 'namespace Shop;\n\npublic record Answer(string Text);\npublic interface IBot { }\npublic class Assistant : IBot { }\n',
+      code: 'namespace Shop;\n\npublic record Answer(string Text);\npublic interface IBot { }\npublic class Assistant : IBot { public string Ask(string q) => q; }\n',
+      line: 5,
       project: { 'Shop.sln': '', 'src/Shop/Shop.csproj': '' },
       test: 'tests/Shop.Tests/SrcShopChatService62300177Tests.cs',
       eval: 'tests/Shop.Tests/SrcShopChatService62300177Eval.cs',

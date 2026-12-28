@@ -132,7 +132,7 @@ export function languageFiles({
     ? projectOf({ file, sources, kit })
     : { folder: '', marker: '' };
   const inProject = (own: string) => path.posix.join(folder, own);
-  const place = kitPlace({ file, folder, marker, sources });
+  const place = kitPlace({ file, folder, marker, line, sources });
   const comment = (text: string) =>
     text.replace(/^/gm, `${commentMark(file)} `);
   const atPlace = (code: string) => [{ path: `${file}:${line}`, code }];

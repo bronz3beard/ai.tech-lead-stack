@@ -1,7 +1,14 @@
 import { parse as parseYaml } from 'yaml';
 
 import { go as goKit } from '../kits/go';
-import { evalName, kitPlace, packageOf, pascal, snake } from '../kits/kit';
+import {
+  evalName,
+  kitPlace,
+  ownerOf,
+  packageOf,
+  pascal,
+  snake,
+} from '../kits/kit';
 import { commentMark, lex } from '../lex';
 import { solutionFor } from '../solutions';
 import { type Files, graphOf } from './fixtures/graph-of';
@@ -364,8 +371,8 @@ describe.each(LANGUAGES)(
 
     it.each(rows.names)(
       'names what is in $file as the language does',
-      ({ file, code: own, project = {}, holds, ...paths }) => {
-        const place = { class: 'text-generation', file, line: 1 } as const;
+      ({ file, code: own, line = 1, project = {}, holds, ...paths }) => {
+        const place = { class: 'text-generation', file, line } as const;
         const sources = sourcesIn(
           own === undefined ? project : { ...project, [file]: own }
         );
@@ -642,6 +649,249 @@ it.each(['src/main/java/Ask.java', 'src/main/kotlin/Ask.kt'])(
     if (thrown.startsWith('Json')) expect(code).toContain(`databind.${thrown}`);
   }
 );
+
+/** By the file of a call and its text: what the recipe calls `ask` on. */
+const OWNERS: [file: string, code: string, owner: string][] = [
+  // A type of any kind, with another type beside it.
+  [
+    'Assistant.java',
+    'package shop;\npublic record Assistant(String n) {\n    static String ask(String p) { return p; }\n}\nclass Helper {}\n',
+    'Assistant',
+  ],
+  [
+    'Assistant.java',
+    'package shop;\npublic enum Assistant {\n    X;\n    static String ask(String p) { return p; }\n}\nclass Helper {}\n',
+    'Assistant',
+  ],
+  [
+    'Assistant.java',
+    'package shop;\npublic interface Assistant {\n    static String ask(String p) { return p; }\n}\nclass Echo implements Assistant {}\n',
+    'Assistant',
+  ],
+  [
+    'Assistant.java',
+    'package shop;\nrecord Answer(String a) {}\npublic record Assistant(String n) {\n    static String ask(String p) { return p; }\n}\n',
+    'Assistant',
+  ],
+  [
+    'Assistant.java',
+    'package shop;\npublic interface Assistant {\n    static String ask(String p) { return p; }\n}\n',
+    'Assistant',
+  ],
+  [
+    'Assistant.java',
+    'package shop;\npublic record Assistant(String n) {\n    static String ask(String p) { return p; }\n}\n',
+    'Assistant',
+  ],
+  [
+    'Chat_Client.java',
+    'package shop;\nclass Helper {}\npublic class Chat_Client {\n    static String ask(String p) { return p; }\n}\n',
+    'Chat_Client',
+  ],
+  [
+    'Chat_Client.java',
+    'package shop;\npublic class Chat_Client {\n    static String ask(String p) { return p; }\n}\nclass Helper {}\n',
+    'Chat_Client',
+  ],
+  [
+    'Ask.java',
+    'package shop;\n/** The class Foo is not here. */\npublic class Ask {\n    static String ask(String p) { return "class Bar"; }\n}\n',
+    'Ask',
+  ],
+  [
+    'Assistant.cs',
+    'namespace Shop;\npublic record Assistant(string N)\n{\n    public static Task<string> AskAsync(string p) => Task.FromResult(p);\n}\npublic class Options { }\n',
+    'Assistant',
+  ],
+  [
+    'Assistant.cs',
+    'namespace Shop;\npublic struct Assistant\n{\n    public static Task<string> AskAsync(string p) => Task.FromResult(p);\n}\npublic class Options { }\n',
+    'Assistant',
+  ],
+  [
+    'Chat_Client.cs',
+    'namespace Shop;\npublic class Options { }\npublic class Chat_Client\n{\n    public static Task<string> AskAsync(string p) => Task.FromResult(p);\n}\n',
+    'Chat_Client',
+  ],
+  [
+    'Chat.cs',
+    'namespace Shop;\npublic class Question { public string Text { get; set; } = ""; }\npublic static class ChatService\n{\n    public static Task<string> AskAsync(string p) => Task.FromResult(p);\n}\n',
+    'ChatService',
+  ],
+  [
+    'Assistant.cs',
+    'namespace Shop\n{\n    public static class Assistant\n    {\n        public static Task<string> AskAsync(string p) => Task.FromResult(p);\n    }\n}\n',
+    'Assistant',
+  ],
+  [
+    'Assistant.cs',
+    'namespace Shop;\n[Obsolete] public static class Assistant { public static Task<string> AskAsync(string p) => Task.FromResult(p); }\n',
+    'Assistant',
+  ],
+  [
+    'bot.cs',
+    'namespace Shop;\npublic static class Bot\n{\n    public static Task<string> AskAsync<T>(string p) where T : class, new() => Task.FromResult(p);\n}\n',
+    'Bot',
+  ],
+  [
+    'chat.kt',
+    'package shop\n\ndata class Chat(val text: String)\n\nfun ask(prompt: String) = prompt\n',
+    'ChatKt',
+  ],
+  [
+    'chat.kt',
+    'package shop\n\nclass Chat\n\nfun ask(prompt: String) = prompt\n',
+    'ChatKt',
+  ],
+  [
+    'bot.kt',
+    'package shop\n\ndata class Assistant(val n: String = "") {\n    fun ask(prompt: String) = prompt\n}\n',
+    'new Assistant()',
+  ],
+  [
+    'bot.kt',
+    'package shop\n\nobject Assistant {\n    fun ask(prompt: String) = prompt\n}\n',
+    'Assistant.INSTANCE',
+  ],
+  [
+    'bot.kt',
+    'package shop\n\nclass Assistant {\n    fun ask(prompt: String) = prompt\n}\n',
+    'new Assistant()',
+  ],
+  [
+    'bot.kt',
+    'package shop\n\nenum class Kind { A }\n\nobject Assistant {\n    fun ask(prompt: String) = prompt\n}\n',
+    'Assistant.INSTANCE',
+  ],
+  [
+    'ask-me.kt',
+    'package shop\n\nfun ask(prompt: String) = prompt\n',
+    'Ask_meKt',
+  ],
+  // The type that holds the call is not the one with the name of the file.
+  [
+    'Shop.java',
+    'package shop;\npublic class Shop {\n    int total() { return 1; }\n}\nclass Client {\n    static String ask(String p) {\n        return p;\n    }\n}\n',
+    'Client',
+  ],
+  [
+    'Shop.cs',
+    'namespace Shop;\npublic class Shop\n{\n    int Total() => 1;\n}\npublic class Client\n{\n    public static Task<string> AskAsync(string p)\n    {\n        return Task.FromResult(p);\n    }\n}\n',
+    'Client',
+  ],
+  [
+    'shop.kt',
+    'package shop\n\nclass Shop {\n    fun total() = 1\n}\n\nclass Client(val url: String = "{") {\n    fun ask(prompt: String): String {\n        return prompt\n    }\n}\n',
+    'new Client()',
+  ],
+  // In a type inside another one, and after one that has ended.
+  [
+    'Shop.java',
+    'package shop;\npublic class Shop {\n    @SuppressWarnings({"a", "b"})\n    enum Kind { A { int n() { return 1; } } }\n    static class Client {\n        static String ask(String p) { return p; }\n    }\n}\n',
+    'Shop.Client',
+  ],
+  [
+    'Shop.cs',
+    'namespace Shop;\npublic class Shop\n{\n    public class Options { }\n    public static object AskAsync(string p)\n    {\n        return p;\n    }\n}\n',
+    'Shop',
+  ],
+  [
+    'Shop.cs',
+    'namespace Shop;\npublic class Shop\n{\n    public static T AskAsync<T, U>(string p) where T : class where U : struct\n    {\n        return Read<T, U>(p);\n    }\n}\n',
+    'Shop',
+  ],
+  [
+    'shop.kt',
+    'package shop\n\nclass Shop {\n    companion object {\n        fun ask(prompt: String) = prompt\n    }\n}\n',
+    'Shop.Companion',
+  ],
+  [
+    'shop.kt',
+    'package shop\n\nclass Shop {\n    companion object Tools {\n        fun ask(prompt: String) = prompt\n    }\n}\n',
+    'Shop.Tools',
+  ],
+  [
+    'shop.kt',
+    'package shop\n\nclass Shop {\n    object Tools {\n        fun ask(prompt: String) = prompt\n    }\n}\n',
+    'Shop.Tools.INSTANCE',
+  ],
+  // The brace after a class without a body belongs to what follows it.
+  [
+    'shop.kt',
+    'package shop\n\nclass Shop private constructor(val id: Int)\n\nfun ask(prompt: String): String {\n    return prompt\n}\n',
+    'ShopKt',
+  ],
+  [
+    'shop.kt',
+    'package shop\n\nclass Shop\n\nval ask = { prompt: String ->\n    prompt\n}\n',
+    'ShopKt',
+  ],
+];
+describe('the type that holds the call', () => {
+  const FOLDERS: Readonly<Record<string, string>> = {
+    java: 'src/main/java/shop',
+    kt: 'src/main/kotlin/shop',
+    cs: 'src/Shop',
+  };
+  const PROJECT: Files = {
+    'Shop.sln': '',
+    'build.gradle': '',
+    'src/Shop/Shop.csproj': '',
+  };
+
+  it.each(OWNERS)('in %s with %j is %s', (name, code, owner) => {
+    const file = `${FOLDERS[name.split('.')[1]]}/${name}`;
+    const lines = code.split('\n');
+    const start = lines.findIndex((l) => /\bask(?:Async)?\b/i.test(l));
+    // The call itself is one line lower in a body with lines of its own.
+    const line = start + 1 + (/^\s+return\b/.test(lines[start + 1]) ? 1 : 0);
+    for (const requirement of ['CL-GATE', 'CL-EVAL']) {
+      const { files } = solutionFor({
+        place: { class: 'text-generation', file, line },
+        requirement,
+        sources: sourcesIn({ ...PROJECT, [file]: code }),
+      });
+      const printed = files.map((f) => f.code).join('\n');
+      const call = name.endsWith('.cs') ? 'AskAsync' : 'ask';
+      expect(printed).toContain(` ${owner}.${call}(`);
+    }
+  });
+
+  it.each([
+    [
+      'Chat_Client.java',
+      'class Helper {}\nclass Chat_Client {}\n',
+      'Chat_Client',
+    ],
+    ['order-ask.java', 'class Helper {}\nclass OrderAsk {}\n', 'OrderAsk'],
+    ['order-ask.java', 'class Helper {}\nclass Orderask {}\n', 'Orderask'],
+    ['order-ask.java', 'class Helper {}\n', 'OrderAsk'],
+  ])(
+    'is the one with the name of %s when no type holds the line',
+    (name, code, owner) => {
+      const file = `src/main/java/${name}`;
+      const { files } = solutionFor({
+        place: { class: 'text-generation', file, line: 99 },
+        requirement: 'CL-GATE',
+        sources: sourcesIn({ [file]: `\n${code}` }),
+      });
+      expect(files[0].code).toContain(` ${owner}.ask(`);
+    }
+  );
+
+  it.each(['class A {', '{', '(', 'class A ', '}'])(
+    'is found within 2 seconds in a file of 1 MB full of %j',
+    (part) => {
+      const file = 'src/main/java/shop/Ask.java';
+      const text = part.repeat(1_000_000 / part.length);
+      const started = process.cpuUsage();
+      const sources = [{ file, text }];
+      ownerOf(kitPlace({ file, folder: '', line: 2, sources }));
+      const { user, system } = process.cpuUsage(started);
+      expect((user + system) / 1000).toBeLessThan(2_000);
+    }
+  );
+});
 
 describe('the JUnit 4 tests that a Java project has already', () => {
   const FILE = 'core/src/main/java/shop/Ask.java';

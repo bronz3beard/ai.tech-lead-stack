@@ -83,7 +83,7 @@ const NO_CLASS =
 function startOf(place: KitPlace) {
   const at = testsOf(place);
   if (!at || !place.unit) return NO_PROJECT;
-  if (place.unit.names.length === 0) return NO_CLASS;
+  if (!place.type && place.unit.names.length === 0) return NO_CLASS;
   const own = packageOf(place);
   return {
     ...at,

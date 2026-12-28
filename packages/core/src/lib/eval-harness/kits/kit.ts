@@ -10,6 +10,7 @@ import path from 'node:path';
 import type { Touchpoint } from '../inventory-schema';
 import { languageOf, type Unit, unitsOf } from '../language-links';
 import { commentMark } from '../lex';
+import { fullNameOf, type HoldingType, typeAt } from './type-at';
 
 /** Files to add, from the folder of the project. */
 export type Files = { path: string; code: string }[];
@@ -34,6 +35,8 @@ export interface KitPlace {
   /** What it declares, and its text without comments; null when that is not at
    * hand. For its package: `packageOf`. */
   unit: Unit | null;
+  /** The type that holds the call. */
+  type: HoldingType | null;
 }
 
 /** What a pull request runs. */
@@ -163,30 +166,18 @@ export const pascal = (name: string) =>
     .join('')
     .replace(/^(?=\d)/, '_');
 
-const TYPE = /^(.*)\b(class|object)[ \t]+([\p{L}\p{N}_]+)/gmu;
-const PLAIN_DATA = /\b(?:data|record|enum|annotation)[ \t]*$/;
-
-/** The class or object that has the methods of a file: the one with its name,
- * or else the first one that is not plain data. Undefined when there is none. */
-export function classOf({ name, unit }: KitPlace) {
-  const names = new Set(unit?.names);
-  const types = [...(unit?.lexed.code.matchAll(TYPE) ?? [])]
-    .map(([, before, kind, type]) => ({
-      kind,
-      name: type,
-      isPlainData: PLAIN_DATA.test(before),
-      hasFileName: type.toLowerCase() === pascal(name).toLowerCase(),
-    }))
-    .filter((type) => names.has(type.name));
+/** What stands before `.ask(` in Java and C#: the type that holds the call. When
+ * none is known, one with the name of the file. */
+export function ownerOf({ name, type, unit }: KitPlace) {
+  if (type) return fullNameOf(type);
+  const names = unit?.names ?? [];
+  const made = pascal(name);
   return (
-    types.find((type) => type.hasFileName) ??
-    types.find((type) => !type.isPlainData)
+    names.find((n) => n === name) ??
+    names.find((n) => n.toLowerCase() === made.toLowerCase()) ??
+    made
   );
 }
-
-/** What stands before `.ask(` in Java and C#. */
-export const ownerOf = (place: KitPlace) =>
-  classOf(place)?.name ?? place.unit?.names[0] ?? pascal(place.name);
 
 /** `my-ask` → `my_ask`, for a language whose names have no `-`. */
 export const snake = (name: string) => name.replace(/\W+/g, '_');
@@ -255,11 +246,14 @@ export const kitPlace = ({
   file,
   folder,
   marker = '',
+  line,
   sources,
 }: {
   file: string;
   folder: string;
   marker?: string;
+  /** Of the call. */
+  line?: number;
   sources: Parameters<typeof unitsOf>[0];
 }): KitPlace => {
   const own = path.posix.relative(folder, file);
@@ -267,6 +261,7 @@ export const kitPlace = ({
   const readable = sources.filter(
     (s) => s.file === file || !languageOf(s.file)
   );
+  const unit = unitsOf(readable).find((u) => u.file === file) ?? null;
   return {
     file: own,
     name: nameOf(file),
@@ -278,7 +273,8 @@ export const kitPlace = ({
       ...s,
       file: path.posix.relative(folder, s.file),
     })),
-    unit: unitsOf(readable).find((u) => u.file === file) ?? null,
+    unit,
+    type: unit && line ? typeAt({ ...unit, line }) : null,
   };
 };
 

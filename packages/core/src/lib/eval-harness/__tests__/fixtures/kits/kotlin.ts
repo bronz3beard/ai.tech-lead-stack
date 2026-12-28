@@ -156,6 +156,7 @@ fun ask(prompt: String): String {
     {
       file: 'src/main/java/shop/Ask.kt',
       code: 'package shop\n\nclass Ask { fun ask(prompt: String) = prompt }\n',
+      line: 3,
       project: { 'build.gradle.kts': '' },
       test: 'src/test/java/shop/AskF6d164fcTest.java',
       eval: 'src/test/java/shop/AskF6d164fcEval.java',
@@ -164,6 +165,7 @@ fun ask(prompt: String): String {
     {
       file: 'src/main/kotlin/shop/Ask.kt',
       code: 'package shop\n\nclass Client\n\nobject Ask { fun ask(prompt: String) = prompt }\n',
+      line: 5,
       project: { 'build.gradle.kts': '' },
       test: 'src/test/java/shop/AskF6d164fcTest.java',
       eval: 'src/test/java/shop/AskF6d164fcEval.java',
@@ -176,6 +178,7 @@ fun ask(prompt: String): String {
       // Its class has another name than its file, and is not the first one.
       file: 'src/main/kotlin/shop/chat-service.kt',
       code: 'package shop\n\ndata class Answer(val text: String)\n\nclass Assistant { fun ask(prompt: String) = prompt }\n',
+      line: 5,
       project: { 'build.gradle.kts': '' },
       test: 'src/test/java/shop/ChatService034d0824Test.java',
       eval: 'src/test/java/shop/ChatService034d0824Eval.java',

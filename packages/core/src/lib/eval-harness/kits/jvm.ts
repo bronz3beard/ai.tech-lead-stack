@@ -3,7 +3,6 @@ import path from 'node:path';
 import { kotlinClassOf } from '../language-links';
 import { NOT_WRITTEN } from '../not-written';
 import {
-  classOf,
   type Kit,
   type KitPlace,
   nameInPackage,
@@ -12,6 +11,7 @@ import {
   runWith,
   TOO_FEW,
 } from './kit';
+import { fullNameOf } from './type-at';
 
 /** Whether what is set in the folder `dir` also counts for a module. */
 const isAbove = (dir: string, module: string) =>
@@ -91,12 +91,12 @@ function moduleOf(place: KitPlace) {
 /** What Java puts before `.ask(`. A Kotlin function in no class is in one that
  * has the name of its file. */
 function callerOf(place: KitPlace) {
-  const { file, unit } = place;
+  const { file, type } = place;
   if (!file.endsWith('.kt')) return ownerOf(place);
-  const inFile = kotlinClassOf(file);
-  const own = classOf(place);
-  if (!own || (!own.hasFileName && unit?.names.includes(inFile))) return inFile;
-  return own.kind === 'class' ? `new ${own.name}()` : `${own.name}.INSTANCE`;
+  if (!type) return kotlinClassOf(file);
+  const name = fullNameOf(type);
+  if (type.kind === 'class') return `new ${name}()`;
+  return type.kind === 'object' ? `${name}.INSTANCE` : name;
 }
 
 const plainCall = ({ unit }: KitPlace) =>

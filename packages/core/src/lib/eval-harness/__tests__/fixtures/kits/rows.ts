@@ -38,6 +38,8 @@ export interface KitRows {
     file: string;
     /** Its text; without it the kit gets none. */
     code?: string;
+    /** The line of its call; 1 when that says nothing. */
+    line?: number;
     /** The project files above it, such as `go.mod`. */
     project?: Files;
     /** Where its test and its eval go; `<file>:1` when they are told in words. */
