@@ -14,6 +14,7 @@ import {
   projectOf,
   workflow,
 } from './kits/kit';
+import { csharp } from './kits/csharp';
 import { go } from './kits/go';
 import { java, kotlin } from './kits/jvm';
 import { python } from './kits/python';
@@ -22,6 +23,7 @@ import type { Solution } from './solutions';
 
 /** By file ending: Java and Kotlin share their tools, but not their code. */
 const KITS: Readonly<Record<string, Kit>> = {
+  '.cs': csharp,
   '.go': go,
   '.java': java,
   '.kt': kotlin,

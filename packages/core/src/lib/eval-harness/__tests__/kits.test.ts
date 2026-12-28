@@ -2,6 +2,7 @@ import { kitPlace, packageOf, pascal } from '../kits/kit';
 import { lex } from '../lex';
 import { solutionFor } from '../solutions';
 import { type Files, graphOf } from './fixtures/graph-of';
+import { csharp } from './fixtures/kits/csharp';
 import { go } from './fixtures/kits/go';
 import { java } from './fixtures/kits/java';
 import { kotlin } from './fixtures/kits/kotlin';
@@ -9,7 +10,7 @@ import { python } from './fixtures/kits/python';
 import type { Edit } from './fixtures/kits/rows';
 
 /** One line per language that has its own code. */
-const LANGUAGES = [python, go, java, kotlin];
+const LANGUAGES = [python, go, java, kotlin, csharp];
 
 /** The languages in which the scan follows a check to its proof. There the test
  * asks for all three states: a gap, still a gap after the paste alone, and

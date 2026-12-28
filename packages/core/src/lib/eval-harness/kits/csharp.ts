@@ -1,0 +1,135 @@
+import path from 'node:path';
+
+import {
+  type Kit,
+  type KitPlace,
+  NOT_WRITTEN,
+  packageOf,
+  pascal,
+  runWith,
+  TOO_FEW,
+} from './kit';
+
+/** `Shop.Tests`, `ShopTests`, `Shop.UnitTests`. */
+const TESTS = /\W?(?:Unit|Integration)?Tests?$/i;
+
+/** The project that holds the tests of a file, and the commands that make it
+ * when there is none; null when the project of the file is not known. */
+function testsOf({ file, files, marker }: KitPlace) {
+  const projects = files
+    .filter((f) => f.endsWith('.csproj'))
+    .map((f) => path.posix.parse(f));
+  const [own] = projects
+    .filter(
+      ({ dir, name }) =>
+        !TESTS.test(name) && (!dir || file.startsWith(`${dir}/`))
+    )
+    .sort((a, b) => b.dir.length - a.dir.length);
+  if (!own) return null;
+  const tests = projects.filter(({ name }) => TESTS.test(name));
+  const found =
+    tests.find(({ name }) => name.replace(TESTS, '') === own.name) ??
+    (tests.length === 1 ? tests[0] : undefined);
+  if (found) return { folder: found.dir, needs: '' };
+  const folder = `tests/${own.name}.Tests`;
+  const make = [
+    `dotnet new xunit -o ${folder}`,
+    `dotnet add ${folder} reference ${own.dir || '.'}`,
+    ...(marker ? [`dotnet sln add ${folder}`] : []),
+    // A project takes every .cs file below its folder.
+    ...(own.dir
+      ? []
+      : [
+          `and put <ItemGroup><Compile Remove="tests/**" /></ItemGroup> in ${own.base}`,
+        ]),
+  ];
+  return {
+    folder,
+    needs: ` in a test project of its own. Make it first:\n${make.map((line) => `//   ${line}`).join('\n')}`,
+  };
+}
+
+const NO_PROJECT =
+  'There is no code here, because the .csproj or the text of this file was not found.';
+const NO_CLASS =
+  'A test cannot call code that is in no class: first move this call to a method of a class.';
+
+/** The start of a test file, or why there can be none. */
+function startOf(place: KitPlace) {
+  const at = testsOf(place);
+  if (!at || !place.unit) return NO_PROJECT;
+  if (place.unit.names.length === 0) return NO_CLASS;
+  const own = packageOf(place);
+  return {
+    ...at,
+    needs: `// Needs xunit (tried with 2.9)${at.needs || '.'}\n`,
+    open:
+      own &&
+      `// Open the namespace of the class that makes the call:\n// using ${own};\n`,
+  };
+}
+
+export const csharp: Kit = {
+  project: /\.slnx?$/,
+  shape: {
+    needs: `using System.Text.Json; and .NET 9 or newer (on 7 and 8, leave out
+RespectNullableAnnotations; null then gets through).
+The type below goes in the class, outside of this method.`,
+    fields: `record Answer
+{
+    public required string ReplaceWithYourFields { get; init; }
+}`,
+    // Without \`required\` a missing field is null or 0.
+    check: `var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { RespectNullableAnnotations = true };
+var answer = JsonSerializer.Deserialize<Answer>(text, options) ?? throw new JsonException("The answer is null.");`,
+  },
+  limit: `const int maxTokens = 3000;
+if (prompt.Length > maxTokens * 4)
+    throw new ArgumentException($"The input has {prompt.Length} characters; {maxTokens} tokens are about {maxTokens * 4}.");`,
+  retry: `// Needs: using System.Text.Json;
+for (var attempt = 1; attempt <= 2; attempt++)
+{
+    try
+    {
+        throw new NotImplementedException("${NOT_WRITTEN}");
+        // text = the answer of your own call
+        // answer = the check of that answer
+        // break;
+    }
+    catch (JsonException) when (attempt == 1)
+    {
+        // The answer does not fit: once more.
+    }
+}`,
+  test: (place) => {
+    const start = startOf(place);
+    if (typeof start === 'string') return start;
+    const name = `${pascal(place.name)}Tests`;
+    return [
+      {
+        path: `${start.folder}/${name}.cs`,
+        code: `${start.needs}using System;
+using Xunit;
+${start.open}
+public class ${name}
+{
+    [Fact]
+    public void AnswersWithAFakeModel()
+    {
+        // Call the method to test with a model that always gives the same answer
+        // (to await it, write "async Task" in place of "void"):
+        // var text = await ${place.name}.AskAsync("a question");
+        // Check the result here, in place of this line:
+        throw new NotImplementedException("${NOT_WRITTEN}");
+    }
+}
+`,
+      },
+    ];
+  },
+  ci: (place) => [
+    'uses: actions/setup-dotnet@v6\nwith: { dotnet-version: 10.x } # the version of this project',
+    `run: dotnet test${place.marker ? '' : ` ${testsOf(place)?.folder ?? 'tests'}`}`,
+  ],
+  eval: () => '',
+};

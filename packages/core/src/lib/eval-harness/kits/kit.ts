@@ -25,6 +25,8 @@ export interface KitPlace {
   /** The file that marks that folder, by its base name: `pom.xml`. '' when none
    * was found. */
   marker: string;
+  /** The other files at hand, such as the project files, from that folder. */
+  files: readonly string[];
   /** What it declares, and its text without comments; null when that is not at
    * hand. For its package: `packageOf`. */
   unit: Unit | null;
@@ -168,6 +170,7 @@ export const kitPlace = ({
   cases: `evals/${evalName(file)}.json`,
   folder,
   marker,
+  files: sources.map((s) => path.posix.relative(folder, s.file)),
   unit: unitsOf(sources).find((u) => u.file === file) ?? null,
 });
 

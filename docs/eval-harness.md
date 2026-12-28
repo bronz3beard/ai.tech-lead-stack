@@ -825,6 +825,7 @@ as a comment in that language, and an eval also gets its cases file,
 | Go       | `go test`      | the eval for `package main` or without `go.mod`; the test when the package is unknown |
 | Java     | JUnit          | the test and the eval when the file is not in `src/main`                              |
 | Kotlin   | JUnit, in Java | as for Java                                                                           |
+| C#       | xUnit          | the eval; the test when the `.csproj` is not found or the code is in no class         |
 
 `solutionFor` can get the `package.json` files of the project. With them the
 pull request job runs in the folder of the package that holds the file, whose
