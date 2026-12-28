@@ -150,6 +150,22 @@ const ROWS: [string, string, Files, Want][] = [
       'unknown',
     ]
   ),
+  // The files of a Go package share their names, tests or not.
+  ...(
+    [
+      ['a flag', 'ask', 'if !*live { return }', 'unknown'],
+      ['a flag of another package', 'web', 'live := fake', 'present'],
+      ['a flag that it does not use', 'ask', 'live := fake', 'present'],
+    ] as const
+  ).map(([what, dir, first, want]): [string, string, Files, Want] => [
+    `Go: ${what} in another test file`,
+    'Go',
+    {
+      ...changed('Go', (t) => t.replace('{ Ask', `{ ${first}; Ask`)),
+      [`${dir}/b_test.go`]: `package ${dir}\n\nvar ${what === 'a flag that it does not use' ? 'slow' : 'live'} = flag.Bool("live", false, "")\n\nfunc TestB(t *testing.T) { total(1) }\n`,
+    },
+    want,
+  ]),
   [
     'a Dart test for the machine that the run is on',
     'Dart',

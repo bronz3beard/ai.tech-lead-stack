@@ -581,8 +581,16 @@ export function languageVerdicts({
         .flatMap((x) => x.unit.declares)
         .map((name) => name.slice(name.lastIndexOf('.') + 1))
     );
-    const usesSwitch = ({ words, names: own }: Unit) =>
-      [...words].some((w) => names.has(w) && !own.includes(w));
+    /** The files of a Go package share their names, so here they do. */
+    const shared = language === 'go' ? switches.map((x) => x.unit) : [];
+    const usesSwitch = ({ file, words, names: own }: Unit) =>
+      [...words].some((w) => names.has(w) && !own.includes(w)) ||
+      shared.some(
+        (u) =>
+          u.file !== file &&
+          path.posix.dirname(u.file) === path.posix.dirname(file) &&
+          u.names.some((name) => words.has(name))
+      );
     const isAllOff = found.some(
       (x) => FOR_ALL.test(x.file) && /skip/i.test(x.unit.lexed.code)
     );
