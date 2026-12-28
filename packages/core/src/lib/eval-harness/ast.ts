@@ -129,22 +129,49 @@ export function objectKeys(node: ts.Node | undefined): string[] {
   );
 }
 
+/** `f` for `f(…)`, `g` for `obj.g(…)`, else nothing. */
+const calleeName = (e: ts.Expression) => {
+  if (ts.isIdentifier(e)) return e.text;
+  return ts.isPropertyAccessExpression(e) ? e.name.text : '';
+};
+const JOINS = new Set(['join', 'resolve']);
+
+/** The module in an import or an export, `import('x')` or `require('x')`. */
+const isSpecifier = (node: ts.Node) => {
+  const p = node.parent;
+  if (ts.isCallExpression(p))
+    return (
+      p.expression.kind === ts.SyntaxKind.ImportKeyword ||
+      calleeName(p.expression) === 'require'
+    );
+  return ts.isImportDeclaration(p) || ts.isExportDeclaration(p);
+};
+
 /** The paths a file or a part of it names, in source order: each string literal,
- * and the literals that follow each other in one call, joined with `/`
- * (`join(root, '.ai', 'skills')` gives `.ai/skills`, `.ai` and `skills`). */
+ * and the literals that follow each other in one call, joined with `/`. In a
+ * `join` or a `resolve` those literals are parts and not paths of their own.
+ * The path of an import names code, unless it is a `.md` file. */
 export const pathsIn = oncePer((root: ts.Node) => {
   const out: string[] = [];
+  const inner = new Set<ts.Node>();
   const visit = (node: ts.Node): void => {
-    if (ts.isStringLiteralLike(node)) out.push(node.text);
+    if (
+      ts.isStringLiteralLike(node) &&
+      !inner.has(node) &&
+      (!isSpecifier(node) || node.text.includes('.md'))
+    )
+      out.push(node.text);
     if (ts.isCallExpression(node)) {
-      let parts: string[] = [];
+      const isJoin = JOINS.has(calleeName(node.expression));
+      let parts: ts.StringLiteralLike[] = [];
       const flush = () => {
-        if (parts.length > 1) out.push(parts.join('/'));
+        if (parts.length > 1) out.push(parts.map((p) => p.text).join('/'));
+        if (parts.length > 1 && isJoin) parts.forEach((p) => inner.add(p));
         parts = [];
       };
       for (const a of node.arguments) {
         const isText = ts.isStringLiteralLike(a);
-        if (isText) parts.push(a.text);
+        if (isText) parts.push(a);
         // Nothing comes after a file name (`'a.md', 'utf8'`).
         if (!isText || posix.extname(a.text)) flush();
       }

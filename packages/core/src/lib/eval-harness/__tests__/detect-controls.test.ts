@@ -245,6 +245,29 @@ describe('promptTypeControls', () => {
       'CL-TYPE:package.json:validate:skills|package.json|"validate:skills" checks .ai/skills|.ai/skills/s.md#generateText:1',
     ]);
   });
+
+  it.each<[string, string[]]>([
+    ['v .ai/skills/*.md', ['s']],
+    ['v "$(pwd)/.ai/skills"', ['s']],
+    ['DIR=../../.ai/skills v', ['s']],
+    ['v .ai/skills/s.md', ['s']],
+    ['v .ai/skills/t.md', []],
+    ['v .ai/skills-archive', []],
+    ['v packages/a/.ai/skills', []],
+    ['v .claude/skills/*/SKILL.md', ['c']],
+    ['v .claude/skills/other/SKILL.md', []],
+    ['# not .ai/skills', []],
+  ])('the script %s checks %j', (text, expected) => {
+    const found = promptTypeControls({
+      touchpoints: [
+        { ...skill, id: 's' },
+        { ...tp('.claude/skills/c/SKILL.md', 'prompt'), id: 'c' },
+      ],
+      manifests: [{ dir: '', scripts: { validate: text } }],
+      shellTexts: new Map(),
+    });
+    expect(found.flatMap((c) => c.attachedTo)).toEqual(expected);
+  });
 });
 
 describe('evalControls for prompts', () => {
@@ -280,6 +303,25 @@ describe('evalControls for prompts', () => {
       'none',
     ],
     ['its name alone', ["'s.md'"], 'none'],
+    ['its path from a subfolder', ["'../../.ai/skills/s.md'"], 'met'],
+    ['its path below a variable', ["'$ROOT/.ai/skills/s.md'"], 'met'],
+    ['its path at the end', ["'run --skill .ai/skills/s.md'"], 'met'],
+    ['its path in a text', ["'run .ai/skills/s.md twice'"], 'unknown'],
+    ['another path in a text', ["'run .ai/skills/other.md twice'"], 'none'],
+    ['its folder in a text', ["'ls --dir=.ai/skills | sort'"], 'unknown'],
+    [
+      'its name in the path of a case',
+      ["'.ai/skills'", "'cases/s/1.json'"],
+      'unknown',
+    ],
+    ['the path in a package', ["'packages/a/.ai/skills/s.md'"], 'none'],
+    [
+      'the path in a package, in parts',
+      ["join('packages/a', '.ai/skills', 's.md')"],
+      'none',
+    ],
+    ['a longer folder name', ["'.ai/skills-archive/s.md'"], 'none'],
+    ['a file below its folder', ["'.ai/skills/old/s.md'"], 'none'],
   ])('an entry that names %s', (_label, strings, expected) => {
     const path = 'scripts/eval.ts';
     const text = `read(${strings.join(', ')});`;
@@ -303,6 +345,44 @@ describe('evalControls for prompts', () => {
           ]
         : []
     );
+  });
+
+  it.each<[string, string, 'met' | 'unknown' | 'none']>([
+    ['its path', "'.claude/skills/s/SKILL.md'", 'met'],
+    ['its folder', "'.claude/skills/s'", 'met'],
+    ['its files', "'.claude/skills/s/*.md'", 'met'],
+    ['its name in the folder of all', "'.claude/skills', 's'", 'met'],
+    ['the folder of all', "'.claude/skills'", 'unknown'],
+    ['a glob of all', "'.claude/skills/*/SKILL.md'", 'unknown'],
+    ['another skill', "'.claude/skills/t/SKILL.md'", 'none'],
+    ['a file next to it', "'.claude/skills/s/cases.json'", 'none'],
+  ])('a skill with its own folder: %s', (_label, strings, expected) => {
+    const path = 'scripts/eval.ts';
+    const input = {
+      touchpoints: [{ ...tp('.claude/skills/s/SKILL.md', 'prompt'), id: 's' }],
+      manifests,
+      sources: new Map([
+        [path, parseSource({ path, text: `read(${strings});` })],
+      ]),
+    };
+    const [control] = evalControls({ ...input, graph });
+    expect(control.attachedTo).toEqual(expected === 'met' ? ['s'] : []);
+    expect(evalNotes(input).length).toBe(expected === 'unknown' ? 1 : 0);
+  });
+
+  it('stays fast with very many prompts and strings', () => {
+    const path = 'scripts/eval.ts';
+    const strings = Array.from({ length: 40_000 }, (_, i) => `'.ai/x/${i}.md'`);
+    const input = {
+      touchpoints: strings.map((_, i) => tp(`.ai/skills/${i}.md`, 'prompt')),
+      manifests,
+      sources: new Map([
+        [path, parseSource({ path, text: `[${strings.join()}]` })],
+      ]),
+    };
+    const started = Date.now();
+    expect(evalControls({ ...input, graph })[0].attachedTo).toEqual([]);
+    expect(Date.now() - started).toBeLessThan(2_000);
   });
 
   it.each([

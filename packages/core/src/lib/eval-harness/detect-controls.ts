@@ -2,7 +2,7 @@
  * scripts, judge files. Pure: callers pass the import graph and manifests. */
 import ts from 'typescript';
 
-import { callsOf, importsOf, lineOf, pathsIn, unwrap } from './ast';
+import { callsOf, lineOf, unwrap } from './ast';
 import { declarationOf } from './classify-provider';
 import { callAt } from './detect-direct-calls';
 import {
@@ -10,17 +10,17 @@ import {
   formatParseOfResult,
   parseOfResult,
 } from './detect-safeguards';
-import { reaches, resolveImport } from './import-graph';
+import { reaches } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
-import path from 'node:path';
-
 import {
   entryFile,
   expandAlias,
   type Manifest,
   shellFiles,
+  wordsOf,
 } from './package-scripts';
+import { namedIn, namesIn, placeOf } from './prompt-names';
 
 export interface Control {
   id: string;
@@ -85,32 +85,6 @@ export function testControls({
   });
 }
 
-/** The strings in the top-level `const`s that `sf` imports by name from
- * another scanned file, also inside a list or an object. */
-function importedText(
-  sf: ts.SourceFile,
-  sources: ReadonlyMap<string, ts.SourceFile>
-): string[] {
-  return importsOf(sf).flatMap(({ specifier, named }) => {
-    const from = sf.fileName;
-    const file = resolveImport({ from, specifier, files: sources });
-    const names = new Set(named.map((n) => n.imported));
-    return [...(file ? sources.get(file)!.statements : [])]
-      .filter(ts.isVariableStatement)
-      .map((s) => s.declarationList)
-      .filter((l) => (l.flags & ts.NodeFlags.Const) !== 0)
-      .flatMap((l) => [...l.declarations])
-      .filter((d) => ts.isIdentifier(d.name) && names.has(d.name.text))
-      .flatMap((d) => (d.initializer ? pathsIn(d.initializer) : []));
-  });
-}
-
-/** Every path a file names, itself or through a `const` it imports. */
-export const namesIn = (
-  sf: ts.SourceFile | undefined,
-  sources: ReadonlyMap<string, ts.SourceFile>
-) => (sf ? [...pathsIn(sf), ...importedText(sf, sources)] : []);
-
 /** The eval scripts with the strings their entry file has or imports. */
 function evalEntries({
   manifests,
@@ -122,27 +96,6 @@ function evalEntries({
   return scriptEntries(manifests, EVAL_KEY).map((e) => {
     return { ...e, literals: namesIn(sources.get(e.entry), sources) };
   });
-}
-
-/** What the strings of an eval name: this prompt (its folder, and a path part
- * equal to its file name), only its folder, or neither. A path to one prompt
- * says nothing about the others in the folder. */
-export function namedIn(
-  literals: readonly string[],
-  file: string
-): 'prompt' | 'folder' | null {
-  const dir = path.posix.dirname(file);
-  const name = path.posix.basename(file, '.md');
-  const hasName = (l: string) =>
-    l
-      .replace(dir, '')
-      .split(/[/\\]/)
-      .some((part) => part === name || part === `${name}.md`);
-  const own = literals.some((l) => l.includes(dir) && hasName(l));
-  const isOneFile = (l: string) => l.endsWith('.md') && !/[*\s]/.test(l);
-  const folder = literals.some((l) => l.includes(dir) && !isOneFile(l));
-  if (own || (folder && literals.some(hasName))) return 'prompt';
-  return folder ? 'folder' : null;
 }
 
 /** One `CL-EVAL` per eval script with an entry file. It covers the code
@@ -368,13 +321,10 @@ export function promptTypeControls({
           text: scripts[key],
           shellTexts,
         });
-        const hit = prompts.filter((p) =>
-          text.includes(path.posix.dirname(p.file))
-        );
+        const words = wordsOf(text);
+        const hit = prompts.filter((p) => namedIn(words, p.file) !== null);
         if (hit.length === 0) return [];
-        const dirs = [
-          ...new Set(hit.map((p) => path.posix.dirname(p.file))),
-        ].sort();
+        const dirs = [...new Set(hit.map((p) => placeOf(p.file).dir))].sort();
         return [
           {
             id: `CL-TYPE:${manifestFile(dir)}:${key}`,

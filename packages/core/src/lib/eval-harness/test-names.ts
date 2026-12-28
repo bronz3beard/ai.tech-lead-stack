@@ -8,7 +8,6 @@ import path from 'node:path';
 import type ts from 'typescript';
 
 import { importsOf, pathsIn, requiresOf } from './ast';
-import { namedIn, namesIn } from './detect-controls';
 import { runsTest, type Workflow } from './detect-gates';
 import {
   filesByName,
@@ -19,6 +18,7 @@ import {
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
 import { CODE_FILE, type Manifest } from './package-scripts';
+import { namedIn, namesIn } from './prompt-names';
 import { isParsed } from './required-controls';
 
 type Sources = ReadonlyMap<string, ts.SourceFile>;

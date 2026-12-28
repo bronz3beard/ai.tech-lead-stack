@@ -11,13 +11,7 @@ import { z } from 'zod';
 
 import type ts from 'typescript';
 
-import {
-  CHECK_KEY,
-  type Control,
-  namedIn,
-  namesIn,
-  scriptText,
-} from './detect-controls';
+import { CHECK_KEY, type Control, scriptText } from './detect-controls';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
 import {
@@ -26,7 +20,9 @@ import {
   codeFiles,
   expandAlias,
   type Manifest,
+  wordsOf,
 } from './package-scripts';
+import { namedIn, namesIn } from './prompt-names';
 import { pythonStep } from './python-ci';
 
 export type Workflow =
@@ -456,7 +452,8 @@ export function ciGateControls({
     const own = m?.scripts[name];
     if (!m || own === undefined || !CHECK_KEY.test(name)) return [];
     const text = scriptText({ manifests, dir: m.dir, text: own, shellTexts });
-    return prompts.filter((p) => text.includes(path.posix.dirname(p.file)));
+    const words = wordsOf(text);
+    return prompts.filter((p) => namedIn(words, p.file) !== null);
   };
   return workflows
     .flatMap((wf) => {

@@ -116,6 +116,13 @@ export function shellFiles({
   return [...new Set(files)].sort();
 }
 
+/** The words of a script or a shell file, without its comment lines. */
+export const wordsOf = (text: string) =>
+  text
+    .split('\n')
+    .filter((line) => !line.trimStart().startsWith('#'))
+    .flatMap((line) => line.split(/[\s"'`()=;|&<>]+/));
+
 /** The code files `text` names, comment lines left out, as they may be written
  * from `dir` or the root. A leading `$VAR/` stands for one of the two. */
 export function codeFiles({
@@ -125,10 +132,7 @@ export function codeFiles({
   dir: string;
   text: string;
 }): string[] {
-  const words = text
-    .split('\n')
-    .filter((line) => !line.trimStart().startsWith('#'))
-    .flatMap((line) => line.split(/[\s"'`()=;|&<>]+/))
+  const words = wordsOf(text)
     .map((w) => (w.startsWith('$') ? w.slice(w.indexOf('/') + 1) : w))
     .filter((w) => CODE_FILE.test(w) && !w.includes('*'));
   const files = words.flatMap((w) => [under(dir, w), under('', w)]);

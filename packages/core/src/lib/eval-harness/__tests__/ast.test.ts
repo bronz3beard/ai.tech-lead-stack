@@ -69,12 +69,13 @@ describe('callsOf', () => {
 describe('pathsIn', () => {
   it.each([
     ["read('.ai/skills')", ['.ai/skills']],
-    ["join(root, '.ai', 'skills')", ['.ai/skills', '.ai', 'skills']],
+    ["join(root, '.ai', 'skills')", ['.ai/skills']],
     ["join('.ai', x, 'skills')", ['.ai', 'skills']],
-    [
-      "join('a', join('b', 'c'), 'd', `e`)",
-      ['d/e', 'a', 'b/c', 'b', 'c', 'd', 'e'],
-    ],
+    ["join('a', join('b', 'c'), 'd', `e`)", ['d/e', 'a', 'b/c']],
+    ["run('a', 'b')", ['a/b', 'a', 'b']],
+    ["import { s } from './s'; export * from './t';", []],
+    ["require('./s'); import('./t');", []],
+    ["import text from './s.md?raw';", ['./s.md?raw']],
     ["read('a', 'b.md', 'utf8')", ['a/b.md', 'a', 'b.md', 'utf8']],
     ['go(1, x)', []],
   ])('%s', (text, expected) => {

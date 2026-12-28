@@ -40,6 +40,20 @@ const SKILLS = {
   '.ai/skills/a.md': prompt('a'),
   '.ai/skills/b.md': prompt('b'),
 };
+const SKILL = '.claude/skills/a/SKILL.md';
+const CLAUDE = {
+  [SKILL]: prompt('a'),
+  'package.json': pkg({
+    eval: 'node e.mjs',
+    validate: 'node v.mjs',
+    test: 'jest',
+  }),
+  'e.mjs': "read('.claude/skills');\n",
+  'v.mjs': "read('.claude/skills');\n",
+  'a.test.mjs': "read('.claude/skills');\n",
+  '.github/workflows/ci.yml':
+    'on: pull_request\njobs:\n  t:\n    steps:\n      - run: npm test\n      - run: npm run validate\n',
+};
 const mcp = (handler: string, head = '') =>
   `import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n${head}server.setRequestHandler(CallToolRequestSchema, ${handler});\n`;
 const agent = (body: string) =>
@@ -67,6 +81,13 @@ const CASES: Case[] = [
   ['D3', 'an eval names another prompt of the folder', { ...SKILLS, 'package.json': pkg({ eval: 'node e.mjs' }), 'e.mjs': "read('.ai/skills', 'a.md');\n" }, '.ai/skills/b.md', 'CL-EVAL', 'unknown'],
   ['D3', 'an eval names another prompt by its path', { ...SKILLS, 'package.json': pkg({ eval: 'node e.mjs' }), 'e.mjs': "read('.ai/skills/a.md');\n" }, '.ai/skills/b.md', 'CL-EVAL', 'gap'],
   ['D3', 'an eval names the prompt by an imported constant', { ...SKILLS, 'package.json': pkg({ eval: 'tsx e.ts' }), 'n.ts': "export const NAME = 'a';\n", 'e.ts': "import { NAME } from './n';\nread('.ai/skills', `${NAME}.md`);\n" }, '.ai/skills/a.md', 'CL-EVAL', 'met'],
+  ['D3', 'an eval names the same path in a package', { ...SKILLS, 'package.json': pkg({ eval: 'node e.mjs' }), 'e.mjs': "read('packages/x/.ai/skills/a.md');\n" }, '.ai/skills/a.md', 'CL-EVAL', 'gap'],
+  ['D3', 'an eval names a folder with a longer name', { ...SKILLS, 'package.json': pkg({ eval: 'node e.mjs' }), 'e.mjs': "read('.ai/skills-archive/a.md');\n" }, '.ai/skills/a.md', 'CL-EVAL', 'gap'],
+  ['D3', 'an eval imports a helper with the name of a prompt', { ...SKILLS, 'package.json': pkg({ eval: 'tsx e.ts' }), 'e.ts': "import { a } from './a';\na(read(join('.ai/skills', 'b.md')));\n" }, '.ai/skills/a.md', 'CL-EVAL', 'gap'],
+  ['D3', 'an eval names the folder of all skill folders', CLAUDE, SKILL, 'CL-EVAL', 'unknown'],
+  ['D12', 'a check program names the folder of all skill folders', CLAUDE, SKILL, 'CL-TYPE', 'unknown'],
+  ['D12', 'a CI check and a CI test name the folder of all skill folders', CLAUDE, SKILL, 'CL-GATE', 'unknown'],
+  ['D12', 'a CI check reads one other prompt', { ...SKILLS, 'package.json': pkg({ validate: 'v .ai/skills/b.md' }), [WF]: CI.replace('npm test', 'npm run validate') }, '.ai/skills/a.md', 'CL-GATE', 'gap'],
   ['D3', 'no eval at all', { ...SKILLS, 'package.json': pkg({}) }, '.ai/skills/a.md', 'CL-EVAL', 'gap'],
   ['D12', 'a CI check runs a program that names the folder', { ...SKILLS, 'package.json': pkg({ 'validate:all': 'bash v.sh' }), [WF]: CI.replace('npm test', 'npm run validate:all'), 'v.sh': './node_modules/.bin/tsx tools/v.ts --check\n', 'tools/v.ts': "read('.ai/skills');\n" }, '.ai/skills/a.md', 'CL-GATE', 'unknown'],
   ['D12', 'a test names the prompt folder', { ...SKILLS, 'package.json': pkg({ test: 'jest' }), [WF]: CI, 'a.test.ts': "check(join(root, '.ai', 'skills'));\n" }, '.ai/skills/a.md', 'CL-GATE', 'unknown'],
