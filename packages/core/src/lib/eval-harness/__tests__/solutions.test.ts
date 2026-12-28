@@ -771,6 +771,15 @@ describe('the prompt check', () => {
     ['a complete prompt', PROMPT],
     ['Windows line ends', PROMPT.replaceAll('\n', '\r\n')],
     ['a quoted description', PROMPT.replace(': b', ': "b"')],
+    [
+      'quotes in a quoted one',
+      PROMPT.replace(': b', String.raw`: "say \"b\" # 1"`),
+    ],
+    [
+      'an apostrophe in a quoted one',
+      PROMPT.replace(': b', ": 'it''s b' # note"),
+    ],
+    ['an apostrophe in a plain one', PROMPT.replace(': b', ": it's b")],
   ])('accepts %s', (_, text) => {
     expect(verdict({ [P]: text })).toEqual({ status: 0, output: '' });
   });
@@ -780,6 +789,9 @@ describe('the prompt check', () => {
     ['an empty description', PROMPT.replace(': b', ':')],
     ['an empty quoted description', PROMPT.replace(': b', ": ''")],
     ['no frontmatter', 'Do it.\n'],
+    ['a quote that is not closed', PROMPT.replace(': b', ': "b')],
+    ['a comment for a description', PROMPT.replace(': b', ': # todo')],
+    ['a description without a space', PROMPT.replace(': b', ':b')],
   ])('refuses %s and names the file', (_, text) => {
     const { status, output } = verdict({ [P]: text });
     expect(status).toBe(1);

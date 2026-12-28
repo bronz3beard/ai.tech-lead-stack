@@ -77,7 +77,12 @@ const Answer = z.object({ replaceWithYourFields: z.string() });
 // ended with code 0, then check what it printed in the same way. The report cannot see
 // that check, so it goes on saying that it could not tell.`;
 
-const CHECK_PROMPTS = `import { existsSync, readdirSync, readFileSync } from 'node:fs';
+const CHECK_PROMPTS = `// Checks that every prompt starts with a name and a description, and reads no other YAML.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+
+// Not empty, no comment, and a text in quotes ends on its line.
+const FILLED =
+  /^(?:[^\\s"'#].*|"(?=[^"]*[^"\\s])(?:[^"\\\\]|\\\\.)*"|'(?=[^']*[^'\\s])(?:[^']|'')*')\\s*(?:#.*)?$/;
 
 let checked = 0;
 let bad = 0;
@@ -90,11 +95,12 @@ for (const folder of process.argv.slice(2))
     checked += 1;
     const text = readFileSync(file, 'utf8');
     const head = /^---\\r?\\n([^]*?)\\r?\\n---/.exec(text)?.[1] ?? '';
-    for (const key of ['name', 'description'])
-      if (!new RegExp(\`^\${key}:[ \\\\t]*["']*[^\\\\s"']\`, 'm').test(head)) {
-        console.error(\`\${file}: \${key} is missing\`);
-        bad += 1;
-      }
+    for (const key of ['name', 'description']) {
+      const value = new RegExp(\`^\${key}:[ \\\\t]+(.*)\`, 'm').exec(head)?.[1] ?? '';
+      if (FILLED.test(value.trim())) continue;
+      console.error(\`\${file}: \${key} is missing, or its quote is not closed\`);
+      bad += 1;
+    }
   }
 if (checked === 0) console.error('No prompt was found: name their folder in package.json.');
 process.exitCode = bad > 0 || checked === 0 ? 1 : 0;`;
