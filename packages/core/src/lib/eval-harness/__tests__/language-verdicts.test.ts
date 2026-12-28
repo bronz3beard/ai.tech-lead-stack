@@ -419,6 +419,20 @@ describe('known limits', () => {
   });
 });
 
+it.each(['PHP', 'Ruby'])('stays fast on a long word in an eval: %s', (l) => {
+  const c = CASES[l];
+  const [file, text] = c.eval;
+  const word = `$x = ${'a'.repeat(200_000)};`;
+  const started = process.threadCpuUsage();
+  const got = verdictsOf({
+    files: { ...c.project, [c.file]: c.code, [file]: `${text}\n${word}\n` },
+    file: c.file,
+  });
+  const { user, system } = process.threadCpuUsage(started);
+  expect(got['CL-EVAL']).toBe(`present ${file}`);
+  expect((user + system) / 1_000).toBeLessThan(4_000);
+});
+
 it('stays fast on hostile 1 MB files', () => {
   const parts: Record<string, string[]> = {
     Go: ['//go:build ', 'skip ', '"http://x" ', '{', '\n'],

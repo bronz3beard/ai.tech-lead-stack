@@ -402,9 +402,9 @@ const NAMED = /^(?:async[ \t]+)?(?:def|function|class)[ \t]+(\w+)/gm;
 /** The names in a line of which something is called: `Ask` and `run` of
  * `Ask.run(q)`, but none of `[views.answer]` and `Ask::class`. */
 const CALLED =
-  /\w+(?=(?:(?:\.|::|->)\w+[!?]?){0,9}(?:\(|\/\d)|::class\)->\w+\()/g;
+  /\b\w+(?=(?:(?:\.|::|->)\w+[!?]?){0,9}(?:\(|\/\d)|::class\)->\w+\()/g;
 /** Ruby needs no brackets. */
-const CALLED_IN_RUBY = /\w+(?=\s{0,9}(?:\(|\.\w))|^\w+(?![ \t]*[=,])/g;
+const CALLED_IN_RUBY = /\b\w+(?=\s{0,9}(?:\(|\.\w))|^\w+(?![ \t]*[=,])/g;
 /** The names that are called in the code that runs when a script starts. */
 function calledAtTop(code: string, called: RegExp) {
   const names = new Set<string>();
