@@ -14,6 +14,7 @@ import { TLS_OUTPUT } from '../tls-output';
 import { collectControls } from './collect-controls';
 import { unreadOptions } from './detect-direct-calls';
 import { unreadOutputs } from './detect-sdk-calls';
+import { runsEval } from './eval-runs';
 import { buildGraph } from './graph';
 import { RETRO_SOURCE } from './graph-joins';
 import {
@@ -83,12 +84,24 @@ export async function runHarness({
   const sources = new Map(
     [...parsed.sources, ...parsedTests.sources].map((sf) => [sf.fileName, sf])
   );
+  const tasks = await readCapped({ root, files: walked.taskFiles });
   const found = collectControls({
     touchpoints: inventory.touchpoints,
     sources,
     tests,
     python,
     meta,
+    evalFiles: [
+      ...walked.evalFiles.map((file) => ({
+        file,
+        run: /\.(?:ba|z)?sh$/.test(file)
+          ? texts.find((t) => t.file === file)?.text
+          : undefined,
+      })),
+      ...tasks.texts
+        .filter((t) => runsEval(t.text))
+        .map(({ file }) => ({ file })),
+    ],
   });
   const findings = await readFindingsSources(root);
   const aiImpact = await readAiImpact(root);
@@ -147,6 +160,7 @@ export async function runHarness({
       ...parsedTests.skipped.sort(),
       ...inventory.limits,
       ...meta.problems,
+      ...tasks.skipped,
     ],
   });
 }

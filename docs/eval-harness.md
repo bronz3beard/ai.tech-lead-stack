@@ -298,33 +298,39 @@ touchpoint when a script or a workflow with a name for evals (`evals`,
 (`evalite`, `promptfoo eval`, `braintrust eval`, `make eval`), a file that was
 not scanned (`dist/eval.js`), or a test runner with a config of its own; and
 when any other script or step runs a program with `eval` in its name or
-arguments. For the touchpoints that a file leads to it holds when such a script
-only may run that file or gets it as an argument, when the file has the name of
-an eval (`evals/run.ts`, `src/chat.eval.ts`) and nothing is known to run it, and
-when an alias is on the way. A script for evals that runs nothing
-(`"eval": "echo todo"`) says that there is none yet. An MCP server's `CL-TYPE`
-is unknown when a function that takes the tool arguments was not found, or when
-it reads them after a check whose failure may not stop it: the answer is only
-logged, is given to another function, or is tested by an `if` that goes on. One
-that reads them with no check before is always a gap. The `CL-TYPE` of an agent
-command in an array is unknown when no `spawnSync`, `execFileSync` or `execSync`
-in the same function runs it, and that of one after `$` always; a call that gets
-the command's name runs it itself. That of a `text-generation` or `tool-use`
-call, and of an agent command that such a call runs, is unknown when the
-function neither checks the answer nor reads it as data (the text with
-`JSON.parse`, the input of a tool): it may never be used as data. With a check,
-it is a gap when the data is used before the check, in a branch without it, or
-after a failure that does not stop the code. It is unknown when that is not
-sure: a field was only looked at, its type was asked for by hand, the `parse` is
-not surely one of a schema, a function that may check it got the data, only a
-part of it was checked, a function of the project made the value that the check
-gets, or the raw text is saved, returned or given away as well. A name in a
-comment is no evidence, and no evidence ever gives ✓. The matrix prints `?`, the
-score counts them as met, and the priority is a lower bound, so an unknown never
-raises a priority and never makes a ranked gap. Each touchpoint in `graph.json`
-lists them in `unknown`, also when its priority is exact, and `notes` there
-gives the files behind them, when a detector named any. In another language the
-call facts (`usesTools`, `hasRetry`, …) are `false` because they were not read.
+arguments. The same holds when an eval is in a file that is not parsed: a
+program in another language or a notebook with the name of an eval
+(`evals/run.py`, `evals/chat.ipynb`), the settings of promptfoo
+(`promptfooconfig.yaml`), or a `Makefile`, `justfile`, `Taskfile.yml`,
+`deno.json` or `project.json` whose text runs one (`eval:`). A shell file for
+evals is read, whatever starts it. For the touchpoints that a file leads to it
+holds when such a script only may run that file or gets it as an argument, when
+the file has the name of an eval (`evals/run.ts`, `src/chat.eval.ts`) and
+nothing is known to run it, and when an alias is on the way. A script for evals
+that runs nothing (`"eval": "echo todo"`) says that there is none yet. An MCP
+server's `CL-TYPE` is unknown when a function that takes the tool arguments was
+not found, or when it reads them after a check whose failure may not stop it:
+the answer is only logged, is given to another function, or is tested by an `if`
+that goes on. One that reads them with no check before is always a gap. The
+`CL-TYPE` of an agent command in an array is unknown when no `spawnSync`,
+`execFileSync` or `execSync` in the same function runs it, and that of one after
+`$` always; a call that gets the command's name runs it itself. That of a
+`text-generation` or `tool-use` call, and of an agent command that such a call
+runs, is unknown when the function neither checks the answer nor reads it as
+data (the text with `JSON.parse`, the input of a tool): it may never be used as
+data. With a check, it is a gap when the data is used before the check, in a
+branch without it, or after a failure that does not stop the code. It is unknown
+when that is not sure: a field was only looked at, its type was asked for by
+hand, the `parse` is not surely one of a schema, a function that may check it
+got the data, only a part of it was checked, a function of the project made the
+value that the check gets, or the raw text is saved, returned or given away as
+well. A name in a comment is no evidence, and no evidence ever gives ✓. The
+matrix prints `?`, the score counts them as met, and the priority is a lower
+bound, so an unknown never raises a priority and never makes a ranked gap. Each
+touchpoint in `graph.json` lists them in `unknown`, also when its priority is
+exact, and `notes` there gives the files behind them, when a detector named any.
+In another language the call facts (`usesTools`, `hasRetry`, …) are `false`
+because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that

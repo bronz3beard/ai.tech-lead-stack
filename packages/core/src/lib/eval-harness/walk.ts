@@ -47,6 +47,25 @@ export const isTestPath = (rel: string) => {
   );
 };
 
+/** The word in any name: `run_evals`, `chat.eval`, `runEvals`, `evaluate`. */
+export const EVAL_NAME =
+  /(?:^|[^A-Za-z])eval(?:s|uate|uations?)?(?![a-z])|[a-z]Eval(?:s|uate|uations?)?(?![a-z])/;
+/** An eval by its name or folder: `evals/run.ts`, `src/chat.eval.ts`,
+ * `scripts/run-evals.py`. */
+export function isEvalFile(rel: string): boolean {
+  const parts = rel.replace(/\.\w+$/, '').split('/');
+  const name = parts.pop()!;
+  return (
+    EVAL_NAME.test(name) ||
+    parts.some((p) => /^_*eval(?:s|uations?)?_*$/.test(p))
+  );
+}
+/** What `promptfoo` reads. */
+const EVAL_SETTINGS = /^promptfoo.*\.(?:ya?ml|json)$/;
+/** What `make`, `just`, `task`, `deno` and `nx` read. */
+const TASK_FILE =
+  /^(?:(?:GNU)?[Mm]akefile|\.?[Jj]ustfile|Taskfile(?:\.dist)?\.ya?ml|deno\.jsonc?|project\.json)$/;
+
 const isUsable = (file: string) => repoPath.safeParse(file).success;
 
 /** One line per place whose files no result can name. */
@@ -73,6 +92,10 @@ export async function walk(root: string): Promise<{
   /** Python settings that can name a module or change how tests run. */
   pythonConfigs: string[];
   prompts: string[];
+  /** Evals that are not parsed: in another language, or in settings. */
+  evalFiles: string[];
+  /** Files with commands that a person or another program starts by a name. */
+  taskFiles: string[];
   /** What is not in the lists, with the reason. */
   skipped: string[];
   stack: StackLanguage[];
@@ -86,13 +109,21 @@ export async function walk(root: string): Promise<{
   const manifests: string[] = [];
   const pythonConfigs: string[] = [];
   const prompts: string[] = [];
+  const evalFiles: string[] = [];
+  const taskFiles: string[] = [];
   for (const rel of all) {
-    if (PYTHON_CONFIGS.has(path.posix.basename(rel))) pythonConfigs.push(rel);
+    const name = path.posix.basename(rel);
+    const ending = path.posix.extname(rel).toLowerCase();
+    if (PYTHON_CONFIGS.has(name)) pythonConfigs.push(rel);
+    if (TASK_FILE.test(name)) taskFiles.push(rel);
+    const mayRun = UNPARSED.has(ending) || ending === '.ipynb';
+    if (EVAL_SETTINGS.test(name) || (mayRun && isEvalFile(rel)))
+      evalFiles.push(rel);
     if (isPromptPath(rel)) prompts.push(rel);
-    else if (path.posix.basename(rel) === 'package.json') manifests.push(rel);
+    else if (name === 'package.json') manifests.push(rel);
     else if (PARSED_EXTENSIONS.has(path.posix.extname(rel)))
       (isTest(rel) ? tests : code).push(rel);
-    else if (UNPARSED.has(path.posix.extname(rel).toLowerCase())) {
+    else if (UNPARSED.has(ending)) {
       if (!isTestPath(rel)) unparsed.push(rel);
       else if (hasRules(rel)) unparsedTests.push(rel);
     }
@@ -105,6 +136,8 @@ export async function walk(root: string): Promise<{
     manifests,
     pythonConfigs,
     prompts,
+    evalFiles,
+    taskFiles,
     skipped: skippedOf(listed.filter((file) => !isUsable(file))),
     stack: discoverStack(all),
   };

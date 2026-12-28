@@ -250,3 +250,66 @@ await summarise('x');
 export { summarise } from './a';
 --- package.json
 {"scripts":{"retrieval":"tsx src/medieval.ts"}}
+>>> met|unknown: a target of a Makefile
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- scripts/bench.ts
+import { summarise } from '../src/a';
+await summarise('x');
+--- Makefile
+build:
+	npx tsc
+eval:
+	npx tsx scripts/bench.ts
+>>> met|unknown: a program for evals in a Makefile
+--- Makefile
+quality:
+	npx promptfoo eval
+>>> gap: a Makefile with the eval of make and of the shell
+--- Makefile
+# eval: comes later
+$(eval NAME := shop)
+login:
+	eval "$$(ssh-agent -s)"
+>>> met|unknown: a task of deno
+--- deno.json
+{ "tasks": { "eval": "deno run -A scripts/bench.ts" } }
+>>> unknown: the settings of promptfoo
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- promptfooconfig.yaml
+providers:
+  - file://src/provider.ts
+--- src/provider.ts
+import { summarise } from './a';
+export default async (p: string) => (await summarise(p)).text;
+>>> unknown: an eval in Python that asks the running app
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- evals/run.py
+import requests
+print(requests.post('http://localhost:3000/api/summarise', json={'q': 'x'}).json())
+>>> unknown: a notebook for evals
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- evals/chat.ipynb
+{"cells":[]}
+>>> met|unknown: a shell file for evals that no script runs
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- evals/run.sh
+npx tsx scripts/bench.ts
+>>> gap: a shell file for evals of something else
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- scripts/eval-shop.sh
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+exec "$ROOT/node_modules/.bin/tsx" "$ROOT/scripts/shop.ts" "$@"
+--- scripts/shop.ts
+export {};
+>>> gap: an eval in Python, and a script that says there is none
+--- package.json
+{"scripts":{"eval":"echo todo"}}
+--- evals/run.py
+print('todo')

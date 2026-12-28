@@ -29,6 +29,12 @@ const FILES = [
   'package.json',
   'packages/x/package.json',
   'node_modules/y/package.json',
+  'Makefile',
+  'node_modules/z/Makefile',
+  'evals/run.py',
+  'evals/cases.json',
+  'evals/chat.ipynb',
+  'config/promptfooconfig.yaml',
 ];
 
 describe('walk', () => {
@@ -46,17 +52,29 @@ describe('walk', () => {
     const { stack, ...lists } = await walk(root);
     expect(lists).toEqual({
       code: ['src/a.ts', 'src/b.mjs'],
-      unparsed: ['svc/main.go', 'tools/run.lua', 'tools/x.py', 'tools/y.py'],
+      unparsed: [
+        'evals/run.py',
+        'svc/main.go',
+        'tools/run.lua',
+        'tools/x.py',
+        'tools/y.py',
+      ],
       unparsedTests: ['svc/main_test.go', 'svc/tests/helper.py'],
       tests: ['src/__tests__/a.test.ts', 'src/c.spec.ts', 'src/d.test.ts'],
       manifests: ['package.json', 'packages/x/package.json'],
       pythonConfigs: [],
       prompts: ['.ai/skills/README.md', '.ai/skills/s.md'],
+      evalFiles: [
+        'config/promptfooconfig.yaml',
+        'evals/chat.ipynb',
+        'evals/run.py',
+      ],
+      taskFiles: ['Makefile'],
       skipped: [],
     });
     expect(stack.map((l) => [l.id, l.files, l.manifests])).toEqual([
       ['typescript-javascript', 5, ['package.json', 'packages/x/package.json']],
-      ['python', 3, []],
+      ['python', 4, []],
       ['go', 2, ['svc/go.mod']],
       ['other', 1, []],
     ]);

@@ -22,7 +22,7 @@ import {
   ciGateNotes,
   hookControls,
 } from './detect-gates';
-import { evalDoubts, evalRuns, JUDGE_KEY } from './eval-runs';
+import { evalDoubts, evalRuns, JUDGE_KEY, type OtherEval } from './eval-runs';
 import {
   importersOf,
   importGraph,
@@ -229,6 +229,7 @@ export function collectControls({
   tests,
   python,
   meta,
+  evalFiles,
 }: {
   touchpoints: readonly Touchpoint[];
   /** Parsed code and test files by repo-relative path. */
@@ -237,6 +238,7 @@ export function collectControls({
   /** Python's own import graph and tests. */
   python?: Pick<PythonTests, 'graph' | 'tests' | 'unittestFits'>;
   meta: RepoMeta;
+  evalFiles?: readonly OtherEval[];
 }): {
   touchpoints: Touchpoint[];
   controls: Control[];
@@ -295,7 +297,7 @@ export function collectControls({
     ...evalNotes({
       touchpoints,
       evals,
-      doubts: evalDoubts({ evals, workflows, ...repository }),
+      doubts: evalDoubts({ evals, workflows, evalFiles, ...repository }),
       sources,
       users: usersOf(mayImport(repository)),
     }),

@@ -1,5 +1,6 @@
 import { parseSource } from '../ast';
-import { evalDoubts, evalRuns, isEvalFile } from '../eval-runs';
+import { evalDoubts, evalRuns, runsEval } from '../eval-runs';
+import { isEvalFile } from '../walk';
 
 /** The files that the script `eval` of `packages/core` runs. */
 const entries = (text: string) =>
@@ -53,6 +54,21 @@ it.each([
   expect(isEvalFile(file)).toBe(expected);
 });
 
+it.each([
+  ['eval:\n\tnpx tsx run.ts\n', true],
+  ['run:\n\tnpx promptfoo eval -c x.yaml\n', true],
+  ['run:\n\tnpm run eval\n', true],
+  ['run:\n\tnpx evalite\n', true],
+  ['run:\n\tpython evals/run.py\n', true],
+  ['# eval: later\n', false],
+  ['$(eval NAME := a)\n', false],
+  ['run:\n\teval "$$(ssh-agent)"\n', false],
+  ['{ "rules": ["no-eval"] }', false],
+  ['retrieval:\n\tnpx tsx evaluator.ts\n', false],
+])('the text %j runs an eval: %s', (text, expected) => {
+  expect(runsEval(text)).toBe(expected);
+});
+
 describe('evalDoubts', () => {
   /** What is in doubt when the root has these scripts and files. */
   const doubts = (
@@ -84,6 +100,11 @@ describe('evalDoubts', () => {
       'an argument',
       { eval: 'tsx a.ts b.ts --x' },
       ['a.ts: a.ts', '"eval" package.json: b.ts'],
+    ],
+    [
+      'a file in a folder of a variable',
+      { eval: 'cd "$DIR" && tsx a.ts && tsx $ROOT/b.ts' },
+      ['"eval" package.json: a.ts b.ts'],
     ],
     ['a program', { eval: 'x-run' }, ['"eval" package.json: any']],
     [

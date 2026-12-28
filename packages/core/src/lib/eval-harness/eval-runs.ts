@@ -18,24 +18,11 @@ import {
 } from './package-scripts';
 import { programOf } from './shell-commands';
 import { namesTest, runsOf, takes } from './test-runs';
+import { EVAL_NAME, isEvalFile } from './walk';
 
 /** `eval`, `evals`, `eval:local`, `test:eval`, `eval-summary`. */
 export const EVAL_KEY = /(?:^|[:-])evals?(?=[:-]|$)/;
 export const JUDGE_KEY = /(?:^|[:-])(?:evals?|audit)(?=[:-]|$)/;
-/** The same word in any name: `run_evals`, `chat.eval`, `runEvals`, `evaluate`. */
-const EVAL_NAME =
-  /(?:^|[^A-Za-z])eval(?:s|uate|uations?)?(?![a-z])|[a-z]Eval(?:s|uate|uations?)?(?![a-z])/;
-
-/** `evals/run.ts`, `src/chat.eval.ts`, `scripts/run-evals.ts`. */
-export function isEvalFile(file: string): boolean {
-  const parts = file.replace(CODE_FILE, '').split('/');
-  const name = parts.pop()!;
-  return (
-    EVAL_NAME.test(name) ||
-    parts.some((p) => /^_*eval(?:s|uations?)?_*$/.test(p))
-  );
-}
-
 /** What one script runs. */
 export interface EvalRun {
   /** The folder of its `package.json`, and its name. */
@@ -83,12 +70,20 @@ function readRun({
     { run, dir, sure: true },
     { manifests, shellTexts }
   );
-  /** The file of that name; `tsx scripts/eval` runs `scripts/eval.ts`. */
+  /** The file of that name; `tsx scripts/eval` runs `scripts/eval.ts`. It is a
+   * guess below a folder that a variable gives. */
   const fileAt = (at: string | null, name: string) => {
-    const isPlain = at !== null && !/[$*~{]|^\/|\.sh$/.test(name);
-    const place = isPlain ? under(at, name) : null;
-    const specifier = `./${place}`;
-    return resolveImport({ from: '', specifier, files: sources }) ?? place;
+    const inFolder = name.replace(/^\$\{?\w+\}?\//, '');
+    const isGuess = at === null || inFolder !== name;
+    if (/[$*~{]|^\/|\.sh$/.test(inFolder)) return null;
+    for (const folder of isGuess ? [dir, ''] : [at]) {
+      const place = under(folder, inFolder);
+      const specifier = `./${place}`;
+      const file = resolveImport({ from: '', specifier, files: sources });
+      if (file ?? (isGuess ? null : place))
+        return { file: file ?? place!, isGuess };
+    }
+    return null;
   };
   const entries = new Set<string>();
   const maybe = new Set<string>();
@@ -97,12 +92,15 @@ function readRun({
   for (const { words, at, isGuess } of others) {
     if (runsNoEval(words)) continue;
     const program = programRun(words);
-    const file = program?.file ? fileAt(at, program.file) : null;
-    if (file) (isGuess || program!.isGuess ? maybe : entries).add(file);
-    if (!file || !sources.has(file)) open.push(words);
+    const found = program?.file ? fileAt(at, program.file) : null;
+    if (found)
+      (isGuess || program!.isGuess || found.isGuess ? maybe : entries).add(
+        found.file
+      );
+    if (!found || !sources.has(found.file)) open.push(words);
     for (const word of program?.args ?? []) {
       const given = CODE_FILE.test(word) ? fileAt(at, word) : null;
-      if (given && sources.has(given)) maybe.add(given);
+      if (given && sources.has(given.file)) maybe.add(given.file);
     }
   }
   for (const runner of runners) {
@@ -155,6 +153,19 @@ export function evalRuns({
   });
 }
 
+/** Whether a `Makefile` or the like runs an eval, by its words: `eval:`, `npx
+ * evalite`. Not the `eval "…"` of the shell, nor the `$(eval X := y)` of make. */
+export const runsEval = (text: string) =>
+  /(?<![A-Za-z]|\$\(|no-|unsafe-)eval(?:ite|s|uate|uations?)?(?![a-z]|\s+["'$`(])/.test(
+    text.replace(/^\s*(?:#|\/\/).*$/gm, '')
+  );
+
+/** An eval that is not parsed, with its text when a shell can run it. */
+export interface OtherEval {
+  file: string;
+  run?: string;
+}
+
 /** Something that may run an eval. */
 export interface EvalDoubt {
   /** What a person has to open. */
@@ -167,10 +178,12 @@ export interface EvalDoubt {
 export function evalDoubts({
   evals,
   workflows = [],
+  evalFiles = [],
   ...repository
 }: Repository & {
   evals: readonly EvalRun[];
   workflows?: readonly Workflow[];
+  evalFiles?: readonly OtherEval[];
 }): EvalDoubt[] {
   const looked = ({
     evidence,
@@ -247,5 +260,10 @@ export function evalDoubts({
     ...scripts,
     ...steps,
     ...files.map((file) => ({ evidence: file, files: [file] })),
+    ...(isNone ? [] : evalFiles).flatMap(({ file, run }) =>
+      run === undefined
+        ? [{ evidence: file, files: null }]
+        : looked({ evidence: file, name: file, run, dir: '' })
+    ),
   ];
 }
