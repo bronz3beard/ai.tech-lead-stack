@@ -1,4 +1,4 @@
-import { kitPlace } from '../kits/kit';
+import { kitPlace, packageOf, pascal } from '../kits/kit';
 import { lex } from '../lex';
 import { solutionFor } from '../solutions';
 import { type Files, graphOf } from './fixtures/graph-of';
@@ -150,13 +150,14 @@ describe.each(LANGUAGES)(
         const states = [];
         for (const step of [repo, pasted, built])
           states.push(await stateOf({ repo: step, file, requirement }));
-        if (FOLLOWED[requirement].includes(language))
-          expect(states).toEqual([
-            'gap',
-            edits.length > 0 ? 'gap' : 'present',
-            'present',
-          ]);
-        else {
+        if (FOLLOWED[requirement].includes(language)) {
+          expect(states[0]).toBe('gap');
+          expect(states[2]).toBe('present');
+          // A pasted eval that names nothing of the project may be read as
+          // "could not tell".
+          if (requirement === 'CL-EVAL') expect(states[1]).not.toBe('present');
+          else expect(states[1]).toBe(edits.length > 0 ? 'gap' : 'present');
+        } else {
           expect(states[0]).not.toBe('present');
           if (edits.length > 0) expect(states[1]).not.toBe('present');
           expect(states[2]).not.toBe('gap');
@@ -220,13 +221,73 @@ describe.each(LANGUAGES)(
   }
 );
 
-it('tells the code of a language the package of the file', () => {
-  const sources = [
-    { file: 'svc/go.mod', text: 'module example.com/shop\n' },
-    { file: 'svc/my-ask/ask.go', text: 'package ask\n\nfunc Ask() {}\n' },
-  ];
-  const place = kitPlace({ file: 'svc/my-ask/ask.go', folder: 'svc', sources });
-  expect(place.file).toBe('my-ask/ask.go');
-  expect(place.unit?.home).toBe('example.com/shop/my-ask');
-  expect(place.unit?.names).toEqual(['Ask']);
+describe('the names a language can use', () => {
+  const GO = 'package ask\n\nfunc Ask() {}\n';
+  const RUST = 'pub fn ask() {}\n';
+  // file, its text, the project files above it, its package, what it declares
+  it.each<[string, string, Files, string, string]>([
+    [
+      'svc/my-ask/ask.go',
+      GO,
+      { 'svc/go.mod': 'module example.com/shop\n' },
+      'example.com/shop/my-ask',
+      'Ask',
+    ],
+    ['svc/my-ask/ask.go', GO, {}, '', 'Ask'],
+    [
+      'core/src/main/java/shop/Ask.java',
+      'package shop;\npublic class Ask {}\n',
+      {},
+      'shop',
+      'Ask',
+    ],
+    ['src/main/kotlin/Ask.kt', 'fun ask() = 1\n', {}, '', 'ask'],
+    [
+      'src/Shop/Ask.cs',
+      'namespace Shop.Ai;\nclass Ask {}\n',
+      {},
+      'Shop.Ai',
+      'Ask',
+    ],
+    [
+      'src/Ask.php',
+      '<?php\nnamespace App\\Ai;\nfunction ask() {}\n',
+      {},
+      'App.Ai',
+      'ask',
+    ],
+    [
+      'src/ai/ask.rs',
+      RUST,
+      { 'Cargo.toml': '[package]\nname = "my-crate"\n' },
+      'my_crate.ai.ask',
+      'ask',
+    ],
+    ['src/ai/ask.rs', RUST, {}, '', 'ask'],
+  ])('%s', (file, text, project, home, declared) => {
+    const sources = sourcesIn({ ...project, [file]: text });
+    const place = kitPlace({ file, folder: '', sources });
+    expect(packageOf(place)).toBe(home);
+    expect(place.unit?.names).toEqual([declared]);
+  });
+
+  it('has none when the text of the file is not at hand', () => {
+    const place = kitPlace({
+      file: 'svc/a/ask.go',
+      folder: 'svc',
+      sources: [],
+    });
+    expect(place).toMatchObject({ file: 'a/ask.go', name: 'ask', unit: null });
+    expect(packageOf(place)).toBe('');
+  });
+
+  it.each([
+    ['ask', 'Ask'],
+    ['my-ask', 'MyAsk'],
+    ['my_ask', 'MyAsk'],
+    ['order.service', 'OrderService'],
+    ['OrderAsk', 'OrderAsk'],
+  ])('turns %s into the class name %s', (name, expected) => {
+    expect(pascal(name)).toBe(expected);
+  });
 });

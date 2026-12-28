@@ -22,7 +22,8 @@ export interface KitPlace {
   cases: string;
   /** The folder of the project, '' for the repository. */
   folder: string;
-  /** Its package and what it declares; null when that is not known. */
+  /** What it declares, and its text without comments; null when that is not at
+   * hand. For its package: `packageOf`. */
   unit: Unit | null;
 }
 
@@ -99,6 +100,16 @@ only when the answer does not fit; any other error goes up at once.`)}\n${retry}
 /** How to start a program, for a comment in it. */
 export const runWith = ({ folder }: KitPlace, command: string) =>
   `Run it${folder && ` in ${folder}`} with: ${command}`;
+
+/** The package of a file as an import would name it, with a dot in every
+ * language but Go: `shop`, `App.Ai`, `example.com/shop/ask`. '' when the file
+ * names none, or when its text or `go.mod` and the like are not at hand. */
+export const packageOf = ({ unit }: KitPlace) =>
+  unit && !unit.home.startsWith('.') ? unit.home : '';
+
+/** `my-ask` → `MyAsk`, for the name of a class. */
+export const pascal = (name: string) =>
+  name.replace(/(?:^|[-_.])(\w)/g, (_, c: string) => c.toUpperCase());
 
 /** `my-ask` → `my_ask`, for a language whose names have no `-`. */
 export const snake = (name: string) => name.replace(/\W+/g, '_');
