@@ -4,6 +4,8 @@ import { CASES } from './fixtures/language-cases';
 import { timeOf } from './fixtures/time-of';
 import { verdictsOf } from './fixtures/verdicts-of';
 
+const unproven = (file: string) =>
+  `unknown ${file}: it only shows or keeps its answers`;
 /** Per language: an eval, and what prints the answer in it. */
 const EVALS: Record<string, [string, string, string]> = {
   Go: [
@@ -76,11 +78,11 @@ describe.each(Object.entries(EVALS))(
       return verdictsOf({ files, file: c.file })['CL-EVAL'];
     };
     it('is not confirmed when it drops the answer', () => {
-      expect(judge(asks)).toBe(`unknown ${c.eval[0]}`);
+      expect(judge(asks)).toBe(unproven(c.eval[0]));
     });
     it('is not confirmed when it prints the answer', () => {
       const does = prints.replace('…', () => asks.replace('_ = ', ''));
-      expect(judge(does)).toBe(`unknown ${c.eval[0]}`);
+      expect(judge(does)).toBe(unproven(c.eval[0]));
     });
   }
 );
@@ -180,7 +182,7 @@ describe.each(Object.entries(FORMS))(
       expect(verdictOf(name, does)).toBe(`present ${CASES[name].eval[0]}`);
     });
     it.each(shows)('is not confirmed when it takes any: %s', (does) => {
-      expect(verdictOf(name, does)).toBe(`unknown ${CASES[name].eval[0]}`);
+      expect(verdictOf(name, does)).toBe(unproven(CASES[name].eval[0]));
     });
   }
 );
@@ -228,7 +230,7 @@ describe.each(Object.entries(LISTS))(
       expect(judge(judges)).toBe(`present ${c.eval[0]}`);
     });
     it('is not confirmed when it only shows them', () => {
-      expect(judge(shows)).toBe(`unknown ${c.eval[0]}`);
+      expect(judge(shows)).toBe(unproven(c.eval[0]));
     });
   }
 );
@@ -325,7 +327,7 @@ describe.each(Object.entries(COLLECTS))(
   'an eval that collects the answers: %s',
   (name, { shows, judges }) => {
     it.each(shows)('is not confirmed when it shows them: %s', (does) => {
-      expect(verdictOf(name, does)).toBe(`unknown ${CASES[name].eval[0]}`);
+      expect(verdictOf(name, does)).toBe(unproven(CASES[name].eval[0]));
     });
     it.each(judges)('is confirmed when it judges them: %s', (does) => {
       expect(verdictOf(name, does)).toBe(`present ${CASES[name].eval[0]}`);
@@ -374,7 +376,7 @@ describe('a block of Ruby', () => {
     'RUNS.each { |n| CASES.each { |c| c[:got] = ask(c[:q]) } }\nputs "many" if RUNS.size > 3',
     'def run(c)\n  return { q: c[:q], a: ask(c[:q]) }\nend\nrows = CASES.map { |c| run(c) }\nrows.each { |r| puts r[:a] }',
   ])('is only shown in: %s', (does) => {
-    expect(judge(does)).toBe(`unknown ${CASES.Ruby.eval[0]}`);
+    expect(judge(does)).toBe(unproven(CASES.Ruby.eval[0]));
   });
 });
 

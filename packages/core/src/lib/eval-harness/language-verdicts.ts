@@ -74,6 +74,8 @@ interface Place {
   /** Whether a call in the same file gets only an empty value, with which it
    * may end before the AI call. */
   getsNothingAt: (unit: Unit, at: number) => boolean;
+  /** Whether all that a file asks for it gets nothing else. */
+  endsBefore: (file: string) => boolean;
   helpers: Helpers;
   /** Files of its language that could not be read. */
   unread: readonly string[];
@@ -413,16 +415,21 @@ function testVerdicts(p: Place): Verdict[] {
       ...found,
       verdict('CL-GATE', 'present', [runs[0].workflow, runs[0].file]),
     ];
+  const endsBefore = ({ unit, file }: Test) => {
+    if (file !== t.file) return p.endsBefore(unit.file);
+    const asks = inFile(p, unit);
+    return asks.length > 0 && asks.every((at) => p.getsNothingAt(unit, at));
+  };
+  const near = tests.filter(
+    (x) =>
+      x.file === t.file ||
+      x.isOutside ||
+      p.maybeUsers.has(x.unit.file) ||
+      mentions(x.unit, own)
+  );
   const maybe = [
-    ...names(using),
-    ...names(
-      tests.filter(
-        (x) =>
-          x.file === t.file ||
-          x.isOutside ||
-          p.maybeUsers.has(x.unit.file) ||
-          mentions(x.unit, own)
-      )
+    ...[...using, ...near].map((x) =>
+      endsBefore(x) ? `${x.file}: it ends before the model is asked` : x.file
     ),
     ...p.unread,
   ];
@@ -480,6 +487,7 @@ function calledAtTop(code: string, called: RegExp) {
   }
   return names;
 }
+const NO_EVAL = 'it is perhaps no eval';
 /** A file that may be an eval, with what it does in any case. */
 interface EvalFile {
   /** Its name in the links, and the file it is in. */
@@ -490,9 +498,9 @@ interface EvalFile {
   unit?: Unit;
   isTest: boolean;
   isProgram: boolean;
-  /** Its name alone does not say it, it waits for requests, nothing in it runs,
-   * or its model is not a real one. */
-  isDoubtful: boolean;
+  /** Why it is no proof in any case: its name alone does not say that it is an
+   * eval, it waits for requests, or its model is not a real one. */
+  doubt?: string;
   /** The names a script calls when it is started. */
   top: ReadonlySet<string>;
   /** Python: `if __name__ == "__main__":` */
@@ -526,6 +534,13 @@ function evalFile({
     language === 'ruby' &&
     (/\bx(?:describe|context)\b/.test(code) ||
       (!isTest && /\bx(?:it|specify|example)\b/.test(code)));
+  const doubt = () => {
+    if (!isSurelyNamedEval(file) || SERVES.test(code)) return NO_EVAL;
+    if (isOff) return 'a part of it is switched off';
+    // In Python the lines that run are known: `python-proofs.ts` reads those.
+    if ((isTest || language !== 'python') && STAND_IN_NAME.test(code))
+      return 'a name in it says that its model may be faked';
+  };
   return {
     id,
     file,
@@ -533,12 +548,7 @@ function evalFile({
     unit,
     isTest,
     isProgram: (program?.test(code) ?? false) || id.endsWith('/main.swift'),
-    isDoubtful:
-      !isSurelyNamedEval(file) ||
-      SERVES.test(code) ||
-      isOff ||
-      // In Python the lines that run are known: `python-proofs.ts` reads those.
-      ((isTest || language !== 'python') && STAND_IN_NAME.test(code)),
+    doubt: doubt(),
     top: program
       ? new Set()
       : calledAtTop(code, language === 'ruby' ? CALLED_IN_RUBY : CALLED),
@@ -555,6 +565,7 @@ function evalVerdict({
   users,
   maybeUsers,
   asks,
+  shows,
   startsUse,
   mayBelong,
   live,
@@ -565,6 +576,8 @@ function evalVerdict({
   code: readonly EvalFile[];
   /** Whether it asks for the call, and not only for what stands beside it. */
   asks: (e: EvalFile) => boolean;
+  /** Whether nothing in it may judge the answers. */
+  shows: (e: EvalFile) => boolean;
   /** Whether a script leads to the call from its top. */
   startsUse: (e: EvalFile) => boolean;
   /** Whether any other file may still be its eval, once there is a program
@@ -582,18 +595,21 @@ function evalVerdict({
   const isWordOfProduct = code.some(
     (e) => e.isProduct && isSurelyNamedEval(e.file)
   );
-  const proof = others.filter(
-    (e) =>
-      users.has(e.id) &&
-      !e.isProduct &&
-      !e.isDoubtful &&
-      asks(e) &&
-      e.proves(t) &&
-      // In Python the proof itself follows a script from its top.
-      (e.isTest
-        ? !isWordOfProduct
-        : e.isProgram || e.language === 'python' || startsUse(e))
-  );
+  /** Why one that asks for the call proves nothing about it. */
+  const whyNot = (e: EvalFile) => {
+    if (e.isProduct || e.doubt === NO_EVAL || (e.isTest && isWordOfProduct))
+      return NO_EVAL;
+    // In Python the proof itself follows a script from its top.
+    const starts = e.isProgram || e.language === 'python' || startsUse(e);
+    if (!e.isTest && !starts)
+      return 'nothing was found that runs it';
+    if (!e.proves(t)) return 'its model is faked';
+    return shows(e) ? 'it only shows or keeps its answers' : e.doubt;
+  };
+  const asking = others
+    .filter((e) => users.has(e.id) && asks(e))
+    .map((e) => ({ file: e.file, reason: whyNot(e) }));
+  const proof = asking.filter((e) => !e.reason);
   if (proof.length)
     return verdict(
       'CL-EVAL',
@@ -616,15 +632,28 @@ function evalVerdict({
   );
   const hasEval = others.some(
     (e) =>
-      !e.isDoubtful &&
+      !e.doubt &&
       (e.isTest ||
         e.isProgram ||
         (e.top.size > 0 && isSurelyNamedEval(path.posix.dirname(e.file))))
   );
-  const other = evals.filter((f) =>
-    files.has(f) ? mayUse.has(f) : f === t.file || !hasEval || mayBelong(f)
-  );
-  const maybe = other.length > 0 ? other : live();
+  // `python-proofs.ts` knows those of Python.
+  const reasons = new Map(own ? asking.map((e) => [e.file, e.reason]) : []);
+  const named = evals
+    .filter((f) =>
+      files.has(f) ? mayUse.has(f) : f === t.file || !hasEval || mayBelong(f)
+    )
+    .map((f) => (reasons.has(f) ? `${f}: ${reasons.get(f)}` : f));
+  const maybe = own
+    ? [
+        ...named,
+        ...live().map(
+          (f) => `${f}: it may ask the real model, but is perhaps no eval`
+        ),
+      ]
+    : named.length > 0
+      ? named
+      : live();
   return maybe.length
     ? verdict('CL-EVAL', 'unknown', maybe)
     : verdict('CL-EVAL', 'absent', [...files]);
@@ -1010,7 +1039,8 @@ export function languageVerdicts({
           evals,
           live,
           code: evalFiles.filter((e) => e.language === language),
-          asks: (e) => !asks || (asks.asking.has(e.id) && !shows(e, asks.asks)),
+          asks: (e) => !asks || asks.asking.has(e.id),
+          shows: (e) => !!asks && shows(e, asks.asks),
           startsUse: ({ id, top, isScript }) =>
             isScript ||
             [id, ...(links.get(id) ?? []).filter((f) => users.has(f))].some(
@@ -1033,6 +1063,7 @@ export function languageVerdicts({
         own,
         coming: asks!.coming,
         getsNothingAt: asks!.getsNothingAt,
+        endsBefore: asks!.endsBefore,
         helpers: helpersIn(language),
         tests: testsOf(language),
         unread: unread.filter((f) => languageOf(f) === language),

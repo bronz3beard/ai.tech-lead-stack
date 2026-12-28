@@ -709,8 +709,13 @@ export function asksIn({
     const asking = new Set<string>();
     const coming = new Set<string>();
     const asks: AskedAt[] = [];
+    /** The tests that ask with nothing but an empty value, and the others. */
+    const ending = new Set<string>();
+    const going = new Set<string>();
+    const endsBefore = (from: string) => ending.has(from) && !going.has(from);
     const own = byFile.get(file);
-    if (!own) return { asking, coming, asks, getsNothingAt: () => false };
+    const result = { asking, coming, asks, endsBefore };
+    if (!own) return { ...result, getsNothingAt: () => false };
     let start = 0;
     for (let n = 1; n < line; n++) start = own.body.indexOf('\n', start) + 1;
     const next = own.body.indexOf('\n', start);
@@ -747,7 +752,7 @@ export function asksIn({
     for (const step of queue) {
       const { lead, given, way: before, stops } = step;
       if (seen.size > MAX_LEADS)
-        return { asking, coming: new Set<string>(), asks, getsNothingAt };
+        return { ...result, coming: new Set<string>(), getsNothingAt };
       const files = new Set([lead.file, ...(users.get(lead.file) ?? [])]);
       const makers = lead.type ? makersOf(lead, files) : [];
       for (const from of files) {
@@ -765,10 +770,13 @@ export function asksIn({
           // An address that is only named is no function.
           const way = ask.isRun ? [...before, lead] : before;
           const asked = { code: codeIn(unit), at: placeOf(unit, ask.at) };
+          const isNothing =
+            isTest && getsNothing({ ...asked, name: lead.name, stops });
+          if (isTest) (isNothing ? ending : going).add(from);
           const isSure =
             !isTest ||
             (ask.isRun &&
-              !getsNothing({ ...asked, name: lead.name, stops }) &&
+              !isNothing &&
               !all.some(mayBeFaked) &&
               !way.some(reader.mayReplace) &&
               waysOf(unit).comesTo([ask.at]));
@@ -786,6 +794,6 @@ export function asksIn({
         }
       }
     }
-    return { asking, coming, asks, getsNothingAt };
+    return { ...result, getsNothingAt };
   };
 }

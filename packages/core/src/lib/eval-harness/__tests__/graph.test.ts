@@ -210,6 +210,25 @@ describe('buildGraph', () => {
     ]);
   });
 
+  it('keeps the reason when only one of two detectors gives it', () => {
+    const note = (evidence: string[], rung = 'CL-GATE'): Note => ({
+      touchpointId: chat.id,
+      rung,
+      state: 'unknown',
+      evidence,
+    });
+    const why = 'b.go: it only shows or keeps its answers';
+    const { notes } = buildGraph({
+      ...input,
+      notes: [note(['a.go', 'b.go']), note([why]), note(['b.go'], 'CL-TYPE')],
+    });
+    expect(notes.map((n) => [n.rung, n.evidence])).toEqual([
+      ['CL-GATE', ['a.go']],
+      ['CL-GATE', [why]],
+      ['CL-TYPE', ['b.go']],
+    ]);
+  });
+
   it('keeps ai-impact repo-level: no edge, no priority change', () => {
     const graph = buildGraph(input);
     expect(graph.aiImpact).toEqual(input.aiImpact);

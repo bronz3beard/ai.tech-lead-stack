@@ -95,7 +95,7 @@ it('is no eval when an evaluation page of the product uses it', () => {
       'require_relative "../lib/eval"\nChecker.new.go\n',
   };
   expect(verdictsOf({ files, file: c.file })['CL-EVAL']).toBe(
-    'unknown app/evaluation_page.rb lib/eval.rb'
+    'unknown app/evaluation_page.rb: it is perhaps no eval lib/eval.rb: it is perhaps no eval'
   );
 });
 it('may be a script that reads its arguments', () => {
