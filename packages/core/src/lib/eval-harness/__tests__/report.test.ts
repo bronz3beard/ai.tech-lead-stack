@@ -646,7 +646,8 @@ describe('renderReport with model passes (full mode)', () => {
         '![EVIL](https://EVIL.example)/[EVIL](javascript:EVIL)/**EVIL**';
       const prose = reportFor(name)
         .replace(/^```[^]*?^```$/gm, '')
-        .replace(/<!-- .*? -->/g, '')
+        .split(/<!--[^]*?-->/)
+        .join('')
         .replace(/`[^`\n]+`/g, 'code')
         .replace(/\[code\]\([^()\s]+\)/g, 'link');
       expect(prose.split('\n').filter((l) => l.includes('EVIL'))).toEqual([]);
