@@ -1,0 +1,364 @@
+=== LR7-retry src/a.ts
+--- src/a.ts
+import { generateObject } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { z } from 'zod';
+import pRetry from 'p-retry';
+import { backOff } from 'exponential-backoff';
+import promiseRetry from 'promise-retry';
+import retry from 'async-retry';
+import { retry as tsRetry, handleAll, ExponentialBackoff } from 'cockatiel';
+import { Effect, Schedule } from 'effect';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+const S = z.object({ a: z.string() });
+const sleep = (n: number) => new Promise((r) => setTimeout(r, n));
+export async function go(q: string, items: string[], queue: any) {
+  @@
+}
+>>> met: pRetry
+return pRetry(() => generateObject({ model: local('llama3'), schema: S, prompt: q }), { retries: 3 });
+>>> met: async retry
+return retry(async () => (await generateObject({ model: local('llama3'), schema: S, prompt: q })).object, { retries: 3 });
+>>> met|unknown: exponential backOff
+return backOff(() => generateObject({ model: local('llama3'), schema: S, prompt: q }));
+>>> met|unknown: promiseRetry
+return promiseRetry((again) => generateObject({ model: local('llama3'), schema: S, prompt: q }).catch(again));
+>>> met|unknown: cockatiel policy
+const policy = tsRetry(handleAll, { maxAttempts: 3 });
+return policy.execute(() => generateObject({ model: local('llama3'), schema: S, prompt: q }));
+>>> met: for try continue
+for (let i = 0; i < 3; i++) {
+  try {
+    const { object } = await generateObject({ model: local('llama3'), schema: S, prompt: q });
+    return object;
+  } catch (e) {
+    if (i === 2) throw e;
+  }
+}
+>>> met: while attempts
+let attempts = 0;
+while (attempts < 3) {
+  try {
+    return await generateObject({ model: local('llama3'), schema: S, prompt: q });
+  } catch {
+    attempts++;
+    await sleep(500);
+  }
+}
+throw new Error('gave up');
+>>> met|unknown: do while ok
+let ok = false;
+let out;
+do {
+  try {
+    out = await generateObject({ model: local('llama3'), schema: S, prompt: q });
+    ok = true;
+  } catch {}
+} while (!ok);
+return out;
+>>> met: infinite for
+for (;;) {
+  try {
+    return await generateObject({ model: local('llama3'), schema: S, prompt: q });
+  } catch (e) {
+    console.warn(e);
+  }
+}
+>>> met|unknown: loop with result var and condition
+let result = null;
+for (let i = 0; i < 3 && !result; i++) {
+  try {
+    result = await generateObject({ model: local('llama3'), schema: S, prompt: q });
+  } catch (err) {
+    console.error(err);
+  }
+}
+return result;
+>>> met|unknown: recursion
+try {
+  return await generateObject({ model: local('llama3'), schema: S, prompt: q });
+} catch (e) {
+  if (items.length > 0) return go(q, items.slice(1), queue);
+  throw e;
+}
+>>> met|unknown: catch calls once more
+try {
+  return await generateObject({ model: local('llama3'), schema: S, prompt: q });
+} catch (e) {
+  return await generateObject({ model: local('llama3'), schema: S, prompt: q + '\nReturn valid JSON.' });
+}
+>>> met|unknown: helper attempt twice
+const attempt = () => generateObject({ model: local('llama3'), schema: S, prompt: q });
+try {
+  return await attempt();
+} catch {
+  return await attempt();
+}
+>>> met|unknown: promise catch retries
+const attempt = () => generateObject({ model: local('llama3'), schema: S, prompt: q });
+return attempt().catch(attempt).catch(attempt);
+>>> met|unknown: helper in loop
+const attempt = () => generateObject({ model: local('llama3'), schema: S, prompt: q });
+for (let i = 0; i < 3; i++) {
+  try {
+    return await attempt();
+  } catch {}
+}
+>>> met|unknown: own retry helper other name
+return attemptThrice(() => generateObject({ model: local('llama3'), schema: S, prompt: q }));
+>>> gap: maxRetries only
+return generateObject({ model: local('llama3'), schema: S, prompt: q, maxRetries: 5 });
+>>> gap: plain
+return generateObject({ model: local('llama3'), schema: S, prompt: q });
+>>> gap: try catch fallback
+try {
+  return await generateObject({ model: local('llama3'), schema: S, prompt: q });
+} catch {
+  return { object: { a: '' } };
+}
+>>> gap: try rethrow
+try {
+  return await generateObject({ model: local('llama3'), schema: S, prompt: q });
+} catch (e) {
+  throw new Error('failed', { cause: e });
+}
+>>> gap|unknown: loop over items with catch
+const out = [];
+for (const item of items) {
+  try {
+    out.push(await generateObject({ model: local('llama3'), schema: S, prompt: item }));
+  } catch (e) {
+    console.error(e);
+  }
+}
+return out;
+>>> gap: loop over items no catch
+const out = [];
+for (const item of items) {
+  out.push(await generateObject({ model: local('llama3'), schema: S, prompt: item }));
+}
+return out;
+>>> gap|unknown: indexed loop over items
+for (let i = 0; i < items.length; i++) {
+  try {
+    await generateObject({ model: local('llama3'), schema: S, prompt: items[i] });
+  } catch (e) {
+    console.error(e);
+  }
+}
+>>> gap|unknown: polling loop
+while (true) {
+  const job = await queue.take();
+  try {
+    await generateObject({ model: local('llama3'), schema: S, prompt: job.text });
+  } catch (e) {
+    console.error(e);
+  }
+}
+>>> gap: map over items catch
+return Promise.all(items.map(async (item) => {
+  try {
+    return await generateObject({ model: local('llama3'), schema: S, prompt: item });
+  } catch {
+    return null;
+  }
+}));
+>>> gap|unknown: catch breaks
+for (let i = 0; i < 3; i++) {
+  try {
+    return await generateObject({ model: local('llama3'), schema: S, prompt: q });
+  } catch (e) {
+    throw e;
+  }
+}
+>>> gap|unknown: catch returns
+for (let i = 0; i < 3; i++) {
+  try {
+    return await generateObject({ model: local('llama3'), schema: S, prompt: q });
+  } catch {
+    return null;
+  }
+}
+>>> gap|unknown: loop without await
+const jobs = [];
+for (let i = 0; i < 3; i++) {
+  try {
+    jobs.push(generateObject({ model: local('llama3'), schema: S, prompt: q }));
+  } catch {}
+}
+return Promise.all(jobs);
+>>> gap|unknown: return without await in try
+for (let i = 0; i < 3; i++) {
+  try {
+    return generateObject({ model: local('llama3'), schema: S, prompt: q });
+  } catch (e) {
+    console.warn(e);
+  }
+}
+>>> gap|unknown: pRetry zero retries
+return pRetry(() => generateObject({ model: local('llama3'), schema: S, prompt: q }), { retries: 0 });
+>>> gap|unknown: loop once
+for (let i = 0; i < 1; i++) {
+  try {
+    return await generateObject({ model: local('llama3'), schema: S, prompt: q });
+  } catch {}
+}
+=== LR7-retry src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { z } from 'zod';
+import pRetry, { AbortError } from 'p-retry';
+import { retry } from './retry';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+const S = z.object({ a: z.string() });
+const tools = {};
+export async function go(q: string, items: string[], logger: any) {
+  @@
+}
+--- src/retry.ts
+export async function retry<T>(fn: () => Promise<T>, n = 3): Promise<T> {
+  try { return await fn(); } catch (e) { if (n <= 0) throw e; return retry(fn, n - 1); }
+}
+>>> met: imported retry
+return retry(() => generateText({ model: local('llama3'), tools, prompt: q }));
+>>> met: loop parse safeParse return
+for (let i = 0; i < 3; i++) {
+  const { text } = await generateText({ model: local('llama3'), tools, prompt: q });
+  const r = S.safeParse(JSON.parse(text));
+  if (r.success) return r.data;
+}
+throw new Error('no valid answer');
+>>> met: loop try parse continue
+for (let i = 0; i < 3; i++) {
+  const { text } = await generateText({ model: local('llama3'), tools, prompt: q });
+  try {
+    return S.parse(JSON.parse(text));
+  } catch (e) {
+    logger.warn(e);
+  }
+}
+return null;
+>>> met: while with feedback
+let prompt = q;
+let tries = 0;
+while (tries++ < 3) {
+  try {
+    const { text } = await generateText({ model: local('llama3'), tools, prompt });
+    return S.parse(JSON.parse(text));
+  } catch (err) {
+    prompt = `${q}\nYour last answer failed: ${err}`;
+  }
+}
+>>> gap|unknown: loop parse no try json
+for (let i = 0; i < 3; i++) {
+  const { text } = await generateText({ model: local('llama3'), tools, prompt: q });
+  return S.parse(JSON.parse(text));
+}
+>>> gap|unknown: loop parse throws no retry
+for (const item of items) {
+  const { text } = await generateText({ model: local('llama3'), tools, prompt: item });
+  S.parse(JSON.parse(text));
+}
+>>> gap: tool loop
+const messages: any[] = [{ role: 'user', content: q }];
+for (let step = 0; step < 10; step++) {
+  const res = await generateText({ model: local('llama3'), tools, messages });
+  messages.push(...res.response.messages);
+  if (res.finishReason !== 'tool-calls') return res.text;
+}
+>>> unknown|gap: tool loop with try
+const messages: any[] = [{ role: 'user', content: q }];
+for (let step = 0; step < 10; step++) {
+  try {
+    const res = await generateText({ model: local('llama3'), tools, messages });
+    messages.push(...res.response.messages);
+    if (res.finishReason !== 'tool-calls') return res.text;
+  } catch (e) {
+    throw e;
+  }
+}
+>>> unknown|gap: chat repl loop
+while (true) {
+  const line = await prompt();
+  if (line === 'exit') break;
+  try {
+    const res = await generateText({ model: local('llama3'), tools, prompt: line });
+    console.log(res.text);
+  } catch (e) {
+    console.error(e);
+  }
+}
+>>> unknown|gap: retry around db only
+await retry(() => db.connect());
+return generateText({ model: local('llama3'), tools, prompt: q });
+>>> gap: pRetry around other
+await pRetry(() => fetch('http://x'));
+return generateText({ model: local('llama3'), tools, prompt: q });
+>>> gap: try in loop not around call
+const { text } = await generateText({ model: local('llama3'), tools, prompt: q });
+for (let i = 0; i < 3; i++) {
+  try {
+    await save(text);
+    break;
+  } catch {}
+}
+>>> met: pRetry named fn
+const run = async () => {
+  const { text } = await generateText({ model: local('llama3'), tools, prompt: q });
+  return S.parse(JSON.parse(text));
+};
+return pRetry(run, { retries: 3 });
+>>> met: pRetry declared fn
+async function run() {
+  const { text } = await generateText({ model: local('llama3'), tools, prompt: q });
+  return S.parse(JSON.parse(text));
+}
+return pRetry(run, { retries: 3 });
+>>> met|unknown: catch and recurse other fn
+return attempt(3);
+}
+async function attempt(left: number): Promise<any> {
+  try {
+    const { text } = await generateText({ model: local('llama3'), tools, prompt: 'q' });
+    return S.parse(JSON.parse(text));
+  } catch (e) {
+    if (left <= 1) throw e;
+    return attempt(left - 1);
+  }
+>>> met|unknown: tail recursion on invalid
+return attempt(0);
+}
+async function attempt(n: number): Promise<any> {
+  const { text } = await generateText({ model: local('llama3'), tools, prompt: 'q' });
+  const r = S.safeParse(JSON.parse(text));
+  if (!r.success && n < 2) return attempt(n + 1);
+  return r.data;
+=== LR7-retry src/w.ts
+--- src/w.ts
+import OpenAI from 'openai';
+import { withRetry } from './util';
+const client = new OpenAI({ baseURL: 'http://localhost:11434/v1' });
+export class Worker {
+  @@
+}
+--- src/util.ts
+export const withRetry = async (fn: any) => fn();
+>>> met|unknown: decorator retry
+@Retry({ attempts: 3 })
+async run(q: string) {
+  return client.chat.completions.create({ model: 'llama3', tools: [], messages: [{ role: 'user', content: q }] });
+}
+>>> met: method withRetry this
+async run(q: string) {
+  return this.withRetry(() => client.chat.completions.create({ model: 'llama3', tools: [], messages: [{ role: 'user', content: q }] }));
+}
+>>> met|unknown: queue attempts
+async run(q: string) {
+  return client.chat.completions.create({ model: 'llama3', tools: [], messages: [{ role: 'user', content: q }] });
+}
+--- src/queue.ts
+import { Queue, Worker as W } from 'bullmq';
+import { Worker } from './w';
+export const queue = new Queue('q', { defaultJobOptions: { attempts: 3 } });
+new W('q', async (job) => new Worker().run(job.data));

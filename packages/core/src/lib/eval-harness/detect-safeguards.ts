@@ -5,21 +5,15 @@
  */
 import ts from 'typescript';
 
-import { lineOf, objectKeys, oncePer, unwrap } from './ast';
+import { enclosingFunction, lineOf, objectKeys, oncePer, unwrap } from './ast';
 import { leaves, nameOf } from './checks';
 import { contextBudget, type InputOptions } from './input-limits';
 import type { Touchpoint } from './inventory-schema';
-import { parseOfResult, RETRY_WRAPPERS } from './result-uses';
+import { parseOfResult } from './result-uses';
+import { type Again, secondTry, wrapperOf } from './second-tries';
 import type { Sources } from './trace-client';
 
 type Evidence = Touchpoint['safeguardEvidence'][number];
-
-/** A retry, and whether it surely runs the call again. */
-interface Found {
-  form: string;
-  at: ts.Node;
-  isSure: boolean;
-}
 
 const REPAIR_KEYS = ['experimental_repairText', 'experimental_repairToolCall'];
 const AI_SDK_INPUT: InputOptions = {
@@ -90,8 +84,25 @@ function isComplete(call: ts.CallExpression, code: ts.Node): boolean {
   return stepsIn(code).some(isWhole);
 }
 
+/** Whether a `try` waits for the answer, so that its `catch` gets a failure. */
+function isWaitedFor(call: ts.CallExpression, code: ts.Block): boolean {
+  if (isStream(call)) return isComplete(call, code);
+  let n: ts.Node = call;
+  for (; !ts.isStatement(n) && !ts.isFunctionLike(n); n = n.parent) {
+    if (ts.isAwaitExpression(n)) return true;
+    const { parent: p } = n;
+    // `const answer = ask(); … await answer`
+    if (ts.isVariableDeclaration(p) && ts.isIdentifier(p.name))
+      return stepsIn(code).some(
+        (s) =>
+          ts.isAwaitExpression(s) && unwrap(s).getText() === p.name.getText()
+      );
+  }
+  return false;
+}
+
 /** (c) The call sits in a callback passed to a retry wrapper. */
-function retryWrapper(call: ts.CallExpression): Found | null {
+function retryWrapper(call: ts.CallExpression): Again | null {
   for (let n: ts.Node = call; n.parent; n = n.parent) {
     const p = n.parent;
     if (
@@ -99,9 +110,8 @@ function retryWrapper(call: ts.CallExpression): Found | null {
       ts.isCallExpression(p) &&
       p.arguments.includes(n as ts.Expression)
     ) {
-      const form = nameOf(p.expression);
-      if (RETRY_WRAPPERS.has(form))
-        return { form, at: p, isSure: isComplete(call, n) };
+      const by = wrapperOf(p);
+      if (by) return { ...by, isSure: by.isSure && isComplete(call, n) };
     }
   }
   return null;
@@ -128,7 +138,7 @@ function goesOn({ catchClause }: ts.TryStatement): boolean {
  * retry only when a success ends it and a failure does not: a loop over data
  * goes on after both.
  */
-function loopRetry(call: ts.CallExpression, sources: Sources): Found | null {
+function loopRetry(call: ts.CallExpression, sources: Sources): Again | null {
   let loop: ts.Node = call;
   while (!ts.isIterationStatement(loop, false)) {
     if (!loop.parent || ts.isFunctionLike(loop)) return null;
@@ -150,8 +160,20 @@ function loopRetry(call: ts.CallExpression, sources: Sources): Found | null {
       ? goesOn(around)
       : parse !== null && nameOf(parse.expression).startsWith('safe')) &&
     stepsIn(loop.statement).some(isEnd) &&
-    (own === null || isComplete(call, own.tryBlock));
+    (own === null || isWaitedFor(call, own.tryBlock)) &&
+    // One turn is no second try.
+    !(
+      ts.isForStatement(loop) && /<\s*1$/.test(loop.condition?.getText() ?? '')
+    );
   return { form: own ? 'loop-try' : 'loop-parse', at, isSure };
+}
+
+/** (d) The function around the call is given to a retry wrapper by its name, or
+ * something else may run it again. */
+function namedRetry(call: ts.CallExpression, sources: Sources): Again | null {
+  const by = secondTry(call, sources);
+  const home = enclosingFunction(call);
+  return by && { ...by, isSure: by.isSure && !!home && isComplete(call, home) };
 }
 
 export function detectSafeguards({
@@ -169,7 +191,9 @@ export function detectSafeguards({
   const repair = REPAIR_KEYS.find((k) => keys.includes(k));
   const retry = repair
     ? { form: repair, at: call, isSure: true }
-    : (retryWrapper(call) ?? loopRetry(call, sources));
+    : (retryWrapper(call) ??
+      loopRetry(call, sources) ??
+      namedRetry(call, sources));
   const evidence = [
     retry && {
       safeguard: 'retry' as const,

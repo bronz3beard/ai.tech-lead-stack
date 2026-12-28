@@ -1,0 +1,142 @@
+=== LR7-retry src/a.ts
+--- src/a.ts
+import { generateObject, streamObject, tool } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { z } from 'zod';
+import express from 'express';
+import pLimit from 'p-limit';
+import pRetry from 'p-retry';
+import { withPolicy } from './policy';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+const model = local('llama3');
+const S = z.object({ a: z.string() });
+const app = express();
+const limit = pLimit(3);
+@@
+--- src/policy.ts
+export const withPolicy = async (fn: any) => fn();
+>>> gap: a handler of a route
+app.post('/ask', async (req, res) => {
+  res.json((await generateObject({ model, schema: S, prompt: req.body.q })).object);
+});
+>>> gap: a handler by its name
+async function ask(req: any, res: any) {
+  res.json((await generateObject({ model, schema: S, prompt: req.body.q })).object);
+}
+app.post('/ask', ask);
+>>> gap: one after the other
+const ask = (q: string) => generateObject({ model, schema: S, prompt: q });
+export const all = (qs: string[]) => Promise.all(qs.map((q) => limit(() => ask(q))));
+>>> gap: a tool
+export const look = tool({ inputSchema: S, execute: async ({ a }) => (await generateObject({ model, schema: S, prompt: a })).object });
+>>> gap: a method that is only called
+export class Bot {
+  async ask(q: string) { return (await generateObject({ model, schema: S, prompt: q })).object; }
+  async both(q: string) { const first = await this.ask(q); return [first, await this.ask(first.a)]; }
+}
+>>> gap: a catch that only wraps the error
+export async function ask(q: string) {
+  return generateObject({ model, schema: S, prompt: q }).catch((e) => { throw new Error('failed', { cause: e }); });
+}
+>>> gap: a catch that calls something else
+export async function ask(q: string, db: any) {
+  try { return await generateObject({ model, schema: S, prompt: q }); } catch (e) { await db.log(e); throw e; }
+}
+>>> gap: one call for each item
+const ask = (q: string) => generateObject({ model, schema: S, prompt: q });
+export async function all(qs: string[]) {
+  const out = [];
+  for (const q of qs) { try { out.push(await ask(q)); } catch (e) { console.error(e); } }
+  return out;
+}
+>>> gap: options of the SDK
+export const ask = (q: string) => generateObject({ model, schema: S, prompt: q, maxRetries: 5 });
+>>> gap: a word in a comment and in a text
+// Retry this when it fails: attempts are cheap.
+export const ask = (q: string) => generateObject({ model, schema: S, prompt: `Attempt: ${q}` });
+>>> met: a function by its name
+const ask = async () => generateObject({ model, schema: S, prompt: 'x' });
+export const go = () => pRetry(ask, { retries: 2 });
+>>> met: a function that a retry calls
+const ask = async (q: string) => generateObject({ model, schema: S, prompt: q });
+export const go = (q: string) => pRetry(() => ask(q));
+>>> met: a function behind a function that a retry calls
+const ask = async (q: string) => generateObject({ model, schema: S, prompt: q });
+const short = async (q: string) => (await ask(q)).object.a;
+export const go = (q: string) => pRetry(() => short(q));
+>>> unknown: a retry around one of two uses
+const ask = async (q: string) => generateObject({ model, schema: S, prompt: q });
+export const go = (q: string) => pRetry(() => ask(q));
+export const fast = (q: string) => ask(q);
+>>> unknown: a retry that runs once
+const options = { retries: 0 };
+const ask = async () => generateObject({ model, schema: S, prompt: 'x' });
+export const go = () => pRetry(ask, options);
+>>> unknown: a stream in a function by its name
+const ask = async () => streamObject({ model, schema: S, prompt: 'x' });
+export const go = () => pRetry(ask);
+>>> unknown: a function of the project gets it
+export const ask = (q: string) => withPolicy(() => generateObject({ model, schema: S, prompt: q }));
+>>> unknown: an option that says so
+const routes = { post: (path: string, o: any) => o };
+routes.post('/ask', { retry: 3, run: async (q: string) => generateObject({ model, schema: S, prompt: q }) });
+>>> unknown: a name that says so
+export async function askWithRetries(q: string) { return generateObject({ model, schema: S, prompt: q }); }
+>>> unknown: a loop that asks a function
+export async function ask(q: string, isGood: any) {
+  for (let i = 0; i < 3; i++) {
+    const { object } = await generateObject({ model, schema: S, prompt: q });
+    if (isGood(object)) return object;
+  }
+  throw new Error('no good answer');
+}
+>>> unknown: a loop that counts what it does
+export async function ask(q: string) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { object } = await generateObject({ model, schema: S, prompt: q });
+    if (object.a) return object;
+  }
+}
+>>> gap: a loop of a number of turns
+export async function ask(q: string) {
+  for (let turn = 0; turn < 3; turn++) {
+    const { object, finishReason } = await generateObject({ model, schema: S, prompt: q });
+    if (finishReason === 'stop') return object;
+  }
+}
+>>> unknown: a call in the catch of a promise
+export const ask = (q: string) => generateObject({ model, schema: S, prompt: q }).catch(() => generateObject({ model, schema: S, prompt: q }));
+>>> unknown: a method that is called again
+export class Bot {
+  async ask(q: string) { return (await generateObject({ model, schema: S, prompt: q })).object; }
+  async safe(q: string) { try { return await this.ask(q); } catch { return await this.ask(`${q}!`); } }
+}
+>>> unknown: one model after the other
+const ask = (q: string, name: string) => generateObject({ model: local(name), schema: S, prompt: q });
+export async function go(q: string) {
+  for (const name of ['llama3', 'gemma3']) { try { return await ask(q, name); } catch {} }
+}
+>>> unknown: an answer that nothing waits for in the try
+export async function ask(q: string) {
+  for (let i = 0; i < 3; i++) {
+    try { const answer = generateObject({ model, schema: S, prompt: q }); return answer; } catch {}
+  }
+}
+>>> met: an answer that is waited for by its name
+export async function ask(q: string) {
+  for (let i = 0; i < 3; i++) {
+    try { const answer = generateObject({ model, schema: S, prompt: q }); return await answer; } catch {}
+  }
+}
+>>> gap: another file only calls it
+export const ask = (q: string) => generateObject({ model, schema: S, prompt: q });
+--- src/b.ts
+import { ask as answer } from './a';
+export const go = async (q: string) => (await answer(q)).object;
+>>> unknown: another file has a retry around it
+export const ask = (q: string) => generateObject({ model, schema: S, prompt: q });
+--- src/b.ts
+import pRetry from 'p-retry';
+import { ask as answer } from './a';
+export const go = (q: string) => pRetry(() => answer(q));
+export const fast = (q: string) => answer(q);

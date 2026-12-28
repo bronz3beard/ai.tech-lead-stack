@@ -171,7 +171,11 @@ describe('the detector limits', () => {
         'a function of a package that gets the text',
         'a cut by hand in the caller',
         'a loop that need not run the call again (over data, or left at the first failure)',
-        'a stream that the retry does not wait for',
+        'an answer or a stream that the retry does not wait for',
+        'the function around it calls itself, is given to a function that is not known to run it once, or is called again in a `catch` or a loop',
+        'a name, an option or a decorator says `retry`, `backoff` or `attempts`',
+        'a retry that runs once (`retries: 0`, `i < 1`)',
+        'a retry more than three functions away from the call',
       ],
     ],
     [
