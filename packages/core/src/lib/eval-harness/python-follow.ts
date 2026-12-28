@@ -6,6 +6,7 @@
  */
 import type { Block, Line } from './python-blocks';
 import { IMPORT } from './python-names';
+import { piecesOf } from './python-nothing';
 import { oncePer, type Part, type pythonParts } from './python-parts';
 import {
   around,
@@ -20,7 +21,7 @@ const DEF = /^\s*(?:async\s+)?def\b/;
 export const SELF = /^(?:self|cls)$/;
 const RETURNS = /^\s*(?:return|yield)\b|=\s{0,9}yield\b/;
 const TARGETS = /^[^=(!<>]*[^=(!<>]=(?!=)/;
-const LOOP = /(?<![.\w])for\s+([^()]{1,300}?)\s+in\b/g;
+const LOOP = /(?<![.\w])for\s+([\w\s,()*]{1,300}?)\sin\b/g;
 /** `for a in answers:`, `with open(…) as a:` behind it. */
 const GOES_OVER = /^[\w\s,()]*\bin\s+(\w+)\s*:|\bas\s+(\w+)/;
 const ADDS = /^(?:append|add|put|put_nowait|extend|update)$/;
@@ -71,6 +72,44 @@ export interface Followed {
   endsIn: (place: Place, call: Call, called: readonly Part[]) => boolean | null;
 }
 
+/** Which argument of a call stands at a place, and where it starts. */
+function argumentAt({
+  text,
+  call,
+  at,
+}: {
+  text: string;
+  /** Where the bracket of the call opens. */
+  call: number;
+  at: number;
+}) {
+  let [from, index] = [call + 1, 0];
+  for (let end; (end = nextSign(text, from, ',)')) < at; from = end + 1)
+    index++;
+  return { from, index };
+}
+/** The names of the loops in a line that hold what stands in their lists: `got`
+ * for `answers` in `for i, (want, got) in enumerate(zip(wants, answers))`. */
+function namesOver({ line: { text }, own, before, calls }: Place): string[] {
+  const at = own.use.at;
+  return [...before.matchAll(LOOP)].flatMap(([loop, targets]) => {
+    const from = text.lastIndexOf(loop, at) + loop.length;
+    let list = targets.trim();
+    for (const { name, at: call } of calls
+      .filter((c) => c.at > from)
+      .reverse()) {
+      const isZip = name === 'zip';
+      if (!isZip && name !== 'enumerate') continue;
+      const isWhole =
+        list[0] === '(' && nextSign(list, 1, ')') === list.length - 1;
+      const all = piecesOf(isWhole ? list.slice(1, -1) : list);
+      const index = isZip ? argumentAt({ text, call, at }).index : 1;
+      if (all.length > 1) list = (all[index] ?? '').trim();
+    }
+    return list.match(/\w+/g) ?? [];
+  });
+}
+
 export function pythonFollow(names: ReturnType<typeof pythonParts>) {
   const statementsOf = oncePer((part: Part): Statement[] =>
     part.lines
@@ -98,19 +137,10 @@ export function pythonFollow(names: ReturnType<typeof pythonParts>) {
   /** The parameter that an argument is for. */
   const parameterAt = ({
     part,
-    text,
-    call,
-    at,
-  }: {
-    part: Part;
-    text: string;
-    /** Where the bracket of the call opens, and where the argument stands. */
-    call: number;
-    at: number;
-  }): string | undefined => {
-    let [from, index] = [call + 1, 0];
-    for (let end; (end = nextSign(text, from, ',)')) < at; from = end + 1)
-      index++;
+    ...place
+  }: Parameters<typeof argumentAt>[0] & { part: Part }): string | undefined => {
+    const { text, at } = place;
+    const { from, index } = argumentAt(place);
     const key = /^\s*(\w+)\s*=(?!=)/.exec(text.slice(from, at + 1))?.[1];
     const all = parametersOf(part);
     return key ?? all[Math.min(index, all.length - 1)];
@@ -213,7 +243,8 @@ export function pythonFollow(names: ReturnType<typeof pythonParts>) {
         mark(part, name);
     };
     /** Marks what holds it behind a line. */
-    const keep = ({ part, line, before, after, calls, target }: Place) => {
+    const keep = (place: Place) => {
+      const { part, line, after, calls, target } = place;
       // `rows.append(answer)`, `self.rows["a"].append(answer)`
       for (const { name, owner } of calls) {
         if (!name.includes('.')) continue;
@@ -221,8 +252,7 @@ export function pythonFollow(names: ReturnType<typeof pythonParts>) {
         mark(part, owner ?? root);
         if (SELF.test(root)) members.add(member);
       }
-      for (const [, list] of before.matchAll(LOOP))
-        for (const name of list.match(/\w+/g) ?? []) mark(part, name);
+      for (const name of namesOver(place)) mark(part, name);
       const over = GOES_OVER.exec(after);
       mark(part, over?.[1] ?? over?.[2]);
       for (const [, name, member] of target.matchAll(

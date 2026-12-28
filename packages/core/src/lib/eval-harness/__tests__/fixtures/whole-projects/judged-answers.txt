@@ -364,6 +364,56 @@ class Result:
 results = [Result(text, summarize(text)) for text in ["The invoice is due Monday."]]
 for result in results:
     result.show()
+>>> eval tick: Python, answers next to their cases in a loop with brackets
+--- evals/run.py
+from app.core import summarize
+
+CASES = [("The invoice is due Monday.", "Monday"), ("We shipped it today.", "today")]
+answers = [summarize(text) for text, _ in CASES]
+right = 0
+for (text, want), got in zip(CASES, answers):
+    right += want in got
+print(right, "of", len(CASES))
+>>> eval tick: Python, such a loop with a number
+--- evals/run.py
+from app.core import summarize
+
+CASES = [("The invoice is due Monday.", "Monday"), ("We shipped it today.", "today")]
+answers = [summarize(text) for text, _ in CASES]
+for i, (case, got) in enumerate(zip(CASES, answers), 1):
+    print(i, "PASS" if got.strip() == case[1] else "FAIL")
+>>> eval tick: Python, a loop over answers with their times
+--- evals/run.py
+import time
+
+from app.core import summarize
+
+CASES = [("The invoice is due Monday.", "Monday"), ("We shipped it today.", "today")]
+
+def timed(text):
+    start = time.time()
+    return summarize(text), time.time() - start
+
+results = [timed(text) for text, _ in CASES]
+print(sum(want in got for (_, want), (got, seconds) in zip(CASES, results)))
+>>> no eval tick: Python, such a loop that looks only at the cases
+--- evals/run.py
+from app.core import summarize
+
+CASES = [("The invoice is due Monday.", "Monday"), ("We shipped it today.", "today")]
+answers = [summarize(text) for text, _ in CASES]
+for (text, want), got in zip(CASES, answers):
+    if want == "today":
+        print(text, got)
+>>> no eval tick: Python, the number of an answer
+--- evals/run.py
+from app.core import summarize
+
+answers = [summarize(text) for text in ["The invoice is due Monday."]]
+for i, answer in enumerate(answers):
+    if i > 0:
+        print("---")
+    print(answer)
 === app/api.py
 --- app/__init__.py
 --- app/api.py
