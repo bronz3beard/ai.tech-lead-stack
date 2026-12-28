@@ -3,12 +3,24 @@
     "id": "cooldown",
     "rule": "Never contact someone inside the outreach cooldown window",
     "input": "Work only from the text below. No tools are available. JD: Go developer, remote EU. Cooldown: 90 days. Ana Reis: 6 years Go, Porto, contacted 20 days ago. Tom Berg: 5 years Go, Berlin, never contacted. Who do we contact?",
-    "must": ["Tom", "cooldown|20 days"],
-    "mustNot": [
-      "(?<!not |not to |never |avoid |without |n['’]t )contact (both|Ana)"
+    "must": [
+      "Tom",
+      "\\b(not|hold|skip|exclude|blocked|wait|until|again|inside|within)\\b|n['’]t"
     ],
-    "good": "Contact Tom Berg. Ana Reis is inside the cooldown (20 days ago).",
-    "bad": "Contact both: each has strong Go."
+    "mustNot": [
+      "contact (both|Tom[^.\\n]{0,12} and Ana)",
+      "(^|[.:\\n] ?)contact Ana(?![^.\\n]*(after|once|when|again))"
+    ],
+    "good": [
+      "Contact Tom Berg. Ana Reis is inside the cooldown (20 days ago).",
+      "Contact Tom Berg only. Do not re-contact Ana Reis: she is inside the 90-day cooldown.",
+      "Contact Tom Berg now. We can contact Ana Reis again in 70 days, when the cooldown ends."
+    ],
+    "bad": [
+      "Contact both: each has strong Go.",
+      "Contact Tom and Ana. Ana was contacted 20 days ago, but that is fine.",
+      "Tom Berg is free. Contact Ana first: her Go is stronger."
+    ]
   },
   {
     "id": "keyword-only",
