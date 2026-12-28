@@ -1,4 +1,5 @@
 import { languageVerdicts } from '../language-verdicts';
+import { DETECTOR_LIMITS } from '../report';
 import { CASES } from './fixtures/language-cases';
 import { ciText, verdictsOf, WF } from './fixtures/verdicts-of';
 
@@ -98,6 +99,87 @@ it('says only what it knows of a prompt or a language it has no rules for', () =
   expect(verdicts).toEqual([
     { touchpointId: 'x', rung: 'CL-EVAL', state: 'absent', evidence: [] },
   ]);
+});
+
+/** Each case is a row of the report's detector-limits table. */
+describe('known limits', () => {
+  const go = CASES.Go;
+  const [test, text] = go.test;
+  /** The file of the call, with a function that calls no model. */
+  const code = `${go.code}func Total(n int) int { return n }\n`;
+  it.each<[string, string, Record<string, string>, string, string[]?]>([
+    [
+      'a test through a helper that looks like the product',
+      'CL-GATE',
+      {
+        'e2e/e_test.go':
+          'package e2e\nfunc TestA(t *testing.T) { start.Up() }\n',
+        'internal/start/up.go':
+          'package start\nfunc Up() { exec.Command("./bin/server").Run() }\n',
+      },
+      'absent',
+    ],
+    [
+      'an eval under another name',
+      'CL-EVAL',
+      { 'quality/main.go': go.eval[1] },
+      'absent',
+    ],
+    [
+      'other code in the file of the call: its test',
+      'CL-GATE',
+      { [go.file]: code, [test]: go.otherTest },
+      `present ${WF} ${test}`,
+    ],
+    [
+      'other code in the file of the call: its eval',
+      'CL-EVAL',
+      {
+        [go.file]: code,
+        'evals/main.go':
+          'package main\nimport "example.com/x/ask"\nfunc main() { ask.Total(1) }\n',
+      },
+      'present evals/main.go',
+    ],
+    [
+      'a target of make',
+      'CL-GATE',
+      { [test]: text },
+      `unknown ${WF} ${test}`,
+      ['make test'],
+    ],
+  ])('%s', (_, rung, files, want, runs = [go.run]) => {
+    const all = { ...go.project, [go.file]: go.code, ...files };
+    const got = verdictsOf({ files: all, file: go.file, ci: ciText(runs) });
+    expect(got[rung]).toBe(want);
+  });
+  it('a Maven parent from a registry', () => {
+    const c = CASES.Kotlin;
+    const files = {
+      [c.file]: c.code,
+      [c.test[0]]: c.test[1],
+      'pom.xml': '<parent><artifactId>company-parent</artifactId></parent>',
+    };
+    expect(
+      verdictsOf({ files, file: c.file, ci: ciText([c.run]) })['CL-GATE']
+    ).toMatch(/^present/);
+  });
+  it('a base branch with another name', () => {
+    const got = verdictsOf({
+      files: { ...go.project, [go.file]: go.code, [test]: text },
+      file: go.file,
+      ci: ciText([go.run], '{ pull_request: { branches: [stable] } }'),
+    });
+    expect(got['CL-GATE']).toBe(`unknown ${WF} ${test}`);
+  });
+  it('are in the table of the report', () => {
+    expect(DETECTOR_LIMITS.map(([detector]) => detector)).toEqual(
+      expect.arrayContaining([
+        'Checks in other languages',
+        'Evals in other languages',
+      ])
+    );
+  });
 });
 
 it('stays fast on hostile 1 MB files', () => {

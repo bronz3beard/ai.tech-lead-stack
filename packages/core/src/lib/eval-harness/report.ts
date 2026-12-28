@@ -111,6 +111,16 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
     'tests inside a source file (Rust `#[cfg(test)]`) or named another way',
   ],
   [
+    'Checks in other languages',
+    'a test that reaches the running program only through a file whose name and code do not show that it is for tests (the missing gate shows as absent); `make`, `rake`, `composer test` and other test tools, a container, a mark or a setting that may leave the test out, and a nested project that the outer one does not name give `?`',
+    'a test that uses the file of the call, but not the call; a setting that leaves tests out from outside the repository (a Maven parent or a Gradle plugin from a registry)',
+  ],
+  [
+    'Evals in other languages',
+    'an eval without an eval word or a known eval tool in its path, code or settings (the missing eval shows as absent)',
+    'an eval that uses the file of the call, but not the call; a product with an eval word in the names of its own files gives `?`',
+  ],
+  [
     'Keys and model ids',
     'code that names a provider key or model id and reaches the model some other way',
     'none: neither is a touchpoint by itself',
@@ -127,7 +137,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'CI gate',
-    'CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a step that may run the test but need not (a condition, a lost failure, another path or flag, `make test`, `nx test`) gives `?` for that file; a runner outside the fixed list whose command and script say nothing of tests (`npm run ci` with `uvu`), and a test that starts the code through a package script, a bundle with another name (`dist/index.js`) or an alias import outside the test show as absent',
+    'CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a step that may run the test but need not (a condition, a lost failure, another path or flag, `make test`, `nx test`) gives `?` for that file; a runner outside the fixed list whose command and script say nothing of tests (`npm run ci` with `uvu`), and a test that starts the code through a package script, a bundle with another name (`dist/index.js`) or an alias import outside the test show as absent; a trigger only for a base branch other than `main`, `master`, `develop`, `dev` or `trunk` gives `?`',
     'the config of a runner is not read: it may leave the test out; `**` without quotes, which many shells read as one folder; a `branches` filter with `main`, `master`, `develop`, `dev` or `trunk` counts for every pull request; another file with the name of a bundle or of an alias import gives `?`',
   ],
   [
