@@ -24,14 +24,14 @@ interface Text {
 }
 
 /** How many files a note names. */
-const MAX_NAMED = 3;
+export const MAX_NAMED = 3;
 
 /** Tools that run evals, by the names they have in code, settings and files. */
 const EVAL_TOOLS =
   /\b(?:promptfoo|deepeval|ragas\b|braintrust|langsmith|inspect_ai|autoevals|trulens|evalite|giskard|phoenix\.evals|Extensions\.AI\.Evaluation)/i;
 const EVAL_WORDS = new Set(['eval', 'evals', 'evaluation', 'evaluations']);
 /** `evals/a.json`, `eval_ask.py`, `AnswerEval.java`, `run-evals.sh`. */
-const isNamedEval = (file: string) =>
+export const isNamedEval = (file: string) =>
   EVAL_TOOLS.test(file) ||
   (file.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+/g) ?? []).some((word) =>
     EVAL_WORDS.has(word.toLowerCase())
@@ -88,7 +88,9 @@ const TEST_COMMANDS: Readonly<Record<string, RegExp>> = {
 /** Commands of these languages, and text tools, that run no test. */
 const NO_TESTS =
   /^(?:grep|sort|head|tail|tee|jq|wc|sed|cut|uniq|diff|go (?:build|vet|mod|fmt|install|version|env)|gofmt|golangci-lint|staticcheck|cargo (?:build|check|fmt|clippy|doc|fetch|install)|rustup|(?:mvn|\.\/mvnw|gradle|\.\/gradlew)(?: -\S+)*(?: (?:clean|compile|classes|assemble|dependencies))+$|dotnet (?:restore|build|format|tool)|(?:bundle exec )?(?:rubocop|brakeman)|bundle (?:install|config)|gem install|composer (?:install|validate|audit)|(?:\.?\/?vendor\/bin\/)?(?:phpstan|pint|php-cs-fixer)|swift (?:build|--version)|swiftlint|(?:dart|flutter) (?:pub|analyze|format|--version)|mix (?:deps\.get|compile|format|credo|local\.hex|local\.rebar))(?![\w-])/;
-const PYTHON_TESTS = /^(?:python[\d.]* -m )?(?:pytest|unittest)\b/;
+/** Test tools of Python and TypeScript. */
+const OTHER_TESTS =
+  /^(?:(?:python[\d.]* -m )?(?:pytest|unittest)|jest|vitest|node --test)\b/;
 /** They test a running program, in whatever language it is written. */
 const FROM_OUTSIDE = /^(?:playwright|cypress)\b/;
 
@@ -245,13 +247,19 @@ function wholeRun(command: string, tools: readonly Tool[]): Tool | undefined {
 }
 
 /** What a command does for the tests of `language`: run them all (the tool),
- * maybe run some, nothing, or it cannot be told. */
+ * maybe run some, run those of another language, nothing, or it cannot be
+ * told. */
 const commandReader =
   (language: string) =>
   (
     command: string,
     moved: boolean
-  ): { command: string; takes: RegExp } | 'some' | 'other' | 'unknown' => {
+  ):
+    | { command: string; takes: RegExp }
+    | 'some'
+    | 'foreign'
+    | 'other'
+    | 'unknown' => {
     const c = bareCommand(command);
     if (c === '') return 'other';
     if (c === null || !TEST_COMMANDS[language]) return 'unknown';
@@ -261,10 +269,9 @@ const commandReader =
         ? { command: c, takes: whole.takes }
         : 'some';
     }
-    return !FROM_OUTSIDE.test(c) &&
-      (isHarmless(c) ||
-        NO_TESTS.test(c) ||
-        [PYTHON_TESTS, ...Object.values(TEST_COMMANDS)].some((t) => t.test(c)))
+    if ([OTHER_TESTS, ...Object.values(TEST_COMMANDS)].some((t) => t.test(c)))
+      return 'foreign';
+    return !FROM_OUTSIDE.test(c) && (isHarmless(c) || NO_TESTS.test(c))
       ? 'other'
       : 'unknown';
   };
@@ -275,6 +282,8 @@ export interface Ci {
   unclear: string[];
   /** Workflows that may run some of the tests, or may ignore a failure. */
   some: string[];
+  /** Workflows that run tests of another language. */
+  foreign: string[];
   /** Steps that surely run all tests of a folder, and fail with them. */
   whole: { workflow: Workflow; dir: string; command: string; takes: RegExp }[];
 }
@@ -292,6 +301,7 @@ export function ciFor({
   const read = commandReader(language);
   const unclear = new Set(otherCi);
   const some = new Set<string>();
+  const foreign = new Set<string>();
   const whole: Ci['whole'] = [];
   for (const workflow of workflows) {
     const { file } = workflow;
@@ -304,11 +314,17 @@ export function ciFor({
         read,
       }))
         if (kind === 'unknown') unclear.add(file);
+        else if (kind === 'foreign') foreign.add(file);
         else if (typeof kind === 'object' && counts && sure)
           whole.push({ workflow, dir, ...kind });
         else if (kind !== 'other') some.add(file);
   }
-  return { unclear: [...unclear], some: [...some], whole };
+  return {
+    unclear: [...unclear],
+    some: [...some],
+    foreign: [...foreign],
+    whole,
+  };
 }
 
 /** The CI files that may run the tests of `language` on a pull request; when
@@ -326,7 +342,7 @@ export function mayRunTests({
 }
 
 /** What marks a test in the code, for files whose name does not say it. */
-const TEST_MARKS: Readonly<Record<string, RegExp>> = {
+export const TEST_MARKS: Readonly<Record<string, RegExp>> = {
   go: /^func (?:Test|Fuzz|Example)\w*\(/m,
   jvm: /@(?:\w+\.)*(?:Test|ParameterizedTest|RepeatedTest|TestFactory)\b|\bextends\s+(?:TestCase|\w*(?:Suite|Spec))\b/,
   dotnet: /\[<?\s*(?:\w+\.)*(?:Fact|Theory|Test|TestCase|TestMethod)\s*[\](,>]/,

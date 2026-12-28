@@ -1,0 +1,296 @@
+/** Ordinary code that once got a wrong tick or a wrong gap. */
+import type { Files } from './fixtures/graph-of';
+import { CASES } from './fixtures/language-cases';
+import { MAY_NOT_RUN } from './fixtures/skipped-tests';
+import { ciText, verdictsOf } from './fixtures/verdicts-of';
+
+const GO = CASES.Go;
+const go = { ...GO.project, [GO.file]: GO.code };
+const HANDLER =
+  'package web\nimport "example.com/x/ask"\nfunc Handle() { ask.Ask(c, "q") }\n';
+/** `ask.rs` and what stands under it. */
+const rust = (tests: string): Files => ({
+  ...CASES.Rust.project,
+  'src/ask.rs': `use async_openai::Client;\n\npub async fn ask(c: Client) {\n    c.responses().create(r).await;\n}\npub fn add(a: u8) -> u8 { a }\n${tests}`,
+});
+const WEB =
+  'use crate::ask::ask;\npub fn handle() { ask(c); }\npub fn twice() {}\n';
+/** The test of a language, with other code in it. */
+const changed = (name: string, change: (text: string) => string): Files => {
+  const c = CASES[name];
+  return {
+    ...c.project,
+    [c.file]: c.code,
+    [c.test[0]]: change(c.test[1]),
+  };
+};
+/** A test that reaches the code from outside, or through a container. */
+const outside = (name: string, file: string, text: string): Files => ({
+  ...CASES[name].project,
+  [CASES[name].file]: CASES[name].code,
+  [file]: text,
+});
+
+type Want = 'present' | 'absent' | 'unknown';
+/** What it shows, the language, its files, and the verdict for `CL-GATE`; for
+ * `CL-TEST`, `present` is the only one there is. */
+const ROWS: [string, string, Files, Want][] = [
+  [
+    'a Go test through a handler',
+    'Go',
+    {
+      ...go,
+      'web/h.go': HANDLER,
+      'web/h_test.go': 'package web\nfunc TestH(t *testing.T) { Handle() }\n',
+    },
+    'present',
+  ],
+  [
+    'a Go test over HTTP',
+    'Go',
+    {
+      ...go,
+      'e2e/e_test.go':
+        'package e2e\nfunc TestH(t *testing.T) { http.Get("http://localhost:8080/v") }\n',
+    },
+    'unknown',
+  ],
+  [
+    'a Go test that starts a program',
+    'Go',
+    {
+      ...go,
+      'e2e/e_test.go':
+        'package e2e\nfunc TestH(t *testing.T) { exec.Command("./bin/server").Run() }\n',
+    },
+    'unknown',
+  ],
+  [
+    'a Go module of its own',
+    'Go',
+    { ...changed('Go', (t) => t), 'ask/go.mod': 'module example.com/x/ask\n' },
+    'unknown',
+  ],
+  // A test folder proves nothing: the file must hold a test.
+  [
+    'a helper in a test folder',
+    'Go',
+    {
+      ...go,
+      'test/server/main.go':
+        'package main\nimport "example.com/x/ask"\nfunc main() { ask.Ask(c, "q") }\n',
+    },
+    'unknown',
+  ],
+  // Rust keeps tests inside the code file.
+  [
+    'a Rust test of the call, in its file',
+    'Rust',
+    rust(
+      '#[cfg(test)]\nmod tests {\n    use super::*;\n    #[tokio::test]\n    async fn a() { ask(fake).await; }\n}\n'
+    ),
+    'present',
+  ],
+  [
+    'a Rust test of another function, in its file',
+    'Rust',
+    rust('#[test]\nfn adds() { assert_eq!(add(1), 1); }\n'),
+    'unknown',
+  ],
+  [
+    'a Rust test of another function, in a file that uses the call',
+    'Rust',
+    {
+      ...rust(''),
+      'src/web.rs': `${WEB}#[cfg(test)]\nmod tests {\n    #[test]\n    fn a() { super::twice(); }\n}\n`,
+    },
+    'unknown',
+  ],
+  [
+    'a Rust test of the call, in another file',
+    'Rust',
+    {
+      ...rust(''),
+      'src/web.rs': `pub fn twice() {}\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn a() { crate::ask::ask(fake); }\n}\n`,
+    },
+    'present',
+  ],
+  [
+    'a use of the call by the tests of a file that another test uses',
+    'Rust',
+    {
+      ...rust(''),
+      'src/web.rs': `pub fn twice() {}\n#[cfg(test)]\nmod tests {\n    fn a() { crate::ask::ask(fake); }\n}\n`,
+      'tests/web.rs':
+        'use my_crate::web::twice;\n#[test]\nfn b() { twice(); }\n',
+    },
+    'unknown',
+  ],
+  [
+    'Rust code left out of a test build',
+    'Rust',
+    {
+      ...rust(''),
+      'src/web.rs': `#[cfg(not(test))]\npub fn go() { crate::ask::ask(real); }\n#[test]\nfn b() { let n = 1; }\n`,
+    },
+    // The one test there is reaches nothing.
+    'absent',
+  ],
+  // The test is there, but nothing says that it runs.
+  ...MAY_NOT_RUN.map(([name, what, change]): [string, string, Files, Want] => [
+    `${name}: ${what}`,
+    name,
+    changed(name, change),
+    'unknown',
+  ]),
+  // The test goes through a running program or a container.
+  [
+    'a Spring test of a web address',
+    'Java',
+    outside(
+      'Java',
+      'src/test/java/web/WebTest.java',
+      'package web;\nclass WebTest { @Autowired MockMvc mvc; @Test void a() { mvc.perform(get("/v1")); } }\n'
+    ),
+    'unknown',
+  ],
+  [
+    'a test that gets its object from Spring',
+    'Java',
+    outside(
+      'Java',
+      'src/test/java/web/WebTest.java',
+      'package web;\n@SpringBootTest class WebTest { @Autowired Shop s; @Test void a() { s.open(); } }\n'
+    ),
+    'unknown',
+  ],
+  [
+    'a C# test of the whole server',
+    'C#',
+    outside(
+      'C#',
+      'tests/WebTests.cs',
+      'class WebTests { [Fact] void A() { new WebApplicationFactory<Program>().CreateClient(); } }\n'
+    ),
+    'unknown',
+  ],
+  [
+    'a Rack test',
+    'Ruby',
+    outside(
+      'Ruby',
+      'spec/web_spec.rb',
+      'RSpec.describe "web" do\n  it("a") { get "/v1" }\nend\n'
+    ),
+    'unknown',
+  ],
+  [
+    'a Laravel test of a web address',
+    'PHP',
+    outside(
+      'PHP',
+      'tests/WebTest.php',
+      "<?php\nclass WebTest extends TestCase { public function testA() { $this->get('/v1'); } }\n"
+    ),
+    'unknown',
+  ],
+  [
+    'a Rust test that starts the program',
+    'Rust',
+    outside(
+      'Rust',
+      'tests/cli.rs',
+      '#[test]\nfn a() { Command::cargo_bin("x").unwrap(); }\n'
+    ),
+    'unknown',
+  ],
+  [
+    'a Swift test of the app',
+    'Swift',
+    outside(
+      'Swift',
+      'Tests/AppTests/UiTests.swift',
+      'final class UiTests: XCTestCase { func testA() { XCUIApplication().launch() } }\n'
+    ),
+    'unknown',
+  ],
+  [
+    'a Dart test that starts the program',
+    'Dart',
+    outside(
+      'Dart',
+      'test/cli_test.dart',
+      "void main() { test('a', () => Process.run('dart', ['run'])); }\n"
+    ),
+    'unknown',
+  ],
+  [
+    'a Phoenix test of a web address',
+    'Elixir',
+    outside(
+      'Elixir',
+      'test/web_test.exs',
+      'defmodule WebTest do\n  use ExUnit.Case\n  test "a", %{conn: conn} do\n    get(conn, ~p"/v1")\n  end\nend\n'
+    ),
+    'unknown',
+  ],
+];
+
+it.each(ROWS)('%s', (_, name, files, want) => {
+  const { file, run } = CASES[name];
+  const got = verdictsOf({ files, file, ci: ciText([run]) });
+  expect(got['CL-GATE']).toMatch(new RegExp(`^${want}`));
+  if (want === 'present') expect(got['CL-TEST']).toMatch(/^present/);
+  // A tick for a test needs the same proof, but not that a run takes it.
+  else if (name !== 'Go' || !files['ask/go.mod'])
+    expect(got).not.toHaveProperty('CL-TEST');
+});
+
+describe('tests in another language', () => {
+  const py = {
+    'e2e/test_api.py':
+      'import requests\ndef test_a():\n    requests.post("http://localhost:8080/v1")\n',
+  };
+  const gate = (files: Files, ...runs: string[]) =>
+    verdictsOf({
+      files: { ...go, ...files },
+      file: GO.file,
+      ci: ciText(['go test ./...', ...runs]),
+    })['CL-GATE'];
+  it('may reach the code when they call a running program', () => {
+    expect(gate(py, 'pytest')).toBe('unknown ci.yml e2e/test_api.py');
+    const otherTests = [
+      { file: 'e2e/a.test.ts', text: "fetch('http://localhost:8080/v1')" },
+    ];
+    expect(
+      verdictsOf({
+        files: go,
+        file: GO.file,
+        ci: ciText(['npx vitest run']),
+        otherTests,
+      })['CL-GATE']
+    ).toBe('unknown ci.yml e2e/a.test.ts');
+  });
+  it('reach nothing when no pull request runs them, or they call none', () => {
+    expect(gate(py)).toBe('absent');
+    expect(gate({ 'e2e/test_api.py': 'def test_a(): pass\n' }, 'pytest')).toBe(
+      'absent'
+    );
+  });
+});
+
+describe('a workflow that not every pull request starts', () => {
+  const files = changed('Go', (t) => t);
+  const gate = (trigger: string) =>
+    verdictsOf({
+      files,
+      file: GO.file,
+      ci: ciText([GO.run], `{ pull_request: ${trigger} }`),
+    })['CL-GATE'];
+  it('is a tick only where every change starts it', () => {
+    expect(gate('{ branches: [main] }')).toMatch(/^present/);
+    expect(gate("{ paths: ['**.go'] }")).toMatch(/^present/);
+    expect(gate('{ types: [labeled] }')).toMatch(/^unknown ci\.yml/);
+    expect(gate("{ paths: ['docs/**'] }")).toBe(`absent ${GO.test[0]}`);
+  });
+});

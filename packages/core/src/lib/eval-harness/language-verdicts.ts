@@ -1,0 +1,329 @@
+/**
+ * The checks around the AI calls of the languages that are not parsed, each
+ * with the same three answers as TypeScript: present, with the files that prove
+ * it; absent; or unknown, with the files to open. Pure.
+ */
+import type { Control } from './detect-controls';
+import { runsOn, type Workflow } from './detect-gates';
+import { reachedFrom } from './import-graph';
+import type { Touchpoint } from './inventory-schema';
+import {
+  type Ci,
+  ciFor,
+  isNamedEval,
+  MAX_NAMED,
+  TEST_MARKS,
+} from './language-checks';
+import {
+  holdsTests,
+  languageOf,
+  linksOf,
+  mentions,
+  type Unit,
+  unitsOf,
+} from './language-links';
+import { isProjectFile, runsTest } from './language-runs';
+import { lex } from './lex';
+import type { Note } from './note';
+import { isTestPath } from './walk';
+
+interface Text {
+  file: string;
+  text: string;
+}
+export interface Verdict {
+  touchpointId: string;
+  /** A rung id or an LR7 check id. */
+  rung: string;
+  state: 'present' | 'absent' | 'unknown';
+  evidence: string[];
+}
+/** An AI call, and all that a check of it may read. */
+interface Place {
+  touchpoint: Pick<Touchpoint, 'id' | 'file' | 'line' | 'class'>;
+  own: Unit;
+  /** Tests of its language, and files in test folders. */
+  tests: readonly Test[];
+  /** The files that surely use its file, or may, through others too. */
+  users: ReadonlySet<string>;
+  maybeUsers: ReadonlySet<string>;
+  /** Files of its language that could not be read. */
+  unread: readonly string[];
+  /** Tests in other languages that call a running program. */
+  strangers: readonly string[];
+  ci: Ci;
+  takes: ReturnType<typeof runsTest>;
+}
+interface Test {
+  unit: Unit;
+  /** The file it is in. */
+  file: string;
+  /** Holds a test, and nothing says that it may not run. */
+  isSure: boolean;
+  /** Starts a program, calls a web address or gets its objects from a
+   * container: it may reach any file. */
+  isOutside: boolean;
+}
+
+/** Rust keeps tests inside the code file. They are read as a file next to it,
+ * so that what only the tests use is not taken for something the code uses. */
+const IN_FILE = '/(tests).rs';
+const fileOf = (u: Unit) => u.file.replace(IN_FILE, '.rs');
+const blank = (text: string) => text.replace(/[^\n]/g, ' ');
+/** Where the item after an attribute ends: at `;` or its closing brace. */
+function itemEnd(code: string, from: number) {
+  let depth = 0;
+  const sign = /[;{}]/g;
+  sign.lastIndex = from;
+  for (let m = sign.exec(code); m; m = sign.exec(code)) {
+    if (m[0] === '{') depth++;
+    else if (m[0] === '}') depth--;
+    if (depth <= 0) return m.index + 1;
+  }
+  return code.length;
+}
+function splitTests({ file, text }: Text): Text[] {
+  if (!file.endsWith('.rs') || isTestPath(file) || /\btests?\.rs$/.test(file))
+    return [{ file, text }];
+  const { code } = lex({ file, text });
+  let [own, tests, at] = ['', '', 0];
+  for (const m of code.matchAll(/#\[([^\]\n]{0,300})\]/g)) {
+    const isTest = /\b(?:test|rstest|test_case)\b/.test(m[1]);
+    if (m.index < at || !isTest || /\bnot\s{0,9}\(/.test(m[1])) continue;
+    const end = itemEnd(code, m.index + m[0].length);
+    own += text.slice(at, m.index) + blank(text.slice(m.index, end));
+    tests += blank(text.slice(at, m.index)) + text.slice(m.index, end);
+    at = end;
+  }
+  if (at === 0) return [{ file, text }];
+  return [
+    { file, text: own + text.slice(at) },
+    { file: file.replace(/\.rs$/, IN_FILE), text: tests },
+  ];
+}
+
+/** Signs that a test may not run, whatever the command is. */
+const MAY_SKIP =
+  /skip|pending|disabled|incomplete|\bignored?\b|\bxit\b|\bx(?:describe|context)\b|\bassum(?:e|ption)|testing\.Short|get_?env|env::var|\bENV\b|EnvironmentVariable|(?:enabled|disabled)(?:if|on)|^[ \t]*#if\b/im;
+const mayNotRun = (u: Unit, text: string) =>
+  MAY_SKIP.test(u.lexed.code) ||
+  (u.language === 'go' &&
+    (/^\/\/[ \t]*(?:go:build|\+build)\b/m.test(text) ||
+      /_(?:windows|linux|darwin|android|js|wasm|\w+64)_test\.go$/.test(
+        u.file
+      ))) ||
+  (u.language === 'rust' &&
+    /#!?\[\s{0,9}cfg(?:_attr)?\s{0,9}\((?!\s{0,9}test\s{0,9}\))/.test(
+      u.lexed.code
+    )) ||
+  // Left out by the filter that keeps evals away from pull requests.
+  (u.language === 'dotnet' &&
+    /"kind"\s{0,9},\s{0,9}"eval"/.test(u.lexed.uncommented));
+
+const PROGRAM =
+  /\bexec\.Command\b|\bProcessBuilder\b|\bgetRuntime\b|\bProcess(?:\.(?:Start|start|run)\b|\()|\bCommand::|\bsubprocess\b|\bPopen\b|\bchild_process\b|\bSystem\.cmd\b|\bOpen3\b|\b(?:proc_open|shell_exec|passthru|system|spawn|popen)\b|\bcargo_bin\b|\bassert_cmd\b/;
+const SERVER =
+  /\bhttptest\b|\bMockMvc\b|\bRestAssured\b|\bTestRestTemplate\b|\bWebTestClient\b|\btestApplication\b|\bWebApplicationFactory\b|\bTestServer\b|\bHttpClient\b|\bRack::Test\b|\bCapybara\b|\bvisit\b|\b(?:Kernel|Web|Api)TestCase\b|\breqwest\b|\boneshot\b|\bXCUIApplication\b|\bIntegrationTestWidgetsFlutterBinding\b|\bConnCase\b|~p"/;
+const CONTAINER =
+  /@(?:\w+\.)*(?:\w{0,40}(?:Spring|Quarkus|Micronaut|WebMvc|DataJpa)\w{0,40}Test|Autowired|Inject|InjectMocks|Resource|MockBean)\b|\bGet(?:Required)?Service\b|\b(?:app|resolve)\(|->app\b|\bgetContainer\b/;
+const isOutside = ({ lexed: { code, strings } }: Unit) =>
+  [PROGRAM, SERVER, CONTAINER].some((p) => p.test(code)) ||
+  strings.some((s) => /^(?:(?:https?|wss?):\/\/|\/\w)/.test(s.text));
+/** A test in another language reaches this code in no other way. */
+const isStranger = ({ file, text }: Text) =>
+  isTestPath(file) &&
+  (PROGRAM.test(text) || /\blocalhost\b|\b127\.0\.0\.1\b/.test(text));
+
+/** The function around a line of Rust. */
+const functionAt = (u: Unit, line: number) =>
+  [...u.lexed.code.matchAll(/\bfn[ \t]+(\w+)/g)]
+    .filter((m) => u.lexed.lineAt(m.index) <= line)
+    .at(-1)?.[1];
+
+/** `CL-TEST` and `CL-GATE`: tests that use the call, and whether every pull
+ * request runs one of them and fails with it. */
+function testVerdicts(p: Place): Verdict[] {
+  const { touchpoint: t, own, tests, users, ci } = p;
+  const caller = functionAt(own, t.line);
+  const uses = ({ unit, file }: Test) =>
+    file === t.file
+      ? new RegExp(`\\b${caller}\\s{0,9}\\(`).test(unit.lexed.code)
+      : users.has(unit.file);
+  const using = tests.filter(uses);
+  const sure = using.filter((x) => x.isSure);
+  const verdict = (
+    rung: string,
+    state: Verdict['state'],
+    evidence: readonly string[]
+  ): Verdict => ({
+    touchpointId: t.id,
+    rung,
+    state,
+    evidence: [...new Set(evidence)].slice(0, MAX_NAMED),
+  });
+  const names = (list: readonly Test[]) => list.map((x) => x.file);
+  const found = sure.length ? [verdict('CL-TEST', 'present', names(sure))] : [];
+  for (const run of ci.whole)
+    for (const { file } of sure)
+      if (p.takes({ run, file, language: own.language }))
+        return [
+          ...found,
+          verdict('CL-GATE', 'present', [run.workflow.file, file]),
+        ];
+  const maybe = [
+    ...names(using),
+    ...names(
+      tests.filter(
+        (x) =>
+          x.file === t.file ||
+          x.isOutside ||
+          p.maybeUsers.has(x.unit.file) ||
+          mentions(x.unit, own)
+      )
+    ),
+    ...p.unread,
+  ];
+  const running = [
+    ...ci.unclear,
+    ...(maybe.length
+      ? [...ci.some, ...ci.whole.map((w) => w.workflow.file)]
+      : []),
+    ...(p.strangers.length ? ci.foreign : []),
+  ];
+  return [
+    ...found,
+    running.length === 0
+      ? verdict('CL-GATE', 'absent', names(using))
+      : verdict('CL-GATE', 'unknown', [
+          running[0],
+          ...maybe,
+          ...(ci.foreign.length ? p.strangers : []),
+        ]),
+  ];
+}
+
+/** Who uses a file, for a graph of what each file uses. */
+function reversed(graph: ReadonlyMap<string, readonly string[]>) {
+  const out = new Map<string, string[]>();
+  for (const [from, to] of graph)
+    for (const file of to) {
+      const list = out.get(file);
+      if (list) list.push(from);
+      else out.set(file, [from]);
+    }
+  return out;
+}
+/** The result for each key, worked out once. */
+function once<T>(work: (key: string) => T) {
+  const done = new Map<string, T>();
+  return (key: string): T => {
+    const known = done.get(key);
+    if (known !== undefined) return known;
+    const result = work(key);
+    done.set(key, result);
+    return result;
+  };
+}
+
+export function languageVerdicts({
+  touchpoints,
+  texts,
+  unread = [],
+  otherTests = [],
+  workflows,
+  otherCi,
+}: {
+  touchpoints: readonly Place['touchpoint'][];
+  /** What is not parsed: code, tests and project files (`isProjectFile`). */
+  texts: readonly Text[];
+  /** Files of that kind that could not be read. */
+  unread?: readonly string[];
+  /** Tests in parsed files. */
+  otherTests?: readonly Text[];
+  workflows: readonly Workflow[];
+  /** CI files that are not read. */
+  otherCi: readonly string[];
+}): Verdict[] {
+  const units = unitsOf(texts.flatMap(splitTests));
+  const byFile = new Map(units.map((u) => [u.file, u]));
+  const textOf = new Map(texts.map((t) => [t.file, t.text]));
+  const { sure, maybe } = linksOf(units);
+  const [sureUsers, maybeUsers] = [reversed(sure), reversed(maybe)];
+  const project = runsTest(texts);
+  // An unread setting may leave any test out.
+  const isBlind = unread.some(isProjectFile);
+  const testsOf = once((language) =>
+    units
+      .filter((u) => u.language === language)
+      .flatMap((unit): Test[] => {
+        const holds =
+          holdsTests(unit) ||
+          (TEST_MARKS[language]?.test(unit.lexed.code) ?? false);
+        const file = fileOf(unit);
+        return holds || isTestPath(file) || file !== unit.file
+          ? [
+              {
+                unit,
+                file,
+                isSure:
+                  holds &&
+                  !isNamedEval(file) &&
+                  !mayNotRun(unit, textOf.get(file) ?? ''),
+                isOutside: isOutside(unit),
+              },
+            ]
+          : [];
+      })
+  );
+  const strangers = [...texts, ...otherTests].filter(isStranger);
+  /** By language and by which workflows a change of the file starts. */
+  const ciOf = once((key) => {
+    const [language, ...starts] = key.split(' ');
+    const started = workflows.flatMap((wf, i) => {
+      if ('error' in wf || starts[i] === 'always') return [wf];
+      if (starts[i] === 'never') return wf.unread.length ? [wf] : [];
+      const steps = wf.steps.map((s) => ({ ...s, sure: false }));
+      return [{ ...wf, steps }];
+    });
+    return ciFor({ language, workflows: started, otherCi });
+  });
+  return touchpoints.flatMap((touchpoint) => {
+    const { file } = touchpoint;
+    const own = byFile.get(file);
+    if (!own || touchpoint.class === 'prompt') return [];
+    const { language } = own;
+    const place: Place = {
+      touchpoint,
+      own,
+      tests: testsOf(language),
+      users: reachedFrom({ graph: sureUsers, from: [file] }),
+      maybeUsers: reachedFrom({ graph: maybeUsers, from: [file] }),
+      unread: unread.filter((f) => languageOf(f) === language),
+      strangers: strangers
+        .filter((s) => languageOf(s.file) !== language)
+        .map((s) => s.file),
+      ci: ciOf(
+        [language, ...workflows.map((wf) => runsOn(wf, file))].join(' ')
+      ),
+      takes: (q) => !isBlind && project(q),
+    };
+    return testVerdicts(place);
+  });
+}
+
+/** The checks that were found, as the graph holds them. */
+export const controlsOf = (verdicts: readonly Verdict[]): Control[] =>
+  verdicts
+    .filter((v) => v.state === 'present' && v.rung.startsWith('CL-'))
+    .map((v) => ({
+      id: `${v.rung}:${v.evidence[0]}:${v.touchpointId}`,
+      rung: v.rung,
+      file: v.evidence[0],
+      evidence: v.evidence.join(', '),
+      attachedTo: [v.touchpointId],
+    }));
+/** What is missing, or cannot be told. */
+export const notesOf = (verdicts: readonly Verdict[]): Note[] =>
+  verdicts.flatMap(({ state, ...v }) =>
+    state === 'present' ? [] : [{ ...v, state }]
+  );
