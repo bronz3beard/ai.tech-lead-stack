@@ -195,6 +195,7 @@ describe('the detector limits', () => {
       'Small-model class',
       [
         'a model or model id written neither at the call nor in a `const` of the same file (imported, passed in, held in a `let`, chosen by a condition)',
+        'made by a function of the project or by a factory that is not a `const` of a file here',
       ],
     ],
     [

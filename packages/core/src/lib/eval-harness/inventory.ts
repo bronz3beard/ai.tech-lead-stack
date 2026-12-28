@@ -38,6 +38,7 @@ import { lex } from './lex';
 import { pythonSignals } from './python-blast';
 import { readUnparsed } from './read-capped';
 import { readSources } from './read-sources';
+import { importedAs } from './trace-client';
 import { isTestPath, walk } from './walk';
 
 /** Fields only SDK calls can set; other touchpoints get these values. */
@@ -137,6 +138,7 @@ export async function buildInventory({
       detectDirectCalls({ sf, sources: byFile, used }),
     ])
   );
+  const exportedAs = (id: ts.Identifier) => importedAs({ id, sources: byFile });
   const importers = importersOf(importGraph(sources));
   for (const sf of sources) {
     // What the files that import this one do, they can do with its answer.
@@ -151,7 +153,7 @@ export async function buildInventory({
         touchpoint: {
           ...sdk,
           provider: classifyProvider({ sf, call, candidates }),
-          modelId: modelIdOf({ sf, call }),
+          modelId: modelIdOf({ sf, call, exportedAs }),
           ...detectSafeguards({ sf, call, sources: byFile }),
         },
       })),

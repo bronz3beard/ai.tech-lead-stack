@@ -133,7 +133,9 @@ const namesOf = oncePer((sources: Sources) => filesByName(sources.keys()));
 function aliased(specifier: string, sources: Sources): string | undefined {
   if (isPackage(specifier) || specifier.startsWith('.')) return undefined;
   const end = specifier.replace(/^(?:[@~]\/|#\/?)/, '/').replace(CODE_FILE, '');
-  const files = (namesOf(sources).get(programName(end)) ?? []).filter((f) =>
+  const files = (
+    namesOf(sources).get(programName(end.replace(/^\//, ''))) ?? []
+  ).filter((f) =>
     `/${f}`
       .replace(CODE_FILE, '')
       .replace(/\/index$/, '')

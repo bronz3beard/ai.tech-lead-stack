@@ -198,8 +198,22 @@ function onlyCall(e: ts.Expression): ts.CallExpression | null {
   return some.length === 1 ? onlyCall(some[0]) : null;
 }
 
-/** The model factory an expression stands for, following one `const`. */
-function factoryOf(sf: ts.SourceFile, expr: ts.Expression): Candidate | null {
+/** What a name of another file of the repository stands for. */
+type ExportedAs = (id: ts.Identifier) => ts.Node | undefined;
+
+/** The model factory an expression stands for, following one `const`, and with
+ * `exportedAs` also into the file that exports it. */
+function factoryOf({
+  sf,
+  expr,
+  exportedAs,
+  steps = 3,
+}: {
+  sf: ts.SourceFile;
+  expr: ts.Expression;
+  exportedAs?: ExportedAs;
+  steps?: number;
+}): Candidate | null {
   const imports = factoryImports(sf);
   const createdBy = (call: ts.CallExpression) => {
     const f = ts.isIdentifier(call.expression)
@@ -207,15 +221,25 @@ function factoryOf(sf: ts.SourceFile, expr: ts.Expression): Candidate | null {
       : undefined;
     return f?.create ? created(f.provider, call) : null;
   };
-  const target = ts.isPropertyAccessExpression(expr) ? expr.expression : expr;
+  const called = unwrap(expr);
+  const target = ts.isPropertyAccessExpression(called)
+    ? unwrap(called.expression)
+    : called;
   if (ts.isCallExpression(target)) return createdBy(target);
   if (!ts.isIdentifier(target)) return null;
   const init = bindingOf(target);
   if (init === undefined) {
     const f = imports.get(target.text);
-    return f && !f.create
-      ? { name: f.provider as Candidate['name'], locality: 'cloud' }
-      : null;
+    if (f && !f.create)
+      return { name: f.provider as Candidate['name'], locality: 'cloud' };
+    const from = steps > 0 ? exportedAs?.(target) : undefined;
+    if (!from || !ts.isExpression(from)) return null;
+    return factoryOf({
+      sf: from.getSourceFile(),
+      expr: onlyCall(from) ?? unwrap(from),
+      exportedAs,
+      steps: steps - 1,
+    });
   }
   const made = init && onlyCall(init);
   return made ? createdBy(made) : null;
@@ -232,7 +256,7 @@ export function classifyProvider({
 }): Provider {
   const model = argProp(call, 'model');
   if (model && ts.isCallExpression(model)) {
-    const made = factoryOf(sf, model.expression);
+    const made = factoryOf({ sf, expr: model.expression });
     if (made) return { ...made, evidence: model.getText(sf).slice(0, 120) };
   }
   const passed = model ? model.getText(sf).slice(0, 100) : '(no model key)';
@@ -258,19 +282,22 @@ function written(e: ts.Expression | undefined): ts.Expression | undefined {
 /**
  * The model id written in code: `model: 'id'`, or a string passed to a
  * recognised provider factory (`anthropic('id')`, `createOpenAI(…)('id')`), at
- * the call or in a `const` of the same file. Anything chosen at run time, or
- * passed to another function, is null.
+ * the call or in a `const` of the same file. The factory may come from another
+ * file (`exportedAs`). Anything chosen at run time, or passed to another
+ * function, is null.
  */
 export function modelIdOf({
   sf,
   call,
+  exportedAs,
 }: {
   sf: ts.SourceFile;
   call: ts.CallExpression;
+  exportedAs?: ExportedAs;
 }): string | null {
   const model = written(argProp(call, 'model'));
   if (model && ts.isCallExpression(model))
-    return factoryOf(sf, model.expression)
+    return factoryOf({ sf, expr: model.expression, exportedAs })
       ? literalText(written(model.arguments[0]))
       : null;
   return literalText(model);

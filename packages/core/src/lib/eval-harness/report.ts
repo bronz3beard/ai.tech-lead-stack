@@ -66,7 +66,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Small-model class',
-    'small models outside the fixed patterns, and a model or model id written neither at the call nor in a `const` of the same file (imported, passed in, held in a `let`, chosen by a condition): the checks for small models are then not asked for',
+    'small models outside the fixed patterns, and a model or model id written neither at the call nor in a `const` of the same file (imported, passed in, held in a `let`, chosen by a condition), or made by a function of the project or by a factory that is not a `const` of a file here: the checks for small models are then not asked for',
     'a large model whose id contains a listed word',
   ],
   [
