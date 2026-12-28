@@ -1,0 +1,109 @@
+=== src/summarize.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "test": "vitest run" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" }
+}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm ci
+      - run: npm test
+--- src/server.ts
+import http from 'node:http';
+import { summarize } from './summarize';
+
+http.createServer(async (_req, res) => res.end(await summarize('news'))).listen(3000);
+--- src/config.ts
+export const config = { isOn: false, limits: { perDay: 0 } };
+export function turnOn() {
+  config.isOn = true;
+}
+--- src/summarize.ts
+import OpenAI from 'openai';
+import { config } from './config';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!config.isOn) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+>>> tick: the test turns it on
+--- test/summarize.test.ts
+import { beforeEach, expect, it, vi } from 'vitest';
+import { config } from '../src/config';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+beforeEach(() => {
+  config.isOn = true;
+});
+it('works', async () => {
+  expect(await summarize('news')).toBe('ok');
+});
+>>> tick: a function of the app turns it on
+--- test/summarize.test.ts
+import { beforeEach, expect, it, vi } from 'vitest';
+import { turnOn } from '../src/config';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+beforeEach(() => turnOn());
+it('works', async () => {
+  expect(await summarize('news')).toBe('ok');
+});
+>>> tick: the test gives it other values
+--- test/summarize.test.ts
+import { beforeEach, expect, it, vi } from 'vitest';
+import { config } from '../src/config';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+beforeEach(() => {
+  Object.assign(config, { isOn: true });
+});
+it('works', async () => {
+  expect(await summarize('news')).toBe('ok');
+});
+>>> no tick: the test waits for what it gives when it is off
+--- test/summarize.test.ts
+import { beforeEach, expect, it, vi } from 'vitest';
+import { config } from '../src/config';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('is off', async () => {
+  config.isOn = false;
+  expect(await summarize('news')).toBe('');
+});

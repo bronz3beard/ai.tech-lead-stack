@@ -58,6 +58,8 @@ describe('what an expression gives', () => {
     ["function f(x = 'a') { return x; }", '', 'a'],
     ['function f({ q, n = 2 }) { return n; }', "{ q: '' }", 2],
     ['function f({ q: text }) { return text; }', "{ q: 'a' }", 'a'],
+    ['const c = { on: false };\nfunction f(x) { return c.on; }', "'a'", false],
+    ['export const c = 3;\nfunction f(x) { return c; }', "'a'", 3],
     ['function f(x) { const c = x.trim(); return c; }', "' '", ''],
     ['function f(x) { x = x.trim(); return x; }', "' '", ''],
     ["function f({ 'a-b': n }) { return n; }", "{ 'a-b': 2 }", 2],
@@ -97,6 +99,16 @@ describe('what an expression gives', () => {
       '{ return true; }',
     ].map((body): [string, string] => [
       `function is(t) { ${body} }\nfunction f(x) { return is(x); }`,
+      "'a'",
+    ]),
+    // Another file may change an object that this one gives away.
+    ...[
+      'export const c = { on: false };',
+      'const c = { on: false };\nexport { c };',
+      'const c = { on: false };\nexport default c;',
+      'const c = { on: false };\nmodule.exports = { c };',
+    ].map((code): [string, string] => [
+      `${code}\nfunction f(x) { return c.on; }`,
       "'a'",
     ]),
     ['const a = b;\nconst b = a;\nfunction f(x) { return a; }', "'a'"],

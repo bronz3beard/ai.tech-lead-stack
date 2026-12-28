@@ -35,6 +35,8 @@ const isNone = (v: Value): v is null | undefined =>
   v === null || v === undefined;
 export const isList = (v: Value): v is List =>
   typeof v === 'object' && v !== null && 'items' in v;
+const isMade = (v: Value): v is Made =>
+  typeof v === 'object' && v !== null && 'object' in v;
 /** Whether a condition holds; undefined when that is not known. */
 export const holds = (v: Value): boolean | undefined =>
   v === UNKNOWN ? undefined : !isPlain(v) || !!v;
@@ -65,6 +67,23 @@ function onlyReturnOf(fn: ts.FunctionLikeDeclaration | undefined) {
   const isOnly = !!first && others.length === 0 && ts.isReturnStatement(first);
   return isOnly ? first.expression : undefined;
 }
+
+/** The names that a file gives to others: `export const on = …`, `export { on }`,
+ * `module.exports = { on }`. */
+const givenOut = oncePer((sf: ts.SourceFile) => {
+  const names = sf.statements.flatMap((st) => {
+    if (ts.isVariableStatement(st))
+      return st.modifiers
+        ? st.declarationList.declarations.map((d) => d.name.getText())
+        : [];
+    const text = st.getText();
+    const isOut = /^(?:export\s*(?:\{|default\b)|(?:module\.)?exports\b)/.test(
+      text
+    );
+    return (isOut && text.match(/\w+/g)) || [];
+  });
+  return new Set(names);
+});
 
 /** `count++`, `({ text } = next)`, `for (text of all)` */
 const isMoved = (id: ts.Identifier) =>
@@ -138,11 +157,14 @@ export function valuesGiven(
     const at = writtenAt(id);
     if (!at) {
       const from = importedAs({ id, sources });
-      return from && ts.isExpression(from) && isHere(from)
-        ? read(from, NOTHING)
-        : UNKNOWN;
+      const isRead = from && ts.isExpression(from) && isHere(from);
+      const value = isRead ? read(from, NOTHING) : UNKNOWN;
+      return isMade(value) ? UNKNOWN : value;
     }
     const whole = heldBy(id, at, scope);
+    // Each file that gets an object may change it.
+    if (isMade(whole) && givenOut(id.getSourceFile()).has(id.text))
+      return UNKNOWN;
     // `const cases = []; cases.push(…)`
     const isFilled = filledIn(id.getSourceFile()).has(id.text) || isChanged(id);
     if (isFilled && !isPlain(whole)) return UNKNOWN;
