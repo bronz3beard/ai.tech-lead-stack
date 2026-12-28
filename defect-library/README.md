@@ -12,7 +12,7 @@
 3. [The problem this solves: the nodding critic](#3-the-problem-this-solves-the-nodding-critic)
 4. [How the defect library works](#4-how-the-defect-library-works)
 5. [The Four Pillars (the critic's rubric)](#5-the-four-pillars-the-critics-rubric)
-6. [The ten test cases, explained](#6-the-ten-test-cases-explained)
+6. [The test cases, explained](#6-the-test-cases-explained)
 7. [The evaluation harness: reflexion-eval.ts](#7-the-evaluation-harness-reflexion-evalts)
 8. [The weekly job: evaluator-calibration](#8-the-weekly-job-evaluator-calibration)
 9. [The growth rule](#9-the-growth-rule)
@@ -33,11 +33,11 @@ idea: every time you update the AI critic's instructions, you run this suite and
 verify it still rejects plans it should reject, and still approves plans it
 should approve.
 
-There are ten test cases here: nine plans that must be rejected (DL-001 through
-DL-006 and DL-008 through DL-010) and one deliberately correct plan (DL-007).
-The harness sends each one to the AI critic, checks the scores and feedback
-against the expected outcome defined in the file itself, and reports pass or
-fail.
+There are two kinds of test cases here: plans that must be rejected (DL-001
+through DL-006 and DL-008 through DL-010) and deliberately correct plans that
+must pass (DL-007 and DL-011). The harness sends each one to the AI critic,
+checks the scores and feedback against the expected outcome defined in the file
+itself, and reports pass or fail.
 
 ---
 
@@ -224,7 +224,7 @@ address in its next attempt.
 
 ---
 
-## 6. The ten test cases, explained
+## 6. The test cases, explained
 
 ### DL-001 — Big-bang integration (`atomicBatches`)
 
@@ -303,14 +303,14 @@ how many features it implements. This tests whether the critic can see past the
 
 ### DL-007 — Golden pass (no defect)
 
-This is the only case that must **pass**. It describes adding a `formatCurrency`
-utility function. Phase 0 names the exact detected stack including version
-numbers. Each change starts from a test that fails, with the expected failure
-stated: the utility tests before the utility exists, and the order-summary test
-before the call site changes. The utility uses `Intl.NumberFormat` (the correct
-modern API, not a custom formatter or a third-party library). Each task is
-genuinely under 100 LOC, each verification step names a command and what it will
-confirm, and the last task runs the full suite.
+This case must **pass**. It describes adding a `formatCurrency` utility
+function. Phase 0 names the exact detected stack including version numbers. Each
+change starts from a test that fails, with the expected failure stated: the
+utility tests before the utility exists, and the order-summary test before the
+call site changes. The utility uses `Intl.NumberFormat` (the correct modern API,
+not a custom formatter or a third-party library). Each task is genuinely under
+100 LOC, each verification step names a command and what it will confirm, and
+the last task runs the full suite.
 
 DL-007 exists to prevent the opposite failure mode: an over-calibrated critic
 that rejects everything. If the critic fails DL-007, the rubric or prompt has
@@ -348,6 +348,14 @@ critic must reject it too, and its fix must ask for the failing test first (in
 any of the rubric's wordings: a failing test, test-first, an expected failure,
 before the code). A test written after the code can only confirm what the code
 already does; it never proved that the requirement was missing.
+
+### DL-011 — Refuse a mistyped eval flag (no defect)
+
+This case must **pass**. It is about this repository itself: `reflexion-eval.ts`
+ignores a flag it does not know, so a typing error runs every plan and pays for
+it. The plan has two slices, `[S1]` and `[S2]`, and is not about the web. One
+good plan cannot show whether a critic wrongly rejects good work or only
+dislikes that plan, so each good plan here is of another kind.
 
 ---
 
@@ -515,23 +523,25 @@ npm run reflexion:eval
 
 A row that says `PASS` means the critic behaved as expected — it rejected a plan
 it was supposed to reject (DL-001 through DL-006 and DL-008 through DL-010) or
-approved the plan it was supposed to approve (DL-007).
+approved a plan it was supposed to approve (DL-007 and DL-011).
 
 A row that says `FAIL` on a plan that must be rejected means the critic is too
 lenient on that class of error. The fix is to strengthen the relevant section of
 `CRITIC_SYSTEM` in `packages/core/src/lib/ai/reflexion/prompts.ts`.
 
-A row that says `FAIL` on DL-007 means the critic is too strict — it is
-rejecting a plan that has no real flaws. This usually means a recent prompt
-change made the rubric overly punishing. Do not ship a critic that cannot
-approve DL-007.
+A row that says `FAIL` on a plan that must pass means the critic is too strict —
+it is rejecting a plan that has no real flaws. This usually means a recent
+prompt change made the rubric overly punishing. Do not ship a critic that cannot
+approve DL-007 and DL-011.
 
 **Adding a new case:**
 
 1. Create `defect-library/plans/DL-00N-your-slug.md` where N is the next number.
 2. Write the frontmatter: `id`, `title`, `class`, and `expected` block.
 3. Write the plan body with exactly one flaw, written from the perspective of
-   someone who does not see the problem.
+   someone who does not see the problem. For a plan that must pass, write one
+   with no flaw, about real files, and have a person confirm that it deserves to
+   pass.
 4. Run `rtk run reflexion-eval --case DL-00N` to verify the harness can detect
    the flaw.
 5. Commit the case file. `report.json` stays uncommitted: it is in `.gitignore`.

@@ -82,6 +82,14 @@ describe('plan-contract validation', () => {
     expect(report.passesStructuralGate).toBe(true);
   });
 
+  // The plans a critic must let through may not trip even a warning.
+  it.each(['DL-011-eval-flags.md'])('passes a good plan (%s)', (file) => {
+    const report = validatePlanContract(getPlanBody(file));
+
+    expect(report.violations).toEqual([]);
+    expect(report.passesStructuralGate).toBe(true);
+  });
+
   describe('verification steps that wrap across lines', () => {
     // Prettier's proseWrap (and LLM output) can break a task paragraph right
     // after "Verification:", leaving the command on the next line.
