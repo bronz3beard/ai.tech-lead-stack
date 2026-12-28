@@ -86,8 +86,8 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Prompt checks elsewhere',
-    'a check in another language that names neither the prompt’s file nor its folder, and lists files in a way outside the fixed list (a shell `find`, a library)',
-    'none: a string that names the folder for another reason, or code that lists other files, gives `?`',
+    'a check in another language that names neither the prompt’s file nor its folder, and lists files in a way outside the fixed list (a shell `find`, a library); an eval that names only the folder gives `?`',
+    'a string that names the folder for another reason, or code that lists other files, gives `?`; a common file name used for something else can tick',
   ],
   [
     'CI gate',

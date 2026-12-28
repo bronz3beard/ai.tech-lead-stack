@@ -10,6 +10,7 @@ import type ts from 'typescript';
 import {
   type Control,
   evalControls,
+  evalNotes,
   judgeFiles,
   promptTypeControls,
   testControls,
@@ -200,6 +201,9 @@ export function collectControls({
     }),
     ...judged.controls,
   ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const notes = unreadCiNotes({ touchpoints, meta });
+  const notes = [
+    ...unreadCiNotes({ touchpoints, meta }),
+    ...evalNotes({ touchpoints, manifests, sources }),
+  ];
   return { touchpoints, controls, checks: judged.checks, notes };
 }

@@ -1,6 +1,7 @@
 import { parseSource } from '../ast';
 import {
   evalControls,
+  evalNotes,
   judgeFiles,
   promptTypeControls,
   testControls,
@@ -246,10 +247,10 @@ describe('promptTypeControls', () => {
 });
 
 describe('evalControls for prompts', () => {
-  it('attaches a prompt whose folder the eval entry names in a string', () => {
+  it('attaches a prompt whose folder and name the eval entry has in strings', () => {
     const entry = parseSource({
       path: 'scripts/eval.ts',
-      text: "const dir = path.join(root, '.ai/skills');",
+      text: "const file = path.join(root, '.ai/skills', 's.md');",
     });
     const [control] = evalControls({
       touchpoints: [
@@ -261,6 +262,44 @@ describe('evalControls for prompts', () => {
       sources: new Map([[entry.fileName, entry]]),
     });
     expect(control.attachedTo).toEqual(['.ai/skills/s.md#generateText:1']);
+  });
+
+  it.each([
+    ['its path', ["'.ai/skills/s.md'"], 'met'],
+    ['its name without .md', ["'.ai/skills'", "'s'"], 'met'],
+    ['its folder', ["'.ai/skills'"], 'unknown'],
+    ['a glob of its folder', ["'.ai/skills/*.md'"], 'unknown'],
+    ['its name inside a sentence', ["'.ai/skills'", "'read s now'"], 'unknown'],
+    ['another prompt by its path', ["'.ai/skills/other.md'"], 'none'],
+    [
+      'another prompt here and one of its name elsewhere',
+      ["'.ai/skills/other.md'", "'.ai/hr-skills/s.md'"],
+      'none',
+    ],
+    ['its name alone', ["'s.md'"], 'none'],
+  ])('an entry that names %s', (_label, strings, expected) => {
+    const path = 'scripts/eval.ts';
+    const text = `read(${strings.join(', ')});`;
+    const input = {
+      touchpoints: [{ ...tp('.ai/skills/s.md', 'prompt'), id: 's' }],
+      manifests,
+      sources: new Map([[path, parseSource({ path, text })]]),
+    };
+    const [control] = evalControls({ ...input, graph });
+    const notes = evalNotes(input);
+    expect(control.attachedTo).toEqual(expected === 'met' ? ['s'] : []);
+    expect(notes).toEqual(
+      expected === 'unknown'
+        ? [
+            {
+              touchpointId: 's',
+              rung: 'CL-EVAL',
+              state: 'unknown',
+              evidence: [path],
+            },
+          ]
+        : []
+    );
   });
 
   it.each([

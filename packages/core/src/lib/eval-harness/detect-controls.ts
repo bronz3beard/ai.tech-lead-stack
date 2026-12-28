@@ -7,6 +7,7 @@ import { callAt } from './detect-direct-calls';
 import { enclosingFunction, parseOfResult } from './detect-safeguards';
 import { reaches, resolveImport } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
+import type { Note } from './note';
 import path from 'node:path';
 
 import {
@@ -111,9 +112,47 @@ function importedText(
   });
 }
 
+/** The eval scripts with the strings their entry file has or imports. */
+function evalEntries({
+  manifests,
+  sources,
+}: {
+  manifests: readonly Manifest[];
+  sources: ReadonlyMap<string, ts.SourceFile>;
+}) {
+  return scriptEntries(manifests, EVAL_KEY).map((e) => {
+    const sf = sources.get(e.entry);
+    return {
+      ...e,
+      literals: [...literalsIn(sf), ...importedText(sf, sources)],
+    };
+  });
+}
+
+/** What the strings of an eval name: this prompt (its folder, and a path part
+ * equal to its file name), only its folder, or neither. A path to one prompt
+ * says nothing about the others in the folder. */
+function namedIn(
+  literals: readonly string[],
+  file: string
+): 'prompt' | 'folder' | null {
+  const dir = path.posix.dirname(file);
+  const name = path.posix.basename(file, '.md');
+  const hasName = (l: string) =>
+    l
+      .replace(dir, '')
+      .split(/[/\\]/)
+      .some((part) => part === name || part === `${name}.md`);
+  const own = literals.some((l) => l.includes(dir) && hasName(l));
+  const isOneFile = (l: string) => l.endsWith('.md') && !/[*\s]/.test(l);
+  const folder = literals.some((l) => l.includes(dir) && !isOneFile(l));
+  if (own || (folder && literals.some(hasName))) return 'prompt';
+  return folder ? 'folder' : null;
+}
+
 /** One `CL-EVAL` per eval script with an entry file. It covers the code
  * touchpoints its entry reaches (never one inside the entry itself) and the
- * prompts whose folder a string of the entry, or a `const` it imports, names. */
+ * prompts its strings name. */
 export function evalControls({
   touchpoints,
   graph,
@@ -125,12 +164,11 @@ export function evalControls({
   manifests: readonly Manifest[];
   sources: ReadonlyMap<string, ts.SourceFile>;
 }): Control[] {
-  return scriptEntries(manifests, EVAL_KEY).map(({ dir, key, entry }) => {
-    const sf = sources.get(entry);
-    const literals = [...literalsIn(sf), ...importedText(sf, sources)];
+  const entries = evalEntries({ manifests, sources });
+  return entries.map(({ dir, key, entry, literals }) => {
     const hit = touchpoints.filter((t) =>
       t.class === 'prompt'
-        ? literals.some((l) => l.includes(path.posix.dirname(t.file)))
+        ? namedIn(literals, t.file) === 'prompt'
         : t.file !== entry && reaches({ graph, from: entry, to: t.file })
     );
     return {
@@ -141,6 +179,29 @@ export function evalControls({
       attachedTo: hit.map((t) => t.id).sort(),
     };
   });
+}
+
+/** `CL-EVAL` is unknown for a prompt when an eval names only its folder: it may
+ * run every prompt there, or read one. */
+export function evalNotes({
+  touchpoints,
+  ...input
+}: {
+  touchpoints: readonly Target[];
+  manifests: readonly Manifest[];
+  sources: ReadonlyMap<string, ts.SourceFile>;
+}): Note[] {
+  const entries = evalEntries(input);
+  return touchpoints
+    .filter((t) => t.class === 'prompt')
+    .flatMap((t) => {
+      const evidence = entries
+        .filter((e) => namedIn(e.literals, t.file) === 'folder')
+        .map((e) => e.entry);
+      return evidence.length === 0
+        ? []
+        : [{ touchpointId: t.id, rung: 'CL-EVAL', state: 'unknown', evidence }];
+    });
 }
 
 /** Entry files of eval and audit scripts: touchpoints there are judges. */
