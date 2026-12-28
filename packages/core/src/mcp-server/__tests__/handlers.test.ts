@@ -624,6 +624,52 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
   });
 });
 
+describe('the reflexion tools check their arguments', () => {
+  const handlers = () =>
+    new Handlers(
+      new FileSystemService('root') as jest.Mocked<FileSystemService>,
+      new Telemetry() as jest.Mocked<Telemetry>,
+      new AlignmentService('root') as jest.Mocked<AlignmentService>,
+      new KiService() as jest.Mocked<KiService>
+    );
+  const saved = { ...process.env };
+  let save: jest.SpyInstance;
+  let load: jest.SpyInstance;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    // Enough to start a run, so only the bad argument can stop it.
+    process.env.MODEL_PLANNER = 'gemini-3.7-flash';
+    process.env.ANTHROPIC_API_KEY = 'test-key';
+    process.env.GEMINI_API_KEY = 'test-key';
+    save = jest.spyOn(FileStateStore.prototype, 'save').mockResolvedValue();
+    load = jest.spyOn(FileStateStore.prototype, 'load').mockResolvedValue(null);
+  });
+  afterEach(() => {
+    process.env = { ...saved };
+    save.mockRestore();
+    load.mockRestore();
+  });
+
+  it.each([
+    ['runId', { runId: 5 }],
+    ['stateDir', { runId: 'run-1', stateDir: ['x'] }],
+  ])(
+    'reflexion_resume and reflexion_status name a bad %s and read no run',
+    async (field, args) => {
+      const answers = { directive: 'approve' };
+      for (const res of [
+        await handlers().handleReflexionStatus(args),
+        await handlers().handleReflexionResume({ ...args, answers }),
+      ]) {
+        expect(res.isError).toBe(true);
+        expect(res.content[0].text).toContain(`→ at ${field}`);
+      }
+      expect(load).not.toHaveBeenCalled();
+    }
+  );
+});
+
 describe('plan_pipeline and verify_mission_alignment check their arguments', () => {
   const setUp = () => {
     const fsService = new FileSystemService(

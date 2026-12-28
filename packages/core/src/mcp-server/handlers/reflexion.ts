@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { z } from 'zod';
 import {
   resumeReflexion,
   runReflexion,
@@ -24,6 +25,17 @@ import {
 } from '../../lib/ai/tier-policy.js';
 import { reflexionStepTelemetry } from '../../lib/ai/reflexion/step-telemetry.js';
 import { mcpEventClient } from '../event-client.js';
+
+const runArgs = z.object({
+  runId: z.string().min(1),
+  stateDir: z.string().min(1).optional(),
+});
+const resumeArgs = runArgs.extend({ answers: z.unknown() });
+/** Arguments of the wrong shape: which one, and why. Nothing was started or read. */
+const refused = (error: z.ZodError) => ({
+  content: [{ type: 'text', text: `Error: ${z.prettifyError(error)}` }],
+  isError: true,
+});
 
 /** The tiers reflexion_loop runs. The subscription tiers run in the editor, with no API keys. */
 const LoopTierSchema = TierSchema.extract(['byo', 'local']).optional();
@@ -53,12 +65,11 @@ export class ReflexionHandlers {
    */
 
   async handleReflexionResume(args: Record<string, any>) {
+    const parsed = resumeArgs.safeParse(args);
+    if (!parsed.success) return refused(parsed.error);
     try {
-      const { runId, stateDir } = args;
-      if (!runId || !args.answers) {
-        throw new Error('runId and answers are required');
-      }
-      const given = ResumeAnswersSchema.safeParse(args.answers);
+      const { runId, stateDir } = parsed.data;
+      const given = ResumeAnswersSchema.safeParse(parsed.data.answers);
       if (!given.success) {
         const [issue] = given.error.issues;
         throw new Error(
@@ -134,9 +145,10 @@ export class ReflexionHandlers {
   }
 
   async handleReflexionStatus(args: Record<string, any>) {
+    const parsed = runArgs.safeParse(args);
+    if (!parsed.success) return refused(parsed.error);
     try {
-      const { runId, stateDir } = args;
-      if (!runId) throw new Error('runId is required');
+      const { runId, stateDir } = parsed.data;
 
       const outDir = stateDir || '.reflexion-out';
       const stateStore = new FileStateStore(outDir);
