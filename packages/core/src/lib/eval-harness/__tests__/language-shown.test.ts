@@ -73,6 +73,54 @@ describe.each(Object.entries(EVALS))(
   }
 );
 
+/** Per language: an eval with a list of cases, one of them, and what it does with
+ * an answer: it judges it or shows it. */
+const LISTS: Record<string, [string, string, string, string]> = {
+  Go: [
+    'package main\nimport "example.com/x/ask"\nfunc main() {\n  for _, c := range []Case{\n…  } {\n    got := ask.Ask(real, c.q)\n    †\n  }\n}\n',
+    '    {q: "Capital of N?", want: "City N"},\n',
+    'if got != c.want { os.Exit(1) }',
+    'fmt.Println(got, c.want)',
+  ],
+  Java: [
+    'package evals;\nimport shop.Ask;\nclass AnswersEval {\n  static final List<Case> CASES = List.of(\n…    new Case("q", "a"));\n  @Test void a() {\n    for (var c : CASES) {\n      var got = Ask.ask(real, c.q());\n      †\n    }\n  }\n}\n',
+    '    new Case("Capital of N?", "City N"),\n',
+    'assertEquals(c.want(), got);',
+    'System.out.println(c.want() + got);',
+  ],
+  Ruby: [
+    'require_relative "../lib/ask"\n[\n…].each do |q, want|\n  got = Asker.new.ask(real, q)\n  †\nend\n',
+    '  ["Capital of N?", "City N"],\n',
+    'exit 1 unless got == want',
+    'puts got, want',
+  ],
+};
+describe.each(Object.entries(LISTS))(
+  'an eval with many cases: %s',
+  (name, [eval_, one, judges, shows]) => {
+    const c = CASES[name];
+    const judge = (does: string) => {
+      const many = Array.from({ length: 1_000 }, (_, i) =>
+        one.replaceAll('N', String(i))
+      );
+      const files = {
+        ...c.project,
+        [c.file]: c.code,
+        [c.eval[0]]: eval_
+          .replace('…', () => many.join(''))
+          .replace('†', () => does),
+      };
+      return verdictsOf({ files, file: c.file })['CL-EVAL'];
+    };
+    it('is confirmed when it judges the answers', () => {
+      expect(judge(judges)).toBe(`present ${c.eval[0]}`);
+    });
+    it('is not confirmed when it only shows them', () => {
+      expect(judge(shows)).toBe(`unknown ${c.eval[0]}`);
+    });
+  }
+);
+
 /** The largest eval that is read: 200 KB. */
 it.each([
   ['e.go', 'xN := xN\n'],

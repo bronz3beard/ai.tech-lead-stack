@@ -30,9 +30,12 @@ export interface Asked {
   at: number;
   name: string;
 }
-/** More of them no person wrote. */
-const MAX_SIZE = 200_000;
+/** More of them no person wrote: signs of an eval with all that it uses, and of
+ * one statement without the cases that it lists. */
+const MAX_SIZE = 1_000_000;
 const MAX_TEXT = 5_000;
+/** `{"Capital of France?", "Paris"}` */
+const IN_BRACKETS = /[([{][^()[\]{}]+[)\]}]/g;
 const MAX_ROUNDS = 20;
 const MAX_CALLS = 20;
 
@@ -112,6 +115,8 @@ function put(text: string, { from, close }: Call, by: string): string {
 /** One file of the eval, with what is known of its names so far. */
 interface Own {
   code: Code;
+  /** The names in each of its statements. */
+  words: string[][];
   /** The statements that ask, with the names they ask. */
   asks: Map<number, Set<string>>;
   /** Names that hold an answer. */
@@ -154,14 +159,17 @@ export function onlyShows({
         const i = statementAt(code, a.at);
         asks.set(i, (asks.get(i) ?? new Set()).add(a.name));
       }
-    return [{ code, asks, held: new Set(), gets: new Set(), gives: new Set() }];
+    const words = code.statements.map((s) => [...new Set(wordsOf(s.text))]);
+    const [held, gets, gives] = [
+      new Set<string>(),
+      new Set<number>(),
+      new Set<number>(),
+    ];
+    return [{ code, words, asks, held, gets, gives }];
   });
   // Nobody can tell what is done in one that is too large to be read.
   const size = files.reduce((sum, f) => sum + f.code.text.length, 0);
-  const isRead = files.every((f) =>
-    f.code.statements.every((s) => s.text.length <= MAX_TEXT)
-  );
-  if (size > MAX_SIZE || !isRead) return true;
+  if (size > MAX_SIZE) return true;
   const types = new Set(
     units.flatMap(({ body }) =>
       [...body.matchAll(TYPES)].map((m) => (m[1] ?? m[2]).split('.').at(-1)!)
@@ -182,7 +190,7 @@ export function onlyShows({
   };
 
   /** The text of a statement, with `_answer` for each answer in it. */
-  const marked = ({ code, asks, held, gets, gives }: Own, i: number) => {
+  const marked = ({ code, words, asks, held, gets, gives }: Own, i: number) => {
     const { statements, syntax } = code;
     // `let` is no name of a call elsewhere.
     let text = statements[i].text.replace(/\.let(?=\s*\()/g, '.also');
@@ -196,9 +204,13 @@ export function onlyShows({
       );
     }
     // Those that stand in it: an eval may have thousands of names.
-    const words = [...new Set(wordsOf(text))];
-    const own = words.filter((w) => asks.get(i)?.has(w) || giving.has(w));
-    const names = words.filter((w) => held.has(w));
+    const own = words[i].filter((w) => asks.get(i)?.has(w) || giving.has(w));
+    const names = words[i].filter((w) => held.has(w));
+    // Without the cases of a long list, but not without `{}` for a block.
+    for (let n = 0; n < 3 && text.length > MAX_TEXT; n++)
+      text = text.replace(IN_BRACKETS, (all) =>
+        wordsOf(all).some((w) => own.includes(w) || held.has(w)) ? all : '0'
+      );
     const calls = new Set([...own, ...names]);
     for (let n = 0; n < MAX_CALLS && calls.size > 0; n++) {
       const call = callsIn(text).find((c) => calls.has(bare(c.name)));
@@ -461,8 +473,12 @@ export function onlyShows({
     for (const own of files)
       for (const i of own.code.statements.keys()) {
         const text = marked(own, i);
-        // It asks in a way that is not read.
-        if (own.asks.has(i) && !hasAnswer(text)) return false;
+        if (text.length > MAX_TEXT) return true;
+        if (!hasAnswer(text)) {
+          // It asks in a way that is not read.
+          if (own.asks.has(i)) return false;
+          continue;
+        }
         if (partsOf(own.code, i, text).some((part) => mayJudge(own, i, part)))
           return false;
       }
