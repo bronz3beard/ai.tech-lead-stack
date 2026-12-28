@@ -24,6 +24,7 @@ const CHECK = [
   '} catch (JsonProcessingException e) {',
   '    throw new IllegalStateException("The answer does not fit: " + text, e);',
   '}',
+  'if (answer == null) throw new IllegalStateException("The answer is null.");',
 ];
 const ABOVE =
   '        // Put the record Answer above the loop, and this line for the code below it:\n';

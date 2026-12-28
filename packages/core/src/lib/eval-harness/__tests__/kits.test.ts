@@ -527,6 +527,26 @@ describe('the names a language can use', () => {
   });
 });
 
+it.each(['src/main/java/Ask.java', 'src/main/kotlin/Ask.kt'])(
+  'stops in %s at the answer null, which Jackson reads without an error',
+  (file) => {
+    const [{ code }] = filesFor({ file, requirement: 'CL-TYPE' });
+    expect(code).toMatch(/(?:if \(answer == null\)|\?:) throw .*is null/);
+    // What the check throws has to be what the second try catches.
+    const [{ code: retry }] = filesFor({ file, requirement: 'LR7-retry' });
+    const caught = /catch \((?:e: )?(\w+)/.exec(retry)![1];
+    const thrown = /throw (?:new )?(\w+)\(.*is null/.exec(code)![1];
+    expect(
+      {
+        IllegalStateException: 'IllegalStateException',
+        // Jackson makes this one a kind of the other.
+        JsonMappingException: 'JsonProcessingException',
+      }[thrown]
+    ).toBe(caught);
+    if (thrown.startsWith('Json')) expect(code).toContain(`databind.${thrown}`);
+  }
+);
+
 describe('the JUnit 4 tests that a Java project has already', () => {
   const FILE = 'core/src/main/java/shop/Ask.java';
   const JUPITER =

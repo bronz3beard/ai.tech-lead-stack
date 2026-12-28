@@ -232,7 +232,7 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.type.LogicalType;`,
     fields: 'record Answer(String replaceWithYourFields) {}',
     // Without these settings Jackson fills a missing field with null or 0, and
-    // makes a text of a number.
+    // makes a text of a number. It gives null for the answer `null`.
     check: `Answer answer;
 try {
     answer = JsonMapper.builder()
@@ -247,7 +247,8 @@ try {
         .readValue(text, Answer.class);
 } catch (JsonProcessingException e) {
     throw new IllegalStateException("The answer does not fit: " + text, e);
-}`,
+}
+if (answer == null) throw new IllegalStateException("The answer is null.");`,
   },
   limit: {
     code: `/** Stops when a text is too long: a local model cuts it without saying so. */
@@ -287,6 +288,7 @@ export const kotlin: Kit = {
 OpenAI and Anthropic bring it), with
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.databind.DeserializationFeature
+import com.fasterxml.jackson.databind.JsonMappingException
 import com.fasterxml.jackson.databind.cfg.CoercionAction
 import com.fasterxml.jackson.databind.cfg.CoercionInputShape
 import com.fasterxml.jackson.databind.json.JsonMapper
@@ -304,7 +306,8 @@ import com.fasterxml.jackson.databind.type.LogicalType`,
             .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail)
     }
     .build()
-    .readValue(text, Answer::class.java)`,
+    .readValue(text, Answer::class.java)
+    ?: throw JsonMappingException(null, "The answer is null.")`,
   },
   // Private, so that each file of a package can have its own.
   limit: {

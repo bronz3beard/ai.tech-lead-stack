@@ -22,6 +22,7 @@ const CHECK = [
   '    }',
   '    .build()',
   '    .readValue(text, Answer::class.java)',
+  '    ?: throw JsonMappingException(null, "The answer is null.")',
 ];
 const ABOVE =
   '    // Put the class Answer above the loop, and this line for the code below it:\n';
