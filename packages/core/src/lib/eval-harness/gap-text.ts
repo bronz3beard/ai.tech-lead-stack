@@ -75,54 +75,57 @@ const LR7_FAILURE: Record<string, string> = {
     'Tools and a structured output in one call: small models often break one of the two.',
 };
 
-const unchecked = (what: string) =>
-  `A change to ${what} merges without any check running on the pull request.`;
+/** For every code class. The script reads code: it sees what is not there, not
+ * the harm, so each sentence says what was looked for and what may happen. */
+const UNGATED =
+  'No pull request step that runs a test reaching this file was found, so a change may merge unchecked.';
 
 const RUNG_FAILURE: Partial<Record<TouchpointClass, Record<string, string>>> = {
   'structured-output': {
     'CL-TYPE':
-      'Model output that does not match the expected shape reaches the caller unvalidated.',
-    'CL-GATE': unchecked('the output contract'),
+      'No schema check of the model output was found at the call, so output of another shape may reach the caller.',
+    'CL-GATE': UNGATED,
     'CL-CAPABILITY':
-      'Nothing limits what the parsed output may trigger downstream.',
+      'No check on what the output may trigger was found in code, so a wrong answer may cause an unwanted action.',
   },
   embedding: {
     'CL-TYPE':
-      'A vector of the wrong size, or an error body, is stored or compared as if valid.',
-    'CL-GATE': unchecked('the embedding call'),
+      'No schema check of the vector was found at the call, so an error body or a vector of the wrong size may be stored.',
+    'CL-GATE': UNGATED,
     'CL-CAPABILITY':
-      'Nothing limits where the request is sent or what is written with its result.',
+      'No check on where the request goes or what is written was found in code, so a wrong target may get the data.',
   },
   'tool-use': {
     'CL-TYPE':
-      'Tool arguments the model produced reach the handlers without a checked shape.',
-    'CL-GATE': unchecked('the tools or their handlers'),
+      'No schema check of the result was found at the call, so output of another shape may reach the code that acts on it.',
+    'CL-GATE': UNGATED,
     'CL-CAPABILITY':
-      'The model can call every tool it is given; no allowlist is checked in code.',
+      'No allowlist of tools was found in code, so the model may call every tool it is given.',
   },
   'agent-cli': {
-    'CL-TYPE': "The agent's output is used without checking its shape.",
-    'CL-GATE': unchecked('the agent command'),
+    'CL-TYPE':
+      "No schema check of the agent's output was found where the command runs, so output of another shape may reach the caller.",
+    'CL-GATE': UNGATED,
     'CL-CAPABILITY':
-      'The spawned agent runs with whatever permissions its CLI defaults to.',
+      'No limit on what the agent may do was found at the command, so it may act with the default permissions of its tool.',
   },
   'mcp-tool-surface': {
     'CL-TYPE':
-      'Tool call arguments from a client reach the handlers without a checked shape.',
-    'CL-GATE': unchecked('the tool handlers'),
+      'No schema check of the tool arguments was found in the handlers listed, so a malformed call may reach their code.',
+    'CL-GATE': UNGATED,
     'CL-CAPABILITY':
-      'Any connected client can call every tool; no capability boundary is checked in code.',
+      'No allowlist of tools was found in code, so any connected client may call every tool.',
   },
   'text-generation': {
     'CL-TYPE':
-      'Generated text is used as data (parsed, stored, run) without a checked shape.',
-    'CL-GATE': unchecked('the prompt or the call'),
+      'No schema check of the generated text was found where it is parsed, so text of another shape may reach the code that uses it.',
+    'CL-GATE': UNGATED,
     'CL-CAPABILITY':
-      'Nothing limits what the generated text may trigger downstream.',
+      'No check on what the text may trigger was found in code, so a wrong answer may cause an unwanted action.',
     'CL-EVAL':
-      'A prompt or model change degrades answers on known inputs; no reference cases catch it.',
+      'No eval script that reaches this file was found, so a prompt or model change may make known answers worse unseen.',
     'CL-JUDGE':
-      'Open-ended answers outside the reference cases are never scored.',
+      'No calibrated judge for this call was found, so a poor open-ended answer may go unnoticed.',
   },
   prompt: {
     'CL-TYPE':

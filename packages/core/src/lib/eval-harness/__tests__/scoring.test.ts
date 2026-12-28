@@ -175,7 +175,7 @@ describe('gaps', () => {
       effort: 'L',
       priority: 1,
       whyNotDeterministic: expect.stringMatching(/^Open-ended text/),
-      failureMode: expect.stringMatching(/never scored/),
+      failureMode: expect.stringMatching(/^No calibrated judge/),
       evidence: ['src/a.ts:7'],
     });
   });

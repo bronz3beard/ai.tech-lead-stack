@@ -61,6 +61,21 @@ describe('gapText', () => {
     }
   });
 
+  it('says what was looked for, not that harm was seen', () => {
+    // prettier-ignore
+    const claims = /is used as data|is used without|without any check|are never scored/;
+    for (const pair of producedPairs()) {
+      const [cls, requirement] = pair.split(' ');
+      if (cls === 'prompt' || requirement.startsWith('LR7-')) continue;
+      const { failureMode } = gapText({
+        cls: touchpointClassSchema.parse(cls),
+        requirement,
+      });
+      expect(failureMode).toMatch(/^No .* was found.*, so .* may .*\.$/);
+      expect(failureMode).not.toMatch(claims);
+    }
+  });
+
   it('names no library, helper or CI vendor, so it fits any stack', () => {
     const names =
       /zod|safeParse|truncateToTokens|capJson|experimental_|providerOptions|num_ctx|pull_request/;
@@ -74,11 +89,14 @@ describe('gapText', () => {
     }
   });
 
-  it('gives the plan example', () => {
-    expect(
-      gapText({ cls: 'structured-output', requirement: 'CL-TYPE' }).failureMode
-    ).toBe(
-      'Model output that does not match the expected shape reaches the caller unvalidated.'
+  it('gives the two sentences for an MCP server', () => {
+    const failure = (requirement: string) =>
+      gapText({ cls: 'mcp-tool-surface', requirement }).failureMode;
+    expect(failure('CL-TYPE')).toBe(
+      'No schema check of the tool arguments was found in the handlers listed, so a malformed call may reach their code.'
+    );
+    expect(failure('CL-GATE')).toBe(
+      'No pull request step that runs a test reaching this file was found, so a change may merge unchecked.'
     );
   });
 
