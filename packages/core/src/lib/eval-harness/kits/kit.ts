@@ -90,9 +90,11 @@ export interface Kit {
   eval: (place: KitPlace) => Files | string;
 }
 
-/** A command and a workflow read such a path as itself. Any other one could
- * start a program there, or be two paths. */
-export const isPlain = (file: string) => /^(?!-)[\w./@-]*$/.test(file);
+/** A command and a workflow read a path of letters, in any language, digits and
+ * these signs as itself. Any other one could start a program there, or be two
+ * paths. */
+export const isPlain = (file: string) =>
+  /^(?!-)[\p{L}\p{M}\p{N}_./@-]*$/u.test(file);
 
 export const NO_CODE = `There is no code here: the path of this file, or the name of its solution, project or
 test folder, has a sign in it that code or a command could read as something else, such as a
@@ -158,10 +160,10 @@ export const packageOf = ({ unit }: KitPlace) =>
   unit && !unit.home.startsWith('.') ? unit.home : '';
 
 /** `my-ask` → `MyAsk`, for the name of a class. None can start with a digit, so
- * `2fa` → `_2fa`. */
+ * `2fa` → `_2fa`, and none can have a number that is no digit, such as `²`. */
 export const pascal = (name: string) =>
   name
-    .split(/[^\p{L}\p{M}\p{N}]+/u)
+    .split(/[^\p{L}\p{M}\p{Nd}]+/u)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join('')
     .replace(/^(?=\d)/, '_');

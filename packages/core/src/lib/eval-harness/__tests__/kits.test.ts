@@ -1109,6 +1109,45 @@ describe('a name that a command could read as something else', () => {
     }
   });
 
+  // Rust is not here: it refuses a module file with such a name.
+  it.each<[string, Files, string]>([
+    ['app/señal.py', {}, 'from app.señal import ask'],
+    ['app/ask².py', {}, 'import_module("app.ask²").ask'],
+    [
+      'ask/señal.go',
+      { 'go.mod': 'module example.com/shop\n' },
+      'func TestSeñalHASH(',
+    ],
+    // A name in Go has no vowel signs.
+    [
+      'ask/हिन्दी.go',
+      { 'go.mod': 'module example.com/shop\n' },
+      'func TestहनदHASH(',
+    ],
+    ['src/main/java/Señal.java', {}, 'class SeñalHASHTest {'],
+    ['src/main/kotlin/señal.kt', {}, 'SeñalKt.ask('],
+    ['Señal.cs', { 'Shop.csproj': '' }, 'public class SeñalHASHTests'],
+    ['lib/señal.rb', {}, 'lib/señal'],
+    ['src/señal².php', {}, 'final class SrcSeñalHASHTest'],
+  ])('is not one with letters of any alphabet: %s', (file, project, holds) => {
+    const TEXTS: Files = {
+      cs: 'class Ask {}\n',
+      go: 'package ask\n',
+      java: 'class Ask {}\n',
+      kt: 'fun ask() = 1\n',
+      php: '<?php\nfunction ask() {}\n',
+    };
+    const repo = { [file]: TEXTS[file.split('.')[1]] ?? '', ...project };
+    for (const requirement of ['CL-GATE', 'CL-EVAL'])
+      expect(JSON.stringify(filesOf(requirement, repo))).not.toContain(
+        'There is no code here'
+      );
+    const [test] = filesOf('CL-GATE', repo);
+    expect(test.code.replace(/[\da-f]{8}(?=Test|\()/i, 'HASH')).toContain(
+      holds
+    );
+  });
+
   it('does no harm when no command names it', () => {
     const [test, workflow] = filesOf('CL-GATE', {
       'src/A/Ask.cs': CODE,

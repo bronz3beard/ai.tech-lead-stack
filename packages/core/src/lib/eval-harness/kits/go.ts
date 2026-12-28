@@ -144,7 +144,7 @@ for attempt := 1; attempt <= 2; attempt++ {
 
 import "testing"
 
-func Test${nameInPackage(place)}(t *testing.T) {
+func Test${nameInPackage(place).replace(/\p{M}/gu, '')}(t *testing.T) {
 	// 1. Call the function to test with a model that always gives the same answer:
 	// text, err := Ask("a question")
 	// 2. Check the result here, in place of this line:

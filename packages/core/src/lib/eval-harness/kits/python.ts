@@ -10,7 +10,7 @@ const KEYWORDS = new Set(
   ).split(' ')
 );
 const canImport = (part: string) =>
-  /^[\p{L}_][\p{L}\p{N}_]*$/u.test(part) && !KEYWORDS.has(part);
+  /^[\p{L}_][\p{L}\p{Nd}_]*$/u.test(part) && !KEYWORDS.has(part);
 
 /** The names in the import of `file`. */
 const partsOf = (file: string) =>
