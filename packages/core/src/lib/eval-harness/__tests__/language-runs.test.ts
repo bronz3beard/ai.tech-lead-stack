@@ -69,6 +69,15 @@ it.each<[string, ...Row]>([
     },
   ],
   [
+    'Elixir tests with other settings',
+    'mix test',
+    'test/ask_test.exs',
+    {
+      'config/test.exs':
+        'import Config\nconfig :ex_unit, assert_receive_timeout: 500\nconfig :shop, key: "a"\n',
+    },
+  ],
+  [
     'a project of a solution',
     'dotnet test',
     'tests/Shop.Tests/AskTests.cs',
@@ -236,6 +245,15 @@ it.each<[string, ...Row]>([
     {
       'Shop.sln': SLN('src\\\\Shop\\\\Shop.csproj'),
       'Tests.csproj': '<Project/>',
+    },
+  ],
+  [
+    'Elixir tests that the settings of the project leave out',
+    'mix test',
+    'test/ask_test.exs',
+    {
+      'config/test.exs':
+        'import Config\n\nconfig :ex_unit,\n  capture_log: true,\n  exclude: [:live]\n',
     },
   ],
   [

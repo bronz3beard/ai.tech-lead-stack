@@ -82,6 +82,10 @@ const RULES: Readonly<Record<string, Rule>> = {
     // `test: [...]` gives the command another meaning, unless it is in there.
     omits:
       /\bexclude:|\bapps:|\btest_(?:paths|pattern)\b|\btest:\s{0,9}\[(?![^\]]{0,500}"test")/,
+    // Mix takes the settings of ExUnit from here too.
+    omitsAnywhere: ({ file, text }) =>
+      /(?:^|\/)config\/\w+\.exs$/.test(file) &&
+      /:ex_unit\b[\s\S]{0,500}?\bexclude\b/.test(text),
   },
 };
 /** Files without a language of their own that the rules read. */
