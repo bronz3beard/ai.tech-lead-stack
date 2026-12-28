@@ -378,8 +378,16 @@ describe.each(LANGUAGES)('$language: $file', ({ file, code, ...rows }) => {
     };
     const done = {
       ...built,
-      [judge.path.replace('.mts', '-labels.jsonl')]:
-        '{"id":"1","human":true,"judge":true}\n{"id":"2","human":false,"judge":false}\n',
+      [judge.path.replace('.mts', '-labels.jsonl')]: [
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+      ]
+        .map((x, i) => `{"id":"${i}","human":${x},"judge":${x}}\n`)
+        .join(''),
     };
     const states = [];
     for (const step of [repo, built, done])

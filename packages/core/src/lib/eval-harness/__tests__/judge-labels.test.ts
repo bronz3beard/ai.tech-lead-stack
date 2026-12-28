@@ -46,12 +46,12 @@ describe('the recipe for a judge', () => {
       requirement: 'CL-JUDGE',
     });
 
-  it('says how many answers of each kind it takes', () => {
-    expect(recipe('src/f.ts').doneWhen).toContain(
-      'at least 20 real answers, each with its own id, and at least 3 of them are good and 3 bad.'
-    );
-    expect(recipe('main.py').files[0].code).toMatch(
-      /good or bad,\s+at least 3 of each\./
-    );
-  });
+  it.each(['src/f.ts', 'main.py'])(
+    'says for %s how many answers of each kind it takes',
+    (file) => {
+      expect(recipe(file).doneWhen).toContain(
+        'at least 20 real answers, each with its own id, and at least 3 of them are good and 3 bad.'
+      );
+    }
+  );
 });
