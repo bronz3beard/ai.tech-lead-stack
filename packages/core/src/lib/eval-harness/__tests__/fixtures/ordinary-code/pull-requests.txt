@@ -564,11 +564,15 @@ npm ci
 npm test
 --- package.json
 {"scripts":{"test":"node test/run.js"}}
+--- test/run.js
+runAll();
 >>> unknown: the test script is node scripts/test.js
 npm ci
 npm test
 --- package.json
 {"scripts":{"test":"node scripts/test.js"}}
+--- scripts/test.js
+runAll();
 >>> unknown: the test script is tap
 npm ci
 npm test

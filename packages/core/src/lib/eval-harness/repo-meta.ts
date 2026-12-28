@@ -11,6 +11,7 @@ import path from 'node:path';
 
 import { z } from 'zod';
 
+import { inSkippedDir } from '../stack/scan';
 import {
   type Hook,
   parseHook,
@@ -23,7 +24,12 @@ import {
   type LabelRow,
   labelRowSchema,
 } from './judge-calibration';
-import { expandAlias, type Manifest, shellFiles } from './package-scripts';
+import {
+  expandAlias,
+  type Manifest,
+  programFiles,
+  shellFiles,
+} from './package-scripts';
 import { readIfPresent } from './sources';
 
 export const CALIBRATION_FILE = '.ai/judge-calibration.json';
@@ -106,6 +112,45 @@ const exists = (file: string) =>
 const isGone = (error: unknown) =>
   ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '');
 
+const short = (name: string) =>
+  name.length > 80 ? `${name.slice(0, 80)}…` : name;
+
+/** Whether a program is in the repository, or may be once it is built: into a
+ * folder that is not read, or beside its source. Node finds `x.js` by `x`. */
+async function isThere(root: string, file: string): Promise<boolean> {
+  if (inSkippedDir(file)) return true;
+  const names = ['', '.js', '.ts', '.cjs', '/index.js', '/index.ts'];
+  for (const name of [...names.map((n) => file + n), file.replace(/js$/, 'ts')])
+    try {
+      await access(path.join(root, name));
+      return true;
+    } catch (error) {
+      if (!isGone(error)) return true;
+    }
+  return false;
+}
+
+/** Leaves out the scripts whose program is not there: they check nothing. */
+async function dropBroken({
+  root,
+  manifests,
+  problems,
+}: {
+  root: string;
+  manifests: readonly Manifest[];
+  problems: string[];
+}) {
+  for (const { dir, scripts } of manifests)
+    for (const [key, text] of Object.entries(scripts))
+      for (const file of programFiles({ dir, text }))
+        if (key in scripts && !(await isThere(root, file))) {
+          delete scripts[key];
+          problems.push(
+            `${path.posix.join(dir, 'package.json')}: "${short(key)}" is not counted (${short(file)} is not there)`
+          );
+        }
+}
+
 /** The text of a `.sh` file. Its name comes from a script, so it may be a
  * folder, a device or a link to another place: only a plain file of this
  * repository is read. */
@@ -137,10 +182,9 @@ async function texts({
         return { file, text: await read(root, file), problem: null };
       } catch (error) {
         const { code, message } = error as NodeJS.ErrnoException;
-        const name = file.length > 80 ? `${file.slice(0, 80)}…` : file;
         const problem = isGone(error)
           ? null
-          : `${name}: not read (${code ?? message})`;
+          : `${short(file)}: not read (${code ?? message})`;
         return { file, text: null, problem };
       }
     })
@@ -183,6 +227,7 @@ export async function readRepoMeta({
       problems.push(notParsed(file, error));
     }
   }
+  await dropBroken({ root, manifests, problems });
   const hookFiles = await filesIn(root, '.ai/hooks', /\.json$/);
   const hooks = (await texts({ root, files: hookFiles, problems })).map(
     parseHook

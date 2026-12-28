@@ -10,6 +10,8 @@ import {
   type AliasCall,
   type Command,
   commandsIn,
+  programOf,
+  RUNS_NO_OTHER,
   withPrograms,
 } from './shell-commands';
 
@@ -287,4 +289,58 @@ export function scriptParts({
       }
     }
   return parts;
+}
+
+/** Programs that run the file they get. */
+const RUNS_A_FILE =
+  /^(?:node|tsx|ts-node(?:-esm)?|vite-node|jiti|bun|deno|python[\d.]*|uv)$/;
+/** They find `x.js` and `x/index.js` by the name `x`. */
+const NEEDS_NO_ENDING = /^(?:node|tsx|ts-node)$/;
+/** Their flags that take the next word. */
+const TAKES_WORD =
+  /^(?:-[rCPW]|--(?:require|import|(?:experimental-)?loader|env-file|tsconfig|project|conditions|with))$/;
+/** After these comes a text, a module, a folder or a choice of tests. */
+const HAS_NO_FILE = /^(?:-[ecpm]|-pe|--(?:eval|print|test|cwd)|test)$/;
+const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|py|sh)$/;
+
+/** What `node a.mjs` and the like need: the program, and files loaded before
+ * it. A name of a package (`-r dotenv/config`) is no file here. */
+function filesOf(words: readonly string[]): string[] {
+  // Also behind another program: `doppler run -- node x.mjs`.
+  const at = words.findIndex((w) => RUNS_A_FILE.test(programOf(w)));
+  if (at < 0) return SOURCE_FILE.test(words[0]) ? [words[0]] : [];
+  const out: string[] = [];
+  for (let i = at + 1; i < words.length; i += 1) {
+    const word = words[i];
+    if (HAS_NO_FILE.test(word)) break;
+    if (TAKES_WORD.test(words[i - 1])) {
+      if (/^\.\.?\//.test(word)) out.push(word);
+    } else if (
+      !word.startsWith('-') &&
+      (SOURCE_FILE.test(word) ||
+        (word.includes('/') && NEEDS_NO_ENDING.test(programOf(words[at]))))
+    )
+      return [...out, word];
+  }
+  return out;
+}
+
+/** The files that must be there for a script to run. Without those whose place
+ * is not known: a variable, a pattern, a folder above the repository. */
+export function programFiles({
+  dir,
+  text,
+}: {
+  dir: string;
+  text: string;
+}): string[] {
+  // `scripts\x.mjs` is a path on Windows only.
+  if (/\\\w/.test(text)) return [];
+  return commandsIn({ text }).flatMap(({ words, file, folder, isGuess }) => {
+    if (isGuess || folder === null || RUNS_NO_OTHER.has(programOf(words[0])))
+      return [];
+    return (file ? [file] : filesOf(words))
+      .filter((name) => !/[$*~{]|^\//.test(name))
+      .flatMap((name) => under(path.posix.join(dir, folder), name) ?? []);
+  });
 }

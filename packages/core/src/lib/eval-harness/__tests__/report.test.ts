@@ -189,6 +189,7 @@ describe('the detector limits', () => {
       [
         'a `.sh` file behind a program that may not run it (`docker`, `ssh`)',
         'an eval that names only the folder',
+        'a script whose program is built or downloaded into a folder other than',
       ],
     ],
     [

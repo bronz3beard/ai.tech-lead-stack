@@ -23,6 +23,7 @@ beforeAll(async () => {
   await put('package.json', JSON.stringify({ name: 'app', scripts }));
   await put('packages/a/package.json', '{');
   await put('scripts/v.sh', 'ls .ai/skills\n');
+  await put('e.ts', '');
   await put(
     '.ai/hooks/h.json',
     '{"id":"h","action":"block","condition":{"diffContains":["src/**"]}}'
@@ -172,6 +173,8 @@ describe('readRepoMeta', () => {
       'folder.sh: not read (not a plain file)',
       'loop.sh: not read (ELOOP)',
       'outside.sh: not read (a link out of the repository)',
+      'package.json: "gone.sh" is not counted (gone.sh is not there)',
+      'package.json: "plain.sh/in.sh" is not counted (plain.sh/in.sh is not there)',
       'zero.sh: not read (a link out of the repository)',
     ]);
   });
