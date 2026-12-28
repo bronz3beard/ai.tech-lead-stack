@@ -83,8 +83,17 @@ const SKIP_MARKER =
   /\b(?:it|test|describe)\.(?:skip|todo)\b|\bx(?:it|test|describe)\s*\(|@pytest\.mark\.skip|@(?:Ignore|Disabled)\b|\bt\.Skip\(|#\[ignore\]/;
 
 /**
+ * Data of a test: a file in a `fixtures` folder that no runner takes for a test
+ * by its name. It may hold examples of switched-off tests.
+ */
+const isTestData = (file) =>
+  /(?:^|\/)(?:__)?fixtures(?:__)?\//.test(file) &&
+  !/[._](?:test|spec)\.|(?:^|\/)test_/.test(file);
+
+/**
  * The findings of the guard: every paired test is in the lock, and every
- * locked file exists, holds no skip marker and still has its recorded hash.
+ * locked file exists, holds no skip marker (a test's data may) and still has
+ * its recorded hash.
  *
  * @param {object} input
  * @param {string} input.lockPath Where the lock file is.
@@ -110,7 +119,9 @@ export function guard({ lockPath, root, tests }) {
       findings.push(`${test}: deleted since its red run.`);
       continue;
     }
-    const marker = SKIP_MARKER.exec(readFileSync(file, 'utf8'))?.[0];
+    const marker = isTestData(test)
+      ? undefined
+      : SKIP_MARKER.exec(readFileSync(file, 'utf8'))?.[0];
     if (marker) findings.push(`${test}: holds a skip marker (${marker}).`);
     else if (sha256(file) !== entry.sha256)
       findings.push(

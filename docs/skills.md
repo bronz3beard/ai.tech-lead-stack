@@ -258,7 +258,9 @@ to make code pass. Two options enforce that, and both need `--plan` and
   beside the plan. It never overwrites an entry, so a weakened test cannot reset
   its own baseline.
 - `--guard`, run in the slice's closing task, fails when a paired test is not in
-  the lock, or a locked test was deleted, holds a skip marker or changed.
+  the lock, or a locked test was deleted, holds a skip marker or changed. A file
+  in a `fixtures` folder that is no test by its name may hold a skip marker, as
+  an example; it still may not change.
 
 A locked test changes in one way only: an accepted record with impact `tests` or
 `acceptance criteria`, an approver, and the test file named in it, then
