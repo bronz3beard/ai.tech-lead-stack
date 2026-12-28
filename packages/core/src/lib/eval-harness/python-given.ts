@@ -38,6 +38,9 @@ const WANTS_STATUS =
 /** The app turns a request down before it does anything. */
 const TURNED_DOWN = /(?<!\d)4(?:0[01349]|13|15|22)(?!\d)/;
 const REQUESTS = /\.\s*(?:get|post|put|patch|delete|request)\s*\(/;
+/** `json={…}`, `data=json.dumps({…})`, `client.post("/ask", {…})` */
+const SENDS =
+  /(?:\b(?:json|data|params)\s*=|\.\s*(?:get|post|put|patch)\s*\([^,{]*,)\s*(?:json\s*\.\s*dumps\s*\(\s*)?(?=\{)/;
 /** An argument of a request that is no part of what it sends. */
 const NO_BODY = /^\s*(?:headers|cookies|auth|timeout|follow_redirects)\s*=/;
 
@@ -168,7 +171,7 @@ export function pythonGiven({
   /** What a request in a line sends; null when that cannot be told. */
   const requestIn = (part: Part, line: Line): Values | null => {
     const text = filled(part, line);
-    const from = /\b(?:json|data|params)\s*=\s*(?=\{)/.exec(text);
+    const from = SENDS.exec(text);
     if (!from) {
       const call = /\.\s*(?:post|put|patch)\s*(?=\()/.exec(text);
       const all = call && insideOf(text, call.index + call[0].length);

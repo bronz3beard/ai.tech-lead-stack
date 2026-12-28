@@ -23,7 +23,11 @@ const KEEPS =
 /** A text without its blanks, a request as a whole, and what is as empty as
  * what it is asked of. */
 const CUTS = /^(?:l?strip|rstrip|split|splitlines)$/;
-const WHOLE = /^(?:json|get_json|form|args|values|data|body|model_dump|dict)$/;
+const WHOLE =
+  /^(?:json|get_json|form|args|values|data|body|POST|GET|model_dump|dict)$/;
+/** `json.loads(request.body)` holds what the request does. */
+const LOADS =
+  /\bjson\s{0,9}\.\s{0,9}loads\(\s{0,9}([\w.]{1,200})(?:\.decode\([^()]{0,99}\))?\s{0,9}\)/g;
 const SAME =
   /^(?:get|pop|copy|items|keys|lower|upper|title|casefold|replace|encode|decode)$/;
 const COMPARES =
@@ -85,7 +89,10 @@ export function readNothing(
   valueOfMember: (name: string) => Nothing | undefined = () => undefined
 ) {
   const valueOf = (code: string, depth = 0): Nothing => {
-    const text = code.replace(/^\s*(?:await\s+|\w+\s*:=)?\s*/, '').trimEnd();
+    const text = code
+      .replace(/^\s*(?:await\s+|\w+\s*:=)?\s*/, '')
+      .replace(LOADS, '$1')
+      .trimEnd();
     if (text.length > MAX_TEXT || depth > MAX_DEPTH) return null;
     const go = (part: string) => valueOf(part, depth + 1);
     const hasWords = /\s(?:if|or|and)\s/.test(text);

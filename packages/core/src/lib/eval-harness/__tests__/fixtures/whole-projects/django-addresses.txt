@@ -239,6 +239,60 @@ class ChatTest(TestCase):
 
     def test_missing(self):
         self.assertEqual(self.client.get("/reply/").status_code, 404)
+>>> no test tick: a test posts no message
+--- tests/test_views.py
+from django.test import TestCase
+
+class ChatTest(TestCase):
+    def test_empty(self):
+        r = self.client.post("/api/reply/", {"message": ""}, content_type="application/json")
+        self.assertIn("error", r.json())
+>>> no test tick: a test posts no message as a text
+--- tests/test_views.py
+import json
+from django.test import TestCase
+
+class ChatTest(TestCase):
+    def test_empty(self):
+        r = self.client.post("/api/reply/", data=json.dumps({"message": ""}), content_type="application/json")
+        self.assertIn("error", r.json())
+>>> no test tick: a test posts nothing by the name of the address
+--- tests/test_views.py
+from django.test import TestCase
+from django.urls import reverse
+
+class ChatTest(TestCase):
+    def test_empty(self):
+        r = self.client.post(reverse("chat:answer"), {}, content_type="application/json")
+        self.assertIn("error", r.json())
+>>> no test tick: a class gets no message
+--- chat/urls.py
+from django.urls import path
+
+from .views import ChatView
+
+urlpatterns = [path("reply/", ChatView.as_view())]
+--- chat/views.py
+from openai import OpenAI
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+client = OpenAI()
+
+class ChatView(APIView):
+    def post(self, request):
+        message = request.data.get("message", "")
+        if not message:
+            return Response({"error": "no message"}, status=400)
+        res = client.responses.create(model="gpt-4o", input=message)
+        return Response({"reply": res.output_text})
+--- tests/test_views.py
+from rest_framework.test import APITestCase
+
+class ChatTest(APITestCase):
+    def test_empty(self):
+        r = self.client.post("/api/reply/", {"message": ""}, format="json")
+        self.assertIn("error", r.json())
 >>> no test tick: files name each other in a circle
 --- chat/urls.py
 from django.urls import include, path

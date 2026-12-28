@@ -11,8 +11,9 @@ import { oncePer, type Part, type pythonParts } from './python-parts';
 const LIMITS = /\b(?:min_length|min_items|constr|NonEmpty\w*)\b/;
 /** `text: str`, `text: str = Field(...)`: it has to be there. */
 const IS_NEEDED = /^[^=]*$|=\s*\w+\(\s*\.\.\./;
-/** A parameter that is the whole request. */
-const IS_WHOLE = /:\s*(?:\w+\.)*(?:[dD]ict|Mapping|Any|Request|HttpRequest)\b/;
+/** A parameter that is the whole request; Django gives it no type. */
+const IS_WHOLE =
+  /:\s*(?:\w+\.)*(?:[dD]ict|Mapping|Any|Request|HttpRequest)\b|^\s*request\s*$/;
 /** More members no person wrote. */
 const MAX_FIELDS = 100;
 
