@@ -619,6 +619,19 @@ exact. Gaps are ranked by priority, then touchpoint id, then the rung's ladder
 order (LR7 checks last). The weights and tables are a proposal, changed only by
 a reviewed code change.
 
+## What to build
+
+`solutions.ts` has a recipe for a missing check: the files to add or change with
+their code, the file and line of the place itself, and when it is done.
+`solutions.test.ts` puts each recipe into a small repository with that gap and
+scans it again: the gap has to be closed. The code is for TypeScript and
+JavaScript; for a place in another language the recipe says that there is no
+code yet.
+
+| Missing   | Place          | What to build                          |
+| --------- | -------------- | -------------------------------------- |
+| `CL-TYPE` | Tool arguments | Check the tool arguments with a schema |
+
 ## The report and the caps
 
 `report.md` is rendered from `graph.json` by a fixed template. It opens with
