@@ -17,7 +17,8 @@ import {
   typeControls,
 } from './detect-controls';
 import { ciGateControls, hookControls } from './detect-gates';
-import { importGraph, reaches } from './import-graph';
+import { limitsInput } from './detect-safeguards';
+import { importersOf, importGraph, reaches } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import {
   type CalibrationRecord,
@@ -149,6 +150,34 @@ function unreadCiNotes({
     }));
 }
 
+/** A file that imports the call and limits an input may limit this one. */
+function callerBudgetNotes({
+  touchpoints,
+  graph,
+  sources,
+}: {
+  touchpoints: readonly Touchpoint[];
+  graph: ReadonlyMap<string, readonly string[]>;
+  sources: ReadonlyMap<string, ts.SourceFile>;
+}): Note[] {
+  const importers = importersOf(graph);
+  return touchpoints.flatMap((t) => {
+    const evidence = (importers.get(t.file) ?? [])
+      .filter((f) => sources.has(f) && limitsInput(sources.get(f)!))
+      .sort();
+    return evidence.length === 0
+      ? []
+      : [
+          {
+            touchpointId: t.id,
+            rung: 'LR7-context-budget',
+            state: 'unknown',
+            evidence,
+          },
+        ];
+  });
+}
+
 export function collectControls({
   touchpoints: found,
   sources,
@@ -204,6 +233,7 @@ export function collectControls({
   const notes = [
     ...unreadCiNotes({ touchpoints, meta }),
     ...evalNotes({ touchpoints, manifests, sources }),
+    ...callerBudgetNotes({ touchpoints, graph, sources }),
   ];
   return { touchpoints, controls, checks: judged.checks, notes };
 }

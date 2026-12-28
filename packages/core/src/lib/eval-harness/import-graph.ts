@@ -8,6 +8,7 @@ import path from 'node:path';
 import type ts from 'typescript';
 
 import { importsOf } from './ast';
+import { isTestPath } from './walk';
 
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs'];
 const TS_FOR: Record<string, string> = {
@@ -53,6 +54,17 @@ export function importGraph(
       return [sf.fileName, [...new Set(to)].sort()];
     })
   );
+}
+
+/** Each file → the files that import it directly; tests are left out. */
+export function importersOf(
+  graph: ReadonlyMap<string, readonly string[]>
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const [from, to] of graph)
+    if (!isTestPath(from))
+      for (const file of to) out.set(file, [...(out.get(file) ?? []), from]);
+  return out;
 }
 
 /** Whether `from` imports `to` directly or through other files (cycle safe). */

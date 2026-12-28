@@ -250,3 +250,35 @@ describe('a CI that is not read', () => {
     expect(gates({})).toEqual([]);
   });
 });
+
+describe('a limit set by the caller', () => {
+  const budgetNotes = (file: string, text: string) => {
+    const files = [
+      ['src/chat.ts', ''],
+      [file, text],
+      ['src/far.ts', "import './caller';\ntruncate(x);\n"],
+    ];
+    return collectControls({
+      touchpoints: [tp('src/chat.ts', null)],
+      sources: new Map(
+        files.map(([path, text]) => [path, parseSource({ path, text })])
+      ),
+      tests: [],
+      meta: meta('m1'),
+    }).notes.map((n) => `${n.rung} ${n.state} ${n.evidence.join()}`);
+  };
+  const LIMITS = "import { go } from './chat';\ngo(truncate(x));\n";
+
+  it('is unknown when a file that imports the call limits something', () => {
+    expect(budgetNotes('src/caller.ts', LIMITS)).toEqual([
+      'LR7-context-budget unknown src/caller.ts',
+    ]);
+  });
+
+  it.each([
+    ['the importer limits nothing', 'src/caller.ts', "import './chat';\n"],
+    ['the importer is a test', 'src/chat.test.ts', LIMITS],
+  ])('gives no note when %s', (_label, file, text) => {
+    expect(budgetNotes(file, text)).toEqual([]);
+  });
+});

@@ -1,7 +1,7 @@
 /** What a detector says about a check it did not prove to be there. */
 export interface Note {
   touchpointId: string;
-  /** A rung id, for example `CL-GATE`. */
+  /** A rung id or an LR7 check id. */
   rung: string;
   /** `unknown`: something may do it. `absent`: it was looked for and is not there. */
   state: 'unknown' | 'absent';

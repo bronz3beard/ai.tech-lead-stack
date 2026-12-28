@@ -5,7 +5,7 @@
  */
 import ts from 'typescript';
 
-import { lineOf, objectKeys, oncePer, unwrap } from './ast';
+import { callsOf, lineOf, objectKeys, oncePer, unwrap } from './ast';
 import { bindingOf, declarationOf } from './classify-provider';
 import type { Touchpoint } from './inventory-schema';
 import { optionAt } from './options';
@@ -24,6 +24,10 @@ const BUDGET_FUNCTIONS = new Set([
   'fitToContext',
   'capJson',
 ]);
+/** Whether a file calls a listed budget function, for whatever input. */
+export const limitsInput = (sf: ts.SourceFile): boolean =>
+  callsOf(sf).some((c) => BUDGET_FUNCTIONS.has(c.callee));
+
 /** Where an SDK takes its input, and the option that sets the context size. */
 export interface InputOptions {
   input: readonly string[];

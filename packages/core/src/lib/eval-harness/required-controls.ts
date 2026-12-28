@@ -160,8 +160,17 @@ export function unknownFor({
 }
 
 /** The LR7 checks, by id; retry only for structured or tool output. All are
- * unknown (`null`) when the call was not read. */
-function lr7Checks(t: Touchpoint, optionsSeen: boolean): Requirements['lr7'] {
+ * unknown (`null`) when the call was not read; the context budget also when a
+ * caller may set it. */
+function lr7Checks({
+  t,
+  optionsSeen,
+  maybe,
+}: {
+  t: Touchpoint;
+  optionsSeen: boolean;
+  maybe: readonly string[];
+}): Requirements['lr7'] {
   if (callSeen(t) && !optionsSeen)
     return [
       { id: 'LR7-context-budget', met: t.hasContextBudget || null },
@@ -173,7 +182,12 @@ function lr7Checks(t: Touchpoint, optionsSeen: boolean): Requirements['lr7'] {
       (id) => ({ id, met: null })
     );
   return [
-    { id: 'LR7-context-budget', met: t.hasContextBudget },
+    {
+      id: 'LR7-context-budget',
+      met:
+        t.hasContextBudget ||
+        (maybe.includes('LR7-context-budget') ? null : false),
+    },
     ...(t.usesSchema || t.usesTools
       ? [{ id: 'LR7-retry', met: t.hasRetry }]
       : []),
@@ -193,10 +207,13 @@ export function requiredFor({
   touchpoint,
   ladder,
   optionsSeen = true,
+  maybe = [],
 }: {
   touchpoint: Touchpoint;
   ladder: LadderRungs;
   optionsSeen?: boolean;
+  /** Checks a detector could not tell (its `unknown` notes). */
+  maybe?: readonly string[];
 }): Requirements {
   const lr7 = lr7Applies(touchpoint);
   const wanted = new Set([
@@ -217,7 +234,7 @@ export function requiredFor({
     ),
     lr7:
       lr7 && CALL_CLASSES.has(touchpoint.class)
-        ? lr7Checks(touchpoint, optionsSeen)
+        ? lr7Checks({ t: touchpoint, optionsSeen, maybe })
         : [],
   };
 }

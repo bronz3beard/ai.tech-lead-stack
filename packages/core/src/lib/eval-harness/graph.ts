@@ -48,7 +48,15 @@ export function scoreTouchpoints({
 }) {
   return touchpoints.map((touchpoint) => {
     const optionsSeen = !unreadOptions?.has(touchpoint.id);
-    const requirements = requiredFor({ touchpoint, ladder, optionsSeen });
+    const maybe = notes
+      .filter((n) => n.touchpointId === touchpoint.id && n.state === 'unknown')
+      .map((n) => n.rung);
+    const requirements = requiredFor({
+      touchpoint,
+      ladder,
+      optionsSeen,
+      maybe,
+    });
     const present = [
       ...new Set(
         controls
@@ -66,10 +74,7 @@ export function scoreTouchpoints({
       promptChecksSeen: !unseenPrompts.has(touchpoint.file),
       optionsSeen,
       gateSeen: seenGates?.has(touchpoint.file),
-      maybe: notes
-        .filter((n) => n.touchpointId === touchpoint.id)
-        .filter((n) => n.state === 'unknown')
-        .map((n) => n.rung),
+      maybe,
     });
     const score = scoreTouchpoint({
       blast: touchpoint.blast,

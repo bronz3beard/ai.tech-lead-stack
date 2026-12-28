@@ -1,5 +1,10 @@
 import { parseSource } from '../ast';
-import { importGraph, reaches, resolveImport } from '../import-graph';
+import {
+  importersOf,
+  importGraph,
+  reaches,
+  resolveImport,
+} from '../import-graph';
 
 const files = new Set([
   'src/a.ts',
@@ -48,6 +53,16 @@ describe('importGraph and reaches', () => {
 
   it('maps each file to the scanned files it imports, bare specifiers ignored', () => {
     expect(graph.get('src/run.ts')).toEqual(['src/mid.ts']);
+  });
+
+  it('gives the files that import a file directly, without tests', () => {
+    expect(importersOf(graph)).toEqual(
+      new Map([
+        ['src/mid.ts', ['src/run.ts', 'src/deep.ts']],
+        ['src/deep.ts', ['src/mid.ts']],
+        ['src/run.ts', ['src/mid.ts']],
+      ])
+    );
   });
 
   it('reaches a file two hops away through a .js specifier', () => {
