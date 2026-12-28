@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 import { AI_RULES } from '../../stack/ai-rules';
 import { LANGUAGES } from '../../stack/stack';
 import { detectUnparsed } from '../detect-rules';
@@ -563,6 +565,234 @@ import dev.langchain4j.model.openai.OpenAiChatModel;
 class A { String s = model.chat("hi"); }`;
     const { touchpoints } = detectUnparsed({ file: 'A.java', text });
     expect(touchpoints.map((t) => t.provider.candidates?.length)).toEqual([2]);
+  });
+});
+
+/** One line as the package's own documentation writes it, and its name. */
+const NO_RULES: [string, string, string][] = [
+  ['a.py', 'import google.generativeai as genai', 'google-generativeai'],
+  ['a.py', 'from langchain_openai import ChatOpenAI', 'langchain'],
+  ['a.py', 'from langgraph.graph import StateGraph, START', 'langgraph'],
+  ['a.py', 'from llama_index.core.llms import LLM', 'llama-index'],
+  ['a.py', 'from pydantic_ai import Agent', 'pydantic-ai'],
+  ['a.py', 'from semantic_kernel import Kernel', 'semantic-kernel'],
+  ['a.py', 'from agent_framework import Agent', 'agent-framework'],
+  ['a.py', 'from crewai import Crew, Agent, Task', 'crewai'],
+  ['a.py', 'from haystack import Pipeline, Document', 'haystack-ai'],
+  [
+    'a.py',
+    'from haystack.components.generators.chat import OpenAIChatGenerator',
+    'haystack-ai',
+  ],
+  ['a.py', 'import dspy', 'dspy'],
+  ['a.py', 'from autogen_agentchat.agents import AssistantAgent', 'autogen'],
+  ['a.py', 'from agno.agent import Agent', 'agno'],
+  ['a.py', 'from smolagents import CodeAgent', 'smolagents'],
+  ['a.py', 'c = instructor.from_provider("openai/gpt-6")', 'instructor'],
+  ['a.py', 'from agents import (\n  Agent,\n  Runner,\n)', 'openai-agents'],
+  ['a.py', 'from claude_agent_sdk import query', 'claude-agent-sdk'],
+  ['a.py', 'from google.adk import Agent', 'google-adk'],
+  ['a.py', 'import vertexai', 'google-cloud-aiplatform'],
+  ['a.py', 'from strands import Agent', 'strands-agents'],
+  ['a.py', 'from mistralai.client import Mistral', 'mistralai'],
+  ['a.py', 'import cohere', 'cohere'],
+  ['a.py', 'from groq import Groq', 'groq'],
+  ['a.py', 'from together import Together', 'together'],
+  ['a.py', 'from xai_sdk import Client', 'xai-sdk'],
+  ['a.py', 'from azure.ai.inference import X', 'azure-ai-inference'],
+  ['a.py', 'from huggingface_hub import InferenceClient', 'huggingface_hub'],
+  ['a.py', 'from llama_cpp import Llama', 'llama-cpp-python'],
+  ['a.py', 'c = boto3.client("bedrock-runtime")', 'boto3 bedrock-runtime'],
+  ['a.go', '\t"github.com/tmc/langchaingo/llms"', 'github.com/tmc/langchaingo'],
+  [
+    'a.go',
+    'import "github.com/firebase/genkit/go/ai"',
+    'github.com/firebase/genkit/go',
+  ],
+  ['a.go', '"github.com/cloudwego/eino/schema"', 'github.com/cloudwego/eino'],
+  [
+    'a.go',
+    '"github.com/cloudwego/eino-ext/components/model/openai"',
+    'github.com/cloudwego/eino',
+  ],
+  ['a.go', '"google.golang.org/adk/v2/agent"', 'google.golang.org/adk'],
+  [
+    'a.go',
+    '"github.com/google/generative-ai-go/genai"',
+    'github.com/google/generative-ai-go',
+  ],
+  [
+    'a.go',
+    '"cloud.google.com/go/vertexai/genai"',
+    'cloud.google.com/go/vertexai/genai',
+  ],
+  [
+    'a.go',
+    'c "github.com/cohere-ai/cohere-go/v2/client"',
+    'github.com/cohere-ai/cohere-go',
+  ],
+  [
+    'a.go',
+    '"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"',
+    'github.com/aws/aws-sdk-go-v2/service/bedrockruntime',
+  ],
+  [
+    'A.java',
+    'import org.springframework.ai.chat.client.ChatClient;',
+    'org.springframework.ai',
+  ],
+  ['A.java', 'import dev.langchain4j.service.AiServices;', 'dev.langchain4j'],
+  [
+    'A.java',
+    'import io.quarkiverse.langchain4j.RegisterAiService;',
+    'io.quarkiverse.langchain4j',
+  ],
+  [
+    'A.java',
+    'import com.microsoft.semantickernel.Kernel;',
+    'com.microsoft.semantickernel',
+  ],
+  ['A.kt', 'import ai.koog.agents.core.agent.AIAgent', 'ai.koog'],
+  ['A.java', 'import com.google.adk.agents.LlmAgent;', 'com.google.adk'],
+  [
+    'A.java',
+    'import com.embabel.agent.api.annotation.Agent;',
+    'com.embabel.agent',
+  ],
+  ['A.java', 'import com.azure.ai.openai.OpenAIClient;', 'com.azure.ai.openai'],
+  [
+    'A.java',
+    'import com.google.cloud.vertexai.VertexAI;',
+    'com.google.cloud.vertexai',
+  ],
+  ['A.java', 'import io.github.ollama4j.Ollama;', 'io.github.ollama4j'],
+  [
+    'A.java',
+    'import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeClient;',
+    'software.amazon.awssdk.services.bedrockruntime',
+  ],
+  ['A.cs', 'using Microsoft.Extensions.AI;', 'Microsoft.Extensions.AI'],
+  [
+    'A.cs',
+    'using Microsoft.SemanticKernel.Agents;',
+    'Microsoft.SemanticKernel',
+  ],
+  ['A.cs', 'using Microsoft.Agents.AI;', 'Microsoft.Agents.AI'],
+  ['A.cs', 'using Amazon.BedrockRuntime;', 'Amazon.BedrockRuntime'],
+  ['A.cs', 'using LLama.Common;', 'LLamaSharp'],
+  ['a.rb', 'chat = RubyLLM.chat', 'ruby_llm'],
+  ['a.rb', 'require "langchain"', 'langchainrb'],
+  ['a.rb', 'llm = Langchain::LLM::OpenAI.new(api_key: k)', 'langchainrb'],
+  ['a.rb', 'c = Aws::BedrockRuntime::Client.new', 'aws-sdk-bedrockruntime'],
+  ['a.php', 'use Prism\\Prism\\Facades\\Prism;', 'prism-php/prism'],
+  ['a.php', 'use LLPhant\\Chat\\OpenAIChat;', 'theodo-group/llphant'],
+  ['a.php', 'use NeuronAI\\Agent\\Agent;', 'neuron-core/neuron-ai'],
+  ['a.php', 'use Laravel\\Ai\\Ai;', 'laravel/ai'],
+  ['a.php', 'use Symfony\\AI\\Agent\\Agent;', 'symfony/ai'],
+  ['a.php', '$client = Gemini::client($key);', 'google-gemini-php/client'],
+  [
+    'a.php',
+    'use Aws\\BedrockRuntime\\BedrockRuntimeClient;',
+    'aws/aws-sdk-php BedrockRuntime',
+  ],
+  ['a.rs', 'use rig::providers::openai::{self, OpenAI};', 'rig'],
+  ['a.rs', 'use rig::{prelude::*, tool::Tool};', 'rig'],
+  ['a.rs', 'use genai::chat::{ChatMessage, ChatRequest};', 'genai'],
+  ['a.rs', 'use langchain_rust::{chain::Chain};', 'langchain-rust'],
+  ['a.rs', 'use mistralrs::{ModelBuilder, TextMessages};', 'mistralrs'],
+  ['a.rs', 'use aws_sdk_bedrockruntime as bedrock;', 'aws-sdk-bedrockruntime'],
+  ['a.swift', 'import FoundationModels', 'FoundationModels'],
+  ['a.swift', 'import FirebaseAILogic', 'FirebaseAILogic'],
+  ['a.swift', 'import SwiftOpenAI', 'SwiftOpenAI'],
+  ['a.swift', 'import SwiftAnthropic', 'SwiftAnthropic'],
+  ['a.swift', 'import MLXLLM', 'MLXLLM'],
+  ['a.swift', 'import AnyLanguageModel', 'AnyLanguageModel'],
+  ['a.dart', "import 'package:langchain/langchain.dart';", 'langchain'],
+  [
+    'a.dart',
+    "import 'package:langchain_openai/langchain_openai.dart';",
+    'langchain',
+  ],
+  ['a.dart', "import 'package:firebase_ai/firebase_ai.dart';", 'firebase_ai'],
+  [
+    'a.dart',
+    "import 'package:google_generative_ai/google_generative_ai.dart';",
+    'google_generative_ai',
+  ],
+  [
+    'a.dart',
+    "import 'package:googleai_dart/googleai_dart.dart';",
+    'googleai_dart',
+  ],
+  ['a.dart', "import 'package:openai_dart/openai_dart.dart';", 'openai_dart'],
+  [
+    'a.dart',
+    "import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart';",
+    'anthropic_sdk_dart',
+  ],
+  ['a.dart', "import 'package:ollama_dart/ollama_dart.dart';", 'ollama_dart'],
+  ['a.ex', 'alias LangChain.Chains.LLMChain', 'langchain'],
+  ['a.ex', 'ReqLLM.generate_text!(model, "Hi")', 'req_llm'],
+];
+
+const languageOf = (file: string) =>
+  LANGUAGES.find((l) => l.extensions.includes(path.extname(file)))?.id;
+
+describe('a package that has no rules', () => {
+  it.each(NO_RULES)('is named: %s %s', (file, line, name) => {
+    expect(detectUnparsed({ file, text: `${line}\n` })).toEqual({
+      touchpoints: [],
+      unmatched: [name],
+    });
+  });
+
+  it('has a line here for every package in the table', () => {
+    const tested = NO_RULES.map(
+      ([file, , name]) => `${languageOf(file)} ${name}`
+    );
+    const listed = AI_RULES.filter((r) => !r.calls.length).map(
+      (r) => `${r.language} ${r.package}`
+    );
+    expect([...new Set(tested)].sort()).toEqual([...new Set(listed)].sort());
+  });
+
+  it.each([
+    ['search for Django', 'a.py', 'from haystack import indexes'],
+    ['search for Django', 'a.py', 'from haystack.query import SearchQuerySet'],
+    ['agents of the project', 'a.py', 'from agents import Researcher'],
+    ['a word of the project', 'a.py', 'from together import both'],
+    ['a teacher', 'a.py', 'from instructor import Instructor'],
+    ['a client that has rules', 'a.py', 'c = instructor.from_openai(OpenAI())'],
+    ['a download', 'a.py', 'from huggingface_hub import snapshot_download'],
+    ['another AWS service', 'a.py', 'c = boto3.client("s3")'],
+    ['a comment', 'a.py', '# from pydantic_ai import Agent'],
+    ['a rig of the project', 'a.rs', 'use rig::Motor;'],
+    ['a module of the project', 'a.ex', 'alias Shop.LangChain.Chain'],
+    ['a longer name', 'A.java', 'import org.springframework.aid.X;'],
+    ['a longer name', 'A.cs', 'using Microsoft.Extensions.AIO;'],
+  ])('is not named for %s: %s %s', (_label, file, line) => {
+    expect(detectUnparsed({ file, text: `${line}\n` }).unmatched).toEqual([]);
+  });
+
+  it('is not named beside a package of its family that has rules', () => {
+    const file = 'A.java';
+    const text = `import dev.langchain4j.service.AiServices;
+import dev.langchain4j.model.ollama.OllamaChatModel;
+class A { String s = model.CALL("hi"); }`;
+    const named = (call: string) =>
+      detectUnparsed({ file, text: text.replace('CALL', call) }).unmatched;
+    expect(named('chat')).toEqual([]);
+    expect(named('ask')).toEqual(['dev.langchain4j:langchain4j-ollama']);
+  });
+
+  it('is named beside the call of another package', () => {
+    const text = `from openai import OpenAI
+from pydantic_ai import Agent
+OpenAI().responses.create(input="hi")
+`;
+    const { touchpoints, unmatched } = detectUnparsed({ file: 'a.py', text });
+    expect(touchpoints).toHaveLength(1);
+    expect(unmatched).toEqual(['pydantic-ai']);
   });
 });
 

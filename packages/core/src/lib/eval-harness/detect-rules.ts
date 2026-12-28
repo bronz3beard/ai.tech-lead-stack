@@ -175,6 +175,10 @@ export function detectUnparsed({
       (r) =>
         r.package === rule.package || r.imports.source === rule.imports.source
     );
+  /** `dev.langchain4j` beside `dev.langchain4j:langchain4j-ollama`, whose rule
+   * says more. */
+  const hasOwnRule = ({ package: name }: AiRule) =>
+    rules.some((r) => r.package.startsWith(`${name}:`));
   const id = numbered(file);
   // A host held in a variable is what an unread `base_url=URL` points at.
   const unreadAddress = clientHosts.length
@@ -207,7 +211,9 @@ export function detectUnparsed({
   return {
     touchpoints: [...found, ...signals.map((s) => ({ ...s, modelId: null }))],
     unmatched: [
-      ...new Set(rules.filter((r) => !seen(r)).map((r) => r.package)),
+      ...new Set(
+        rules.filter((r) => !seen(r) && !hasOwnRule(r)).map((r) => r.package)
+      ),
     ].sort(),
   };
 }
