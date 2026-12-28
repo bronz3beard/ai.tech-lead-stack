@@ -1,9 +1,9 @@
 /**
  * What happens around one model call in a language that is not parsed: is the
- * input limited, is the answer checked, are tools and a fixed shape asked for
- * at once? `present` needs a listed proof, `absent` needs that nothing in reach
- * looks like the check, everything else is `unknown`, with the place to open.
- * Pure.
+ * input limited, is the answer checked, is a bad answer asked for again, are
+ * tools and a fixed shape asked for at once? `present` needs a listed proof,
+ * `absent` needs that nothing in reach looks like the check, everything else is
+ * `unknown`, with the place to open. Pure.
  */
 import { ANSWER, follow, type Followed } from './language-answer';
 import {
@@ -26,6 +26,7 @@ import {
   optionsOf,
   shapeOf,
 } from './language-options';
+import { askedAgain, looksRetried } from './language-retry';
 import { closing, type Code, codeOf, type Fn } from './language-statements';
 import { lex, type Lexed } from './lex';
 
@@ -36,6 +37,7 @@ export interface FlowAnswer {
   /** `file:line` of what shows it, or what to open: a place or a file. */
   evidence: string;
 }
+/** `LR7-retry` is left out when the answer is not read as data. */
 export type Flow = Partial<Record<FlowCheck, FlowAnswer>>;
 export interface SourceFile {
   file: string;
@@ -180,9 +182,11 @@ interface Place {
   name: string;
   at: number;
   fn: Fn | undefined;
-  /** Where what is given to the call stands. */
+  /** What is given to the call, and where it stands. */
+  args: string;
   from: number;
   to: number;
+  call: Call | undefined;
   options: Options;
   isSession: boolean;
   sites: Site[];
@@ -314,6 +318,39 @@ function budgetOf(p: Place): FlowAnswer {
   return site ? unsure(site.where) : none(p, at);
 }
 
+/** `instructor` asks again when the answer does not fit its model. */
+const ASKS_FOR_MODEL =
+  /^(?=[\s\S]*\bresponse_model\s*=)[\s\S]*\bmax_retries\s*=\s*[1-9]/;
+
+function retryOf(p: Place, { shows }: Followed): FlowAnswer {
+  const { fn, at, args, call } = p;
+  if (ASKS_FOR_MODEL.test(args)) return found(p, at);
+  const own = {
+    code: p.file.code,
+    fn,
+    at,
+    name: call?.name ?? '',
+    args,
+    shows,
+    isWhole: false,
+  };
+  const raising = shows.filter((s) => s.does === 'raises');
+  const above = p.sites.map((s) => ({
+    ...s,
+    name: s.call?.name ?? '',
+    args: s.call?.args ?? '',
+    shows: raising.map((r) => ({ ...r, i: s.at })),
+    isWhole: true,
+  }));
+  for (const s of [own, ...above.filter((a) => a.isOwn && a.call)]) {
+    const proof = askedAgain(s);
+    if (proof !== null) return found(p, proof);
+  }
+  if (looksRetried(own)) return unsure(toOpen(p, at));
+  const other = above.find((s) => !s.call || looksRetried(s));
+  return other ? unsure(other.where) : none(p, at);
+}
+
 function toolsOf(p: Place): FlowAnswer {
   const { options, at } = p;
   const shape = shapeOf(options);
@@ -323,6 +360,8 @@ function toolsOf(p: Place): FlowAnswer {
       : none(p, at);
   return options.isOpen ? unsure(toOpen(p, at)) : found(p, at);
 }
+
+const READS_JSON = /json|decode|mapper\.read/i;
 
 /** The checks around one call. A language with other rules, such as Scala,
  * gets no answer at all. */
@@ -349,6 +388,7 @@ export function flowOf(q: FlowQuery): Flow {
     return {
       'CL-TYPE': open,
       'LR7-context-budget': open,
+      'LR7-retry': open,
       'LR7-schema-tools': open,
     };
   }
@@ -364,6 +404,7 @@ export function flowOf(q: FlowQuery): Flow {
   }
   const from = bracket < 0 ? start : bracket + 1;
   const to = bracket < 0 ? end : closing(all, bracket);
+  const args = all.slice(from, to);
   const options = optionsOf({ code, fn, at, from, to });
   // A chat session has options and earlier questions of its own.
   const isSession = /send/i.test(callee);
@@ -372,7 +413,7 @@ export function flowOf(q: FlowQuery): Flow {
   const name = source.file;
   const sites = fn ? sitesOf(file, fn, q) : [];
   const p = {
-    ...{ file, name, at, fn, from, to, options, sites, uses },
+    ...{ file, name, at, fn, args, from, to, call, options, sites, uses },
     isSession,
   };
   const f = follow({
@@ -382,9 +423,20 @@ export function flowOf(q: FlowQuery): Flow {
     own: asOwn(text, call),
     gives: isWeb ? 'reply' : 'text',
   });
-  return {
+  const readsJson = (its: Code, i: number, f?: Fn) =>
+    its.statements
+      .slice(i, endOf(its, f) + 1)
+      .some((s) => READS_JSON.test(s.text));
+  const mayBeData =
+    f.passed !== undefined ||
+    readsJson(code, at + 1, fn) ||
+    sites.some((s) => readsJson(s.code, s.at, s.fn));
+  const out: Flow = {
     'CL-TYPE': answerOf(p, f),
     'LR7-context-budget': budgetOf(p),
-    'LR7-schema-tools': toolsOf(p),
   };
+  if (f.read !== undefined || shapeOf(options) === 'fixed')
+    out['LR7-retry'] = retryOf(p, f);
+  else if (mayBeData) out['LR7-retry'] = unsure(toOpen(p, at));
+  return { ...out, 'LR7-schema-tools': toolsOf(p) };
 }
