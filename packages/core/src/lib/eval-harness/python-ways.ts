@@ -22,7 +22,13 @@ import {
   pythonParts,
   type ReadFile,
 } from './python-parts';
-import { type Flow, flowOf, usesIn, withoutTypes } from './python-uses';
+import {
+  type Flow,
+  flowOf,
+  type Mode,
+  usesIn,
+  withoutTypes,
+} from './python-uses';
 
 /** An AI call: its file and 1-based line. */
 export interface Call {
@@ -269,17 +275,17 @@ export function pythonWays({
       ...flow.ways.map((ways) => (ways.length === 1 ? linesIn(ways[0]) : []))
     );
   /** What the statements at the top of a file surely run. */
-  const flows = oncePer((mayFail: boolean) => {
+  const flows = oncePer((mode: Mode) => {
     const topFlow = oncePer((file: string) =>
-      flowOf(files.get(file)!.blocks[0].lines, { mayFail })
+      flowOf(files.get(file)!.blocks[0].lines, mode)
     );
     const isSureAt = oncePer(
       (file: string) => new Set(linesIn(topFlow(file)).map((l) => l.at))
     );
     return { topFlow, isSureAt };
   });
-  const usesOf = oncePer((mayFail: boolean) => {
-    const { topFlow, isSureAt } = flows(mayFail);
+  const usesOf = oncePer((mode: Mode) => {
+    const { topFlow, isSureAt } = flows(mode);
     return oncePer((part: Part): Used => {
       const { file, kind, name, lines } = part;
       const all = noUse();
@@ -301,7 +307,7 @@ export function pythonWays({
           ? topFlow(file)
           : isTop
             ? { lines: lines.filter((l) => isSureAt(file).has(l.at)), ways: [] }
-            : flowOf(lines, { mayFail });
+            : flowOf(lines, mode);
       for (const { use } of readFlow(part, flow)) take(use);
       for (const line of linesIn(flow))
         for (const { text } of textsIn(part, line)) all.said.push(text);
@@ -340,7 +346,7 @@ export function pythonWays({
 
   /** The files that a file surely loads. */
   const loads = oncePer((file: string): string[] =>
-    linesIn(flows(true).topFlow(file))
+    linesIn(flows('eval').topFlow(file))
       .filter((l) => IMPORT.test(l.text))
       .flatMap((l) => pythonImports({ code: l.text }))
       .flatMap((i) => i.locals)
@@ -500,19 +506,16 @@ export function pythonWays({
   return ({
     file,
     before,
-    mayFail,
-    isEval,
+    mode,
   }: {
     file: string;
     /** What runs before each of them. */
     before: readonly { file: string; block: Block }[];
-    /** Whether a person sees it when it ends with an error. */
-    mayFail: boolean;
     /** An eval has to ask the model itself, and to judge the answer. */
-    isEval: boolean;
+    mode: Mode;
   }) => {
     const at = {
-      useOf: usesOf(mayFail),
+      useOf: usesOf(mode),
       fixtures: fixturesFor(file),
       effort: { left: MAX_STEPS },
     };
@@ -536,7 +539,7 @@ export function pythonWays({
         effort: lines,
       };
       const judges = oncePer(
-        (to: string) => !isEval || judgesIn(seen, leads.get(to)!, asked)
+        (to: string) => mode === 'test' || judgesIn(seen, leads.get(to)!, asked)
       );
       const comesTo = (call: Call): boolean => {
         const found = statementsIn(call.file).get(call.line);
@@ -557,7 +560,7 @@ export function pythonWays({
               parts.lookUp(call.file, name).parts.some((p) => seen.has(p))
             )
           : loadedFrom(file).has(call.file) &&
-              flows(true).isSureAt(call.file).has(line.at);
+              flows('eval').isSureAt(call.file).has(line.at);
       };
       return (call) =>
         comesTo(call) &&
@@ -567,7 +570,7 @@ export function pythonWays({
           leads: leads.get(call.file)!,
           surely: surely.get(call.file)!,
           callee: call.callee ?? '',
-          isEval,
+          isEval: mode !== 'test',
         });
     };
   };

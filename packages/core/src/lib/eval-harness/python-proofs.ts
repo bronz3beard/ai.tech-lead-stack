@@ -35,6 +35,7 @@ import {
 import { isOpenLine } from './python-open';
 import { type ReadFile } from './python-parts';
 import { settingsLeaveOut, type TestRun } from './python-settings';
+import type { Mode } from './python-uses';
 import { type Call, pythonWays } from './python-ways';
 import { isEvalFile, isTestPath, STAND_IN_NAME } from './walk';
 
@@ -313,8 +314,9 @@ export function pythonProofs({
   /** A test file or an eval, whatever starts it: what happens before each of
    * its tests, and the calls that these may prove something about. */
   const readFile = oncePerKey((key) => {
-    const isEval = key.startsWith('eval ');
-    const file = key.slice(key.indexOf(' ') + 1);
+    const mode = key.slice(0, key.indexOf(' ')) as Mode;
+    const isEval = mode !== 'test';
+    const file = key.slice(mode.length + 1);
     const own = read.get(file);
     if (!own) return null;
     const above = loadedFor(file).filter(isTestSide);
@@ -348,8 +350,7 @@ export function pythonProofs({
         })),
         ...hooks.map((h) => h.at),
       ],
-      mayFail: isEval,
-      isEval,
+      mode,
     });
     const hasAsync =
       settings.texts.some(({ text }) => ASYNC.test(text)) ||

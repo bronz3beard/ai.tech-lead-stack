@@ -78,14 +78,15 @@ interface Read {
 }
 const newFlow = (): Flow => ({ lines: [], ways: [] });
 
-/** What surely runs of some lines. With `mayFail`, a branch that ends the run
- * with an error counts for nothing, for a person sees that error. */
-export function flowOf(
-  lines: readonly Line[],
-  { mayFail }: { mayFail: boolean }
-): Flow {
+/** How to read what runs: a `test` runs by itself; an `eval` is started by a
+ * person, who sees an error. */
+export type Mode = 'test' | 'eval';
+
+/** What surely runs of some lines. In an eval a branch that ends the run with an
+ * error counts for nothing. */
+export function flowOf(lines: readonly Line[], mode: Mode): Flow {
   const endOf = (text: string): End => {
-    if (mayFail && FAILS.test(text)) return 'error';
+    if (mode !== 'test' && FAILS.test(text)) return 'error';
     if (LEAVES_ROUND.test(text)) return 'round';
     return LEAVES.test(text) || LEAVES_TEST.test(text) ? 'all' : null;
   };
