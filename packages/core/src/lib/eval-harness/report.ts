@@ -66,7 +66,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Small-model class',
-    'small models outside the fixed patterns, a model that is imported, passed in or held in a `let`, a setting without a default in the code, and a key of the project (`pick("fast")`): the checks for small models are then not asked for; `?` where the name of a small model is written but is not known to be the id that is used: given to a function of the project or to a package that no `package.json` lists, in a condition, or behind a setting (`process.env.MODEL ?? "gpt-4o-mini"`)',
+    'small models outside the fixed patterns, a model that is imported, passed in or held in a `let`, a setting without a default in the code, and a key of the project (`pick("fast")`): the checks for small models are then not asked for; `?` where the name of a small model is written but is not known to be the id that is used: given to a function of the project or to a package that no `package.json` lists, in a condition, or behind a setting (`MODEL ?? "gpt-4o-mini"`)',
     'a large model whose id contains a listed word; a key that a package of another repository takes, read as the id',
   ],
   [

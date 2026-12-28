@@ -195,7 +195,7 @@ describe('the detector limits', () => {
       'Small-model class',
       [
         'a model that is imported, passed in or held in a `let`, a setting without a default in the code, and a key of the project (`pick("fast")`)',
-        '`?` where the name of a small model is written but is not known to be the id that is used: given to a function of the project or to a package that no `package.json` lists, in a condition, or behind a setting (`process.env.MODEL ?? "gpt-4o-mini"`)',
+        '`?` where the name of a small model is written but is not known to be the id that is used: given to a function of the project or to a package that no `package.json` lists, in a condition, or behind a setting (`MODEL ?? "gpt-4o-mini"`)',
       ],
     ],
     [
