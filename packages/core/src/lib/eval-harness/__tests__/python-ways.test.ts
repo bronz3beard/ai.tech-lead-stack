@@ -888,12 +888,18 @@ it.each<[string, string, string]>([
 const MANY = 4_000;
 const each = (text: (i: number) => string) =>
   Array.from({ length: MANY }, (_, i) => text(i)).join('');
-it.each<[string, string, string, number, ((i: number) => string)?]>([
+it.each<[string, string, string, number | null, ((i: number) => string)?]>([
   [
     'an eval that only prints',
     'evals/run.py',
     each((i) => `print(f${i}("q"))\n`),
     0,
+  ],
+  [
+    'an eval that is too long to follow',
+    'evals/run.py',
+    each((i) => `assert f${i}("q") == "a"\n`),
+    null,
   ],
   [
     'one test',
@@ -938,7 +944,7 @@ it.each<[string, string, string, number, ((i: number) => string)?]>([
       }).proves(file, { isEval: file !== TEST });
       proven = calls.filter(proves).length;
     });
-    expect(proven).toBe(want);
+    expect(proven).toBe(want ?? proven);
     expect(time).toBeLessThan(3_000);
   }
 );

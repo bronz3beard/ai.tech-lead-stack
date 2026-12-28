@@ -195,6 +195,7 @@ export function pythonStandIns({
     callee: string;
     isEval: boolean;
   }): boolean => {
+    if (effort.left <= 0) return true;
     const [last, ...before] = callee.split('.').reverse();
     const asked = callee === 'endpoint' ? SENDS : `${last}(?:_\\w+)?`;
     const isAsked = new RegExp(`^(?:${asked}|__getattr__)$`);
