@@ -139,11 +139,12 @@ With `TLS_USAGE_LOG=1`, each skill loaded adds one line to the local usage log,
 Workflows, policies and the skill graph come from the toolbox package or its
 checkout. If the server finds a client project above its working directory, it
 also reads that project's `.ai` overrides. Before any `get_skills` call, the
-server checks the hook rules in `.ai/hooks` and can refuse the call. When an
-agent starts a deploy or scale skill on its own, the server asks you in your
-editor first (with the agent's reason: Approve, Deny or Other), also in a
-project without `.ai/hooks`. Knowledge items (KIs) are stored in one folder for
-every project on your computer: `KI_HOME`, default `~/.knowledge-items`
+server checks the hook rules in `.ai/hooks` and can refuse the call. It judges
+the skill that will really load, by whatever name the call uses. When an agent
+starts a deploy or scale skill on its own, the server asks you in your editor
+first (with the agent's reason: Approve, Deny or Other), also in a project
+without `.ai/hooks`. Knowledge items (KIs) are stored in one folder for every
+project on your computer: `KI_HOME`, default `~/.knowledge-items`
 ([docs/knowledge-items.md](docs/knowledge-items.md)). They are optional: with no
 folder and no items, everything works. `verify_mission_alignment` writes
 `.tls/mission-alignment.json` into your project: the one folder your editor
@@ -167,7 +168,8 @@ flowchart LR
   agent(("IDE coding agent"))
   you(("You, in the editor"))
   mcp["MCP server<br/>mcp-server/index.ts"]
-  hooks[(".ai/hooks<br/>(working directory)")]
+  hooks[("Project's .ai/hooks<br/>(working directory)")]
+  own[("Toolbox's own .ai/hooks<br/>questions to you, in every folder")]
   toolbox[("Toolbox files<br/>skills.pack (npm) or .ai/*skills (clone)<br/>policies · launcher stubs")]
   project[("Project .ai overrides<br/>skills.graph.json · policies")]
   kis[("Knowledge items<br/>KI_HOME (~/.knowledge-items)")]
@@ -178,7 +180,8 @@ flowchart LR
   agent -->|"skill, pipeline,<br/>KI and alignment tools"| mcp
   agent -.->|"reads a skill file or downloads<br/>the toolbox: refused, use get_skills"| guard
   you -->|"pick a slash command<br/>(prompts/get)"| mcp
-  mcp -->|"get_skills calls checked first,<br/>can refuse"| hooks
+  mcp -->|"get_skills: finds the skill first,<br/>then checks it, can refuse"| hooks
+  mcp -->|"an agent's call is checked<br/>against these too"| own
   mcp -.->|"agent starts a deploy or scale skill:<br/>asks you (Approve · Deny · Other)"| you
   mcp -->|"reads skills, graph, policies"| toolbox
   mcp -.->|"reads, if a client project is found"| project
@@ -194,7 +197,7 @@ flowchart LR
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
   class agent,you actor
   class mcp,telemetry,guard coreNode
-  class hooks,toolbox,project,kis,usagelog extNode
+  class hooks,own,toolbox,project,kis,usagelog extNode
 ```
 
 ##### 2. Code tools

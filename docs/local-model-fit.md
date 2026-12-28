@@ -254,7 +254,7 @@ flowchart LR
   you --> harness
   harness -->|"prompts"| ollama
   harness -.->|"only if the harness gives<br/>the model MCP tools"| mcp
-  you -.->|"no MCP: run it yourself<br/>LOCAL_MODEL_CLASS=small"| cli
+  you -.->|"no MCP: run it yourself<br/>LOCAL_MODEL_CLASS=small<br/>(eval-harness: npm or clone; retro-digest: clone)"| cli
 
   classDef actor fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
   classDef coreNode fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
