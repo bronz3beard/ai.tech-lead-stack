@@ -6,7 +6,9 @@
  * that is not known, the same name may be the method of a fake. Read with text
  * patterns, so a doubt is a no. Pure.
  */
+import { getsNothing, type Stop, stopsOf } from './language-empty';
 import { PATH, type Unit } from './language-links';
+import { type Code, codeOf } from './language-statements';
 import {
   type Around,
   type Helpers,
@@ -624,6 +626,8 @@ interface Step {
   given: readonly Class[];
   /** The functions before it. */
   way: readonly Lead[];
+  /** The parameters that may end it before the call when they are empty. */
+  stops: readonly Stop[];
 }
 /** For an AI call: the files that ask for it, and the tests among them that
  * surely come to where they do. */
@@ -664,6 +668,14 @@ export function asksIn({
     places.set(unit, own);
     return own[at];
   };
+  const codes = new Map<Unit, Code | null>();
+  const codeIn = (unit: Unit) => {
+    const { file, lexed } = unit;
+    const code =
+      codes.get(unit) ?? codeOf({ file, text: lexed.uncommented, lexed });
+    codes.set(unit, code);
+    return code;
+  };
   const tests = units.filter(isForTests);
   const fakes = new Map<string, boolean>();
   const mayBeFaked = (given: Class): boolean => {
@@ -700,18 +712,21 @@ export function asksIn({
       next < 0 ? own.body.length : Math.max(start, next - 1)
     );
     const first = place && leadAt(file, place);
+    const at = placeOf(own, start + own.body.slice(start).search(/\S/));
     /** Each lead with the classes whose object was given on the way to it. */
     const seen = new Map<string, readonly Class[]>();
     const queue: Step[] = [];
-    const add = ({ lead, given, way }: Step) => {
+    const add = (step: Step) => {
+      const { lead, given } = step;
       const key = [lead.file, lead.type, lead.name].join(' ');
       const before = seen.get(key);
       if (before && (before.length === 0 || given.length > 0)) return;
       seen.set(key, given);
-      queue.push({ lead, given, way });
+      queue.push(step);
     };
-    if (first) add({ lead: first, given: [], way: [] });
-    for (const { lead, given, way: before } of queue) {
+    const stops = stopsOf({ code: codeIn(own), at });
+    if (first) add({ lead: first, given: [], way: [], stops });
+    for (const { lead, given, way: before, stops } of queue) {
       if (queue.length > MAX_LEADS)
         return { asking, coming: new Set<string>(), asks };
       const files = new Set([lead.file, ...(users.get(lead.file) ?? [])]);
@@ -730,9 +745,11 @@ export function asksIn({
           }
           // An address that is only named is no function.
           const way = ask.isRun ? [...before, lead] : before;
+          const asked = { code: codeIn(unit), at: placeOf(unit, ask.at) };
           const isSure =
             !isTest ||
             (ask.isRun &&
+              !getsNothing({ ...asked, name: lead.name, stops }) &&
               !all.some(mayBeFaked) &&
               !way.some(reader.mayReplace) &&
               waysOf(unit).comesTo([ask.at]));
@@ -740,7 +757,7 @@ export function asksIn({
           if (isTest) coming.add(from);
           const around = reader.around(ask.at);
           const next = around && leadAt(from, around);
-          if (next) add({ lead: next, given: all, way });
+          if (next) add({ lead: next, given: all, way, stops: [] });
         }
       }
     }

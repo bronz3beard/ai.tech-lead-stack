@@ -120,7 +120,7 @@ interface Own {
 }
 
 /** The innermost statement around a place. */
-function statementAt({ statements }: Code, at: number): number {
+export function statementAt({ statements }: Code, at: number): number {
   let low = 0;
   for (let high = statements.length; low < high;) {
     const middle = (low + high) >> 1;

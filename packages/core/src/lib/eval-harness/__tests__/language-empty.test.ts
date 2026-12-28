@@ -1,0 +1,212 @@
+import { stopsOf } from '../language-empty';
+import { unitsOf } from '../language-links';
+import { codeOf } from '../language-statements';
+import { CASES } from './fixtures/language-cases';
+import { timeOf } from './fixtures/time-of';
+import { verdictsOf } from './fixtures/verdicts-of';
+
+/** Per language: the line behind which a check stands, those that end the
+ * function for an empty text, and those that go on. */
+const CHECKS: Record<
+  string,
+  { after: string; ends: string[]; goesOn: string[] }
+> = {
+  Go: {
+    after: 'var answer Answer\n',
+    ends: [
+      'if q == "" { return answer, nil }',
+      'if strings.TrimSpace(q) == "" {\n  return answer, ErrEmpty\n}',
+      'if len(q) == 0 {\n  return answer, ErrEmpty\n}',
+      'if c == nil || q == "" {\n  return answer, ErrEmpty\n}',
+    ],
+    goesOn: [
+      'if len(q) > 4000 {\n  return answer, ErrLong\n}',
+      'if q == "" {\n q = "Hello"\n}',
+      'if c == nil {\n  return answer, ErrClient\n}',
+      'if q == "ping" {\n  return answer, nil\n}',
+      'log.Println(q)',
+    ],
+  },
+  Java: {
+    after: 'throws Exception {\n',
+    ends: [
+      'if (q.isEmpty()) return "";',
+      'if (q == null || q.isBlank()) {\n  throw new IllegalArgumentException("q");\n}',
+      'if (StringUtils.isBlank(q)) { return ""; }',
+      'if (q.trim().length() == 0) return null;',
+    ],
+    goesOn: [
+      'if (q.length() > 4000) throw new TooLong();',
+      'if (q == null) return "";',
+      'if (q.isEmpty()) log.warn("no text");',
+      'if (q.isEmpty()) q = "Hello";',
+      'if (c == null) return "";',
+      'if (q.startsWith("/")) return help();',
+    ],
+  },
+  Kotlin: {
+    after: 'q: String): String {\n',
+    ends: [
+      'if (q.isBlank()) return ""',
+      'if (q.isNullOrEmpty()) {\n  return ""\n}',
+      'if (q.length < 3) return ""',
+    ],
+    goesOn: [
+      'if (q.length > 4000) return ""',
+      'require(q.length <= 4000)',
+      'if (q.isBlank()) println("no text")',
+      'println(q)',
+    ],
+  },
+  'C#': {
+    after: 'string q)\n    {\n',
+    ends: [
+      'if (string.IsNullOrWhiteSpace(q)) return "";',
+      'if (q == "") throw new ArgumentException(nameof(q));',
+      'if (q.Length == 0) return "";',
+    ],
+    goesOn: [
+      'if (q.Length > 4000) throw new TooLong();',
+      'if (q is null) return "";',
+      'ArgumentNullException.ThrowIfNull(c);',
+      'if (string.IsNullOrEmpty(q)) q = "Hello";',
+      'logger.LogInformation(q);',
+    ],
+  },
+  Ruby: {
+    after: 'def ask(client, q)\n',
+    ends: [
+      'return "" if q.empty?',
+      'return if q.blank?',
+      'raise ArgumentError, "q" if q.strip.empty?',
+      'if q.to_s.empty?\n  return ""\nend',
+      'return "" if q == ""',
+    ],
+    goesOn: [
+      'raise TooLong if q.size > 4000',
+      'return "" if q.nil?',
+      'return "" unless q',
+      'q = "Hello" if q.empty?',
+      'logger.info(q)',
+    ],
+  },
+  PHP: {
+    after: 'string $q): string\n    {\n',
+    ends: [
+      "if ($q === '') { return ''; }",
+      "if (empty($q)) return '';",
+      "if (trim($q) === '') {\n  throw new InvalidArgumentException('q');\n}",
+      'if (strlen($q) === 0) return "";',
+      "if (Str::of($q)->isEmpty()) return '';",
+    ],
+    goesOn: [
+      'if (mb_strlen($q) > 4000) throw new TooLong();',
+      "if (is_null($q)) return '';",
+      "if ($q === '') { $q = 'Hello'; }",
+      "if ($q === 'ping') { return 'pong'; }",
+    ],
+  },
+  Rust: {
+    after: 'Result<String, Error> {\n',
+    ends: [
+      'if q.is_empty() { return Ok(String::new()); }',
+      'if q.trim().is_empty() {\n  return Err(Error::Empty);\n}',
+      'if q.len() < 3 { bail!("too short"); }',
+      'if q == "" { return Ok(String::new()); }',
+    ],
+    goesOn: [
+      'if q.len() > 4000 { return Err(Error::TooLong); }',
+      'ensure!(q.len() <= 4000);',
+      'if q.is_empty() { warn!("no text"); }',
+      'println!("{}", q);',
+    ],
+  },
+  Swift: {
+    after: 'async throws -> String {\n',
+    ends: ['if q.isEmpty { return "" }'],
+    goesOn: [
+      'guard q.count <= 4000 else { throw AskError.long }',
+      'if q.count > 4000 { throw AskError.long }',
+      'if q.isEmpty { print("no text") }',
+      'print(q)',
+    ],
+  },
+  Dart: {
+    after: 'ask(String q) async {\n',
+    ends: [
+      "if (q.isEmpty) return '';",
+      "if (q.trim().isEmpty) {\n  throw ArgumentError('q');\n}",
+      "if (q == '') return '';",
+      "if (q.length < 3) { return ''; }",
+    ],
+    goesOn: [
+      'if (q.length > 4000) throw TooLong();',
+      "if (q.isEmpty) print('no text');",
+      "if (q == null) return '';",
+      "if (q == 'ping') return 'pong';",
+    ],
+  },
+  Elixir: {
+    after: 'def ask(q) do\n',
+    ends: [
+      'if q == "", do: raise(ArgumentError)',
+      'if String.trim(q) == "" do\n  raise ArgumentError, "q"\nend',
+      'if String.length(q) == 0, do: throw(:empty)',
+    ],
+    goesOn: [
+      'if String.length(q) > 4000, do: raise(ArgumentError)',
+      'if is_nil(q), do: raise(ArgumentError)',
+      'IO.puts(q)',
+    ],
+  },
+};
+
+describe.each(Object.entries(CHECKS))(
+  'a test that gives an empty text: %s',
+  (name, { after, ends, goesOn }) => {
+    const c = CASES[name];
+    const testOf = (check: string, q: string) => {
+      const [file, test] = c.test;
+      const files = {
+        ...c.project,
+        [c.file]: c.code.replace(
+          after,
+          () => `${after}${check.replace(/^/gm, '    ')}\n`
+        ),
+        [file]: test.replace(/(["'])q\1/, `$1${q}$1`),
+      };
+      expect(files[c.file]).not.toBe(c.code);
+      return verdictsOf({ files, file: c.file })['CL-TEST'];
+    };
+    it.each(ends)('is no proof when that ends the function: %s', (check) => {
+      expect(testOf(check, '')).toBeUndefined();
+      expect(testOf(check, 'q')).toBe(`present ${c.test[0]}`);
+    });
+    it.each(goesOn)('is one when the function goes on: %s', (check) => {
+      expect(testOf(check, '')).toBe(`present ${c.test[0]}`);
+    });
+  }
+);
+
+/** The largest file that is read: 200 KB. */
+const fill = (part: string) => part.repeat(199_000 / part.length);
+const codeFor = (file: string, text: string) => {
+  const [{ lexed }] = unitsOf([{ file, text }]);
+  return codeOf({ file, text: lexed.uncommented, lexed });
+};
+it.each([
+  ['a.go', 'func ask(x string) {\n', 'if x { return }\n'],
+  ['a.go', 'func ask(x string) {\n', 'if x == "" {\n'],
+  ['a.go', 'func ask(x string) {\n', 'a = x\n'],
+  ['a.go', 'func ask(x string) {\n', 'x && '],
+  ['a.kt', 'fun ask(x: String) {\n', 'when x\n'],
+  ['a.kt', 'fun ask(x: String) {\n', 'if ('],
+  ['a.rb', 'def ask(x)\n', 'return x or '],
+  ['a.rb', 'def ask(x)\n', 'not '],
+  ['a.ex', 'def ask(x) do\n', 'def ask(x), do: 1\n'],
+])('stays fast on a hostile function: %s, %j, %j', (file, head, part) => {
+  const text = `${head}${fill(part)}\nq(x)\n`;
+  const at = text.lastIndexOf('q(x)');
+  const stops = () => stopsOf({ code: codeFor(file, text), at });
+  expect(timeOf(stops)).toBeLessThan(8_000);
+});
