@@ -23,6 +23,7 @@ const partsOf = (file: string) =>
 const noImport = (file: string) =>
   partsOf(file).some((part) => part.includes('.'))
     ? `Python cannot import this file, because a name in its path has a dot. Rename it, or load it by its path:
+import importlib.util
 spec = importlib.util.spec_from_file_location("ask", "${file}")
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)`

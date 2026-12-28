@@ -1,3 +1,8 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
 import { parse as parseYaml } from 'yaml';
 
 import { go as goKit } from '../kits/go';
@@ -530,6 +535,35 @@ describe('the names a language can use', () => {
       }
     }
   );
+
+  it.each([
+    ['app/report.v2.py', 'module.ask'],
+    ['lambda/ask.py', 'ask'],
+  ])('loads %s in Python with the lines it prints', (file, ask) => {
+    const [{ code }] = filesFor({ file, requirement: 'CL-GATE' });
+    const lines = code
+      .split('\n')
+      .filter((l) => /^# (?:import |ask = |spec|module = )/.test(l))
+      .map((l) => l.slice(2));
+    const cwd = mkdtempSync(path.join(os.tmpdir(), 'eh-python-'));
+    try {
+      mkdirSync(path.dirname(path.join(cwd, file)));
+      writeFileSync(
+        path.join(cwd, file),
+        'def ask(q):\n    return "ok " + q\n'
+      );
+      const program = [...lines, `print(${ask}("a"))`].join('\n');
+      const run = spawnSync('python3', ['-c', program], {
+        cwd,
+        encoding: 'utf8',
+      });
+      expect(run.error).toBeUndefined();
+      expect(run.stderr).toBe('');
+      expect(run.stdout).toBe('ok a\n');
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
 
   it('gives a Go eval a folder that an import path can name', () => {
     const file = 'ask/señal.go';
