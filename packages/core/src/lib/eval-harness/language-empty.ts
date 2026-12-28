@@ -79,6 +79,7 @@ const TAKES_ONE =
   /\.\s*(?:get)?(?:first|last|peek|pop|max|min|single|find|next)(?!Index)\w*/i;
 /** What is done for each of a list: `Enum.map(list, fn`, `array_map(`. */
 const GOES_OVER = /\bEnum\.|\barray_\w+\(/;
+const CHECKS = /valid|check|verif|ensure|require|assert|struct$/i;
 const LOGS =
   /^(?:[\w$]+\.)*(?:\w*[lL]og\w*|\w*[pP]rint\w*|puts|pp?|echo|warn\w*|dump|dd|debug\w*|info)!?\b/;
 const IS_ELSE = /^(?:else|elsif)\b/;
@@ -252,10 +253,24 @@ function mayEnd({
     if (says.includes(true)) return true;
     return says.length === 0 || says.includes(null) ? null : false;
   };
+  /** Whether a function may fail for it. One that nobody can read may do so for
+   * a text, `parse(text)`, but not for a list or for a part of something larger,
+   * `json.Marshal(Body{text})`, unless it is a check. */
+  const mayFail = (text: string): boolean => {
+    const calls = callsIn(text);
+    const last = calls.at(-1);
+    const isGiven =
+      !last ||
+      CHECKS.test(last.name) ||
+      isAbout(/^[&*$@]*\w*/.exec(text.slice(last.from))![0]) ||
+      split(calls.find((c) => c.from === last.from)!.args).some((a) =>
+        [same, made, little].some((x) => x.has(SAME.exec(a.trim())?.[1] ?? ''))
+      );
+    return read(text, 'fails') ?? (!isList && isGiven);
+  };
   /** Remembers what is made of it by functions that may fail for it or not. */
   const learn = (names: readonly string[], source: string) => {
-    const says = read(source, 'fails');
-    for (const x of names) ((says ?? !isList) ? made : little).add(x);
+    for (const x of names) (mayFail(source) ? made : little).add(x);
   };
   // An empty text is true there.
   const isTrue = /^(?:ruby|elixir)$/.test(syntax);
@@ -352,8 +367,8 @@ function mayEnd({
     // In the others an error ends it at once.
     if (says && (wants === 'fails' || !/^(?:go|rust)$/.test(syntax)))
       return true;
-    const mayFail = /\?;?$/.test(own) || /^try\s/.test(right);
-    if (mayFail && (TAKES_ONE.test(own) || (says ?? !isList))) return true;
+    const isTried = /\?;?$/.test(own) || /^try\s/.test(right);
+    if (isTried && (TAKES_ONE.test(own) || mayFail(own))) return true;
     if (set) {
       const isSame = !TAKES_ONE.test(own) && holdsIt(own);
       if (isSame) for (const x of set.names) same.add(x);
@@ -369,7 +384,8 @@ function mayEnd({
     const isOfNone = kind === 'none' && OF_NONE.test(own);
     const isAsked = OF_BLANK.test(own) || isOfNone;
     const isOther = isList || (kind !== 'none' && OF_NONE.test(own));
-    if (isCheck && !LOGS.test(own) && (isAsked || !isOther)) return true;
+    const isAsking = isAsked || (!isOther && mayFail(own));
+    if (isCheck && !LOGS.test(own) && isAsking) return true;
   }
   if (at === null) return false;
   // A condition in the statement itself: `text.isEmpty() ? "" : ask(text)`.

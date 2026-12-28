@@ -22,6 +22,8 @@ const CHECKS: Record<
       'if c == nil || q == "" {\n  return answer, ErrEmpty\n}',
       'switch q {\n case "":\n  return answer, nil\n}',
       'if !isQuestion(q) {\n  return answer, ErrEmpty\n}',
+      'n, err := strconv.Atoi(q)\nif err != nil {\n  return answer, err\n}',
+      'if err := v.Struct(Question{Text: q}); err != nil {\n  return answer, err\n}',
     ],
     goesOn: [
       'if len(q) > 4000 {\n  return answer, ErrLong\n}',
@@ -29,6 +31,8 @@ const CHECKS: Record<
       'if c == nil {\n  return answer, ErrClient\n}',
       'if q == "ping" {\n  return answer, nil\n}',
       'log.Println(q)',
+      'body, err := json.Marshal(map[string]any{"q": q})\nif err != nil {\n  return answer, err\n}',
+      'if err := enc.Encode(Body{Q: q}); err != nil {\n  return answer, err\n}',
     ],
   },
   Java: {
@@ -39,6 +43,7 @@ const CHECKS: Record<
       'if (StringUtils.isBlank(q)) { return ""; }',
       'if (q.trim().length() == 0) return null;',
       'if (q.equals("")) return "";',
+      'validate(new Question(q));',
     ],
     goesOn: [
       'if (q.length() > 4000) throw new TooLong();',
@@ -47,6 +52,7 @@ const CHECKS: Record<
       'if (q.isEmpty()) q = "Hello";',
       'if (c == null) return "";',
       'if (q.startsWith("/")) return help();',
+      'keep(new Question(q));',
     ],
   },
   Kotlin: {
@@ -125,12 +131,16 @@ const CHECKS: Record<
       'if q.len() < 3 { bail!("too short"); }',
       'ensure!(!q.is_empty(), "no text");',
       'if q == "" { return Ok(String::new()); }',
+      'let n = q.parse::<u32>()?;',
+      'let own = Question::try_from(q).map_err(Error::from)?;',
     ],
     goesOn: [
       'if q.len() > 4000 { return Err(Error::TooLong); }',
       'ensure!(q.len() <= 4000);',
       'if q.is_empty() { warn!("no text"); }',
       'println!("{}", q);',
+      'let args = Args::default().content(q).build()?;',
+      'let body = serde_json::to_string(&Body { q })?;',
     ],
   },
   Swift: {
@@ -141,12 +151,14 @@ const CHECKS: Record<
       'guard !q.trimmingCharacters(in: .whitespaces).isEmpty else {\n  return ""\n}',
       'guard q.count > 2 else { return "" }',
       'precondition(!q.isEmpty)',
+      'let own = try Question(q)',
     ],
     goesOn: [
       'guard q.count <= 4000 else { throw AskError.long }',
       'if q.count > 4000 { throw AskError.long }',
       'if q.isEmpty { print("no text") }',
       'print(q)',
+      'let body = try JSONEncoder().encode(Body(text: q))',
     ],
   },
   Dart: {
