@@ -249,10 +249,17 @@ export const literalText = (node: ts.Node | undefined) =>
     ? node.text
     : null;
 
+/** `e`, or what is written in the `const` that it names. */
+function written(e: ts.Expression | undefined): ts.Expression | undefined {
+  const init = e && ts.isIdentifier(e) ? bindingOf(e) : null;
+  return init ? unwrap(init) : e;
+}
+
 /**
- * The model id written in code at the call: `model: 'id'`, or a string passed
- * to a recognised provider factory (`anthropic('id')`, `createOpenAI(…)('id')`).
- * Anything chosen at run time, or passed to another function, is null.
+ * The model id written in code: `model: 'id'`, or a string passed to a
+ * recognised provider factory (`anthropic('id')`, `createOpenAI(…)('id')`), at
+ * the call or in a `const` of the same file. Anything chosen at run time, or
+ * passed to another function, is null.
  */
 export function modelIdOf({
   sf,
@@ -261,10 +268,10 @@ export function modelIdOf({
   sf: ts.SourceFile;
   call: ts.CallExpression;
 }): string | null {
-  const model = argProp(call, 'model');
+  const model = written(argProp(call, 'model'));
   if (model && ts.isCallExpression(model))
     return factoryOf(sf, model.expression)
-      ? literalText(model.arguments[0])
+      ? literalText(written(model.arguments[0]))
       : null;
   return literalText(model);
 }

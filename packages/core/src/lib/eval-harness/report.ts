@@ -66,7 +66,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Small-model class',
-    'small models outside the fixed patterns, a model or model id held in a variable (`const model = openai(…)`), and any model chosen at run time: the checks for small models are then not asked for',
+    'small models outside the fixed patterns, and a model or model id written neither at the call nor in a `const` of the same file (imported, passed in, held in a `let`, chosen by a condition): the checks for small models are then not asked for',
     'a large model whose id contains a listed word',
   ],
   [

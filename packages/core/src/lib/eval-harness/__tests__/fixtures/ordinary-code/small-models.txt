@@ -1,0 +1,36 @@
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { fast } from './models';
+const small = openai('gpt-4o-mini');
+const large = openai('gpt-5');
+const SMALL = 'gpt-4o-mini';
+let changing = openai('gpt-4o-mini');
+export async function go(q: string, db: any, given: any) {
+@@
+await db.save(JSON.parse(text).id);
+}
+--- src/models.ts
+import { openai } from '@ai-sdk/openai';
+export const fast = openai('gpt-4o-mini');
+>>> gap: a small model at the call
+const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+>>> gap: a small model in a const
+const { text } = await generateText({ model: small, prompt: q });
+>>> gap: a small model in a const of the function
+const model = openai('gpt-4o-mini');
+const { text } = await generateText({ model, prompt: q });
+>>> gap: the id of a small model in a const
+const { text } = await generateText({ model: openai(SMALL), prompt: q });
+>>> not-applicable: a large model in a const
+const { text } = await generateText({ model: large, prompt: q });
+>>> not-applicable: a model in a let
+const { text } = await generateText({ model: changing, prompt: q });
+>>> not-applicable: a model of another file
+const { text } = await generateText({ model: fast, prompt: q });
+>>> not-applicable: a model that the caller gives
+const { text } = await generateText({ model: given, prompt: q });
+>>> not-applicable: a model chosen by a condition
+const model = q.length > 100 ? large : small;
+const { text } = await generateText({ model, prompt: q });

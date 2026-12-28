@@ -157,6 +157,97 @@ describe('modelIdOf', () => {
     const [{ call }] = detectSdkCalls(sf);
     expect(modelIdOf({ sf, call })).toBe(expected);
   });
+
+  it.each([
+    [
+      'a const with a call',
+      "const model = openai('a'); generateText({ model });",
+      'a',
+    ],
+    [
+      'a const with a string',
+      "const ID = 'a'; generateText({ model: ID });",
+      'a',
+    ],
+    [
+      'a const as the id',
+      "const ID = 'a' as const; generateText({ model: openai(ID) });",
+      'a',
+    ],
+    [
+      'a const with a call that takes a const',
+      "const ID = 'a'; const m = openai.chat(ID); generateText({ model: m });",
+      'a',
+    ],
+    [
+      'a const with a call of a const factory',
+      "const own = createOpenAI({}); const m = own('a'); generateText({ model: m });",
+      'a',
+    ],
+    [
+      'the nearest const of the name',
+      "const model = openai('b'); { const model = openai('a'); generateText({ model }); }",
+      'a',
+    ],
+    ['a let', "let model = openai('a'); generateText({ model });", null],
+    ['a var', "var ID = 'a'; generateText({ model: openai(ID) });", null],
+    [
+      'an import',
+      "import { model } from './m'; generateText({ model });",
+      null,
+    ],
+    [
+      'a parameter of the name of a const',
+      "const model = openai('a'); const go = (model) => generateText({ model });",
+      null,
+    ],
+    [
+      'a condition',
+      "const model = fast ? openai('a') : openai('b'); generateText({ model });",
+      null,
+    ],
+    [
+      'a condition of ids',
+      "const ID = fast ? 'a' : 'b'; generateText({ model: openai(ID) });",
+      null,
+    ],
+    [
+      'a setting with a default',
+      "const ID = process.env.ID ?? 'a'; generateText({ model: openai(ID) });",
+      null,
+    ],
+    [
+      'another function',
+      "const model = pick('a'); generateText({ model });",
+      null,
+    ],
+    [
+      'a wrapped model',
+      "const model = wrap({ model: openai('a') }); generateText({ model });",
+      null,
+    ],
+    [
+      'a part of an object',
+      "const { ID } = { ID: 'a' }; generateText({ model: openai(ID) });",
+      null,
+    ],
+    [
+      'a const of another const',
+      "const A = 'a'; const ID = A; generateText({ model: openai(ID) });",
+      null,
+    ],
+  ])('reads the model id from %s', (_label, code, expected) => {
+    const sf = parseSource({
+      path: 'src/a.ts',
+      text: [
+        "import { generateText } from 'ai';",
+        "import { createOpenAI, openai } from '@ai-sdk/openai';",
+        code,
+      ].join('\n'),
+    });
+    const [{ call }] = detectSdkCalls(sf);
+    expect(modelIdOf({ sf, call })).toBe(expected);
+  });
 });
 
 describe('classifyProvider, cases a reviewer found (E1c.4)', () => {

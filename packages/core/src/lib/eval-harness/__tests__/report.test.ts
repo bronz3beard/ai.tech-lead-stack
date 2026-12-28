@@ -182,7 +182,9 @@ describe('the detector limits', () => {
     ],
     [
       'Small-model class',
-      ['a model or model id held in a variable (`const model = openai(…)`)'],
+      [
+        'a model or model id written neither at the call nor in a `const` of the same file (imported, passed in, held in a `let`, chosen by a condition)',
+      ],
     ],
     [
       'Prompt checks elsewhere',
