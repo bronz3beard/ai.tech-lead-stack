@@ -73,17 +73,23 @@ const OLDEST: Readonly<Record<string, number>> = {
   ...{ macOS: 13, OSX: 13, macCatalyst: 16 },
   ...{ iOS: 16, iPadOS: 16, tvOS: 16, watchOS: 9 },
 };
-/** `@available(macOS 15, *)`: what it stands on need not be there. */
-const isForNewer = (text: string) =>
-  [...text.matchAll(/@available\s{0,9}\(([^()]*)\)/g)].some(
-    ([, list]) =>
-      /\bunavailable\b/.test(list) ||
-      [
-        ...list.matchAll(
-          /\b(\w{1,9}OS|OSX|macCatalyst)[A-Za-z]{0,30}[\s,]{1,9}(?:introduced:\s{0,9})?(\d+)/g
-        ),
-      ].some(([, system, version]) => Number(version) > (OLDEST[system] ?? 0))
-  );
+const AVAILABLE = /@available\s{0,9}\([^()]*\)/g;
+/** Leaves only the marks for a system that need not be there:
+ * `@available(macOS 15, *)`. */
+const withoutOldMarks = (code: string, systems: Unit['systems'] = {}) =>
+  code.replace(AVAILABLE, (mark) => {
+    const asked = mark.matchAll(
+      /\b(\w{1,9}OS|OSX|macCatalyst)[A-Za-z]{0,30}[\s,]{1,9}(?:introduced:\s{0,9})?(\d+)/g
+    );
+    const isNewer = [...asked].some(
+      ([, system, version]) =>
+        Number(version) > Math.max(OLDEST[system] ?? 0, systems[system] ?? 0)
+    );
+    return isNewer || /\bunavailable\b/.test(mark)
+      ? mark
+      : mark.replace(/[^\n]/g, ' ');
+  });
+const isForNewer = (text: string) => /@available\b/.test(text);
 /** Marks without what they stand on. */
 const ONLY_MARKS =
   /^(?![\s\S]*\b(?:func|class|struct|enum|extension|actor|init|var|let)\b)\s*@/;
@@ -199,7 +205,7 @@ function addTo<K>(lists: Map<K, number[]>, key: K, at: number) {
   else lists.set(key, [at]);
 }
 
-interface Code extends Pick<Unit, 'language' | 'lexed'> {
+interface Code extends Pick<Unit, 'language' | 'lexed' | 'systems'> {
   /** Without comments and the contents of strings, line for line. */
   code: string;
 }
@@ -217,9 +223,9 @@ const newPart = (more: Pick<Part, 'parent' | 'indent' | 'isClear'>): Part => ({
 });
 
 /** The code cut into statements, in order; null when it cannot be read. */
-function piecesOf({ code, lexed, language }: Code): Piece[] | null {
+function piecesOf({ code, lexed, language, systems }: Code): Piece[] | null {
   const mark = MARKS[language];
-  const lines = code.split('\n');
+  const lines = withoutOldMarks(code, systems).split('\n');
   if (!mark || lines.length > MAX_LINES) return null;
   /** Lines that start inside a string. */
   const inString = new Set<number>();
@@ -388,14 +394,14 @@ interface Body {
 
 /** Reads a file for tests. `others` is what the ones next to it declare. */
 export function waysIn(
-  { language, lexed, code: source }: Code,
+  { language, lexed, code: source, systems }: Code,
   others: Helpers = { functions: new Set(), mayDrop: new Set() }
 ): Ways {
   const functions = new Set<string>();
   const mayDrop = new Set<string>();
   // Kotlin: fun `asks if the key is set`() { … }
   const code = source.replace(/`[^`\n]+`/g, (m) => 'x'.repeat(m.length));
-  const pieces = piecesOf({ language, lexed, code });
+  const pieces = piecesOf({ language, lexed, code, systems });
   // Ruby: a condition behind a whole test, as in `end if key`.
   const isBehind =
     language === 'ruby' && /(?:^[ \t]*end|\})[ \t]+(?:if|unless)\b/m.test(code);

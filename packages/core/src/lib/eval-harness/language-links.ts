@@ -25,6 +25,8 @@ interface Read {
   imports: Map<string, string>;
   /** Packages whose names it can use as if they were its own. */
   open: string[];
+  /** Swift: the oldest version of each system that its package is built for. */
+  systems?: Readonly<Record<string, number>>;
 }
 export interface Unit extends Read {
   /** The full names it declares: `app.Ask`. */
@@ -616,13 +618,31 @@ function readDart({
   return { names: [...dartTypes(code), ...names], home: file, imports, open };
 }
 
-function readSwift({ file, lexed }: { file: string; lexed: Lexed }) {
+/** `platforms: [.macOS(.v14), .iOS("17.0")]`: 14 and 17. */
+const systemsOf = ({ text }: Source) =>
+  Object.fromEntries(
+    [
+      ...(/\bplatforms:\s*\[([^\]]*)/.exec(text)?.[1] ?? '').matchAll(
+        /\.(\w+)\(\s*(?:\.v|")(\d+)/g
+      ),
+    ].map(([, system, version]) => [system, Number(version)])
+  );
+function readSwift({
+  file,
+  lexed,
+  project,
+}: {
+  file: string;
+  lexed: Lexed;
+  project: Source | null;
+}) {
   const code = withoutRawStrings(lexed);
   return {
     names: swiftNames(code),
     home: swiftHome(file),
     imports: new Map<string, string>(),
     open: [...code.matchAll(SWIFT_IMPORT)].map((m) => m[1]),
+    systems: project ? systemsOf(project) : {},
     code,
   };
 }
@@ -658,6 +678,7 @@ const RULES: Readonly<Record<string, Rule>> = {
     read: readRust,
   },
   swift: {
+    manifest: 'Package.swift',
     read: readSwift,
   },
   dart: {
