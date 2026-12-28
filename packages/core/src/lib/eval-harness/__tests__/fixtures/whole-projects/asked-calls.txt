@@ -1030,6 +1030,11 @@ class Trips implements Planner
         return "A plan for $city";
     }
 
+    public function letter(string $city): string
+    {
+        return 'Hello, ' . $this->plan($city);
+    }
+
     public function plan(string $city): string
     {
         return $this->client->chat()->create([
@@ -1129,6 +1134,52 @@ class TripsTest extends TestCase
     {
         $trips = new Trips(new ClientFake([CreateResponse::fake()]));
         $this->assertNotEmpty($trips->plan('Rome'));
+    }
+}
+>>> tick: PHP, a test of a method that asks through its own object
+--- tests/TripsTest.php
+<?php
+
+use App\Trips;
+use PHPUnit\Framework\TestCase;
+
+class TripsTest extends TestCase
+{
+    public function testLetter(): void
+    {
+        $trips = new Trips(new ClientFake([CreateResponse::fake()]));
+        $this->assertStringStartsWith('Hello, ', $trips->letter('Rome'));
+    }
+}
+>>> gap: PHP, a test of another class whose own method has the same name
+--- src/Desk.php
+<?php
+
+namespace App;
+
+class Desk
+{
+    public function plan(string $city): string
+    {
+        return "Go to $city";
+    }
+
+    public function serve(string $city): string
+    {
+        return $this->plan($city);
+    }
+}
+--- tests/DeskTest.php
+<?php
+
+use App\Desk;
+use PHPUnit\Framework\TestCase;
+
+class DeskTest extends TestCase
+{
+    public function testServe(): void
+    {
+        $this->assertSame('Go to Rome', (new Desk())->serve('Rome'));
     }
 }
 >>> tick: PHP, a test through a class that gets the class with the call

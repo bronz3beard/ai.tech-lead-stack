@@ -1,6 +1,6 @@
 /** What the files that load before a Python test do to it. */
 import type { Files } from './fixtures/graph-of';
-import { stateOf } from './fixtures/state-of';
+import { plainStateOf as stateOf } from './fixtures/state-of';
 
 const FILE = 'app/ask.py';
 const TEST = 'tests/test_ask.py';
@@ -123,7 +123,7 @@ it('takes no eval for one while a helper of it is not written', async () => {
   const evals = (top: string) => ({
     'evals/cases.py': `${top}${ONE}`,
     'evals/eval_ask.py':
-      'from app.ask import ask\nfrom evals.cases import one\n\nprint(ask(one()))\n',
+      'from app.ask import ask\nfrom evals.cases import one\n\nassert ask(one())\n',
   });
   const state = (top: string) =>
     stateOf({ ...REPO, ...evals(top) }, FILE, 'CL-EVAL');

@@ -3,7 +3,7 @@
  * one of them stands for. Pure.
  */
 import type { Lexed } from './lex';
-import { type Block, type Line, stringsIn } from './python-blocks';
+import { type Block, codeOf, type Line, stringsIn } from './python-blocks';
 import type { Bound } from './python-imports';
 import { IMPORT, setBy } from './python-names';
 import { type Use, usesIn, withoutTypes } from './python-uses';
@@ -37,8 +37,6 @@ interface Names {
   whole: Part;
 }
 
-/** Before the text of an f-string. */
-const FILLED = /[fF][a-zA-Z]?(["'])(?:\1\1)?$/;
 /** A longer way from a name to what it stands for no person wrote. */
 const MAX_DEPTH = 50;
 
@@ -254,21 +252,7 @@ export function pythonParts({
     classAround,
     textsIn: ({ file }: Part, line: Line) =>
       stringsIn(files.get(file)!.lexed, line),
-    /** The code of a line with what fills its strings: `f"{ask(q)}!"`. */
-    codeOf: ({ file }: Part, { at, text }: Line) => {
-      let code = '';
-      for (const s of stringsIn(files.get(file)!.lexed, { at, text })) {
-        const from = s.at - at;
-        if (!FILLED.test(text.slice(Math.max(0, from - 5), from))) continue;
-        code += text.slice(code.length, from);
-        code += s.text
-          .replace(/\{\{|\}\}/g, '  ')
-          .replace(
-            /(\{[^{}]*\})|[^\n]/g,
-            (_, filled?: string) => filled ?? ' '
-          );
-      }
-      return code + text.slice(code.length);
-    },
+    codeOf: ({ file }: Part, line: Line) =>
+      codeOf(files.get(file)!.lexed, line),
   };
 }

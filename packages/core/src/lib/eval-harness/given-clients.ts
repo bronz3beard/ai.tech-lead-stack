@@ -54,11 +54,12 @@ function sdkOfType(type: ts.TypeNode): ParsedSdk | undefined {
 
 /** A value that is there but cannot be seen: a part of an object. */
 const UNSEEN = undefined;
-/** The values that `x` may have in this code, and whether it may also get one
- * from outside. */
+/** The values that `x` may have in this code, whether it may also get one from
+ * outside, and whether each is written for a case of its own. */
 function valuesAt(x: ts.Expression): {
   values: readonly (ts.Expression | typeof UNSEEN)[];
   isOpen: boolean;
+  isChoice?: true;
 } {
   if (ts.isIdentifier(x)) {
     const { read, values } = historyOf(x);
@@ -80,12 +81,15 @@ function valuesAt(x: ts.Expression): {
     const isOpen = !!field && ts.isParameter(field);
     return { values: fieldValuesOf(x), isOpen };
   }
+  const isOpen = false;
   if (ts.isConditionalExpression(x))
-    return { values: [x.whenTrue, x.whenFalse], isOpen: false };
+    return { values: [x.whenTrue, x.whenFalse], isOpen, isChoice: true };
   const isEither =
     ts.isBinaryExpression(x) &&
     /^(?:\?\?|\|\|)$/.test(x.operatorToken.getText());
-  return { values: isEither ? [x.left, x.right] : [], isOpen: false };
+  return isEither
+    ? { values: [x.left, x.right], isOpen, isChoice: true }
+    : { values: [], isOpen };
 }
 
 const found = oncePer((_: Sources) => new Map<ts.Node, Client | null>());
@@ -117,13 +121,14 @@ function read(x: ts.Expression, sources: Sources, steps: number) {
   if (own) return own === 'other' ? null : own;
   const type = typeAt(x);
   const typed = type && sdkOfType(type);
-  const { values, isOpen } = valuesAt(x);
-  const clients = values
-    .filter((v) => !v || !isEmpty(v))
-    .map((v) => (v ? givenClient(v, sources, steps - 1) : null));
+  const { values, isOpen, isChoice } = valuesAt(x);
+  const some = values.filter((v) => !v || !isEmpty(v));
+  const all = some.map((v) => (v ? givenClient(v, sources, steps - 1) : null));
+  // `isTest ? fake : new OpenAI()` is a client on one way: that is enough.
+  const clients = isChoice ? all.filter((c) => c !== null) : all;
   const [first] = clients;
   const isOne = clients.every((c) => c && c.sdk === first?.sdk);
-  if (first && isOne && clients.length === 1 && !isOpen) return first;
+  if (first && all.length === 1 && !isOpen) return first;
   const sdk = typed ?? (isOne ? first?.sdk : undefined);
   return sdk ? { sdk, created: null, isGiven: true as const, file } : null;
 }

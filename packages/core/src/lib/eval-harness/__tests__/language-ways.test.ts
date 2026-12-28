@@ -57,6 +57,45 @@ describe('a test that may not come to the call', () => {
   });
 });
 
+/** Swift: what every Mac with an Xcode of today has, and what the package asks
+ * for: it is built only where that is there. */
+describe('a test for a system', () => {
+  const [file] = CASES.Swift.test;
+  const ways = (mark: string, platforms = '') => {
+    const test = `@testable import App\n${mark}\nfinal class AskTests: XCTestCase { func testA() { Asker().ask("q") } }\n`;
+    const text = `let package = Package(name: "App", ${platforms}targets: [.target(name: "App"), .testTarget(name: "AppTests")])\n`;
+    return verdicts('Swift', test, { 'Package.swift': text })['CL-TEST'];
+  };
+  it.each([
+    ['macOS', 13],
+    ['OSX', 13],
+    ['macCatalyst', 16],
+    ['iOS', 16],
+    ['iPadOS', 16],
+    ['tvOS', 16],
+    ['watchOS', 9],
+  ])('comes to the call on %s %i, not on the next', (system, oldest) => {
+    const mark = (version: number) => `@available(${system} ${version}, *)`;
+    expect(ways(mark(oldest))).toBe(`present ${file}`);
+    expect(ways(mark(oldest + 1))).toBeUndefined();
+  });
+  it.each([
+    'platforms: [.macOS(.v15), .iOS(.v18)], ',
+    'platforms: [\n  .iOS("18.0"),\n  .macOS("15.2")\n], ',
+  ])('comes to the call on what the package asks for: %j', (platforms) => {
+    expect(ways('@available(macOS 15, iOS 18, *)', platforms)).toBe(
+      `present ${file}`
+    );
+    expect(ways('@available(macOS 16, *)', platforms)).toBeUndefined();
+    expect(ways('@available(tvOS 18, *)', platforms)).toBeUndefined();
+  });
+  it('still comes to it when the package runs on older ones', () => {
+    expect(
+      ways('@available(macOS 13, *)', 'platforms: [.macOS(.v10_15)], ')
+    ).toBe(`present ${file}`);
+  });
+});
+
 it('stays fast on hostile 1 MB tests', () => {
   const parts: Record<string, string[]> = {
     Go: [
@@ -82,6 +121,7 @@ it('stays fast on hostile 1 MB tests', () => {
       'a.a if a\n',
     ],
     Elixir: ['Shop.Ask.ask(a) ', 'if a do\n  ', '-> ', 'test "a" do\n'],
+    Swift: ['@available(macOS 15, *) ', '@available(macOS 15, *)\n', 'iOS '],
     'C#': ['[Fact]\n', 'Ask a = Ask.Go(a);\n', 'a ? Ask.Go() : ', '(a) => {'],
   };
   const slow: string[] = [];

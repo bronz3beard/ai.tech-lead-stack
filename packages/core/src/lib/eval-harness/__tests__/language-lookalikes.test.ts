@@ -915,7 +915,7 @@ describe('files that look like an eval', () => {
       {
         'expr/eval.go': `package expr\n${ASK}func Eval() { ask.Ask(c, "q") }\n`,
       },
-      'unknown expr/eval.go',
+      'unknown expr/eval.go: nothing was found that runs it',
     ],
     [
       'the same, without the call',
@@ -931,7 +931,7 @@ describe('files that look like an eval', () => {
           'require_relative "ask"\nclass Checker\n  def go = Asker.new.ask(c, "q")\nend\nChecker.new.go\n',
         'lib/web.rb': 'require_relative "eval"\nChecker.new.go\n',
       },
-      'unknown lib/eval.rb',
+      'unknown lib/eval.rb: it is perhaps no eval',
     ],
     [
       'a test of a product that evaluates something',
@@ -943,7 +943,7 @@ describe('files that look like an eval', () => {
         'web/h.go':
           'package web\nimport "example.com/x/grades/evaluate"\nfunc H() { evaluate.Grade() }\n',
       },
-      'unknown grades/evaluate/evaluation.go grades/evaluate/evaluation_test.go',
+      'unknown grades/evaluate/evaluation.go: it is perhaps no eval grades/evaluate/evaluation_test.go: it is perhaps no eval',
     ],
     [
       'a tool in a comment',
@@ -974,7 +974,7 @@ describe('files that look like an eval', () => {
       'Rust',
       {
         'src/evals.rs':
-          'pub fn x() {}\n#[test]\nfn a() { crate::ask::ask(real); }\n',
+          'pub fn x() {}\n#[test]\nfn a() { assert!(crate::ask::ask(real)); }\n',
       },
       'present src/evals.rs',
     ],
@@ -983,7 +983,7 @@ describe('files that look like an eval', () => {
       'a server with evaluation in its name',
       'Go',
       { 'cmd/evaluation-api/main.go': SERVER },
-      'unknown cmd/evaluation-api/main.go',
+      'unknown cmd/evaluation-api/main.go: it is perhaps no eval',
     ],
     [
       'a program with evaluation in its name',
@@ -999,13 +999,13 @@ describe('files that look like an eval', () => {
       {
         'cmd/evaluate/main.go': `package main\n${ASK}func main() { ask.Ask(c, "q") }\n`,
       },
-      'unknown cmd/evaluate/main.go',
+      'unknown cmd/evaluate/main.go: it is perhaps no eval',
     ],
     [
       'a server in a folder named eval',
       'Go',
       { 'services/eval/main.go': SERVER },
-      'unknown services/eval/main.go',
+      'unknown services/eval/main.go: it is perhaps no eval',
     ],
     [
       'cases next to a server of the product',
@@ -1022,19 +1022,19 @@ describe('files that look like an eval', () => {
       'a form of the product',
       'PHP',
       { 'app/Livewire/EvaluationForm.php': form('EvaluationForm') },
-      'unknown app/Livewire/EvaluationForm.php',
+      'unknown app/Livewire/EvaluationForm.php: it is perhaps no eval',
     ],
     [
       'a class with its brace on the next line',
       'PHP',
       { 'app/Evals/Form.php': form('Form') },
-      'unknown app/Evals/Form.php',
+      'unknown app/Evals/Form.php: nothing was found that runs it',
     ],
     [
       'a readonly class',
       'PHP',
       { 'app/Evals/Form.php': form('Form').replace('class', 'readonly class') },
-      'unknown app/Evals/Form.php',
+      'unknown app/Evals/Form.php: nothing was found that runs it',
     ],
     [
       'a class with a text block',
@@ -1045,7 +1045,7 @@ describe('files that look like an eval', () => {
           '$text = <<<EOT\nRate this.\nEOT;\n        $asker'
         ),
       },
-      'unknown app/Evals/Form.php',
+      'unknown app/Evals/Form.php: nothing was found that runs it',
     ],
     [
       'settings that name the class',
@@ -1061,7 +1061,7 @@ describe('files that look like an eval', () => {
       'PHP',
       {
         'evals/run.php':
-          '<?php\nuse Shop\\Ask;\n$ask = app(Ask::class)->ask($c, "q");\n',
+          '<?php\nuse Shop\\Ask;\n$ask = app(Ask::class)->ask($c, "q");\nassert($ask === "a");\n',
       },
       'present evals/run.php',
     ],
@@ -1070,14 +1070,14 @@ describe('files that look like an eval', () => {
       'Ruby',
       {
         'evals/run.rb':
-          'require_relative "../lib/ask"\ndef run_all\n  Asker.new.ask(real, "q")\nend\n\nrun_all\n',
+          'require_relative "../lib/ask"\ndef run_all\n  exit 1 if Asker.new.ask(real, "q").empty?\nend\n\nrun_all\n',
       },
       'present evals/run.rb',
     ],
     [
       'a script that gives the call to a loop',
       'Elixir',
-      { 'evals/run.exs': 'Enum.each(["a"], &Shop.Ask.ask/1)\n' },
+      { 'evals/run.exs': 'true = Enum.all?(["a"], &Shop.Ask.ask/1)\n' },
       'present evals/run.exs',
     ],
     [
@@ -1085,7 +1085,7 @@ describe('files that look like an eval', () => {
       'C#',
       {
         'evals/Program.cs':
-          'using Shop;\n\nvar client = new ChatClient("m", key);\nforeach (var q in new[] { "a", "b" })\n{\n    Console.WriteLine(await Ask.Go(client, q));\n}\n',
+          'using Shop;\n\nvar client = new ChatClient("m", key);\nforeach (var q in new[] { "a", "b" })\n{\n    Check(await Ask.Go(client, q));\n}\n',
       },
       'present evals/Program.cs',
     ],
@@ -1096,7 +1096,7 @@ describe('files that look like an eval', () => {
         'evals/Runner.cs':
           'using Shop;\nnamespace Evals;\n\npublic class Runner\n{\n    public Task Run() => Ask.Go(client, "q");\n}\n',
       },
-      'unknown evals/Runner.cs',
+      'unknown evals/Runner.cs: nothing was found that runs it',
     ],
     [
       'a server of Echo',
@@ -1104,7 +1104,7 @@ describe('files that look like an eval', () => {
       {
         'cmd/eval/main.go': `package main\n${ASK}func main() {\n\te := echo.New()\n\te.POST("/a", func(x echo.Context) error { ask.Ask(c, "q"); return nil })\n\te.Start(":80")\n}\n`,
       },
-      'unknown cmd/eval/main.go',
+      'unknown cmd/eval/main.go: it is perhaps no eval',
     ],
     [
       'a test of a rule with a model that is not real',
@@ -1112,14 +1112,14 @@ describe('files that look like an eval', () => {
       {
         'rules/eval_test.go': `package rules\n${ASK}func TestEval(t *testing.T) { ask.Ask(fakeClient, "1+1") }\n`,
       },
-      'unknown rules/eval_test.go',
+      'unknown rules/eval_test.go: it only shows or keeps its answers',
     ],
     [
       'a script with a function before its call',
       'PHP',
       {
         'evals/run.php':
-          '<?php\nuse Shop\\Ask;\nfunction total($n)\n{\n    return $n;\n}\n(new Ask())->ask($c, "q");\n',
+          '<?php\nuse Shop\\Ask;\nfunction total($n)\n{\n    return $n;\n}\nassert((new Ask())->ask($c, "q") === "a");\n',
       },
       'present evals/run.php',
     ],
@@ -1131,7 +1131,7 @@ describe('files that look like an eval', () => {
           'private\n  def client\n    Asker\n  end\n'
         ),
       },
-      'unknown app/jobs/evals_job.rb',
+      'unknown app/jobs/evals_job.rb: nothing was found that runs it',
     ],
     [
       'a job with a text block',
@@ -1141,7 +1141,7 @@ describe('files that look like an eval', () => {
           '  def text\n    <<~TEXT\nRate this.\nTEXT\n    Asker\n  end\n'
         ),
       },
-      'unknown app/jobs/evals_job.rb',
+      'unknown app/jobs/evals_job.rb: nothing was found that runs it',
     ],
   ])('%s', (_, name, files, want) => {
     expect(judge(name, files)).toBe(want);
@@ -1169,15 +1169,22 @@ describe('files that look like an eval', () => {
     ],
   ])('a C# eval with a mark: %s', (_, mark, more, want) => {
     const file = 'tests/AnswersEval.cs';
-    const text = `using Shop;\npublic class AnswersEval\n{\n    ${mark} public void A() { Ask.Go(real, "q"); }\n    ${more}\n}\n`;
-    expect(judge('C#', { [file]: text })).toBe(`${want} ${file}`);
+    const text = `using Shop;\npublic class AnswersEval\n{\n    ${mark} public void A() { Assert.Equal("a", Ask.Go(real, "q")); }\n    ${more}\n}\n`;
+    expect(judge('C#', { [file]: text })).toBe(
+      want === 'present'
+        ? `present ${file}`
+        : `unknown ${file}: nothing was found that runs it`
+    );
   });
   it('an eval in which nothing runs gives no tick, unless one more runs', () => {
     for (const [name, file, text] of EVALS_OFF) {
-      expect(judge(name, { [file]: text })).toBe(`unknown ${file}`);
+      expect([
+        `unknown ${file}: a part of it is switched off`,
+        `unknown ${file}: nothing was found that runs it`,
+      ]).toContain(judge(name, { [file]: text }));
       const more = text.replace(
         /end\n$/,
-        '  it("b") { Asker.new.ask(c, "r") }\nend\n'
+        '  it("b") { expect(Asker.new.ask(c, "r")).to eq "a" }\nend\n'
       );
       expect(judge(name, { [file]: more })).toBe(`present ${file}`);
     }

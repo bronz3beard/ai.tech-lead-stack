@@ -22,7 +22,7 @@ export const CASES: Record<string, LanguageCase> = {
       'package ask\n\nimport "testing"\n\nfunc TestTotal(t *testing.T) { Total(1) }\n',
     eval: [
       'evals/main.go',
-      'package main\n\nimport "example.com/x/ask"\n\nfunc main() { ask.Ask(c, "q") }\n',
+      'package main\n\nimport "example.com/x/ask"\n\nfunc main() { check(ask.Ask(c, "q")) }\n',
     ],
     project: { 'go.mod': 'module example.com/x\n' },
     run: 'go test ./...',
@@ -38,7 +38,7 @@ export const CASES: Record<string, LanguageCase> = {
       'package shop;\nclass AskTest { @Test void a() { Total.of(1); } }\n',
     eval: [
       'src/test/java/evals/AnswersEval.java',
-      'package evals;\nimport shop.Ask;\nclass AnswersEval { @Test void a() { Ask.ask(real, "q"); } }\n',
+      'package evals;\nimport shop.Ask;\nclass AnswersEval { @Test void a() { assertEquals("a", Ask.ask(real, "q")); } }\n',
     ],
     project: {},
     run: './gradlew test',
@@ -53,7 +53,7 @@ export const CASES: Record<string, LanguageCase> = {
     otherTest: 'package shop\nclass AskTest { @Test fun a() { total(1) } }\n',
     eval: [
       'src/test/kotlin/evals/AnswersEval.kt',
-      'package evals\nimport shop.ask\nclass AnswersEval { @Test fun a() { ask(real, "q") } }\n',
+      'package evals\nimport shop.ask\nclass AnswersEval { @Test fun a() { assertEquals("a", ask(real, "q")) } }\n',
     ],
     project: {},
     run: 'mvn -B verify',
@@ -69,7 +69,7 @@ export const CASES: Record<string, LanguageCase> = {
       'using Shop;\npublic class AskTests { [Fact] public void A() { Total.Of(1); } }\n',
     eval: [
       'tests/AnswersEval.cs',
-      'using Shop;\npublic class AnswersEval { [Fact] public void A() { Ask.Go(real, "q"); } }\n',
+      'using Shop;\npublic class AnswersEval { [Fact] public void A() { Assert.Equal("a", Ask.Go(real, "q")); } }\n',
     ],
     project: {
       'tests/Tests.csproj': '<Project/>',
@@ -87,7 +87,7 @@ export const CASES: Record<string, LanguageCase> = {
     otherTest: 'RSpec.describe Total do\n  it("a") { Total.of(1) }\nend\n',
     eval: [
       'evals/answers_eval.rb',
-      'require_relative "../lib/ask"\nAsker.new.ask(real, "q")\n',
+      'require_relative "../lib/ask"\nexit 1 if Asker.new.ask(real, "q").empty?\n',
     ],
     project: {},
     run: 'bundle exec rspec',
@@ -103,7 +103,7 @@ export const CASES: Record<string, LanguageCase> = {
       '<?php\nuse Shop\\Total;\nfinal class AskTest extends TestCase { public function testA() { (new Total())->of(1); } }\n',
     eval: [
       'evals/answers.php',
-      '<?php\nuse Shop\\Ask;\n(new Ask())->ask($real, "q");\n',
+      '<?php\nuse Shop\\Ask;\nassert((new Ask())->ask($real, "q") === "a");\n',
     ],
     project: {
       'phpunit.xml':
@@ -121,7 +121,7 @@ export const CASES: Record<string, LanguageCase> = {
     otherTest: 'use my_crate::total::total;\n\n#[test]\nfn a() { total(1); }\n',
     eval: [
       'examples/answers_eval.rs',
-      'use my_crate::ask;\n\nfn main() { ask::ask(&real, "q"); }\n',
+      'use my_crate::ask;\n\nfn main() { assert_eq!(ask::ask(&real, "q"), "a"); }\n',
     ],
     project: { 'Cargo.toml': '[package]\nname = "my_crate"\n' },
     run: 'cargo test --all-features',
@@ -137,7 +137,7 @@ export const CASES: Record<string, LanguageCase> = {
       '@testable import App\nfinal class TotalTests: XCTestCase { func testA() { Total().of(1) } }\n',
     eval: [
       'Sources/evals/main.swift',
-      'import App\nlet r = try await Asker().ask("q")\n',
+      'import App\nlet r = try await Asker().ask("q")\nprecondition(r == "a")\n',
     ],
     project: {
       'Package.swift':
@@ -156,7 +156,7 @@ export const CASES: Record<string, LanguageCase> = {
       "import 'package:shop/total.dart';\nvoid main() { test('a', () => total(1)); }\n",
     eval: [
       'evals/answers.dart',
-      "import '../lib/ask.dart';\nvoid main() => ask('q');\n",
+      "import '../lib/ask.dart';\nvoid main() => check(ask('q'));\n",
     ],
     project: { 'pubspec.yaml': 'name: shop\n' },
     run: 'dart test',
@@ -170,7 +170,7 @@ export const CASES: Record<string, LanguageCase> = {
     ],
     otherTest:
       'defmodule Shop.TotalTest do\n  use ExUnit.Case\n  test "a", do: Shop.Total.of(1)\nend\n',
-    eval: ['evals/answers.exs', 'Shop.Ask.ask("q")\n'],
+    eval: ['evals/answers.exs', 'true = Shop.Ask.ask("q") =~ "a"\n'],
     project: {},
     run: 'mix test',
   },

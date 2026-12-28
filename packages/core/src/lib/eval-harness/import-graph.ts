@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import type ts from 'typescript';
 
-import { importsOf, requiresOf } from './ast';
+import { importsOf } from './ast';
 import {
   CODE_FILE,
   installedPackages,
@@ -26,17 +26,25 @@ const TS_FOR: Record<string, string[]> = {
   '.cjs': ['.cts'],
 };
 
-/** The scanned file a relative specifier points at, else null. */
+interface Named {
+  from: string;
+  specifier: string;
+}
+/** The files of the repository, and which of them the names of its own packages
+ * (`@acme/ai`) and path aliases (`@/llm`) stand for. */
+type Files = Pick<ReadonlySet<string>, 'has'> & {
+  named?: (at: Named) => string | null;
+};
+
+/** The scanned file that a relative specifier, the name of an own package or a
+ * path alias points at, else null. */
 export function resolveImport({
   from,
   specifier,
   files,
-}: {
-  from: string;
-  specifier: string;
-  files: Pick<ReadonlySet<string>, 'has'>;
-}): string | null {
-  if (!/^\.\.?(?:\/|$)/.test(specifier)) return null;
+}: Named & { files: Files }): string | null {
+  if (!/^\.\.?(?:\/|$)/.test(specifier))
+    return files.named?.({ from, specifier }) ?? null;
   const base = path.posix.join(path.posix.dirname(from), specifier);
   if (base.startsWith('../')) return null;
   const ext = path.posix.extname(base);
@@ -56,18 +64,78 @@ export function resolveImport({
   return candidates.find((c) => files.has(c)) ?? null;
 }
 
+/** What `*` stands for in the alias `@/*`; null for one that does not fit. */
+function restOf(alias: string, specifier: string): string | null {
+  const [before, after] = alias.split('*');
+  if (after === undefined) return specifier === alias ? '' : null;
+  const end = specifier.length - after.length;
+  const isFit = specifier.startsWith(before) && specifier.endsWith(after);
+  return isFit && end >= before.length
+    ? specifier.slice(before.length, end)
+    : null;
+}
+/** Finds what a path alias stands for: those of the nearest folder count, and of
+ * more than one that fits the longest. */
+function aliasesOf(files: Files, manifests: readonly Manifest[]) {
+  const nearest = manifests
+    .filter((m) => m.aliases)
+    .sort((a, b) => b.dir.length - a.dir.length)
+    .map(({ dir, aliases = {} }) => ({
+      isOver: (file: string) => dir === '' || file.startsWith(`${dir}/`),
+      all: Object.entries(aliases).sort(
+        ([a], [b]) => b.split('*')[0].length - a.split('*')[0].length
+      ),
+    }));
+  return ({ from, specifier }: Named): string | null => {
+    for (const [alias, to] of nearest.find((n) => n.isOver(from))?.all ?? []) {
+      const rest = restOf(alias, specifier);
+      if (rest === null) continue;
+      const found = to.flatMap((place) => {
+        const own = `./${place.split('*').join(rest)}`;
+        return resolveImport({ from: '', specifier: own, files }) ?? [];
+      });
+      return found[0] ?? null;
+    }
+    return null;
+  };
+}
+
+/** Tells `files` what the names of the packages in the repository and their path
+ * aliases stand for. A name that two packages have stands for nothing. */
+export function withPackages<F extends Files>(
+  files: F,
+  manifests: readonly Manifest[]
+): F {
+  const all = manifests.flatMap(({ dir, entries = {} }) =>
+    Object.entries(entries).map(([name, to]) => {
+      const from = path.posix.join(dir, 'package.json');
+      const specifier = `./${path.posix.normalize(to)}`;
+      return [name, resolveImport({ from, specifier, files })] as const;
+    })
+  );
+  const named = new Map<string, string>();
+  const known = new Set<string>();
+  for (const [name, file] of all) {
+    if (file && !known.has(name)) named.set(name, file);
+    else named.delete(name);
+    known.add(name);
+  }
+  const aliased = aliasesOf(files, manifests);
+  return Object.assign(files, {
+    named: (at: Named) => named.get(at.specifier) ?? aliased(at),
+  });
+}
+
 /** What a file imports or requires to run: a type is gone before the program
  * starts. */
-export const codeImportsOf = (sf: ts.SourceFile): string[] => [
-  ...importsOf(sf).flatMap((i) => (i.typeOnly ? [] : [i.specifier])),
-  ...requiresOf(sf),
-];
+export const codeImportsOf = (sf: ts.SourceFile): string[] =>
+  importsOf(sf).flatMap((i) => (i.typeOnly ? [] : [i.specifier]));
 
-/** Each parsed file → the parsed files it imports relatively, sorted. */
+/** Each parsed file → the parsed files that it surely imports, sorted. */
 export function importGraph(
-  sources: readonly ts.SourceFile[]
+  sources: readonly ts.SourceFile[],
+  files: Files = new Set(sources.map((sf) => sf.fileName))
 ): Map<string, string[]> {
-  const files = new Set(sources.map((sf) => sf.fileName));
   return new Map(
     sources.map((sf) => {
       const to = codeImportsOf(sf).flatMap((specifier) => {
@@ -128,9 +196,9 @@ interface Repository {
   sources: ReadonlyMap<string, ts.SourceFile>;
   manifests: readonly Manifest[];
 }
-/** The files that `specifier` may mean in the file `from`: the target of a
- * relative path, or every file with the last name of another one (`@/llm`,
- * `src/llm`, `../dist/llm.js`), because the settings of aliases are not read. For
+/** The files that `specifier` may mean in the file `from`: the one that it
+ * surely stands for, else every file with its last name (`@/llm` without a `paths`
+ * in a `tsconfig.json`, `src/llm`, `../dist/llm.js`). For
  * a package of the repository without such a file it is every file in there. A
  * module of Node and another package that a `package.json` lists are no files
  * here. */

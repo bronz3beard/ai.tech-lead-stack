@@ -468,7 +468,7 @@ export function follow(q: {
       n = statements[n].last + 1
     ) {
       const { text } = statements[n];
-      if (raises(text, code) || GIVES_NOTHING.test(text)) return true;
+      if (raises(text, code, n) || GIVES_NOTHING.test(text)) return true;
       if (TURNS.test(text) || marked(text).includes('§')) return false;
     }
     return parent === start;
@@ -498,7 +498,7 @@ export function follow(q: {
    * round raises or gives nothing. */
   const isHeard = (arm: number): boolean => {
     const body = bodyOf(code, arm);
-    if (raisedIn(body, code) !== undefined) return true;
+    if (raisedIn(body, code, arm) !== undefined) return true;
     const loop = roundsOf(arm);
     const kept = childrenOf(statements, arm);
     if (loop === undefined) return false;
@@ -510,7 +510,7 @@ export function follow(q: {
       holdsInLast(code, loop, WHEN.exec(statements[arm].text)?.[1]) === false;
     for (const n of kept) {
       const c = conditionOf(code, n);
-      if (c && raisedIn(c.branch, code) !== undefined)
+      if (c && raisedIn(c.branch, code, n) !== undefined)
         isLast ||= c.isIf && !!holdsInLast(code, loop, c.test);
       else if (NEXT.test(statements[n].text))
         return isLast || endsWithout(loop);
@@ -579,12 +579,9 @@ export function follow(q: {
     const isUsed = /§(?!e)/.test(inner) || parts.some((p) => p.isHanded);
     if (parts.some((p) => p.canFail))
       show(i, 'raises', { error: parts.map((p) => p.errors).join(' ') });
-    const raised = c
-      ? raisedIn(c.branch, code)
+    const error = c
+      ? raisedIn(c.branch, code, i)
       : /\bthrow\s[\s\S]*/.exec(own)?.[0];
-    // Go: `return a, err` in a test of a field gives back an old error.
-    const isOld = /\berr$/.test(raised ?? '') && !/§[ev]/.test(test);
-    const error = isOld ? undefined : raised;
     // Go: a field that is missing is an empty text.
     const asked = syntax === 'go' ? test.replace(/""/g, 'nil') : test;
     const side = c && isWay && sideOf(asked);
@@ -642,7 +639,7 @@ export function follow(q: {
       ? !isUsed
       : LOGS.test(own) ||
         LOOKS_AT_STATUS.test(own) ||
-        raises(own, code) ||
+        raises(own, code, i) ||
         (!!set && !keeps);
     isStopped ||= !isNeutral;
   }

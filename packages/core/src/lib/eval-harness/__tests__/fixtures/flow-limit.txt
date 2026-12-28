@@ -8044,3 +8044,198 @@ import dev.langchain4j.model.openai.OpenAiChatModel
 class A(private val assistant: Assistant) {
   fun ask(q: String): String = assistant.chat(q.take(4000))
 }
+
+### a.go | limit=present | Go: a helper with an error of the package
+package ask
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func fit(q string) error {
+	if len(q) > maxChars {
+		return errLong
+	}
+	return nil
+}
+func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
+	if err := fit(q); err != nil {
+		return "", err
+	}
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+
+### a.go | limit=present | Go: a helper that makes the error in the branch
+package ask
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func fit(q string) error {
+	if len(q) > maxChars {
+		err := errors.New("long")
+		return err
+	}
+	return nil
+}
+func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
+	if err := fit(q); err != nil {
+		return "", err
+	}
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+
+### a.go | limit=unknown | Go: a helper that gives back an old error
+package ask
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func fit(q string) error {
+	err := ping()
+	if len(q) > maxChars {
+		return err
+	}
+	return nil
+}
+func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
+	if err := fit(q); err != nil {
+		return "", err
+	}
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+
+### a.go | limit=unknown | Go: a helper with a text that is called err
+package ask
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func fit(q string) any {
+	err := ""
+	if len(q) > maxChars {
+		return err
+	}
+	return nil
+}
+func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
+	if err := fit(q); err != nil {
+		return "", err
+	}
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+
+### a.go | limit=unknown | Go: the error is that of another call
+package ask
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func fit(q string) error {
+	if len(q) > maxChars {
+		return errors.New("long")
+	}
+	return nil
+}
+func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
+	_, err := ping()
+	fit(q)
+	if err != nil {
+		return "", err
+	}
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+
+### a.go | limit=unknown | Go: the error of the helper is dropped
+package ask
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func fit(q string) error {
+	if len(q) > maxChars {
+		return errors.New("long")
+	}
+	return nil
+}
+func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
+	_, err := ping()
+	_ = fit(q)
+	if err != nil {
+		return "", err
+	}
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+
+### a.go | limit=present | Go: the error of the helper is set, then tested
+package ask
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func fit(q string) error {
+	if len(q) > maxChars {
+		return errors.New("long")
+	}
+	return nil
+}
+func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
+	err := fit(q)
+	if err != nil {
+		return "", err
+	}
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+
+### a.go | limit=unknown | Go: the whole text comes back with a nil error
+package ask
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func cut(q string) (string, error) {
+	n, err := size(q)
+	if n > maxChars {
+		return q[:maxChars], nil
+	}
+	return q, err
+}
+func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
+	q, _ = cut(q)
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+
+### a.go | limit=present | Go: the whole text comes back with an error only
+package ask
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func cut(q string) (string, error) {
+	n, err := size(q)
+	if err != nil {
+		return q, err
+	}
+	return q[:maxChars], nil
+}
+func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
+	q, _ = cut(q)
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}

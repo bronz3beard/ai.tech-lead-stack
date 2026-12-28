@@ -1,0 +1,177 @@
+=== Sources/App/Summarizer.swift
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - run: swift test
+--- Package.swift
+// swift-tools-version:5.9
+import PackageDescription
+
+let package = Package(
+    name: "App",
+    platforms: [.macOS(.v10_15)],
+    targets: [
+        .target(name: "App"),
+        .testTarget(name: "AppTests", dependencies: ["App"])
+    ]
+)
+--- Sources/App/Summarizer.swift
+import Foundation
+import OpenAI
+
+public struct Summarizer {
+    let client: OpenAI
+
+    public func summarize(_ text: String) async throws -> String {
+        let query = ChatQuery(messages: [.user(.init(content: .string(text)))], model: .gpt4_o_mini)
+        let result = try await client.chats(query: query)
+        return result.choices.first?.message.content ?? ""
+    }
+}
+>>> no tick: Swift, a test for a newer system
+--- Tests/AppTests/SummarizerTests.swift
+import XCTest
+@testable import App
+
+final class SummarizerTests: XCTestCase {
+    @available(macOS 15, *)
+    func testSummarize() async throws {
+        let out = try await Summarizer(client: canned("ok")).summarize("t")
+        XCTAssertEqual(out, "ok")
+    }
+}
+>>> no tick: Swift, a test for a newer system, on one line
+--- Tests/AppTests/SummarizerTests.swift
+import XCTest
+@testable import App
+
+final class SummarizerTests: XCTestCase {
+    @available(macOS 15.0, iOS 18.0, *) func testSummarize() async throws {
+        let out = try await Summarizer(client: canned("ok")).summarize("t")
+        XCTAssertEqual(out, "ok")
+    }
+}
+>>> no tick: Swift, a class of tests for a newer system
+--- Tests/AppTests/SummarizerTests.swift
+import XCTest
+@testable import App
+
+@available(macOS 14.4, *)
+@MainActor
+final class SummarizerTests: XCTestCase {
+    func testSummarize() async throws {
+        let out = try await Summarizer(client: canned("ok")).summarize("t")
+        XCTAssertEqual(out, "ok")
+    }
+}
+>>> no tick: Swift, a test of Swift Testing for a newer system
+--- Tests/AppTests/SummarizerTests.swift
+import Testing
+@testable import App
+
+@Suite struct SummarizerTests {
+    @Test("summarizes")
+    @available(macOS, introduced: 26)
+    func summarize() async throws {
+        let out = try await Summarizer(client: canned("ok")).summarize("t")
+        #expect(out == "ok")
+    }
+}
+>>> no tick: Swift, a helper for a newer system
+--- Tests/AppTests/SummarizerTests.swift
+import XCTest
+@testable import App
+
+final class SummarizerTests: XCTestCase {
+    @available(macOS 15, *)
+    func summarized() async throws -> String {
+        try await Summarizer(client: canned("ok")).summarize("t")
+    }
+
+    @available(macOS 15, *)
+    func testSummarize() async throws {
+        let out = try await summarized()
+        XCTAssertEqual(out, "ok")
+    }
+}
+>>> no tick: Swift, a call only on a newer system
+--- Tests/AppTests/SummarizerTests.swift
+import XCTest
+@testable import App
+
+final class SummarizerTests: XCTestCase {
+    func testSummarize() async throws {
+        if #available(macOS 15, *) {
+            let out = try await Summarizer(client: canned("ok")).summarize("t")
+            XCTAssertEqual(out, "ok")
+        }
+    }
+}
+>>> no tick: Swift, a guard for a newer system
+--- Tests/AppTests/SummarizerTests.swift
+import XCTest
+@testable import App
+
+final class SummarizerTests: XCTestCase {
+    func testSummarize() async throws {
+        guard #available(macOS 15, *) else { return }
+        let out = try await Summarizer(client: canned("ok")).summarize("t")
+        XCTAssertEqual(out, "ok")
+    }
+}
+>>> no tick: Swift, a test that no system has
+--- Tests/AppTests/SummarizerTests.swift
+import XCTest
+@testable import App
+
+final class SummarizerTests: XCTestCase {
+    @available(*, unavailable)
+    func testSummarize() async throws {
+        let out = try await Summarizer(client: canned("ok")).summarize("t")
+        XCTAssertEqual(out, "ok")
+    }
+}
+>>> tick: Swift, a system that is older than every Xcode in use
+--- Tests/AppTests/SummarizerTests.swift
+import XCTest
+@testable import App
+
+@available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+final class SummarizerTests: XCTestCase {
+    @available(macOS 13.0, iOS 16.0, watchOS 9.0, *)
+    func testSummarize() async throws {
+        let out = try await Summarizer(client: canned("ok")).summarize("t")
+        XCTAssertEqual(out, "ok")
+    }
+}
+>>> tick: Swift, another test for a newer system in the file
+--- Tests/AppTests/SummarizerTests.swift
+import XCTest
+@testable import App
+
+final class SummarizerTests: XCTestCase {
+    @available(macOS 15, *)
+    func testTotal() {
+        XCTAssertEqual(1 + 1, 2)
+    }
+
+    func testSummarize() async throws {
+        let out = try await Summarizer(client: canned("ok")).summarize("t")
+        XCTAssertEqual(out, "ok")
+    }
+}
+>>> tick: Swift, a mark that asks for no system
+--- Tests/AppTests/SummarizerTests.swift
+import XCTest
+@testable import App
+
+final class SummarizerTests: XCTestCase {
+    @available(*, deprecated, message: "macOS 15 only")
+    func testSummarize() async throws {
+        let out = try await Summarizer(client: canned("ok")).summarize("t")
+        XCTAssertEqual(out, "ok")
+    }
+}

@@ -6,13 +6,7 @@
  */
 import ts from 'typescript';
 
-import {
-  enclosingFunction,
-  importsOf,
-  oncePer,
-  requiresOf,
-  unwrap,
-} from './ast';
+import { enclosingFunction, importsOf, oncePer, unwrap } from './ast';
 import { functionBehind } from './callees';
 import { globalName, isError, isLog, nameOf, outerOf } from './checks';
 import { bindingOf, declaredAs, literalText } from './classify-provider';
@@ -324,8 +318,6 @@ export function addressUses({
         if (mayRead(text) && specifiers.some((s) => mayGive(file, s)))
           loseIn(v, file);
       const isUsed = [...sources.values()].flatMap((sf) => {
-        const isRequired = requiresOf(sf).some((s) => mayGive(sf.fileName, s));
-        if (isRequired && mayRead(sf.text)) lose(v, sf);
         const ids = namesOf(sf);
         const readIn = (local: string) =>
           (ids.get(local) ?? []).filter((id) => declaredAs(id) === undefined);

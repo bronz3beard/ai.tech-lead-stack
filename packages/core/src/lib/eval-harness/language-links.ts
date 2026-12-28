@@ -25,6 +25,8 @@ interface Read {
   imports: Map<string, string>;
   /** Packages whose names it can use as if they were its own. */
   open: string[];
+  /** Swift: the oldest version of each system that its package is built for. */
+  systems?: Readonly<Record<string, number>>;
 }
 export interface Unit extends Read {
   /** The full names it declares: `app.Ask`. */
@@ -218,6 +220,8 @@ function ownNames({
   const opensObject =
     /\.kts?$/.test(file) &&
     /\b(?:with[ \t]*\(|(?:apply|run)[ \t]*\{)/.test(code);
+  // `class AskTest < Minitest::Test`
+  const isRuby = file.endsWith('.rb');
   // Inside `enum A { … }` and `class A< … >` a name is declared, not used.
   let list: '' | 'enum' | 'members' | 'parameters' = '';
   let last = '';
@@ -226,9 +230,12 @@ function ownNames({
     if (name[0] !== '\n') last = name;
     if (name === 'enum') list = 'enum';
     else if (name === '{') list = list === 'enum' ? 'members' : '';
-    else if (name === '<' && TYPED.has(tokens[i - 2] ?? ''))
+    else if (
+      name === '<' &&
+      !isRuby &&
+      [previous, tokens[i - 2] ?? ''].some((word) => TYPED.has(word))
+    )
       list = 'parameters';
-    else if (name === '<' && TYPED.has(previous)) list = 'parameters';
     else if (name === '}' || (name === ';' && order)) list = '';
     else if (name === '>' && list === 'parameters') list = '';
     const isListed =
@@ -616,13 +623,31 @@ function readDart({
   return { names: [...dartTypes(code), ...names], home: file, imports, open };
 }
 
-function readSwift({ file, lexed }: { file: string; lexed: Lexed }) {
+/** `platforms: [.macOS(.v14), .iOS("17.0")]`: 14 and 17. */
+const systemsOf = ({ text }: Source) =>
+  Object.fromEntries(
+    [
+      ...(/\bplatforms:\s*\[([^\]]*)/.exec(text)?.[1] ?? '').matchAll(
+        /\.(\w+)\(\s*(?:\.v|")(\d+)/g
+      ),
+    ].map(([, system, version]) => [system, Number(version)])
+  );
+function readSwift({
+  file,
+  lexed,
+  project,
+}: {
+  file: string;
+  lexed: Lexed;
+  project: Source | null;
+}) {
   const code = withoutRawStrings(lexed);
   return {
     names: swiftNames(code),
     home: swiftHome(file),
     imports: new Map<string, string>(),
     open: [...code.matchAll(SWIFT_IMPORT)].map((m) => m[1]),
+    systems: project ? systemsOf(project) : {},
     code,
   };
 }
@@ -658,6 +683,7 @@ const RULES: Readonly<Record<string, Rule>> = {
     read: readRust,
   },
   swift: {
+    manifest: 'Package.swift',
     read: readSwift,
   },
   dart: {

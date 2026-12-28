@@ -1,0 +1,917 @@
+=== src/main/java/shop/Summarizer.java
+--- src/main/java/shop/Summarizer.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+import com.openai.models.responses.ResponseCreateParams;
+
+public class Summarizer {
+    private final OpenAIClient client;
+
+    public Summarizer(OpenAIClient client) {
+        this.client = client;
+    }
+
+    public String summarize(String text) {
+        String clean = text == null ? "" : text.strip();
+        if (clean.isEmpty()) {
+            return "";
+        }
+        return complete("Summarize: " + clean);
+    }
+
+    private String complete(String prompt) {
+        var params = ResponseCreateParams.builder().model("gpt-4o-mini").input(prompt).build();
+        return client.responses().create(params).output().toString();
+    }
+}
+>>> no test tick: Java, a check in the function above the call
+--- src/test/java/shop/SummarizerTest.java
+package shop;
+
+class SummarizerTest {
+    private final OpenAIClient client = mock(OpenAIClient.class);
+
+    @Test
+    void givesNothingForNoText() {
+        assertEquals("", new Summarizer(client).summarize(""));
+    }
+}
+>>> test tick: Java, another test gives a text
+--- src/test/java/shop/SummarizerTest.java
+package shop;
+
+class SummarizerTest {
+    private final OpenAIClient client = mock(OpenAIClient.class);
+
+    @Test
+    void givesNothingForNoText() {
+        assertEquals("", new Summarizer(client).summarize(""));
+    }
+
+    @Test
+    void summarizes() {
+        assertEquals("Short", new Summarizer(client).summarize("A long text"));
+    }
+}
+>>> no test tick: Java, nothing and an empty text in one test
+--- src/test/java/shop/SummarizerTest.java
+package shop;
+
+class SummarizerTest {
+    private final Summarizer summarizer = new Summarizer(mock(OpenAIClient.class));
+
+    @Test
+    void givesNothingForNoText() {
+        assertThat(summarizer.summarize(null)).isEmpty();
+        assertThat(summarizer.summarize("   ")).isEmpty();
+    }
+}
+>>> no test tick: Java, a list of empty values
+--- src/test/java/shop/SummarizerTest.java
+package shop;
+
+class SummarizerTest {
+    private final Summarizer summarizer = new Summarizer(mock(OpenAIClient.class));
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "\t"})
+    void givesNothingForNoText(String text) {
+        assertThat(summarizer.summarize(text)).isEmpty();
+    }
+}
+>>> test tick: Java, a list with a text
+--- src/test/java/shop/SummarizerTest.java
+package shop;
+
+class SummarizerTest {
+    private final Summarizer summarizer = new Summarizer(mock(OpenAIClient.class));
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "A long text"})
+    void summarizes(String text) {
+        assertThat(summarizer.summarize(text)).isNotNull();
+    }
+}
+>>> no test tick: Java, an empty text in a variable and through a helper
+--- src/test/java/shop/SummarizerTest.java
+package shop;
+
+class SummarizerTest {
+    private final Summarizer summarizer = new Summarizer(mock(OpenAIClient.class));
+
+    @Test
+    void givesNothingForNoText() {
+        String text = "";
+        assertEquals("", run(text));
+    }
+
+    private String run(String text) {
+        return summarizer.summarize(text);
+    }
+}
+>>> test tick: Java, a text of another file in a variable
+--- src/test/java/shop/SummarizerTest.java
+package shop;
+
+class SummarizerTest {
+    private final Summarizer summarizer = new Summarizer(mock(OpenAIClient.class));
+
+    @Test
+    void summarizes() throws Exception {
+        String text = Files.readString(Path.of("a.txt"));
+        assertEquals("Short", summarizer.summarize(text));
+    }
+}
+=== triage/triage.go
+--- go.mod
+module example.com/triage
+--- triage/triage.go
+package triage
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/openai/openai-go"
+)
+
+var ErrEmpty = errors.New("no ticket")
+
+type Triager struct{ client openai.Client }
+
+func New(client openai.Client) *Triager { return &Triager{client: client} }
+
+func (t *Triager) Triage(ctx context.Context, ticket string, tags []string) (string, error) {
+	if err := validate(ticket); err != nil {
+		return "", err
+	}
+	if len(tags) > 0 {
+		ticket += strings.Join(tags, ",")
+	}
+	res, err := t.client.Chat.Completions.New(ctx, params(ticket))
+	if err != nil {
+		return "", err
+	}
+	return res.Choices[0].Message.Content, nil
+}
+
+func validate(ticket string) error {
+	if strings.TrimSpace(ticket) == "" {
+		return ErrEmpty
+	}
+	return nil
+}
+>>> no test tick: Go, a function that checks the text
+--- triage/triage_test.go
+package triage
+
+import "testing"
+
+func TestEmpty(t *testing.T) {
+	_, err := New(fake).Triage(ctx, "", []string{"a"})
+	if err == nil {
+		t.Fatal("no error")
+	}
+}
+>>> test tick: Go, no tags
+--- triage/triage_test.go
+package triage
+
+import "testing"
+
+func TestTriage(t *testing.T) {
+	got, err := New(fake).Triage(ctx, "My order is late", nil)
+	if err != nil || got != "late" {
+		t.Fatal(got, err)
+	}
+}
+>>> no test tick: Go, a loop over empty texts
+--- triage/triage_test.go
+package triage
+
+import "testing"
+
+func TestEmpty(t *testing.T) {
+	for _, ticket := range []string{"", "  "} {
+		if _, err := New(fake).Triage(ctx, ticket, nil); err == nil {
+			t.Errorf("no error for %q", ticket)
+		}
+	}
+}
+>>> test tick: Go, a loop over a text and an empty one
+--- triage/triage_test.go
+package triage
+
+import "testing"
+
+func TestTriage(t *testing.T) {
+	for _, ticket := range []string{"", "My order is late"} {
+		if _, err := New(fake).Triage(ctx, ticket, nil); err == nil && ticket == "" {
+			t.Errorf("no error for %q", ticket)
+		}
+	}
+}
+=== lib/replier.rb
+--- lib/replier.rb
+require "openai"
+
+class Replier
+  def initialize(client: OpenAI::Client.new)
+    @client = client
+  end
+
+  def reply(message, history: [])
+    return "" if message.to_s.strip.empty?
+
+    ask(history + [{ role: "user", content: message }])
+  end
+
+  private
+
+  def ask(messages)
+    response = @client.chat(parameters: { model: "gpt-4o-mini", messages: messages })
+    response.dig("choices", 0, "message", "content")
+  end
+end
+>>> no test tick: Ruby, a let that is empty
+--- spec/replier_spec.rb
+require "replier"
+
+RSpec.describe Replier do
+  let(:message) { "" }
+
+  it "gives nothing" do
+    expect(Replier.new(client: double).reply(message)).to eq ""
+  end
+end
+>>> no test tick: Ruby, each empty value
+--- spec/replier_spec.rb
+require "replier"
+
+RSpec.describe Replier do
+  [nil, "", " "].each do |message|
+    it "gives nothing" do
+      expect(Replier.new(client: double).reply(message)).to eq ""
+    end
+  end
+end
+>>> no test tick: Ruby, cases with an empty message
+--- spec/replier_spec.rb
+require "replier"
+
+RSpec.describe Replier do
+  [{ name: "empty", message: "" }, { name: "blank", message: "  " }].each do |c|
+    it "gives nothing for #{c[:name]}" do
+      expect(Replier.new(client: double).reply(c[:message])).to eq ""
+    end
+  end
+end
+>>> test tick: Ruby, cases with a message
+--- spec/replier_spec.rb
+require "replier"
+
+RSpec.describe Replier do
+  [{ message: "", want: "" }, { message: "Hello", want: "Hi" }].each do |c|
+    it "gives #{c[:want]}" do
+      expect(Replier.new(client: double).reply(c[:message])).to eq c[:want]
+    end
+  end
+end
+>>> test tick: Ruby, no history
+--- spec/replier_spec.rb
+require "replier"
+
+RSpec.describe Replier do
+  let(:message) { "Hello" }
+
+  it "replies" do
+    expect(Replier.new(client: double).reply(message, history: [])).to eq "Hi"
+  end
+end
+=== src/main/kotlin/shop/Titles.kt
+--- src/main/kotlin/shop/Titles.kt
+package shop
+
+import com.openai.client.OpenAIClient
+
+class Titles(private val client: OpenAIClient) {
+    fun titleOf(text: String?): String {
+        val body = text?.trim() ?: return "Untitled"
+        return if (body.isEmpty()) "Untitled" else ask(body)
+    }
+
+    private fun ask(body: String): String =
+        client.responses().create(paramsOf(body)).outputText()
+}
+>>> no test tick: Kotlin, no text and an empty one
+--- src/test/kotlin/shop/TitlesTest.kt
+package shop
+
+class TitlesTest {
+    private val titles = Titles(mockk())
+
+    @Test
+    fun `gives a name to no text`() {
+        assertEquals("Untitled", titles.titleOf(null))
+        assertEquals("Untitled", titles.titleOf(text = ""))
+    }
+}
+>>> no test tick: Kotlin, a loop over empty texts
+--- src/test/kotlin/shop/TitlesTest.kt
+package shop
+
+class TitlesTest {
+    private val titles = Titles(mockk())
+
+    @Test
+    fun `gives a name to no text`() {
+        listOf("", " ").forEach { assertEquals("Untitled", titles.titleOf(it)) }
+    }
+}
+>>> test tick: Kotlin, a text
+--- src/test/kotlin/shop/TitlesTest.kt
+package shop
+
+class TitlesTest {
+    private val titles = Titles(mockk())
+
+    @Test
+    fun `gives a title`() {
+        assertEquals("Untitled", titles.titleOf(""))
+        assertEquals("Late order", titles.titleOf("My order is late"))
+    }
+}
+=== src/Triage.cs
+--- src/Triage.cs
+using OpenAI.Chat;
+
+namespace Shop;
+
+public class Triage(ChatClient client)
+{
+    public async Task<string> RunAsync(string ticket, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ticket);
+        ChatCompletion done = await client.CompleteChatAsync(Prompt(ticket));
+        return done.Content[0].Text;
+    }
+
+    private static string Prompt(string ticket) => $"Triage: {ticket}";
+}
+--- tests/Shop.Tests.csproj
+<Project Sdk="Microsoft.NET.Sdk" />
+>>> no test tick: C#, inline data that is empty
+--- tests/TriageTests.cs
+using Shop;
+
+public class TriageTests
+{
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData(null)]
+    public async Task RefusesNoTicket(string ticket)
+    {
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => new Triage(fake).RunAsync(ticket));
+    }
+}
+>>> no test tick: C#, inline data with a mark that it is there
+--- tests/TriageTests.cs
+using Shop;
+
+public class TriageTests
+{
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    public async Task RefusesNoTicket(string? ticket)
+    {
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => new Triage(fake).RunAsync(ticket!));
+    }
+}
+>>> no test tick: C#, null with a mark that it is there
+--- tests/TriageTests.cs
+using Shop;
+
+public class TriageTests
+{
+    [Fact]
+    public async Task RefusesNoTicket()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>(() => new Triage(fake).RunAsync(null!));
+    }
+}
+>>> test tick: C#, inline data with a ticket
+--- tests/TriageTests.cs
+using Shop;
+
+public class TriageTests
+{
+    [Theory]
+    [InlineData("My order is late")]
+    [InlineData("Where is it?")]
+    public async Task Runs(string ticket)
+    {
+        Assert.Equal("late", await new Triage(fake).RunAsync(ticket));
+    }
+}
+=== src/ask.rs
+--- Cargo.toml
+[package]
+name = "shop"
+--- src/lib.rs
+pub mod ask;
+--- src/ask.rs
+use async_openai::{Client, config::Config};
+
+pub async fn ask<C: Config>(client: &Client<C>, text: &str) -> anyhow::Result<String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(String::new());
+    }
+    let res = client.chat().create(request(text)?).await?;
+    Ok(res.choices[0].message.content.clone().unwrap_or_default())
+}
+>>> no test tick: Rust, an empty text in the tests of the file
+--- src/ask.rs
+use async_openai::{Client, config::Config};
+
+pub async fn ask<C: Config>(client: &Client<C>, text: &str) -> anyhow::Result<String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(String::new());
+    }
+    let res = client.chat().create(request(text)?).await?;
+    Ok(res.choices[0].message.content.clone().unwrap_or_default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn gives_nothing() {
+        assert_eq!(ask(&fake(), "").await.unwrap(), "");
+    }
+}
+>>> test tick: Rust, a text in the tests of the file
+--- src/ask.rs
+use async_openai::{Client, config::Config};
+
+pub async fn ask<C: Config>(client: &Client<C>, text: &str) -> anyhow::Result<String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(String::new());
+    }
+    let res = client.chat().create(request(text)?).await?;
+    Ok(res.choices[0].message.content.clone().unwrap_or_default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn gives_nothing() {
+        assert_eq!(ask(&fake(), "").await.unwrap(), "");
+        assert_eq!(ask(&fake(), "Hello").await.unwrap(), "Hi");
+    }
+}
+>>> no test tick: Rust, an empty text in the folder of tests
+--- tests/ask.rs
+use shop::ask::ask;
+
+#[tokio::test]
+async fn gives_nothing() {
+    for text in ["", "  "] {
+        assert_eq!(ask(&fake(), text).await.unwrap(), "");
+    }
+}
+=== lib/shop/ask.ex
+--- lib/shop/ask.ex
+defmodule Shop.Ask do
+  def ask(nil), do: {:error, :empty}
+  def ask(""), do: {:error, :empty}
+
+  def ask(text) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{input: text})
+    {:ok, res.body["output_text"]}
+  end
+end
+>>> no test tick: Elixir, another clause for no text
+--- test/shop/ask_test.exs
+defmodule Shop.AskTest do
+  use ExUnit.Case
+
+  test "gives an error" do
+    assert {:error, :empty} = Shop.Ask.ask("")
+    assert {:error, :empty} = Shop.Ask.ask(nil)
+  end
+end
+>>> test tick: Elixir, a text too
+--- test/shop/ask_test.exs
+defmodule Shop.AskTest do
+  use ExUnit.Case
+
+  test "asks" do
+    assert {:error, :empty} = Shop.Ask.ask("")
+    assert {:ok, _} = Shop.Ask.ask("Hello")
+  end
+end
+>>> no test tick: Elixir, a guard
+--- lib/shop/ask.ex
+defmodule Shop.Ask do
+  def ask(text) when is_binary(text) and text != "" do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{input: text})
+    {:ok, res.body["output_text"]}
+  end
+
+  def ask(_), do: {:error, :empty}
+end
+--- test/shop/ask_test.exs
+defmodule Shop.AskTest do
+  use ExUnit.Case
+
+  test "gives an error" do
+    for text <- ["", nil], do: assert {:error, :empty} = Shop.Ask.ask(text)
+  end
+end
+=== Sources/App/Asker.swift
+--- Package.swift
+let package = Package(name: "App", targets: [.target(name: "App"), .testTarget(name: "AppTests")])
+--- Sources/App/Asker.swift
+import Foundation
+
+struct Asker {
+    let session: URLSession
+
+    func ask(about text: String, history: [String] = []) async throws -> String {
+        guard !text.isEmpty else { return "" }
+        let url = URL(string: "https://api.openai.com/v1/responses")!
+        let (data, _) = try await session.data(for: request(url, text, history))
+        return try JSONDecoder().decode(Reply.self, from: data).text
+    }
+}
+>>> no test tick: Swift, an empty text
+--- Tests/AppTests/AskerTests.swift
+@testable import App
+import Testing
+
+@Test(arguments: ["", ""])
+func givesNothing(text: String) async throws {
+    #expect(try await Asker(session: .shared).ask(about: text) == "")
+}
+>>> test tick: Swift, no history
+--- Tests/AppTests/AskerTests.swift
+@testable import App
+import Testing
+
+@Test func asks() async throws {
+    #expect(try await Asker(session: .shared).ask(about: "Hello", history: []) == "Hi")
+}
+=== lib/asker.dart
+--- pubspec.yaml
+name: shop
+--- lib/asker.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+class Asker {
+  Asker(this.client);
+  final http.Client client;
+
+  Future<String> ask(String text, {List<String> history = const []}) async {
+    if (text.trim().isEmpty) return '';
+    final res = await client.post(
+      Uri.parse('https://api.openai.com/v1/responses'),
+      body: jsonEncode({'input': text, 'history': history}),
+    );
+    return jsonDecode(res.body)['output_text'] as String;
+  }
+}
+>>> no test tick: Dart, a loop over empty texts
+--- test/asker_test.dart
+import 'package:shop/asker.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('gives nothing', () async {
+    for (final text in ['', '  ']) {
+      expect(await Asker(fake).ask(text), '');
+    }
+  });
+}
+>>> test tick: Dart, no history
+--- test/asker_test.dart
+import 'package:shop/asker.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('asks', () async {
+    expect(await Asker(fake).ask('Hello', history: []), 'Hi');
+  });
+}
+=== src/Asker.php
+--- phpunit.xml
+<phpunit><testsuites><testsuite name="a"><directory>tests</directory></testsuite></testsuites></phpunit>
+--- composer.json
+{ "autoload": { "psr-4": { "App\\": "src/" } } }
+--- src/Asker.php
+<?php
+
+namespace App;
+
+use OpenAI\Contracts\ClientContract;
+
+class Asker
+{
+    public function __construct(private ClientContract $client) {}
+
+    public function ask(?string $text, array $options = []): string
+    {
+        $text = trim((string) $text);
+        if ($text === '') {
+            throw new \InvalidArgumentException('No text');
+        }
+        if (isset($options['stream'])) {
+            return $this->stream($text);
+        }
+
+        return $this->client->chat()->create([
+            'model' => $options['model'] ?? 'gpt-4o-mini',
+            'messages' => [['role' => 'user', 'content' => $text]],
+        ])->choices[0]->message->content;
+    }
+}
+>>> no test tick: PHP, an empty text and none
+--- tests/AskerTest.php
+<?php
+
+use App\Asker;
+use PHPUnit\Framework\TestCase;
+
+class AskerTest extends TestCase
+{
+    public function testRefusesNoText(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        (new Asker($this->client))->ask('');
+    }
+}
+>>> test tick: PHP, no options
+--- tests/AskerTest.php
+<?php
+
+use App\Asker;
+use PHPUnit\Framework\TestCase;
+
+class AskerTest extends TestCase
+{
+    public function testAsks(): void
+    {
+        $this->assertSame('Hi', (new Asker($this->client))->ask('Hello', []));
+    }
+}
+=== src/Replies.cs
+--- tests/Shop.Tests.csproj
+<Project Sdk="Microsoft.NET.Sdk" />
+--- src/Replies.cs
+using OpenAI.Chat;
+
+namespace Shop;
+
+public static class Replies
+{
+    public static async Task<string> ReplyAsync(this ChatClient client, string text, string model = "small", string[]? past = null)
+    {
+        if (string.IsNullOrEmpty(text) || model == "")
+        {
+            return "";
+        }
+        ChatCompletion done = await client.CompleteChatAsync(Prompt(model, text, past ?? []));
+        return done.Content[0].Text;
+    }
+}
+>>> no test tick: C#, an empty text for a method on the client
+--- tests/RepliesTests.cs
+using Shop;
+
+public class RepliesTests
+{
+    [Fact]
+    public async Task Replies() => Assert.Equal("", await Shop.Replies.ReplyAsync(client, "", past: ["Hi"]));
+}
+>>> test tick: C#, an empty list by its name
+--- tests/RepliesTests.cs
+using Shop;
+
+public class RepliesTests
+{
+    [Fact]
+    public async Task Replies() => Assert.Equal("Hi", await Shop.Replies.ReplyAsync(client, "Hello", past: []));
+}
+=== src/main/java/shop/Asker.java
+--- src/main/java/shop/Asker.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+
+public class Asker {
+  private final OpenAIClient client;
+
+  public Asker(OpenAIClient client) {
+    this.client = client;
+  }
+
+  public String ask(String question, List<Turn> history) {
+    Rules.check(history);
+    return client.responses().create(Prompts.of(question, history)).outputText();
+  }
+}
+--- src/test/java/shop/AskerTest.java
+package shop;
+
+class AskerTest {
+  @Test
+  void asks() {
+    assertNotNull(new Asker(client).ask("Hello", List.of()));
+  }
+}
+>>> no test tick: Java, a check in another file that wants a list with something in it
+--- src/main/java/shop/Rules.java
+package shop;
+
+final class Rules {
+  static void check(List<Turn> history) {
+    if (history.size() < 1) {
+      throw new IllegalArgumentException("no history");
+    }
+  }
+}
+>>> test tick: Java, a check in another file that wants a short list
+--- src/main/java/shop/Rules.java
+package shop;
+
+final class Rules {
+  static void check(List<Turn> history) {
+    if (history.size() > 50) {
+      throw new IllegalArgumentException("too long");
+    }
+  }
+}
+=== ask/ask.go
+--- go.mod
+module example.org/shop
+--- ask/ask.go
+package ask
+
+import (
+	"context"
+
+	"github.com/openai/openai-go"
+)
+
+func Ask(ctx context.Context, client openai.Client, question string) (string, error) {
+	res, err := client.Responses.New(ctx, openai.Params{Input: question})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+
+func Greet(ctx context.Context, client openai.Client) (string, error) {
+	return greeting(ctx, client)
+}
+
+func greeting(ctx context.Context, client openai.Client) (string, error) {
+	return Ask(ctx, client, "Say hello")
+}
+
+func Reply(ctx context.Context, client openai.Client, message string) (string, error) {
+	if message == "" {
+		return Greet(ctx, client)
+	}
+	return Ask(ctx, client, message)
+}
+
+func Short(ctx context.Context, client openai.Client, message string) (string, error) {
+	if message == "" {
+		return "", nil
+	}
+	return Reply(ctx, client, message)
+}
+>>> test tick: Go, an empty text that is asked in another way
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+
+	"github.com/openai/openai-go"
+)
+
+func TestReplyGreets(t *testing.T) {
+	got, err := Reply(t.Context(), openai.NewClient(answering(t, "Hello")), "")
+	if err != nil || got != "Hello" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}
+>>> no test tick: Go, an empty text that ends before each of the ways
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+
+	"github.com/openai/openai-go"
+)
+
+func TestShortIsQuiet(t *testing.T) {
+	got, err := Short(t.Context(), openai.NewClient(answering(t, "Hello")), "")
+	if err != nil || got != "" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}
+>>> no test tick: Go, a table of empty texts
+--- ask/ask_test.go
+package ask
+
+import "testing"
+
+func TestShort(t *testing.T) {
+	tests := []struct {
+		name    string
+		message string
+		want    string
+	}{
+		{name: "empty", message: ""},
+		{name: "blank", message: "   "},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Short(t.Context(), openai.NewClient(answering(t, "Hello")), tt.message)
+			if err != nil || got != tt.want {
+				t.Fatalf("got %q, %v", got, err)
+			}
+		})
+	}
+}
+>>> no test tick: Go, a table of empty texts without names
+--- ask/ask_test.go
+package ask
+
+import "testing"
+
+func TestShort(t *testing.T) {
+	for _, tt := range []struct{ name, message, want string }{{"empty", "", ""}, {"blank", "  ", ""}} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Short(t.Context(), openai.NewClient(answering(t, "Hello")), tt.message)
+			if err != nil || got != tt.want {
+				t.Fatalf("got %q, %v", got, err)
+			}
+		})
+	}
+}
+>>> test tick: Go, a table with a text
+--- ask/ask_test.go
+package ask
+
+import "testing"
+
+func TestShort(t *testing.T) {
+	tests := []struct {
+		name    string
+		message string
+		want    string
+	}{
+		{name: "empty", message: ""},
+		{name: "blank", message: "Hi"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Short(t.Context(), openai.NewClient(answering(t, "Hello")), tt.message)
+			if err != nil || got != tt.want {
+				t.Fatalf("got %q, %v", got, err)
+			}
+		})
+	}
+}
+>>> test tick: Go, a table with a text without names
+--- ask/ask_test.go
+package ask
+
+import "testing"
+
+func TestShort(t *testing.T) {
+	for _, tt := range []struct{ name, message, want string }{{"empty", "", ""}, {"blank", "Hi", "Hello"}} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Short(t.Context(), openai.NewClient(answering(t, "Hello")), tt.message)
+			if err != nil || got != tt.want {
+				t.Fatalf("got %q, %v", got, err)
+			}
+		})
+	}
+}

@@ -1,0 +1,369 @@
+=== src/summarize.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "test": "vitest run", "smoke": "tsx scripts/smoke.ts" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0", "tsx": "^4.0.0" }
+}
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+>>> no eval tick: a script with an assertion on the answer
+--- scripts/smoke.ts
+import assert from 'node:assert/strict';
+import { summarize } from '../src/summarize';
+
+const out = await summarize('The launch date is 4 May.');
+assert.match(out, /May/);
+>>> no eval tick: a script with cases and a main function
+--- scripts/smoke.ts
+import assert from 'node:assert/strict';
+import { summarize } from '../src/summarize';
+
+const CASES = [{ text: 'The launch date is 4 May.', want: 'May' }];
+
+async function main() {
+  for (const { text, want } of CASES) {
+    const out = await summarize(text);
+    assert.ok(out.includes(want));
+  }
+}
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
+>>> eval gap: a server that asserts a setting
+--- src/server.ts
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { summarize } from './summarize';
+
+assert(process.env.OPENAI_API_KEY, 'no key');
+http.createServer(async (_req, res) => res.end(await summarize('hello'))).listen(3000);
+>>> eval gap: a server that asserts a connection
+--- src/server.ts
+import assert from 'node:assert/strict';
+import express from 'express';
+import { connect } from './db';
+import { summarize } from './summarize';
+
+const db = await connect();
+assert(db, 'no database');
+const app = express();
+app.post('/summary', async (req, res) => {
+  const out = await summarize(req.body.text);
+  assert(out.length > 0);
+  res.json({ out });
+});
+app.listen(3000);
+--- src/db.ts
+export const connect = async () => ({ ready: true });
+>>> eval gap: a helper that asserts for its callers
+--- src/digest.ts
+import assert from 'node:assert/strict';
+import { summarize } from './summarize';
+
+export async function digest(texts: string[]) {
+  const out = await Promise.all(texts.map((t) => summarize(t)));
+  assert(out.every((o) => o.length > 0));
+  return out.join('\n');
+}
+>>> no eval tick: a script with an assertion in a helper, and a module that is loaded late
+--- scripts/smoke.ts
+import { contains } from './check';
+
+const { summarize } = await import('../src/summarize');
+contains(await summarize('The launch date is 4 May.'), 'May');
+--- scripts/check.ts
+import { ok } from 'node:assert';
+
+export function contains(answer: string, wanted: string) {
+  ok(answer.includes(wanted), answer);
+}
+>>> no eval tick: a script that needs a key
+--- scripts/smoke.ts
+import assert from 'node:assert/strict';
+import { summarize } from '../src/summarize';
+
+if (!process.env.OPENAI_API_KEY) {
+  console.log('no key');
+  process.exit(0);
+}
+const [first] = await Promise.all(['The launch date is 4 May.'].map((text) => summarize(text)));
+assert.match(first, /May/);
+>>> eval gap: a script that asserts its own settings
+--- scripts/smoke.ts
+import assert from 'node:assert/strict';
+import { summarize } from '../src/summarize';
+
+const text = process.argv[2];
+assert(text, 'no text');
+assert.equal(typeof summarize, 'function');
+console.log(await summarize(text));
+>>> eval gap: a script that waits for the call to fail
+--- scripts/smoke.ts
+import assert from 'node:assert/strict';
+import { summarize } from '../src/summarize';
+
+await assert.rejects(summarize(''));
+>>> no eval tick: a script that ends with a failure for a wrong answer
+--- scripts/smoke.ts
+import { summarize } from '../src/summarize';
+
+const out = await summarize('The launch date is 4 May.');
+if (!out.includes('May')) {
+  console.error('wrong answer');
+  process.exit(1);
+}
+>>> no eval tick: a script that says how many answers of its cases are right
+--- scripts/smoke.ts
+import { summarize } from '../src/summarize';
+
+const CASES = [
+  { text: 'The launch date is 4 May.', want: /May/ },
+  { text: 'We meet on Monday.', want: /Monday/ },
+];
+let right = 0;
+for (const { text, want } of CASES) if (want.test(await summarize(text))) right += 1;
+console.log(`${right}/${CASES.length}`);
+>>> no eval tick: a script with its cases in a file
+--- scripts/smoke.ts
+import { readFileSync } from 'node:fs';
+import { summarize } from '../src/summarize';
+
+const cases = JSON.parse(readFileSync('scripts/cases.json', 'utf8'));
+for (const one of cases) {
+  const out = await summarize(one.text);
+  if (out !== one.want) process.exitCode = 1;
+}
+--- scripts/cases.json
+[{ "text": "The launch date is 4 May.", "want": "May" }]
+>>> no eval tick: a script with a table of cases
+--- scripts/smoke.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { summarize } from '../src/summarize';
+
+for (const [text, want] of Object.entries({ 'The launch date is 4 May.': 'May' }))
+  if (!(await summarize(text)).includes(want)) process.exitCode = 1;
+>>> no eval tick: a script that counts its cases
+--- scripts/smoke.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { summarize } from '../src/summarize';
+
+const cases = [{ text: 'The launch date is 4 May.', want: 'May' }];
+for (const [i, one] of cases.entries()) console.log(i, (await summarize(one.text)).includes(one.want));
+>>> no eval tick: a script with a part of a file
+--- scripts/smoke.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { summarize } from '../src/summarize';
+
+const FILE = path.join(import.meta.dirname, 'cases.json');
+const { cases } = JSON.parse(readFileSync(FILE, 'utf8'));
+for (const { text, want } of cases) if ((await summarize(text)) !== want) process.exitCode = 1;
+>>> no eval tick: a script with a folder of cases
+--- scripts/smoke.ts
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { summarize } from '../src/summarize';
+
+for (const file of readdirSync('scripts/cases')) {
+  const { text, want } = JSON.parse(readFileSync(path.join('scripts/cases', file), 'utf8'));
+  if ((await summarize(text)) !== want) process.exitCode = 1;
+}
+>>> no eval tick: an eval of a package that has other uses too
+--- scripts/smoke.ts
+import { Eval } from 'braintrust';
+import { summarize } from '../src/summarize';
+
+Eval('summaries', {
+  data: () => [{ input: 'The launch date is 4 May.', expected: 'May' }],
+  task: (input) => summarize(input),
+  scores: [({ output, expected }) => ({ name: 'names it', score: output.includes(expected) ? 1 : 0 })],
+});
+>>> no eval tick: an experiment with a list of cases far away
+--- scripts/smoke.ts
+import { RecordsClient } from '@records/client';
+import { summarize } from '../src/summarize';
+
+const cases = await new RecordsClient().dataset.get('summaries');
+await cases.runExperiment({ name: 'nightly', task: async ({ input }) => summarize(input) });
+>>> eval gap: a script that asks what somebody types
+--- scripts/smoke.ts
+import { input } from '@inquirer/prompts';
+import { summarize } from '../src/summarize';
+
+const out = await summarize(await input({ message: 'What is it about?' }));
+if (out.includes('TODO')) console.warn('still open');
+console.log(out);
+>>> no eval tick: a script that needs any answer to its question
+--- scripts/smoke.ts
+import { summarize } from '../src/summarize';
+
+if (!(await summarize('The launch date is 4 May.'))) throw new Error('no answer');
+>>> eval gap: a command line that needs an answer
+--- src/cli.ts
+import { summarize } from './summarize';
+
+const out = await summarize(process.argv[2]);
+if (!out) throw new Error('no answer');
+console.log(out);
+>>> eval gap: a command line that looks into the answer
+--- src/cli.ts
+import { readFileSync } from 'node:fs';
+import { summarize } from './summarize';
+
+const file = process.argv[2];
+const out = await summarize(readFileSync(file, 'utf8'));
+if (out.includes('TODO')) console.warn('still open');
+console.log(out);
+>>> eval gap: a script that shows an answer to its question
+--- scripts/demo.ts
+import { summarize } from '../src/summarize';
+
+console.log(await summarize('The launch date is 4 May.'));
+>>> eval gap: a script that writes texts for the product
+--- scripts/seed.ts
+import { summarize } from '../src/summarize';
+import { save } from '../src/db';
+
+for (const topic of ['shoes', 'coats']) {
+  const text = await summarize(topic);
+  if (!text) throw new Error('no text');
+  await save(topic, text);
+}
+--- src/db.ts
+import pg from 'pg';
+
+const pool = new pg.Pool();
+export const save = (topic: string, text: string) =>
+  pool.query('insert into texts values ($1, $2)', [topic, text]);
+>>> no eval tick: a test without a setting that asks the model
+--- test/live.test.ts
+import { expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+it('names the date', async () => {
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> eval gap: a test with the client replaced
+--- test/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('gives the answer', async () => {
+  expect(await summarize('The launch date is 4 May.')).toBe('ok');
+});
+>>> no eval tick: a test with cases, of the runner of node
+--- test/live.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { summarize } from '../src/summarize';
+
+for (const [text, want] of [['The launch date is 4 May.', 'May']])
+  test(text, async () => {
+    const out = await summarize(text);
+    assert.ok(out.includes(want));
+  });
+>>> eval gap: a test that gives the model an address of its own
+--- test/summarize.test.ts
+import { createServer } from 'node:http';
+import { expect, it } from 'vitest';
+
+it('gives the answer', async () => {
+  const server = createServer((_req, res) => res.end('{"choices":[{"message":{"content":"ok"}}]}'));
+  await new Promise<void>((done) => server.listen(8089, done));
+  process.env.OPENAI_BASE_URL = 'http://127.0.0.1:8089/v1';
+  const { summarize } = await import('../src/summarize');
+  expect(await summarize('The launch date is 4 May.')).toBe('ok');
+  server.close();
+});
+>>> eval gap: a test that waits for the call to fail
+--- test/summarize.test.ts
+import { expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+it('needs a key', async () => {
+  await expect(summarize('The launch date is 4 May.')).rejects.toThrow('key');
+});
+>>> eval gap: a test of a part that gets its model
+--- src/digest.ts
+import { summarize } from './summarize';
+
+export const digest = async (texts: string[], ask = summarize) =>
+  (await Promise.all(texts.map((text) => ask(text)))).join('\n');
+--- test/digest.test.ts
+import { expect, it } from 'vitest';
+import { digest } from '../src/digest';
+
+it('joins the answers', async () => {
+  expect(await digest(['a', 'b'], async (text) => text)).toBe('a\nb');
+});
+>>> no eval tick: a script with a scorer of a package
+--- scripts/smoke.ts
+import { Factuality } from 'autoevals';
+import { summarize } from '../src/summarize';
+
+const output = await summarize('The launch date is 4 May.');
+const { score } = await Factuality({ input: 'When?', output, expected: '4 May' });
+if ((score ?? 0) < 0.5) process.exit(1);
+>>> no eval tick: a file of a kit under another name
+--- quality/summary.ts
+import { evalite } from 'evalite';
+import { summarize } from '../src/summarize';
+
+evalite('sums up', {
+  data: async () => [{ input: 'The launch date is 4 May.', expected: '4 May' }],
+  task: summarize,
+  scorers: [],
+});
+>>> eval gap: a server that sends its calls to a package for logs
+--- src/server.ts
+import http from 'node:http';
+import { initLogger } from 'braintrust';
+import { summarize } from './summarize';
+
+const logger = initLogger({ projectName: 'app' });
+http.createServer(async (_req, res) => {
+  const text = await summarize('news');
+  logger.log({ output: text });
+  res.end(text);
+}).listen(3000);
+>>> no eval tick: a script with cases of a function
+--- scripts/smoke.ts
+import { summarize } from '../src/summarize';
+
+function cases() {
+  return [{ text: 'The launch date is 4 May.', want: 'May' }];
+}
+for (const { text, want } of cases())
+  if (!(await summarize(text)).includes(want)) process.exitCode = 1;
+>>> eval gap: a script with a function that asks somebody
+--- scripts/smoke.ts
+import { asked } from 'asked';
+import { summarize } from '../src/summarize';
+
+function cases() {
+  return asked();
+}
+for (const { text, want } of cases())
+  if (!(await summarize(text)).includes(want)) process.exitCode = 1;

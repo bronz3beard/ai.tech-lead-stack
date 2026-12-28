@@ -4,7 +4,7 @@
  * `x.ask()` to every method with that name. Pure.
  */
 import type { Lexed } from './lex';
-import { type Block, type Line, stringsIn } from './python-blocks';
+import { type Block, codeOf, type Line, stringsIn } from './python-blocks';
 import type { Bound } from './python-imports';
 
 export interface NamedFile {
@@ -123,15 +123,16 @@ export function pythonNames({
     const usesOf = ({ at, text }: Line) => {
       const direct: string[] = [];
       const byName: string[] = [];
-      for (const m of text.matchAll(CHAIN)) {
+      const code = codeOf(lexed, { at, text });
+      for (const m of code.matchAll(CHAIN)) {
         const [all, dot, word, more] = m;
         const rest = (more.match(/\w+/g) ?? []).slice(0, MAX_CHAIN);
         byName.push(...rest.map(anyNamed));
         const after = m.index + all.length;
         // `run(ask=fake)` names a parameter.
         const isParameter =
-          /\S/.test(text.slice(0, m.index)) &&
-          /^\s?=(?!=)/.test(text.slice(after, after + 3));
+          /\S/.test(code.slice(0, m.index)) &&
+          /^\s?=(?!=)/.test(code.slice(after, after + 3));
         if (dot) byName.push(anyNamed(word));
         else if (word === 'self' || word === 'cls')
           direct.push(...rest.map((name) => nameIn(file, name)));

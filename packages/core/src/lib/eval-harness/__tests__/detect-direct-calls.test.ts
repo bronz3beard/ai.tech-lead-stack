@@ -458,6 +458,16 @@ describe('detectDirectCalls: tracing the client', () => {
       },
     ],
     [
+      'one of two packages',
+      {
+        'src/a.ts': `${lib} import Anthropic from '@anthropic-ai/sdk'; const client = isTest ? new Anthropic() : new OpenAI(); ${call}`,
+      },
+    ],
+    [
+      'one of two objects that are not known',
+      { 'src/a.ts': `${lib} const client = isTest ? fake : make(); ${call}` },
+    ],
+    [
       'a resource taken off the client',
       {
         'src/a.ts': `${lib} const { responses } = new OpenAI(); responses.create({});`,
@@ -521,6 +531,14 @@ describe('detectDirectCalls: tracing the client', () => {
     [
       'one of two new ones',
       '() => { let c; c = local ? new OpenAI({ baseURL }) : new OpenAI(); return c.responses.create({}); }',
+    ],
+    [
+      'a new one, or another object',
+      '() => { const c = isTest ? fake : new OpenAI(); return c.responses.create({}); }',
+    ],
+    [
+      'what comes in, else a new one',
+      '(own) => { const c = own ?? new OpenAI(); return c.responses.create({}); }',
     ],
   ])(
     'knows the package but no address of a client from outside: %s',

@@ -1,0 +1,271 @@
+=== app/haiku.py
+--- app/__init__.py
+--- app/haiku.py
+from openai import OpenAI
+
+client = OpenAI()
+
+def haiku(topic):
+    res = client.responses.create(model="gpt-4o-mini", input=f"Write a haiku about {topic}.")
+    return res.output_text
+>>> no eval tick: Python, a test that waits for a key
+--- tests/test_haiku_live.py
+import os
+
+import pytest
+
+from app.haiku import haiku
+
+pytestmark = pytest.mark.skipif(not os.environ.get("OPENAI_API_KEY"), reason="no key")
+
+def test_three_lines():
+    assert len(haiku("rain").splitlines()) == 3
+>>> no eval tick: Python, a test that leaves when there is no key
+--- tests/test_haiku.py
+import os
+
+import pytest
+
+from app.haiku import haiku
+
+def test_three_lines():
+    if not os.getenv("OPENAI_API_KEY"):
+        pytest.skip("no key")
+    lines = haiku("rain").splitlines()
+    assert len(lines) == 3
+>>> no eval tick: Python, a fixture that leaves when there is no key
+--- tests/conftest.py
+import os
+
+import pytest
+
+@pytest.fixture
+def key():
+    if "OPENAI_API_KEY" not in os.environ:
+        pytest.skip("no key")
+    return os.environ["OPENAI_API_KEY"]
+--- tests/test_haiku.py
+from app.haiku import haiku
+
+def test_topic(key):
+    assert "rain" in haiku("rain").lower()
+>>> no eval tick: Python, a test that asks only with an option
+--- tests/test_haiku.py
+import pytest
+
+from app.haiku import haiku
+
+@pytest.mark.live
+def test_topic(request):
+    if request.config.getoption("--live"):
+        assert "rain" in haiku("rain").lower()
+>>> no eval tick: Python, a TestCase that waits for a key
+--- tests/test_haiku.py
+import os
+import unittest
+
+from app.haiku import haiku
+
+@unittest.skipUnless(os.getenv("OPENAI_API_KEY"), "no key")
+class HaikuTest(unittest.TestCase):
+    def test_topic(self):
+        self.assertIn("rain", haiku("rain").lower())
+>>> no eval tick: Python, a test without a mark that asks the model
+--- tests/test_haiku.py
+from app.haiku import haiku
+
+def test_topic():
+    assert "rain" in haiku("rain").lower()
+>>> eval gap: Python, a test with a patch
+--- tests/test_haiku.py
+from unittest.mock import patch
+
+from app.haiku import haiku
+
+def test_topic():
+    with patch("app.haiku.client") as client:
+        client.responses.create.return_value.output_text = "rain"
+        assert haiku("rain") == "rain"
+>>> eval gap: Python, a test with a client of its own
+--- tests/test_haiku.py
+import app.haiku
+
+class Canned:
+    output_text = "rain"
+
+    def __init__(self):
+        self.responses = self
+
+    def create(self, **options):
+        return self
+
+def test_topic(monkeypatch):
+    monkeypatch.setattr(app.haiku, "client", Canned())
+    assert app.haiku.haiku("rain") == "rain"
+>>> eval gap: Python, a mock for all tests
+--- tests/conftest.py
+import pytest
+
+import app.haiku
+
+class Canned:
+    output_text = "rain"
+
+    def __init__(self):
+        self.responses = self
+
+    def create(self, **options):
+        return self
+
+@pytest.fixture(autouse=True)
+def canned(monkeypatch):
+    monkeypatch.setattr(app.haiku, "client", Canned())
+--- tests/test_haiku.py
+from app.haiku import haiku
+
+def test_topic():
+    assert haiku("rain") == "rain"
+>>> eval gap: Python, a recorded answer
+--- tests/test_haiku.py
+import pytest
+
+from app.haiku import haiku
+
+@pytest.mark.vcr
+def test_topic():
+    assert "rain" in haiku("rain").lower()
+>>> eval gap: Python, a recorded answer that a library gives
+--- tests/test_haiku.py
+import responses
+
+from app.haiku import haiku
+
+@responses.activate
+def test_topic():
+    responses.add(responses.POST, "https://api.openai.com/v1/responses", json={"output_text": "rain"})
+    assert haiku("rain") == "rain"
+>>> eval gap: Python, a server of the test
+--- tests/test_haiku.py
+import app.haiku
+from openai import OpenAI
+
+def test_topic(httpserver, monkeypatch):
+    httpserver.expect_request("/v1/responses").respond_with_json({"output_text": "rain"})
+    monkeypatch.setenv("OPENAI_BASE_URL", httpserver.url_for("/v1"))
+    assert app.haiku.haiku("rain") == "rain"
+>>> eval gap: Python, a server that the test starts
+--- tests/test_haiku.py
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from app.haiku import haiku
+
+class Answers(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps({"output_text": "rain"}).encode())
+
+def test_topic(monkeypatch):
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Answers)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("OPENAI_BASE_URL", f"http://127.0.0.1:{server.server_port}/v1")
+    assert haiku("rain") == "rain"
+>>> eval gap: Python, a test of what is wrong without a key
+--- tests/test_haiku.py
+import openai
+import pytest
+
+from app.haiku import haiku
+
+def test_no_key(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    with pytest.raises(openai.AuthenticationError):
+        haiku("rain")
+>>> eval gap: Python, a live test that judges nothing
+--- tests/test_haiku.py
+import os
+
+import pytest
+
+from app.haiku import haiku
+
+@pytest.mark.skipif(not os.getenv("OPENAI_API_KEY"), reason="no key")
+def test_topic():
+    print(haiku("rain"))
+>>> eval gap: Python, a live test of something else
+--- app/words.py
+def count(text):
+    return len(text.split())
+--- tests/test_words.py
+import os
+
+import pytest
+
+import app.haiku
+from app.words import count
+
+@pytest.mark.skipif(not os.getenv("SLOW"), reason="slow")
+def test_count():
+    assert count("a b") == 2
+=== web/views.py
+--- web/__init__.py
+from flask import Flask
+
+def create_app():
+    app = Flask(__name__)
+    from web.views import bp
+    app.register_blueprint(bp)
+    return app
+--- web/views.py
+from flask import Blueprint, jsonify, request
+from openai import OpenAI
+
+bp = Blueprint("api", __name__)
+
+@bp.post("/suggest")
+def suggest():
+    res = OpenAI().responses.create(model="gpt-4o-mini", input=request.json["q"])
+    return jsonify(answer=res.output_text)
+>>> eval gap: Python, an address with a patch
+--- tests/test_views.py
+from unittest.mock import patch
+
+from web import create_app
+
+@patch("web.views.OpenAI")
+def test_suggest(library):
+    library.return_value.responses.create.return_value.output_text = "a"
+    res = create_app().test_client().post("/suggest", json={"q": "x"})
+    assert res.json == {"answer": "a"}
+>>> no eval tick: Python, an eval of an address with a patch
+--- evals/test_suggest.py
+from unittest.mock import patch
+
+from web import create_app
+
+@patch("web.views.OpenAI")
+def test_suggest(library):
+    library.return_value.responses.create.return_value.output_text = "a"
+    res = create_app().test_client().post("/suggest", json={"q": "x"})
+    assert res.json == {"answer": "a"}
+>>> no eval tick: Python, a live test of an address
+--- tests/test_views.py
+import os
+
+import pytest
+
+from web import create_app
+
+@pytest.mark.skipif("OPENAI_API_KEY" not in os.environ, reason="no key")
+def test_suggest():
+    res = create_app().test_client().post("/suggest", json={"q": "a city in France"})
+    assert "Paris" in res.json["answer"]
+>>> eval tick: Python, an eval of an address
+--- evals/test_suggest.py
+from web import create_app
+
+def test_suggest():
+    res = create_app().test_client().post("/suggest", json={"q": "a city in France"})
+    assert "Paris" in res.json["answer"]

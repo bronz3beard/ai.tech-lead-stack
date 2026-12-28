@@ -49,6 +49,31 @@ describe('importsOf', () => {
     const [ref] = importsOf(parseSource({ path: 'a.ts', text }));
     expect([ref.defaultName, ref.typeOnly]).toEqual([name, only]);
   });
+
+  it.each([
+    ["const a = require('x');", ['* a']],
+    ["const { b, c: d } = require('x');", ['b', 'c as d']],
+    ["const e = require('x').f;", ['f as e']],
+    ["const g = require('x').default;", ['default as g']],
+    // These name nothing as an import does.
+    ["require('x')();", []],
+    ["let a = require('x');", []],
+    ["const a = wrap(require('x'));", []],
+    ["const { b = 1 } = require('x');", []],
+    ["const { b, ...rest } = require('x');", []],
+    ["const { b } = require('x').c;", []],
+    ["function f() { const a = require('x'); }", []],
+  ])('reads what is named by %s', (text, names) => {
+    const [ref, ...others] = importsOf(parseSource({ path: 'a.js', text }));
+    expect([ref.specifier, others]).toEqual(['x', []]);
+    expect(ref.defaultName).toBe(ref.namespace);
+    expect([
+      ...(ref.namespace ? [`* ${ref.namespace}`] : []),
+      ...ref.named.map(({ imported, local }) =>
+        imported === local ? local : `${imported} as ${local}`
+      ),
+    ]).toEqual(names);
+  });
 });
 
 describe('callsOf', () => {

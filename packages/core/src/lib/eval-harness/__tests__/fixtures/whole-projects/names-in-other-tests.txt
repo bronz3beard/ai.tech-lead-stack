@@ -1,0 +1,143 @@
+=== ask/direct.go
+--- go.mod
+module example.com/shop
+--- ask/direct.go
+package ask
+
+import "google.golang.org/genai"
+
+func Direct(client *genai.Client, question string) (string, error) {
+	res, err := client.Models.GenerateContent(ctx, "gemini", genai.Text(question), nil)
+	if err != nil {
+		return "", err
+	}
+	return res.Text(), nil
+}
+--- ask/ask_eval_test.go
+package ask
+
+import (
+	"strings"
+	"testing"
+
+	"google.golang.org/genai"
+)
+
+func TestAskEval(t *testing.T) {
+	client, err := genai.NewClient(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for question, want := range cases {
+		got, err := Direct(client, question)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(got, want) {
+			t.Errorf("%s: got %q, want %q", question, got, want)
+		}
+	}
+}
+>>> eval tick: Go, a client of the same name in another test
+--- ask/store_test.go
+package ask
+
+import "testing"
+
+var cases = map[string]string{"Capital of France?": "Paris"}
+
+type memory struct{ data map[string]string }
+
+func TestLookup(t *testing.T) {
+	client := &memory{}
+	if got := Lookup(client, "a"); got != "" {
+		t.Errorf("got %q", got)
+	}
+}
+=== ask/ask.go
+--- go.mod
+module example.com/shop
+--- ask/ask.go
+package ask
+
+import "github.com/openai/openai-go"
+
+func Ask(c openai.Client, q string) string {
+	return c.Responses.New(ctx, openai.Params{Input: q}).OutputText()
+}
+--- ask/ask_eval_test.go
+package ask
+
+import "testing"
+
+func TestAskEval(t *testing.T) {
+	if got := Ask(shared, "Capital of France?"); got != "Paris" {
+		t.Fatal(got)
+	}
+}
+>>> no eval tick: Go, a client of the package that is made in another test
+--- ask/shared_test.go
+package ask
+
+type memory struct{}
+
+var shared = &memory{}
+>>> eval tick: Go, a real client of the package that is made in another test
+--- ask/shared_test.go
+package ask
+
+type memory struct{}
+
+var shared = openai.NewClient()
+=== src/main/java/shop/Asker.java
+--- src/main/java/shop/Asker.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+
+public class Asker {
+  private final OpenAIClient client;
+
+  public Asker(OpenAIClient client) {
+    this.client = client;
+  }
+
+  public String ask(String question) {
+    return client.responses().create(paramsOf(question)).outputText();
+  }
+}
+--- src/test/java/shop/AskerEval.java
+package shop;
+
+class AskerEval extends Base {
+  @Test
+  void asks() {
+    assertEquals("Paris", new Asker(client).ask("Capital of France?"));
+  }
+}
+>>> no eval tick: Java, a client of the class above
+--- src/test/java/shop/Base.java
+package shop;
+
+abstract class Base {
+  protected OpenAIClient client = new Canned();
+}
+--- src/test/java/shop/Canned.java
+package shop;
+
+class Canned implements OpenAIClient {}
+>>> eval tick: Java, a real client of the class above, and a local name there
+--- src/test/java/shop/Base.java
+package shop;
+
+abstract class Base {
+  protected OpenAIClient client = OpenAIOkHttpClient.fromEnv();
+}
+--- src/test/java/shop/Canned.java
+package shop;
+
+class Canned implements OpenAIClient {
+  void keep() {
+    var client = new Canned();
+  }
+}

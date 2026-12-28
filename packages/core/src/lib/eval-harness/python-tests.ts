@@ -9,8 +9,8 @@ import { reachedFrom } from './import-graph';
 import { lex } from './lex';
 import { type PythonFile, pythonGraph } from './python-imports';
 import { isAllOpen } from './python-open';
-import { type Proves, pythonProofs } from './python-proofs';
-import type { TestRun } from './python-settings';
+import { MAX_RUNS, type Proves, pythonProofs } from './python-proofs';
+import { settingsLeaveOut, type TestRun } from './python-settings';
 import type { Call } from './python-ways';
 import { isTestPath } from './walk';
 
@@ -22,11 +22,30 @@ const isPython = (file: string) => file.endsWith('.py');
 /** Collected by pytest. */
 const isCollected = (file: string) =>
   /^test_.*\.py$|_test\.py$/.test(path.posix.basename(file));
-/** May hold tests: Django's `tests.py`, a helper, a renamed test file. */
+/** Django's `tests.py`: only `unittest` takes it, and pytest when told to. */
+const isForUnittest = (file: string) =>
+  /^test.*\.py$/.test(path.posix.basename(file));
+/** May hold tests: a helper, a renamed test file. */
 const mayTest = ({ file, lexed }: PythonFile) =>
   isTestPath(file) ||
   /^tests?[^/]*\.py$/.test(path.posix.basename(file)) ||
   /\bdef\s{1,9}test|\bTestCase\b/.test(lexed.code);
+
+/** The `manage.py` of Django where `manage.py test` runs what Django finds: no
+ * runner and no command of the project stands in its place. */
+function managersIn(files: readonly PythonFile[]): Set<string> {
+  const isOther = files.some(
+    ({ file, lexed }) =>
+      /(?:^|\/)management\/commands\/test\.py$/.test(file) ||
+      /^[ \t]*TEST_RUNNER\b/m.test(lexed.code)
+  );
+  const own = files.filter(
+    ({ file, lexed }) =>
+      path.posix.basename(file) === 'manage.py' &&
+      lexed.strings.some((s) => s.text === 'DJANGO_SETTINGS_MODULE')
+  );
+  return new Set(isOther ? [] : own.map((f) => path.posix.dirname(f.file)));
+}
 
 /** The folders above a file, without the root. */
 const foldersOf = (file: string) =>
@@ -112,7 +131,9 @@ export function pythonTests({
     .filter((t) => isPython(t.file))
     .map((t) => ({ ...t, lexed: lex(t) }))
     // With nothing but open tests it counts as not there.
-    .filter((t) => !(isCollected(t.file) && isAllOpen(t)))
+    .filter(
+      (t) => !((isCollected(t.file) || isForUnittest(t.file)) && isAllOpen(t))
+    )
     .map(({ file, lexed }) => ({ file, lexed }));
   const missing = unread.filter(isPython);
   const settings = [
@@ -127,8 +148,44 @@ export function pythonTests({
   const imports = pythonGraph({ files, unread: missing, projects, names });
   const { graph, unresolved, fileOf } = imports;
   const all = new Set(files.map((f) => f.file));
-  const tests = [...all].filter(isCollected).sort();
-  const others = files.filter((f) => !isCollected(f.file) && mayTest(f));
+  const bySettings = {
+    texts: configs.texts,
+    unread: configs.skipped,
+    known: new Set(
+      files
+        .filter((f) => path.posix.basename(f.file) === 'conftest.py')
+        .flatMap((f) => f.lexed.strings.map((s) => s.text))
+        .filter((text) => /^--\w/.test(text))
+    ),
+  };
+  const leftOutOf = settingsLeaveOut(bySettings);
+  const managers = managersIn(files);
+  const isKnown = (run: TestRun) =>
+    !run.isDjango || managers.has(run.dir || '.');
+  /** The commands of the workflows and, where nothing speaks of pytest, the one
+   * that Django has for its tests. */
+  const hasPytest =
+    runs.some((r) => !r.isUnittest) ||
+    configs.texts.some((c) => /pytest/.test(c.file + c.text));
+  const byDjango = [...(hasPytest ? [] : managers)].map((dir) => ({
+    isUnittest: true,
+    isDjango: true,
+    dir,
+    words: [],
+  }));
+  const runners = [
+    ...new Map(
+      [...runs.filter(isKnown), ...byDjango].map((r) => [JSON.stringify(r), r])
+    ).values(),
+  ].slice(0, MAX_RUNS);
+  const isTest = ({ file, lexed }: PythonFile) =>
+    isCollected(file) ||
+    (isForUnittest(file) &&
+      /\bdef\s{1,9}test/.test(lexed.code) &&
+      [undefined, ...runners].some((run) => !leftOutOf(file, run).isOut));
+  const taken = new Set(files.filter(isTest).map((f) => f.file));
+  const tests = [...taken].sort();
+  const others = files.filter((f) => !taken.has(f.file) && mayTest(f));
   for (const test of tests)
     graph.set(
       test,
@@ -183,11 +240,11 @@ export function pythonTests({
   const unittestFits =
     !files.some((f) => path.posix.basename(f.file) === 'conftest.py') &&
     files
-      .filter((f) => isCollected(f.file))
+      .filter((f) => taken.has(f.file))
       .every(
         ({ file, lexed }) =>
-          path.posix.basename(file).startsWith('test') &&
-          /\bTestCase\b/.test(lexed.code) &&
+          isForUnittest(file) &&
+          /TestCase\b/.test(lexed.code) &&
           foldersOf(file).every((d) => all.has(`${d}/__init__.py`))
       );
   const provenBy = pythonProofs({
@@ -195,25 +252,20 @@ export function pythonTests({
     imports,
     calls,
     // pytest loads them, a script does not.
-    conftestsOf: (file) => (isTestPath(file) ? conftests(file, all) : []),
-    settings: {
-      texts: configs.texts,
-      unread: configs.skipped,
-      known: new Set(
-        files
-          .filter((f) => path.posix.basename(f.file) === 'conftest.py')
-          .flatMap((f) => f.lexed.strings.map((s) => s.text))
-          .filter((text) => /^--\w/.test(text))
-      ),
-    },
+    conftestsOf: (file) =>
+      isTestPath(file) || taken.has(file) ? conftests(file, all) : [],
+    tests: taken,
+    settings: bySettings,
   });
   // A path in a command goes before the folders that the settings name.
   const proves: Proves = (file, by = {}) =>
-    by.isEval || by.run
-      ? provenBy(file, by)
+    by.isEval || by.isLive || by.run
+      ? by.run && !isKnown(by.run)
+        ? () => false
+        : provenBy(file, by)
       : (call) =>
           provenBy(file)(call) ||
-          runs.some((run) => provenBy(file, { run })(call));
+          runners.some((run) => provenBy(file, { run })(call));
   return {
     graph,
     tests,

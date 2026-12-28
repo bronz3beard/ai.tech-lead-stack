@@ -7,8 +7,9 @@
  */
 import ts from 'typescript';
 
-import { callsByLine, lineOf, oncePer, unwrap } from './ast';
+import { callsByLine, givenOut, lineOf, oncePer, unwrap } from './ast';
 import { declaredAs } from './classify-provider';
+import { callAt } from './detect-direct-calls';
 import { reaches, resolveImport } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import {
@@ -31,12 +32,15 @@ import {
   type Use,
   valueNamesIn,
 } from './sure-uses';
+import { skipsIn } from './skip-helpers';
 import { ANY_REQUEST, type Mocks } from './test-mocks';
 import { sdkOf } from './trace-client';
+import { bodyWanted, isRefused } from './wanted-answers';
+import { givesBefore, waysOut } from './ways-out';
 
-/** A call, with its line when that is known. */
+/** A call, with its line and its name when they are known. */
 export type Place = Pick<Touchpoint, 'file'> &
-  Partial<Pick<Touchpoint, 'line'>>;
+  Partial<Pick<Touchpoint, 'line' | 'callee'>>;
 
 /** A name of another module, or the whole module without a name. */
 type Imported = Pick<Use, 'specifier'> & Partial<Pick<Use, 'name'>>;
@@ -77,15 +81,15 @@ const partsIn = oncePer((sf: ts.SourceFile): Parts => {
       from && loadsModule(from) ? textOf(from.arguments[0]) : null;
     const elements = ts.isObjectBindingPattern(d.name) ? d.name.elements : [d];
     for (const e of elements)
-      for (const { text } of givenIn(e.name)) {
+      for (const name of givenIn(e.name)) {
         const value =
           specifier === null
             ? d
             : ts.isBindingElement(e)
               ? { specifier, name: firstName(e) }
               : { specifier };
-        names.set(text, { value, declared: d });
-        if (isExported) exported.set(text, value);
+        names.set(name.text, { value, declared: declaredAs(name) });
+        if (isExported) exported.set(name.text, value);
       }
   };
   const readImport = (st: ts.ImportDeclaration) => {
@@ -132,14 +136,10 @@ const partsIn = oncePer((sf: ts.SourceFile): Parts => {
       if (isExported && name) exported.set(name, st);
     } else {
       // `module.exports = { ask }`, `exports.ask = …`
-      const set = ts.isExpressionStatement(st) ? st.expression : null;
-      const isSet = !!set && ts.isBinaryExpression(set);
-      const to = isSet
-        ? /^(?:module\.)?exports(?:\.(\w+))?$/.exec(set.left.getText())
-        : null;
-      if (!isSet || !to) others.push(st);
-      else if (to[1]) exported.set(to[1], set.right);
-      else exportWhole(unwrap(set.right));
+      const given = givenOut(st);
+      if (!given) others.push(st);
+      else if (given.name) exported.set(given.name, given.value);
+      else exportWhole(given.value);
     }
   }
   for (const e of later) {
@@ -251,9 +251,13 @@ interface Ways {
 }
 /** No real part of an app is below more paths. */
 const MAX_BASES = 10;
+/** For so many requests the answer that is waited for is read. */
+const MAX_REQUESTS = 100;
 /** Follows files, and parts of files, to all that they use. */
-function followIn(sources: Sources, isIdle: (n: ts.Node) => boolean) {
-  const ofCheck = checkReader(isIdle);
+function followIn(
+  sources: Sources,
+  ofCheck: Pick<typeof ofCode, 'sureUses' | 'membersAsked' | 'requests'>
+) {
   // Many tests go the same ways, so each is looked up once.
   const known = new WeakMap<Use, Target | null>();
   const targetOf = (from: string, wanted: Use): Target | null => {
@@ -321,24 +325,35 @@ function followIn(sources: Sources, isIdle: (n: ts.Node) => boolean) {
       for (const goOn of ready) goOn();
     };
 
-    const requests: Route[] = [];
+    /** With the answer that the check waits for. */
+    const requests: (Route & { body?: string })[] = [];
+    /** Whether code at a place of the app is asked for. The answer to a request
+     * may be one that the app gives before it comes there. */
+    const isAskedAt = ({ at, routes }: Around, base: string | null) => {
+      const comesTo = (some: readonly Route[]) =>
+        areAsked({ routes, base, requests: some });
+      return (
+        comesTo(requests) &&
+        comesTo(requests.filter((r) => !r.body || !givesBefore(r.body, at)))
+      );
+    };
     const waitingRoutes = new Set<() => boolean>();
     /** Goes on below the path of `around` once its routes are asked for. */
     const onceAsked = (
-      { routes, base: own }: Around,
+      around: Around,
       base: string | null,
       goOn: (base: string | null) => void
     ) => {
       const tryIt = () => {
-        const isReady = areAsked({ routes, base, requests });
-        if (isReady) goOn(joined(base, own));
+        const isReady = isAskedAt(around, base);
+        if (isReady) goOn(joined(base, around.base));
         return isReady;
       };
       if (!tryIt()) waitingRoutes.add(tryIt);
     };
-    const askFor = (request: Route) => {
-      const { method, path } = request;
-      if (requests.some((r) => r.method === method && r.path === path)) return;
+    const askFor = (request: (typeof requests)[number]) => {
+      const keys = ['method', 'path', 'body'] as const;
+      if (requests.some((r) => keys.every((k) => r[k] === request[k]))) return;
       requests.push(request);
       // What goes on may ask for more, and then tries the others itself.
       for (const tryIt of [...waitingRoutes])
@@ -357,7 +372,12 @@ function followIn(sources: Sources, isIdle: (n: ts.Node) => boolean) {
             onceAsked(used.around, '', (below) => use(next, used, below));
           else use(next, used, '');
         for (const member of code.membersAsked(sf)) ask(member);
-        for (const request of code.requests(sf)) askFor(request);
+        for (const { by, ...request } of code.requests(sf))
+          if (!isRefused(by)) {
+            const isOneOfMany = requests.length >= MAX_REQUESTS;
+            const body = isOneOfMany ? undefined : bodyWanted(by);
+            askFor({ ...request, body });
+          }
       } else {
         const sf = next.getSourceFile();
         const take = ({ value }: Named, below: string | null) => {
@@ -377,7 +397,7 @@ function followIn(sources: Sources, isIdle: (n: ts.Node) => boolean) {
       isAsked: (node, part) =>
         membersAround(node, part).every((m) => asked.has(m)) &&
         [...(seen.get(part) ?? [])].some((base) =>
-          areAsked({ ...routesAround(node, part), base, requests })
+          isAskedAt(routesAround(node, part), base)
         ),
     };
   };
@@ -403,7 +423,9 @@ export function surelyRuns({
   /** Whether a loop or a call goes over a list with nothing in it. */
   isIdle?: (n: ts.Node) => boolean;
 }) {
-  const follow = followIn(sources, isIdle);
+  const ofCheck = checkReader(isIdle, skipsIn(sources));
+  const follow = followIn(sources, ofCheck);
+  const comesAsFar = waysOut(sources);
   /** Whether the model behind the call may be another one: a mock replaces all
    * requests, a package that makes them, or something that the call names. */
   const isFaked = (call: ts.Node, mocks: Mocks): boolean => {
@@ -422,11 +444,14 @@ export function surelyRuns({
     from,
     mocks,
     isMeasured = false,
+    isFollowed = true,
   }: {
     from: string;
     mocks?: Mocks;
     /** It has to reach the real model, as an eval does. */
     isMeasured?: boolean;
+    /** What it gives has to come as far as the call. */
+    isFollowed?: boolean;
   }): ((to: Place) => boolean) => {
     const without = mocks?.some;
     const isRead = sources.has(from);
@@ -439,31 +464,45 @@ export function surelyRuns({
       if (before) before.push(part);
       else parts.set(fileName, [part]);
     }
-    return ({ file, line }) => {
+    const isUsed = (n: ts.Node): boolean => {
+      let part = n;
+      while (part.parent && !seen.has(part)) part = part.parent;
+      return seen.has(part) && isAsked(n, part);
+    };
+    const files = new Set(
+      [...seen.keys()].filter((n) => typeof n === 'string')
+    );
+    const isPassed = comesAsFar({
+      check: from,
+      files,
+      isRun: ofCheck.isRun,
+      isUsed,
+    });
+    return ({ file, line, callee }) => {
       // The file itself is what checks, not what is checked.
       if (file === from) return false;
       const sf = sources.get(file);
       if (!isRead || !sf || line === undefined)
         return reaches({ graph, from, to: file, without });
       const calls = (callsByLine(sf).get(line) ?? []).map((c) => c.node);
+      const own = callee && callAt(sf, { line, callee });
       const lineAt = (position: number) =>
         sf.getLineAndCharacterOfPosition(position).line + 1;
       const isRunIn = (part: ts.Node) =>
-        calls.length === 0 ||
-        calls.some(
-          (c) => part.pos <= c.pos && c.end <= part.end && isAsked(c, part)
-        );
+        calls.length === 0
+          ? lineOf(sf, part) <= line && line <= lineAt(part.end)
+          : calls.some(
+              (c) => part.pos <= c.pos && c.end <= part.end && isAsked(c, part)
+            );
       // It runs when its file is loaded, or in a part that is used.
       const isReached =
         (seen.has(file) && calls.some(ofCode.isRun)) ||
-        (parts.get(file) ?? []).some(
-          (part) =>
-            lineOf(sf, part) <= line &&
-            line <= lineAt(part.end) &&
-            isRunIn(part)
-        );
+        (parts.get(file) ?? []).some(isRunIn);
       return (
         isReached &&
+        (calls.length === 0 ||
+          !isFollowed ||
+          (own ? [own] : calls).some(isPassed)) &&
         !(isMeasured && mocks && calls.some((c) => isFaked(c, mocks)))
       );
     };

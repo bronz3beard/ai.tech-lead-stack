@@ -1,0 +1,215 @@
+=== src/summarize.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "test": "vitest run" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" }
+}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm ci
+      - run: npm test
+--- src/server.ts
+import http from 'node:http';
+import { summarize } from './summarize';
+
+http.createServer(async (_req, res) => res.end(await summarize('news'))).listen(3000);
+--- src/store.ts
+import Redis from 'ioredis';
+
+export const store = new Redis();
+>>> tick: the test and the app have the same name for the answer
+--- src/summarize.ts
+import OpenAI from 'openai';
+import { z } from 'zod';
+import { store } from './store';
+
+const client = new OpenAI();
+const Input = z.object({ text: z.string().min(1) });
+const Output = z.object({ title: z.string() });
+
+export async function summarize(input: unknown) {
+  const answer = await store.get(String(input));
+  if (answer) return answer;
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: String(input) }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+const gives = (content: string) => create.mockResolvedValue({ choices: [{ message: { content } }] });
+
+it('works', async () => {
+  const answer = 'It is in May.';
+  gives(answer);
+  expect(await summarize('news')).toBe(answer);
+});
+>>> tick: the same in an object
+--- src/summarize.ts
+import OpenAI from 'openai';
+import { z } from 'zod';
+import { store } from './store';
+
+const client = new OpenAI();
+const Input = z.object({ text: z.string().min(1) });
+const Output = z.object({ title: z.string() });
+
+export async function summarize(input: unknown) {
+  const text = await store.get(String(input));
+  if (text) return { text };
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: String(input) }],
+  });
+  return { text: res.choices[0].message.content };
+}
+--- test/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+const gives = (content: string) => create.mockResolvedValue({ choices: [{ message: { content } }] });
+
+it('works', async () => {
+  const text = 'It is in May.';
+  gives(text);
+  expect(await summarize('news')).toEqual({ text });
+});
+>>> tick: an answer that is no JSON, after a check of the input
+--- src/summarize.ts
+import OpenAI from 'openai';
+import { z } from 'zod';
+import { store } from './store';
+
+const client = new OpenAI();
+const Input = z.object({ text: z.string().min(1) });
+const Output = z.object({ title: z.string() });
+
+export async function summarize(input: unknown) {
+  Input.parse(input);
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: String(input) }],
+  });
+  return Output.parse(JSON.parse(res.choices[0].message.content ?? ''));
+}
+--- test/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+const gives = (content: string) => create.mockResolvedValue({ choices: [{ message: { content } }] });
+
+it('fails', async () => {
+  gives('hello');
+  await expect(summarize({ text: 'news' })).rejects.toThrow();
+});
+>>> no tick: an input that does not fit, and an answer that is only text
+--- src/summarize.ts
+import OpenAI from 'openai';
+import { z } from 'zod';
+import { store } from './store';
+
+const client = new OpenAI();
+const Input = z.object({ text: z.string().min(1) });
+const Output = z.object({ title: z.string() });
+
+export async function summarize(input: unknown) {
+  Input.parse(input);
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: String(input) }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+const gives = (content: string) => create.mockResolvedValue({ choices: [{ message: { content } }] });
+
+it('fails', async () => {
+  gives('hello');
+  await expect(summarize({ text: '' })).rejects.toThrow();
+});
+>>> tick: another error of the app with the same first word
+--- src/summarize.ts
+import OpenAI from 'openai';
+import { z } from 'zod';
+import { store } from './store';
+
+const client = new OpenAI();
+const Input = z.object({ text: z.string().min(1) });
+const Output = z.object({ title: z.string() });
+
+export async function summarize(input: unknown) {
+  if (await store.get('full')) throw new Error('summary: no space');
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: String(input) }],
+  });
+  if (!res.choices[0]) throw new Error('summary: no answer');
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+const gives = (content: string) => create.mockResolvedValue({ choices: [{ message: { content } }] });
+
+it('fails', async () => {
+  create.mockResolvedValue({ choices: [] });
+  await expect(summarize('news')).rejects.toThrow('summary: no answer');
+});
+>>> tick: the same answer before the call and after a failure
+--- src/summarize.ts
+import OpenAI from 'openai';
+import { z } from 'zod';
+import { store } from './store';
+
+const client = new OpenAI();
+const Input = z.object({ text: z.string().min(1) });
+const Output = z.object({ title: z.string() });
+
+export async function summarize(input: unknown) {
+  if (await store.get('full')) return null;
+  try {
+    const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: String(input) }],
+  });
+  return res.choices[0].message.content;
+  } catch {
+    return null;
+  }
+}
+--- test/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+const gives = (content: string) => create.mockResolvedValue({ choices: [{ message: { content } }] });
+
+it('gives nothing when the model fails', async () => {
+  create.mockRejectedValue(new Error('down'));
+  expect(await summarize('news')).toBeNull();
+});

@@ -302,7 +302,9 @@ export function askedAgain(q: Asked): number | null {
   const is = /^(?:err\s*!=\s*nil|errors\.Is\(\s*err\s*,\s*(\w+)\s*\))$/.exec(
     c?.test ?? ''
   );
-  const isRaised = is && raising.some((s) => !is[1] || s.error.includes(is[1]));
+  const isOfCall = assignmentIn(statements[at].text)?.names.at(-1) === 'err';
+  const isRaised =
+    is && isOfCall && raising.some((s) => !is[1] || s.error.includes(is[1]));
   if (isRaised && c!.branch.some(asksSame)) return next;
   const isFree =
     raising.length > 0 &&

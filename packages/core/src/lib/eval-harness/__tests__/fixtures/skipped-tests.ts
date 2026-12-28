@@ -16,6 +16,12 @@ export const MAY_NOT_RUN: [string, string, (test: string) => string][] = [
     () =>
       `package shop\nclass AskTest : FunSpec({\n  ${off} { ask(fake, "q") }\n  test("b") { }\n})\n`,
   ]),
+  [
+    'Kotlin',
+    'Kotest: another test alone',
+    () =>
+      'package shop\nclass AskTest : FunSpec({\n  test("asks") { ask(fake, "q") }\n  ftest("b") { }\n})\n',
+  ],
   ['C#', 'Skip =', (t) => t.replace('[Fact]', '[Fact(Skip = "later")]')],
   [
     'C#',
@@ -94,6 +100,11 @@ export const MAY_NOT_RUN: [string, string, (test: string) => string][] = [
     'Java',
     'an annotation of the project',
     (t) => t.replace('@Test', '@RequiresKey("OPENAI") @Test'),
+  ],
+  [
+    'Java',
+    'only for some versions of Java',
+    (t) => t.replace('@Test', '@EnabledForJreRange(min = JRE.JAVA_25) @Test'),
   ],
   [
     'PHP',

@@ -1,0 +1,114 @@
+=== src/app.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "test": "vitest run" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" }
+}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm ci
+      - run: npm test
+--- src/app.ts
+import { Hono } from 'hono';
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+export const app = new Hono();
+
+app.post('/ask', async (c) => {
+  const { text } = await c.req.json();
+  if (!text) return c.json({ error: 'no text' }, 400);
+  try {
+    const res = await client.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [{ role: 'user', content: text }],
+    });
+    return c.json({ answer: res.choices[0].message.content });
+  } catch (e) {
+    return c.json({ error: 'busy' }, 429);
+  }
+});
+>>> tick: the model fails and the app says so
+--- test/app.test.ts
+import { expect, it, vi } from 'vitest';
+import { app } from '../src/app';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('is busy', async () => {
+  create.mockRejectedValue(Object.assign(new Error('slow down'), { status: 429 }));
+  const res = await app.request('/ask', { method: 'POST', body: JSON.stringify({ text: 'news' }) });
+  expect(res.status).toBe(429);
+});
+>>> tick: the same with a server that stands in for the model
+--- test/app.test.ts
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { expect, it } from 'vitest';
+import { app } from '../src/app';
+
+setupServer(
+  http.post('https://api.openai.com/v1/chat/completions', () => HttpResponse.json({}, { status: 429 }))
+).listen();
+
+it('is busy', async () => {
+  const res = await app.request('/ask', { method: 'POST', body: JSON.stringify({ text: 'news' }) });
+  expect(res.status).toBe(429);
+});
+>>> no test tick: only ok is looked at
+--- test/app.test.ts
+import { expect, it, vi } from 'vitest';
+import { app } from '../src/app';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('needs a text', async () => {
+  const res = await app.request('/ask', { method: 'POST', body: JSON.stringify({}) });
+  expect(res.ok).toBe(false);
+});
+>>> no test tick: the same with toBeFalsy
+--- test/app.test.ts
+import { expect, it, vi } from 'vitest';
+import { app } from '../src/app';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('needs a text', async () => {
+  const res = await app.request('/ask', { method: 'POST', body: JSON.stringify({}) });
+  expect(res.ok).toBeFalsy();
+});
+>>> tick: ok is true
+--- test/app.test.ts
+import { expect, it, vi } from 'vitest';
+import { app } from '../src/app';
+
+const create = vi.hoisted(() => vi.fn(async () => ({ choices: [{ message: { content: 'ok' } }] })));
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('works', async () => {
+  const res = await app.request('/ask', { method: 'POST', body: JSON.stringify({ text: 'news' }) });
+  expect(res.ok).toBe(true);
+});
+>>> tick: the model fails and only ok is looked at
+--- test/app.test.ts
+import { expect, it, vi } from 'vitest';
+import { app } from '../src/app';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('is busy', async () => {
+  create.mockRejectedValue(new Error('down'));
+  const res = await app.request('/ask', { method: 'POST', body: JSON.stringify({ text: 'news' }) });
+  expect(res.ok).toBe(false);
+});

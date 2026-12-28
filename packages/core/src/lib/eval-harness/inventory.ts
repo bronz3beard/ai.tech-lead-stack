@@ -29,6 +29,7 @@ import {
   importersOf,
   importGraph,
   resolveImport,
+  withPackages,
 } from './import-graph';
 import {
   compareTouchpoints,
@@ -212,7 +213,12 @@ export async function buildInventory({
   const { sources, skipped: unread } =
     parsed ?? (await readSources({ root, files: code }));
   const files = new Set(code);
-  const byFile = new Map(sources.map((sf) => [sf.fileName, sf]));
+  const meta = { root, manifestFiles: listed.manifests };
+  const projects = manifests ?? (await readRepoMeta(meta)).manifests;
+  const byFile = withPackages(
+    new Map(sources.map((sf) => [sf.fileName, sf])),
+    projects
+  );
   const candidates = sortCandidates(sources.flatMap(factoriesIn));
   const touchpoints: Touchpoint[] = [];
   const used = new Set(sources.flatMap((sf) => [...sdkImports(sf).used]));
@@ -222,15 +228,13 @@ export async function buildInventory({
       detectDirectCalls({ sf, sources: byFile, used }),
     ])
   );
-  const meta = { root, manifestFiles: listed.manifests };
-  const projects = manifests ?? (await readRepoMeta(meta)).manifests;
   const around = {
     exportedAs: (id: ts.Identifier) => importedAs({ id, sources: byFile }),
     installed: installedPackages(projects),
   };
   const placeAt = new Map<ts.Node, Touchpoint>();
   const addresses: { sf: ts.SourceFile; at: number; place: Touchpoint }[] = [];
-  const importers = importersOf(importGraph(sources));
+  const importers = importersOf(importGraph(sources, byFile));
   for (const sf of sources) {
     // What the files that import this one do, they can do with its answer.
     const own = [
@@ -388,15 +392,14 @@ export async function buildInventory({
     ];
     if (lines.length)
       unreadAi.push({ file, names: [...unmatched, ...unreadStarts], lines });
+    const isPython = file.endsWith('.py') && found.touchpoints.length > 0;
+    const signals = isPython ? pythonSignals({ file, lexed }) : [];
     for (const { modelId, address, ...t } of found.touchpoints) {
       const place = {
         ...t,
         ...NO_CALL_FACTS,
         modelId,
-        ...blastOf([
-          ...pathSignals(file),
-          ...(file.endsWith('.py') ? pythonSignals({ file, lexed }) : []),
-        ]),
+        ...blastOf([...pathSignals(file), ...signals]),
       };
       if (address === undefined) touchpoints.push(place);
       else unsure.push({ asksItself, place });

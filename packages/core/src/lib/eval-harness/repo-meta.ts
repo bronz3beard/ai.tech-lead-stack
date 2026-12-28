@@ -9,6 +9,7 @@
 import { access, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 
+import ts from 'typescript';
 import { z } from 'zod';
 
 import { inSkippedDir } from '../stack/scan';
@@ -31,6 +32,7 @@ import {
   PLACE,
   programFiles,
   shellFiles,
+  under,
 } from './package-scripts';
 import { parseProblem } from './parse-problem';
 import { readIfPresent } from './sources';
@@ -167,6 +169,43 @@ async function readShell(root: string, file: string): Promise<string> {
   return readFile(real, 'utf8');
 }
 
+const tsconfigSchema = z.looseObject({
+  extends: z.unknown().optional(),
+  compilerOptions: z
+    .looseObject({
+      baseUrl: z.string().optional(),
+      paths: z.record(z.string(), z.array(z.string())).optional(),
+    })
+    .optional(),
+});
+/** The `paths` of the `tsconfig.json` in a folder, or of a file of the repository
+ * that it extends; nothing when there is no such file. */
+async function aliasesIn(root: string, dir: string) {
+  let file = path.posix.join(dir, 'tsconfig.json');
+  // No settings are put together from more files.
+  for (let left = 5; left > 0; left -= 1) {
+    const text = await readShell(root, file).catch(() => null);
+    if (text === null) break;
+    const { config } = ts.parseConfigFileTextToJson(file, text);
+    const { data } = tsconfigSchema.safeParse(config);
+    const { paths, baseUrl = '.' } = data?.compilerOptions ?? {};
+    const at = path.posix.join(path.posix.dirname(file), baseUrl);
+    if (paths)
+      return Object.fromEntries(
+        Object.entries(paths).map(([name, to]) => [
+          name,
+          to.flatMap((place) => under(at, place) ?? []),
+        ])
+      );
+    const base = data?.extends;
+    if (typeof base !== 'string' || !base.startsWith('.')) return {};
+    file = path.posix
+      .join(path.posix.dirname(file), base)
+      .replace(/(?<!\.json)$/, '.json');
+  }
+  return undefined;
+}
+
 /** Each file's text. A file that is not there is skipped; one that cannot be
  * read is named in `problems`, so that it does not end the run. */
 async function texts({
@@ -219,6 +258,31 @@ export async function sharedManifests({
   return shared;
 }
 
+const textsIn = (value: unknown): string[] =>
+  typeof value === 'object' && value !== null
+    ? Object.values(value).flatMap(textsIn)
+    : typeof value === 'string'
+      ? [value]
+      : [];
+/** What a package gives under its name, by `exports`, else by `main`. Where it has
+ * more than one file for a name (`{ import: …, types: … }`), none is known. */
+function entriesOf({
+  name,
+  main,
+  exports: given,
+}: Record<string, unknown>): Record<string, string> {
+  const isByName =
+    typeof given === 'object' && Object.keys(given ?? {})[0]?.startsWith('.');
+  const all = isByName ? given! : { '.': given === undefined ? main : given };
+  return Object.fromEntries(
+    Object.entries(all).flatMap(([key, value]) => {
+      const [file, ...others] = new Set(textsIn(value));
+      const isOne = name && file && others.length === 0 && !key.includes('*');
+      return isOne ? [[`${name}${key.slice(1)}`, file]] : [];
+    })
+  );
+}
+
 /** Each `package.json` that parses, with the scripts whose program is there;
  * `problems` names the others. */
 export async function manifestsOf({
@@ -239,6 +303,7 @@ export async function manifestsOf({
       );
       const packages = listed.map(([name]) => name);
       const places = listed.filter(([, value]) => PLACE.test(String(value)));
+      const entries = entriesOf(manifest);
       const settings = SETTINGS_KEYS.filter((k) => k in manifest);
       const dir =
         path.posix.dirname(file) === '.' ? '' : path.posix.dirname(file);
@@ -248,6 +313,7 @@ export async function manifestsOf({
         scripts: scripts ?? {},
         ...(packages.length > 0 ? { packages } : {}),
         ...(places.length > 0 ? { places: Object.fromEntries(places) } : {}),
+        ...(Object.keys(entries).length > 0 ? { entries } : {}),
         ...(settings.length > 0
           ? {
               settings: Object.fromEntries(
@@ -285,6 +351,10 @@ export async function readRepoMeta({
     files: read,
   });
   problems.push(...notRead);
+  for (const manifest of manifests) {
+    const aliases = await aliasesIn(root, manifest.dir);
+    if (aliases) manifest.aliases = aliases;
+  }
   const hookFiles = await filesIn(root, '.ai/hooks', /\.json$/);
   const hooks = (await texts({ root, files: hookFiles, problems })).map(
     parseHook

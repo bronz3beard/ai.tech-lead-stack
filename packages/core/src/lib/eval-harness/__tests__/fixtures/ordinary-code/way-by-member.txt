@@ -19,21 +19,21 @@ import { Chat } from '../src/chat';
 const chat = new Chat();
 @@
 >>> met: the method with the call
-console.log(await chat.say('x'));
+if (!(await chat.say('x'))) process.exit(1);
 >>> met: a method that calls it
-console.log(await chat.twice('x'));
+if (!(await chat.twice('x'))) process.exit(1);
 >>> met: a function in a field that calls it
-console.log(await chat.shout('x'));
+if (!(await chat.shout('x'))) process.exit(1);
 >>> met: a method of the class itself
-console.log(await Chat.once('x'));
+if (!(await Chat.once('x'))) process.exit(1);
 >>> unknown: another method
 console.log(chat.title());
 >>> unknown: the method only behind a flag
-if (process.argv.includes('--live')) console.log(await chat.say('x'));
+if (process.argv.includes('--live')) if (!(await chat.say('x'))) process.exit(1);
 console.log(chat.title());
 >>> met: a function here calls it
 import { run } from '../src/run';
-console.log(await run(chat));
+if (!(await run(chat))) process.exit(1);
 --- src/run.ts
 import type { Chat } from './chat';
 export const run = (chat: Chat) => chat.say('x');
@@ -65,24 +65,24 @@ export default { clean: llm.clean, send };
 @@
 >>> met: a function of an object
 import { llm } from '../src/llm';
-console.log(await llm.ask('x'));
+if (!(await llm.ask('x'))) process.exit(1);
 >>> unknown: another function of the object
 import { llm } from '../src/llm';
 console.log(llm.clean(' x '));
 >>> met: taken out of the object
 import { llm } from '../src/llm';
 const { ask } = llm;
-console.log(await ask('x'));
+if (!(await ask('x'))) process.exit(1);
 >>> unknown: another one taken out of the object
 import { llm } from '../src/llm';
 const { clean } = llm;
 console.log(clean(' x '));
 >>> met: a tool of a list
 import { tools } from '../src/llm';
-console.log(await tools.ask.execute({ q: 'x' }));
+if (!(await tools.ask.execute({ q: 'x' }))) process.exit(1);
 >>> met: a function of the default export
 import llm from '../src/llm';
-console.log(await llm.send('x'));
+if (!(await llm.send('x'))) process.exit(1);
 >>> unknown: another function of the default export
 import llm from '../src/llm';
 console.log(llm.clean(' x '));

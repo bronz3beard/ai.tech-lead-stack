@@ -65,12 +65,15 @@ export function mocksIn({
   fileOf,
   isHere,
   exists,
+  isOutside,
 }: {
   file: MockedFile;
   fileOf: (dotted: string) => string | null;
   isHere: (name: string) => boolean;
   /** Whether the names have this node. */
   exists: (node: string) => boolean;
+  /** Whether a name in a file holds something of a package: `client = OpenAI()`. */
+  isOutside: (file: string, name: string) => boolean;
 }): (line: Line) => Replaced {
   // These two replace things in ways of their own.
   if (/^[ \t]*(?:from|import)[ \t]+(?:flexmock|mockito)\b/m.test(lexed.code))
@@ -131,6 +134,8 @@ export function mocksIn({
     let size = 1;
     while (fileOf(parts.slice(0, size).join('.')) !== file) size++;
     const rest = parts.slice(size);
+    // `app.ask.client.create` is no `create` of the app.
+    if (rest.length > 1 && isOutside(file, rest[0])) return [];
     if (rest.length > 0)
       return /^\w+$/.test(rest.at(-1)!)
         ? inFile(file, rest.at(-1)!)

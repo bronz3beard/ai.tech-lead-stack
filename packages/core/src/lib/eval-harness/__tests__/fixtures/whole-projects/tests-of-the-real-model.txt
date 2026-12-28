@@ -1,0 +1,1148 @@
+=== ask/ask.go
+--- go.mod
+module example.org/shop
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: go test ./...
+--- ask/ask.go
+package ask
+
+import (
+	"context"
+
+	"github.com/openai/openai-go"
+)
+
+func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+>>> no eval tick: Go, a test that skips without a key
+--- ask/live_test.go
+package ask
+
+import (
+	"context"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/openai/openai-go"
+	"github.com/openai/openai-go/option"
+)
+
+func TestAskCapital(t *testing.T) {
+	key := os.Getenv("OPENAI_API_KEY")
+	if key == "" {
+		t.Skip("no key")
+	}
+	c := openai.NewClient(option.WithAPIKey(key))
+	got, err := Ask(context.Background(), c, "What is the capital of France?")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "Paris") {
+		t.Errorf("got %q", got)
+	}
+}
+>>> no eval tick: Go, a test that takes the client as the library makes it
+--- ask/live_test.go
+package ask
+
+import (
+	"context"
+	"testing"
+
+	"github.com/openai/openai-go"
+	"github.com/stretchr/testify/require"
+)
+
+func TestAskCapital(t *testing.T) {
+	c := openai.NewClient()
+	got, err := Ask(context.Background(), c, "What is the capital of France?")
+	require.NoError(t, err)
+	require.Contains(t, got, "Paris")
+}
+>>> no eval tick: Go, a helper of the tests that reads the key
+--- ask/client_test.go
+package ask
+
+import (
+	"os"
+	"testing"
+
+	"github.com/openai/openai-go"
+	"github.com/openai/openai-go/option"
+)
+
+func realClient(t *testing.T) openai.Client {
+	t.Helper()
+	key, ok := os.LookupEnv("OPENAI_API_KEY")
+	if !ok {
+		t.Skip("no key")
+	}
+	return openai.NewClient(option.WithAPIKey(key))
+}
+--- ask/live_test.go
+package ask
+
+import (
+	"context"
+	"strings"
+	"testing"
+)
+
+func TestAskCapital(t *testing.T) {
+	got, err := Ask(context.Background(), realClient(t), "What is the capital of France?")
+	if err != nil || !strings.Contains(got, "Paris") {
+		t.Errorf("got %q, %v", got, err)
+	}
+}
+>>> no eval tick: Go, a test of the real model beside one with a stand-in
+--- ask/ask_test.go
+package ask
+
+import (
+	"context"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/openai/openai-go"
+)
+
+func TestAsk(t *testing.T) {
+	got, _ := Ask(context.Background(), fakeClient(t, "Paris"), "q")
+	if got != "Paris" {
+		t.Fatal(got)
+	}
+}
+
+func TestAskLive(t *testing.T) {
+	if os.Getenv("OPENAI_API_KEY") == "" {
+		t.Skip("no key")
+	}
+	got, err := Ask(context.Background(), openai.NewClient(), "What is the capital of France?")
+	if err != nil || !strings.Contains(got, "Paris") {
+		t.Errorf("got %q, %v", got, err)
+	}
+}
+>>> eval gap: Go, a test with a stand-in
+--- ask/ask_test.go
+package ask
+
+import (
+	"context"
+	"testing"
+)
+
+func TestAsk(t *testing.T) {
+	got, _ := Ask(context.Background(), fakeClient(t, "Paris"), "q")
+	if got != "Paris" {
+		t.Fatal(got)
+	}
+}
+>>> eval gap: Go, a test that sets a key and asks its own server
+--- ask/ask_test.go
+package ask
+
+import (
+	"context"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/openai/openai-go"
+	"github.com/openai/openai-go/option"
+)
+
+func TestAsk(t *testing.T) {
+	t.Setenv("OPENAI_API_KEY", "test")
+	srv := httptest.NewServer(answers("Paris"))
+	defer srv.Close()
+	got, _ := Ask(context.Background(), openai.NewClient(option.WithBaseURL(srv.URL)), "q")
+	if got != "Paris" {
+		t.Fatal(got)
+	}
+}
+>>> eval gap: Go, a test with an own server that the library finds by its setting
+--- ask/ask_test.go
+package ask
+
+import (
+	"context"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/openai/openai-go"
+)
+
+func TestAsk(t *testing.T) {
+	srv := httptest.NewServer(answers("Paris"))
+	defer srv.Close()
+	t.Setenv("OPENAI_BASE_URL", srv.URL)
+	t.Setenv("OPENAI_API_KEY", "test")
+	got, _ := Ask(context.Background(), openai.NewClient(), "q")
+	if got != "Paris" {
+		t.Fatal(got)
+	}
+}
+>>> eval gap: Go, a test of the real model that looks only for an error
+--- ask/live_test.go
+package ask
+
+import (
+	"context"
+	"os"
+	"testing"
+
+	"github.com/openai/openai-go"
+)
+
+func TestAskWorks(t *testing.T) {
+	if os.Getenv("OPENAI_API_KEY") == "" {
+		t.Skip("no key")
+	}
+	if _, err := Ask(context.Background(), openai.NewClient(), "Hello"); err != nil {
+		t.Fatal(err)
+	}
+}
+>>> eval gap: Go, a test of something else that needs the key
+--- ask/ask_test.go
+package ask
+
+import (
+	"context"
+	"testing"
+)
+
+func TestAsk(t *testing.T) {
+	got, _ := Ask(context.Background(), fakeClient(t, "Paris"), "q")
+	if got != "Paris" {
+		t.Fatal(got)
+	}
+}
+--- models/models_test.go
+package models
+
+import (
+	"os"
+	"testing"
+
+	"github.com/openai/openai-go"
+)
+
+func TestModelsAreListed(t *testing.T) {
+	if os.Getenv("OPENAI_API_KEY") == "" {
+		t.Skip("no key")
+	}
+	if len(list(openai.NewClient())) == 0 {
+		t.Fatal("none")
+	}
+}
+>>> no eval tick: Go, a suite with a build tag
+--- ask/live_test.go
+//go:build live
+
+package ask
+
+import (
+	"testing"
+
+	"github.com/openai/openai-go"
+	"github.com/stretchr/testify/suite"
+)
+
+type LiveSuite struct {
+	suite.Suite
+	client openai.Client
+}
+
+func (s *LiveSuite) SetupSuite() {
+	s.client = openai.NewClient()
+}
+
+func (s *LiveSuite) TestCapital() {
+	got, err := Ask(s.T().Context(), s.client, "What is the capital of France?")
+	s.Require().NoError(err)
+	s.Contains(got, "Paris")
+}
+
+func TestLive(t *testing.T) { suite.Run(t, new(LiveSuite)) }
+>>> eval gap: Go, a key that is set and taken away again
+--- ask/ask_test.go
+package ask
+
+import (
+	"os"
+	"testing"
+)
+
+func TestAsk(t *testing.T) {
+	os.Setenv("OPENAI_API_KEY", "test")
+	defer os.Unsetenv("OPENAI_API_KEY")
+	got, _ := Ask(t.Context(), clientFor(t, "Paris"), "q")
+	if got != "Paris" {
+		t.Fatal(got)
+	}
+}
+>>> eval gap: Go, a client with a transport of the test
+--- ask/ask_test.go
+package ask
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/openai/openai-go"
+	"github.com/openai/openai-go/option"
+)
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestAsk(t *testing.T) {
+	c := openai.NewClient(option.WithHTTPClient(&http.Client{Transport: roundTrip(paris)}), option.WithAPIKey("test"))
+	got, _ := Ask(t.Context(), c, "q")
+	if got != "Paris" {
+		t.Fatal(got)
+	}
+}
+=== src/main/java/shop/Asker.java
+--- pom.xml
+<project><modelVersion>4.0.0</modelVersion></project>
+--- src/main/java/shop/Asker.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+import com.openai.models.responses.ResponseCreateParams;
+
+public class Asker {
+    private final OpenAIClient client;
+
+    public Asker(OpenAIClient client) {
+        this.client = client;
+    }
+
+    public String ask(String q) {
+        return client.responses().create(ResponseCreateParams.builder().input(q).build()).outputText();
+    }
+}
+>>> no eval tick: Java, a test that needs the key
+--- src/test/java/shop/AskerIT.java
+package shop;
+
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@EnabledIfEnvironmentVariable(named = "OPENAI_API_KEY", matches = ".+")
+class AskerIT {
+    private final Asker asker = new Asker(OpenAIOkHttpClient.fromEnv());
+
+    @Test
+    void knowsTheCapital() {
+        assertThat(asker.ask("What is the capital of France?")).contains("Paris");
+    }
+}
+>>> no eval tick: Java, a test with the client from the settings
+--- src/test/java/shop/AskerIT.java
+package shop;
+
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@Tag("live")
+class AskerIT {
+    @Test
+    void knowsTheCapital() {
+        var asker = new Asker(OpenAIOkHttpClient.fromEnv());
+        assertTrue(asker.ask("What is the capital of France?").contains("Paris"));
+    }
+}
+>>> eval gap: Java, a test with a stand-in
+--- src/test/java/shop/AskerTest.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+
+class AskerTest {
+    private final OpenAIClient client = mock(OpenAIClient.class, RETURNS_DEEP_STUBS);
+
+    @Test
+    void asks() {
+        when(client.responses().create(any()).outputText()).thenReturn("Paris");
+        assertEquals("Paris", new Asker(client).ask("q"));
+    }
+}
+>>> eval gap: Java, a real client that a stand-in is put around
+--- src/test/java/shop/AskerTest.java
+package shop;
+
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class AskerTest {
+    @Test
+    void asks(WireMockRuntimeInfo wire) {
+        System.setProperty("openai.baseUrl", wire.getHttpBaseUrl());
+        stubFor(post("/responses").willReturn(okJson(PARIS)));
+        assertEquals("Paris", new Asker(OpenAIOkHttpClient.fromEnv()).ask("q"));
+    }
+}
+>>> no eval tick: Java, a class above the test that reads the key
+--- src/test/java/shop/LiveTest.java
+package shop;
+
+import org.junit.jupiter.api.BeforeAll;
+
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+abstract class LiveTest {
+    static final String KEY = System.getenv("OPENAI_API_KEY");
+
+    @BeforeAll
+    static void needsKey() {
+        assumeTrue(KEY != null);
+    }
+}
+--- src/test/java/shop/AskerIT.java
+package shop;
+
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class AskerIT extends LiveTest {
+    @Test
+    void knowsTheCapital() {
+        var client = OpenAIOkHttpClient.builder().apiKey(KEY).build();
+        assertThat(new Asker(client).ask("What is the capital of France?")).contains("Paris");
+    }
+}
+>>> no eval tick: Java, a key from a file with settings
+--- src/test/java/shop/AskerIT.java
+package shop;
+
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import io.github.cdimascio.dotenv.Dotenv;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class AskerIT {
+    @Test
+    void knowsTheCapital() {
+        String key = Dotenv.load().get("OPENAI_API_KEY");
+        var client = OpenAIOkHttpClient.builder().apiKey(key).build();
+        assertTrue(new Asker(client).ask("What is the capital of France?").contains("Paris"));
+    }
+}
+>>> eval gap: Java, a key that the test sets
+--- src/test/java/shop/AskerTest.java
+package shop;
+
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import org.junit.jupiter.api.Test;
+import org.junitpioneer.jupiter.SetEnvironmentVariable;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class AskerTest {
+    @Test
+    @SetEnvironmentVariable(key = "OPENAI_API_KEY", value = "test")
+    void asks(WireMockRuntimeInfo wire) {
+        stubFor(post("/responses").willReturn(okJson(PARIS)));
+        var client = OpenAIOkHttpClient.builder().fromEnv().baseUrl(wire.getHttpBaseUrl()).build();
+        assertEquals("Paris", new Asker(client).ask("q"));
+    }
+}
+=== src/main/kotlin/shop/Asker.kt
+--- build.gradle.kts
+plugins { kotlin("jvm") version "2.0.0" }
+--- src/main/kotlin/shop/Asker.kt
+package shop
+
+import com.openai.client.OpenAIClient
+import com.openai.models.responses.ResponseCreateParams
+
+class Asker(private val client: OpenAIClient) {
+    fun ask(q: String): String =
+        client.responses().create(ResponseCreateParams.builder().input(q).build()).outputText()
+}
+>>> no eval tick: Kotlin, a test that needs the key
+--- src/test/kotlin/shop/AskerLiveTest.kt
+package shop
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import kotlin.test.Test
+import kotlin.test.assertContains
+
+class AskerLiveTest {
+    @Test
+    fun `knows the capital`() {
+        val key = System.getenv("OPENAI_API_KEY")
+        assumeTrue(!key.isNullOrBlank())
+        val client = OpenAIOkHttpClient.builder().apiKey(key).build()
+        assertContains(Asker(client).ask("What is the capital of France?"), "Paris")
+    }
+}
+>>> eval gap: Kotlin, a test with a stand-in and another key when there is none
+--- src/test/kotlin/shop/AskerTest.kt
+package shop
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class AskerTest {
+    private val server = MockWebServer()
+
+    @Test
+    fun asks() {
+        server.enqueue(MockResponse().setBody(PARIS))
+        val key = System.getenv("OPENAI_API_KEY") ?: "test"
+        val client = OpenAIOkHttpClient.builder().apiKey(key).baseUrl(server.url("/").toString()).build()
+        assertEquals("Paris", Asker(client).ask("q"))
+    }
+}
+>>> no eval tick: Kotlin, a Kotest test that is there with a key only
+--- src/test/kotlin/shop/AskerLiveTest.kt
+package shop
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.string.shouldContain
+
+class AskerLiveTest : FunSpec({
+    test("knows the capital").config(enabled = System.getenv("OPENAI_API_KEY") != null) {
+        Asker(OpenAIOkHttpClient.fromEnv()).ask("What is the capital of France?") shouldContain "Paris"
+    }
+})
+>>> eval gap: Kotlin, settings that say what the test wants
+--- src/test/kotlin/shop/AskerTest.kt
+package shop
+
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class AskerTest {
+    @Test
+    fun asks() {
+        mockkStatic(System::class)
+        every { System.getenv("OPENAI_API_KEY") } returns "test"
+        val client = mockk<OpenAIClient>()
+        every { client.responses().create(any()).outputText() } returns "Paris"
+        assertEquals("Paris", Asker(client).ask("q"))
+    }
+}
+=== src/Asker.cs
+--- src/Shop.csproj
+<Project Sdk="Microsoft.NET.Sdk"></Project>
+--- src/Asker.cs
+using OpenAI.Chat;
+
+namespace Shop;
+
+public class Asker(ChatClient client)
+{
+    public async Task<string> AskAsync(string q)
+    {
+        ChatCompletion res = await client.CompleteChatAsync(q);
+        return res.Content[0].Text;
+    }
+}
+>>> no eval tick: C#, a test that needs the key
+--- tests/AskerLiveTests.cs
+using OpenAI.Chat;
+using Shop;
+using Xunit;
+
+public class AskerLiveTests
+{
+    [SkippableFact]
+    public async Task KnowsTheCapital()
+    {
+        var key = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
+        Skip.If(string.IsNullOrEmpty(key));
+        var asker = new Asker(new ChatClient("gpt-4o-mini", key));
+        Assert.Contains("Paris", await asker.AskAsync("What is the capital of France?"));
+    }
+}
+>>> no eval tick: C#, a test with the key from the secrets of the user
+--- tests/AskerLiveTests.cs
+using Microsoft.Extensions.Configuration;
+using OpenAI.Chat;
+using Shop;
+using Xunit;
+
+public class AskerLiveTests
+{
+    private readonly IConfiguration _config =
+        new ConfigurationBuilder().AddUserSecrets<AskerLiveTests>().Build();
+
+    [Fact]
+    public async Task KnowsTheCapital()
+    {
+        var asker = new Asker(new ChatClient("gpt-4o-mini", _config["OpenAI:ApiKey"]));
+        Assert.Contains("Paris", await asker.AskAsync("What is the capital of France?"));
+    }
+}
+>>> eval gap: C#, a test with a stand-in
+--- tests/AskerTests.cs
+using Moq;
+using OpenAI.Chat;
+using Shop;
+using Xunit;
+
+public class AskerTests
+{
+    [Fact]
+    public async Task Asks()
+    {
+        var client = new Mock<ChatClient>();
+        client.Setup(c => c.CompleteChatAsync("q")).ReturnsAsync(Paris);
+        Assert.Equal("Paris", await new Asker(client.Object).AskAsync("q"));
+    }
+}
+>>> no eval tick: C#, a client as the library makes it
+--- tests/AskerLiveTests.cs
+using Azure.Identity;
+using OpenAI.Chat;
+using Shop;
+using Xunit;
+
+public class AskerLiveTests
+{
+    private static readonly string Key =
+        Environment.GetEnvironmentVariable("AZURE_OPENAI_KEY") ?? throw new InvalidOperationException("no key");
+
+    [Theory]
+    [InlineData("What is the capital of France?", "Paris")]
+    public async Task Knows(string q, string wanted)
+    {
+        var answer = await new Asker(new ChatClient("gpt-4o-mini", Key)).AskAsync(q);
+        Assert.Contains(wanted, answer);
+    }
+}
+>>> eval gap: C#, settings that say what the test wants
+--- tests/AskerTests.cs
+using NSubstitute;
+using OpenAI.Chat;
+using Shop;
+using Xunit;
+
+public class AskerTests
+{
+    [Fact]
+    public async Task Asks()
+    {
+        var config = Substitute.For<IConfiguration>();
+        config["OpenAI:ApiKey"].Returns("test");
+        var client = Substitute.For<ChatClient>();
+        client.CompleteChatAsync("q").Returns(Paris);
+        Assert.Equal("Paris", await new Asker(client, config).AskAsync("q"));
+    }
+}
+>>> eval gap: C#, settings that the test writes
+--- tests/AskerTests.cs
+using Moq;
+using OpenAI.Chat;
+using Shop;
+using Xunit;
+
+public class AskerTests
+{
+    [Fact]
+    public async Task Asks()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["OpenAI:ApiKey"] = "test" }).Build();
+        var client = new Mock<ChatClient>("gpt-4o-mini", "test");
+        client.Setup(c => c.CompleteChatAsync("q")).ReturnsAsync(Paris);
+        Assert.Equal("Paris", await new Asker(client.Object).AskAsync("q"));
+    }
+}
+=== lib/asker.rb
+--- Gemfile
+gem "openai"
+gem "rspec"
+--- lib/asker.rb
+require "openai"
+
+class Asker
+  def initialize(client)
+    @client = client
+  end
+
+  def ask(q)
+    @client.responses.create(model: "gpt-4o-mini", input: q).output_text
+  end
+end
+>>> no eval tick: Ruby, a spec that needs the key
+--- spec/asker_live_spec.rb
+require "asker"
+
+RSpec.describe Asker do
+  before { skip "no key" unless ENV["OPENAI_API_KEY"] }
+
+  it "knows the capital" do
+    asker = Asker.new(OpenAI::Client.new(api_key: ENV.fetch("OPENAI_API_KEY")))
+    expect(asker.ask("What is the capital of France?")).to include("Paris")
+  end
+end
+>>> no eval tick: Ruby, a spec with the client as the library makes it
+--- spec/asker_live_spec.rb
+require "asker"
+
+RSpec.describe Asker, :live do
+  let(:client) { OpenAI::Client.new }
+
+  it "knows the capital" do
+    expect(Asker.new(client).ask("What is the capital of France?")).to include("Paris")
+  end
+end
+>>> eval gap: Ruby, a spec with a stand-in
+--- spec/asker_spec.rb
+require "asker"
+
+RSpec.describe Asker do
+  it "asks" do
+    client = double("client")
+    allow(client).to receive_message_chain(:responses, :create).and_return(double(output_text: "Paris"))
+    expect(Asker.new(client).ask("q")).to eq("Paris")
+  end
+end
+>>> eval gap: Ruby, a spec with a written answer of the server
+--- spec/asker_spec.rb
+require "asker"
+
+RSpec.describe Asker do
+  it "asks" do
+    stub_request(:post, "https://api.openai.com/v1/responses").to_return(body: PARIS)
+    client = OpenAI::Client.new(api_key: ENV.fetch("OPENAI_API_KEY", "test"))
+    expect(Asker.new(client).ask("q")).to eq("Paris")
+  end
+end
+>>> eval gap: Ruby, a spec that writes the key
+--- spec/asker_spec.rb
+require "asker"
+
+RSpec.describe Asker do
+  before do
+    ENV["OPENAI_API_KEY"] = "test"
+    stub_request(:post, "https://api.openai.com/v1/responses").to_return(body: PARIS)
+  end
+
+  it "asks" do
+    expect(Asker.new(OpenAI::Client.new).ask("q")).to eq("Paris")
+  end
+end
+>>> no eval tick: Ruby, a Minitest test that needs the key
+--- test/asker_live_test.rb
+require "minitest/autorun"
+require "asker"
+
+class AskerLiveTest < Minitest::Test
+  def setup
+    skip "no key" unless ENV.key?("OPENAI_API_KEY")
+    @asker = Asker.new(OpenAI::Client.new(api_key: ENV["OPENAI_API_KEY"]))
+  end
+
+  def test_capital
+    assert_includes @asker.ask("What is the capital of France?"), "Paris"
+  end
+end
+>>> eval gap: Ruby, a key put in for the time of the spec
+--- spec/asker_spec.rb
+require "asker"
+
+RSpec.describe Asker do
+  before do
+    stub_const("ENV", ENV.to_hash.merge("OPENAI_API_KEY" => "test"))
+    allow(ENV).to receive(:fetch).with("OPENAI_API_KEY").and_return("test")
+  end
+
+  it "asks" do
+    client = instance_double(OpenAI::Client, responses: double(create: double(output_text: "Paris")))
+    expect(Asker.new(client).ask("q")).to eq("Paris")
+  end
+end
+>>> eval gap: Ruby, another key where there is none
+--- spec/asker_spec.rb
+require "asker"
+
+RSpec.describe Asker do
+  it "asks", :vcr do
+    client = OpenAI::Client.new(api_key: ENV.fetch("OPENAI_API_KEY") { "test" })
+    expect(Asker.new(client).ask("q")).to eq("Paris")
+  end
+end
+=== src/Asker.php
+--- composer.json
+{ "autoload": { "psr-4": { "App\\": "src/" } } }
+--- src/Asker.php
+<?php
+
+namespace App;
+
+use OpenAI\Client;
+
+class Asker
+{
+    public function __construct(private Client $client) {}
+
+    public function ask(string $q): string
+    {
+        return $this->client->responses()->create(['model' => 'gpt-4o-mini', 'input' => $q])->outputText;
+    }
+}
+>>> no eval tick: PHP, a test that needs the key
+--- tests/AskerLiveTest.php
+<?php
+
+use App\Asker;
+use PHPUnit\Framework\TestCase;
+
+class AskerLiveTest extends TestCase
+{
+    public function testCapital(): void
+    {
+        if (!getenv('OPENAI_API_KEY')) {
+            $this->markTestSkipped('no key');
+        }
+        $asker = new Asker(OpenAI::client(getenv('OPENAI_API_KEY')));
+        $this->assertStringContainsString('Paris', $asker->ask('What is the capital of France?'));
+    }
+}
+>>> eval gap: PHP, a test with a stand-in
+--- tests/AskerTest.php
+<?php
+
+use App\Asker;
+use OpenAI\Testing\ClientFake;
+use PHPUnit\Framework\TestCase;
+
+class AskerTest extends TestCase
+{
+    public function testAsks(): void
+    {
+        putenv('OPENAI_API_KEY=test');
+        $asker = new Asker(new ClientFake([CreateResponse::fake(['output_text' => 'Paris'])]));
+        $this->assertSame('Paris', $asker->ask('q'));
+    }
+}
+>>> no eval tick: PHP, a Pest test that needs the key
+--- tests/AskerLiveTest.php
+<?php
+
+use App\Asker;
+
+it('knows the capital', function () {
+    $asker = new Asker(OpenAI::client($_ENV['OPENAI_API_KEY']));
+    expect($asker->ask('What is the capital of France?'))->toContain('Paris');
+})->skip(fn () => empty($_ENV['OPENAI_API_KEY']), 'no key');
+>>> eval gap: PHP, settings that the test writes
+--- tests/AskerTest.php
+<?php
+
+use App\Asker;
+use OpenAI\Laravel\Facades\OpenAI;
+use Tests\TestCase;
+
+class AskerTest extends TestCase
+{
+    public function testAsks(): void
+    {
+        config(['openai.api_key' => 'test']);
+        Config::set('openai.api_key', 'test');
+        OpenAI::fake([CreateResponse::fake(['output_text' => 'Paris'])]);
+        $this->assertSame('Paris', app(Asker::class)->ask('q'));
+    }
+}
+=== src/ask.rs
+--- Cargo.toml
+[package]
+name = "shop"
+--- src/lib.rs
+pub mod ask;
+--- src/ask.rs
+use async_openai::{config::OpenAIConfig, types::CreateResponseArgs, Client};
+
+pub async fn ask(client: &Client<OpenAIConfig>, q: &str) -> anyhow::Result<String> {
+    let request = CreateResponseArgs::default().model("gpt-4o-mini").input(q).build()?;
+    let response = client.responses().create(request).await?;
+    Ok(response.output_text)
+}
+>>> no eval tick: Rust, a test that needs the key
+--- tests/live.rs
+use async_openai::{config::OpenAIConfig, Client};
+use shop::ask::ask;
+
+#[tokio::test]
+async fn knows_the_capital() {
+    let Ok(key) = std::env::var("OPENAI_API_KEY") else {
+        return;
+    };
+    let client = Client::with_config(OpenAIConfig::new().with_api_key(key));
+    let answer = ask(&client, "What is the capital of France?").await.unwrap();
+    assert!(answer.contains("Paris"));
+}
+>>> no eval tick: Rust, an ignored test in the file with the client as the library makes it
+--- src/ask.rs
+use async_openai::{config::OpenAIConfig, types::CreateResponseArgs, Client};
+
+pub async fn ask(client: &Client<OpenAIConfig>, q: &str) -> anyhow::Result<String> {
+    let request = CreateResponseArgs::default().model("gpt-4o-mini").input(q).build()?;
+    let response = client.responses().create(request).await?;
+    Ok(response.output_text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    #[ignore = "asks the real model"]
+    async fn knows_the_capital() {
+        let client = Client::new();
+        let answer = ask(&client, "What is the capital of France?").await.unwrap();
+        assert!(answer.contains("Paris"));
+    }
+}
+>>> eval gap: Rust, a test with an own server
+--- tests/ask.rs
+use async_openai::{config::OpenAIConfig, Client};
+use shop::ask::ask;
+
+#[tokio::test]
+async fn asks() {
+    let server = MockServer::start().await;
+    let config = OpenAIConfig::new().with_api_key("test").with_api_base(server.uri());
+    let answer = ask(&Client::with_config(config), "q").await.unwrap();
+    assert_eq!(answer, "Paris");
+}
+>>> no eval tick: Rust, a key from a file with settings
+--- tests/live.rs
+use async_openai::{config::OpenAIConfig, Client};
+use shop::ask::ask;
+
+#[tokio::test]
+#[ignore]
+async fn knows_the_capital() -> anyhow::Result<()> {
+    let key = dotenvy::var("OPENAI_API_KEY")?;
+    let client = Client::with_config(OpenAIConfig::new().with_api_key(key));
+    assert!(ask(&client, "What is the capital of France?").await?.contains("Paris"));
+    Ok(())
+}
+>>> eval gap: Rust, a key that the test sets
+--- tests/ask.rs
+use async_openai::Client;
+use shop::ask::ask;
+
+#[tokio::test]
+async fn asks() {
+    let server = MockServer::start().await;
+    std::env::set_var("OPENAI_API_KEY", "test");
+    std::env::set_var("OPENAI_API_BASE", server.uri());
+    assert_eq!(ask(&Client::new(), "q").await.unwrap(), "Paris");
+}
+=== Sources/App/Asker.swift
+--- Package.swift
+// swift-tools-version:5.9
+--- Sources/App/Asker.swift
+import OpenAI
+
+struct Asker {
+    let client: OpenAIProtocol
+
+    func ask(_ q: String) async throws -> String {
+        let result = try await client.chats(query: ChatQuery(messages: [.user(.init(content: .string(q)))], model: .gpt4_o_mini))
+        return result.choices[0].message.content ?? ""
+    }
+}
+>>> no eval tick: Swift, a test that needs the key
+--- Tests/AppTests/AskerLiveTests.swift
+import OpenAI
+import XCTest
+@testable import App
+
+final class AskerLiveTests: XCTestCase {
+    func testCapital() async throws {
+        guard let key = ProcessInfo.processInfo.environment["OPENAI_API_KEY"] else {
+            throw XCTSkip("no key")
+        }
+        let asker = Asker(client: OpenAI(apiToken: key))
+        let answer = try await asker.ask("What is the capital of France?")
+        XCTAssertTrue(answer.contains("Paris"))
+    }
+}
+>>> eval gap: Swift, a test with a stand-in
+--- Tests/AppTests/AskerTests.swift
+import OpenAI
+import XCTest
+@testable import App
+
+final class AskerTests: XCTestCase {
+    func testAsks() async throws {
+        let answer = try await Asker(client: MockOpenAI(answer: "Paris")).ask("q")
+        XCTAssertEqual(answer, "Paris")
+    }
+}
+>>> no eval tick: Swift, a test that is there with a key only
+--- Tests/AppTests/AskerLiveTests.swift
+import Foundation
+import OpenAI
+import Testing
+@testable import App
+
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["OPENAI_API_KEY"] != nil))
+struct AskerLiveTests {
+    @Test func capital() async throws {
+        let asker = Asker(client: OpenAI(apiToken: ProcessInfo.processInfo.environment["OPENAI_API_KEY"]!))
+        #expect(try await asker.ask("What is the capital of France?").contains("Paris"))
+    }
+}
+=== lib/asker.dart
+--- pubspec.yaml
+name: shop
+--- lib/asker.dart
+import 'package:dart_openai/dart_openai.dart';
+
+class Asker {
+  Asker(this.client);
+  final OpenAI client;
+
+  Future<String> ask(String q) async {
+    final res = await client.chat.create(model: 'gpt-4o-mini', messages: [user(q)]);
+    return res.choices.first.message.content!.first.text!;
+  }
+}
+>>> no eval tick: Dart, a test that needs the key
+--- test/asker_live_test.dart
+import 'dart:io';
+
+import 'package:dart_openai/dart_openai.dart';
+import 'package:shop/asker.dart';
+import 'package:test/test.dart';
+
+void main() {
+  final key = Platform.environment['OPENAI_API_KEY'];
+
+  test('knows the capital', () async {
+    OpenAI.apiKey = key!;
+    final answer = await Asker(OpenAI.instance).ask('What is the capital of France?');
+    expect(answer, contains('Paris'));
+  }, skip: key == null);
+}
+>>> eval gap: Dart, a test with a stand-in
+--- test/asker_test.dart
+import 'package:shop/asker.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('asks', () async {
+    final client = MockOpenAI();
+    when(() => client.chat.create(model: any())).thenAnswer((_) async => paris);
+    expect(await Asker(client).ask('q'), 'Paris');
+  });
+}
+>>> no eval tick: Dart, a key that is built in
+--- test/asker_live_test.dart
+import 'package:dart_openai/dart_openai.dart';
+import 'package:shop/asker.dart';
+import 'package:test/test.dart';
+
+const key = String.fromEnvironment('OPENAI_API_KEY');
+
+void main() {
+  setUpAll(() => OpenAI.apiKey = key);
+
+  test('knows the capital', () async {
+    expect(await Asker(OpenAI.instance).ask('What is the capital of France?'), contains('Paris'));
+  });
+}
+=== lib/shop/ask.ex
+--- mix.exs
+defmodule Shop.MixProject do
+end
+--- lib/shop/ask.ex
+defmodule Shop.Ask do
+  def ask(client, q) do
+    {:ok, res} = OpenaiEx.Chat.Completions.create(client, %{model: "gpt-4o-mini", input: q})
+    res["text"]
+  end
+end
+>>> no eval tick: Elixir, a test that needs the key
+--- test/shop/ask_live_test.exs
+defmodule Shop.AskLiveTest do
+  use ExUnit.Case, async: true
+
+  @moduletag :live
+
+  test "knows the capital" do
+    client = OpenaiEx.new(System.fetch_env!("OPENAI_API_KEY"))
+    assert Shop.Ask.ask(client, "What is the capital of France?") =~ "Paris"
+  end
+end
+>>> eval gap: Elixir, a test with a stand-in
+--- test/shop/ask_test.exs
+defmodule Shop.AskTest do
+  use ExUnit.Case, async: true
+
+  setup do
+    System.put_env("OPENAI_API_KEY", "test")
+    bypass = Bypass.open()
+    {:ok, bypass: bypass}
+  end
+
+  test "asks", %{bypass: bypass} do
+    Bypass.expect_once(bypass, fn conn -> Plug.Conn.resp(conn, 200, paris()) end)
+    client = OpenaiEx.new("test") |> OpenaiEx.with_base_url("http://localhost:#{bypass.port}")
+    assert Shop.Ask.ask(client, "q") == "Paris"
+  end
+end
+>>> no eval tick: Elixir, a test that is there with a key only
+--- test/shop/ask_live_test.exs
+defmodule Shop.AskLiveTest do
+  use ExUnit.Case
+
+  @tag skip: is_nil(System.get_env("OPENAI_API_KEY"))
+  test "knows the capital" do
+    client = OpenaiEx.new(System.get_env("OPENAI_API_KEY"))
+    assert Shop.Ask.ask(client, "What is the capital of France?") =~ "Paris"
+  end
+end
+>>> eval gap: Elixir, another key where there is none
+--- test/shop/ask_test.exs
+defmodule Shop.AskTest do
+  use ExUnit.Case
+
+  test "asks" do
+    Req.Test.stub(Shop.Ask, fn conn -> Req.Test.json(conn, paris()) end)
+    client = OpenaiEx.new(System.get_env("OPENAI_API_KEY", "test"))
+    assert Shop.Ask.ask(client, "q") == "Paris"
+  end
+end

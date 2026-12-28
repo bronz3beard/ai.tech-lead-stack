@@ -254,6 +254,26 @@ class TestSummarizer < Minitest::Test
     assert_equal "s", summary
   end
 end
+>>> test tick: Ruby, a test of Minitest that names the class behind a comma
+--- test/summarizer_test.rb
+require "minitest/autorun"
+require "summarizer"
+
+class SummarizerTest < Minitest::Test
+  def test_call
+    assert_equal "s", Summarizer.new.call("t")
+  end
+end
+>>> no test tick: Ruby, a test of Minitest with a class of the same name
+--- test/summarizer_test.rb
+require "minitest/autorun"
+
+class SummarizerTest < Minitest::Test
+  Summarizer = Struct.new(:text)
+  def test_call
+    assert_equal "s", Summarizer.new("s").text
+  end
+end
 === src/main/java/com/example/Summarizer.java
 --- .github/workflows/ci.yml
 on: pull_request

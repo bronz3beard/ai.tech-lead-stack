@@ -18,7 +18,6 @@ import {
 } from '../stack/stack';
 import { isPromptPath } from './detect-prompts';
 import { languageOf } from './language-links';
-import { hasRules } from './prompt-evidence';
 import { SETTINGS_FILE } from './test-settings';
 
 /** A test by the names that most runners take by themselves. */

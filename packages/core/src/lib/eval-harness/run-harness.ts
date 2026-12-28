@@ -25,7 +25,7 @@ import {
   type GraphFile,
   graphFileSchema,
 } from './graph-schema';
-import { reaches } from './import-graph';
+import { reaches, withPackages } from './import-graph';
 import { buildInventory } from './inventory';
 import type { InventoryFile, Touchpoint } from './inventory-schema';
 import { evalEvidence, judgeNotes, openFiles } from './language-checks';
@@ -97,8 +97,11 @@ export async function runHarness({
     calls: inventory.touchpoints.filter(isPythonCall),
     runs: pythonRuns(meta),
   });
-  const sources = new Map(
-    [...parsed.sources, ...parsedTests.sources].map((sf) => [sf.fileName, sf])
+  const sources = withPackages(
+    new Map(
+      [...parsed.sources, ...parsedTests.sources].map((sf) => [sf.fileName, sf])
+    ),
+    meta.manifests
   );
   const tasks = await readCapped({ root, files: walked.taskFiles });
   const testSettings = await readCapped({ root, files: walked.testSettings });

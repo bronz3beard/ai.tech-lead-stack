@@ -491,6 +491,46 @@ test('guard: an edit covered by an approved record passes', () =>
     assert.equal(code, 0, out);
   }));
 
+/** A test's data: examples of switched-off tests, which no runner takes. */
+const EXAMPLES = 'api/src/__tests__/fixtures/skipped-tests.ts';
+const EXAMPLE_ROWS = "export const ROWS = ['it.skip(1)', 'xit(1)'];\n";
+/** A project where `file` stands in the place of the first test file. */
+const withFile = (file, body, check) =>
+  inProject(
+    async (project) => {
+      project.write(file, body);
+      project.write('run/slices.md', VALID_SET.replaceAll(API_TEST, file));
+      await project.run('--record');
+      await check(project);
+    },
+    { tests: [file, WEB_TEST] }
+  );
+
+test('guard: a fixture may hold examples of skipped tests', () =>
+  withFile(EXAMPLES, EXAMPLE_ROWS, async ({ run }) => {
+    const { code, out } = await run('--guard');
+    assert.equal(code, 0, out);
+  }));
+
+test('guard: a fixture that changed still fails', () =>
+  withFile(EXAMPLES, EXAMPLE_ROWS, async ({ run, write }) => {
+    write(EXAMPLES, "export const ROWS = ['it.skip(1)'];\n");
+    oneFinding(await run('--guard'), /skipped-tests\.ts.*changed/);
+  }));
+
+test('guard: a skipped test inside a fixtures folder still fails', async () => {
+  for (const name of ['a.test.ts', 'a.spec.js', 'a_test.go', 'test_a.py'])
+    await withFile(
+      `api/fixtures/${name}`,
+      "it.skip('a', () => {});\n",
+      async ({ run }) => {
+        const { code, out } = await run('--guard');
+        assert.equal(code, 1, out);
+        assert.match(out, /api\/fixtures\/.*skip marker/);
+      }
+    );
+});
+
 test('guard: an approved re-record of a skipped test still fails', () =>
   inProject(async ({ run, write }) => {
     await run('--record');

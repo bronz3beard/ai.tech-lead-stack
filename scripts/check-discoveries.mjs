@@ -37,6 +37,7 @@
  *
  * With --guard (in a slice's closing task) it fails when a paired test is not
  * in the lock, or a locked test was deleted, holds a skip marker or changed.
+ * Data of a test (in a fixtures folder) may hold a skip marker, not change.
  *
  * Usage:
  *   node scripts/check-discoveries.mjs <discoveries.md> [--plan <plan.md>]

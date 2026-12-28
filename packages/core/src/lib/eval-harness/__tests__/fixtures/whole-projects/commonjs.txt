@@ -1,0 +1,160 @@
+=== src/summarize.js
+--- package.json
+{ "name": "app", "scripts": { "test": "mocha" }, "dependencies": { "openai": "^6.0.0" }, "devDependencies": { "mocha": "^11.0.0", "chai": "^4.0.0", "sinon": "^21.0.0" } }
+--- .github/workflows/ci.yml
+name: ci
+on: [pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci
+      - run: npm test
+--- src/server.js
+require('http')
+  .createServer(async (_, res) => res.end(await require('./summarize').summarize('x')))
+  .listen(3000);
+--- src/summarize.js
+const OpenAI = require('openai');
+const client = new OpenAI();
+async function summarize(text) {
+  if (!text) throw new Error('empty');
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    max_completion_tokens: 200,
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content;
+}
+module.exports = { summarize };
+--- test/summarize.test.js
+const { expect } = require('chai');
+const sinon = require('sinon');
+const OpenAI = require('openai');
+const { summarize } = require('../src/summarize');
+describe('summarize', () => {
+  it('gives the answer on', async () => {
+    sinon.stub(OpenAI.Chat.Completions.prototype, 'create').resolves({ choices: [{ message: { content: 'ok' } }] });
+    expect(await summarize('news')).to.equal('ok');
+  });
+});
+>>> tick: a class and a function are the whole of their module
+>>> tick: the module is one function, and a class is taken by name
+--- src/summarize.js
+const { OpenAI } = require('openai');
+const client = new OpenAI();
+module.exports = async function summarize(text) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content;
+};
+--- test/summarize.test.js
+const { expect } = require('chai');
+const summarize = require('../src/summarize');
+describe('summarize', () => {
+  it('gives the answer on', async () => {
+    expect(await summarize('news')).to.equal('ok');
+  });
+});
+>>> tick: the client comes from a file of its own
+--- src/client.js
+const OpenAI = require('openai').default;
+exports.client = new OpenAI();
+--- src/summarize.js
+const { client } = require('./client');
+exports.summarize = async (text) => {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content;
+};
+>>> tick: the test asks through the whole module
+--- test/summarize.test.js
+const { expect } = require('chai');
+const llm = require('../src/summarize');
+describe('summarize', () => {
+  it('gives the answer on', async () => {
+    expect(await llm.summarize('news')).to.equal('ok');
+  });
+});
+>>> tick: the module of the test is loaded for one name
+--- test/summarize.test.js
+const { expect } = require('chai');
+const sum = require('../src/summarize').summarize;
+describe('summarize', () => {
+  it('gives the answer on', async () => {
+    expect(await sum('news')).to.equal('ok');
+  });
+});
+>>> tick: the functions of jest
+--- package.json
+{ "name": "app", "scripts": { "test": "jest" }, "dependencies": { "openai": "^6.0.0" }, "devDependencies": { "jest": "^30.0.0" } }
+--- test/summarize.test.js
+const mockCreate = jest.fn();
+jest.mock('openai', () => jest.fn(() => ({ chat: { completions: { create: mockCreate } } })));
+const { summarize } = require('../src/summarize');
+test('gives the answer on', async () => {
+  mockCreate.mockResolvedValue({ choices: [{ message: { content: 'ok' } }] });
+  expect(await summarize('news')).toBe('ok');
+});
+>>> no tick: the call is not reached
+--- test/summarize.test.js
+const { expect } = require('chai');
+const { summarize } = require('../src/summarize');
+describe('summarize', () => {
+  it('wants a text', async () => {
+    let error;
+    try {
+      await summarize('');
+    } catch (e) {
+      error = e;
+    }
+    expect(error.message).to.equal('empty');
+  });
+});
+>>> no tick: a name of the test itself hides the module
+--- test/summarize.test.js
+const { expect } = require('chai');
+const { summarize } = require('../src/summarize');
+describe('summarize', () => {
+  it('gives the answer on', async () => {
+    const summarize = async () => 'ok';
+    expect(await summarize('news')).to.equal('ok');
+  });
+});
+>>> gap: no test asks
+--- test/summarize.test.js
+const { expect } = require('chai');
+it('adds up', () => expect(1 + 1).to.equal(2));
+>>> eval tick: an eval with its own cases
+--- package.json
+{ "name": "app", "scripts": { "test": "mocha", "eval": "node evals/run.js" }, "dependencies": { "openai": "^6.0.0" } }
+--- evals/run.js
+const cases = require('./cases.json');
+const { summarize } = require('../src/summarize');
+(async () => {
+  for (const c of cases) {
+    const text = await summarize(c.text);
+    if (!text.includes(c.wanted)) process.exitCode = 1;
+  }
+})();
+--- evals/cases.json
+[{ "text": "The launch date is 4 May.", "wanted": "May" }]
+>>> no eval tick: the eval has no cases
+--- package.json
+{ "name": "app", "scripts": { "test": "mocha", "eval": "node evals/run.js" }, "dependencies": { "openai": "^6.0.0" } }
+--- evals/run.js
+const cases = require('./cases.json');
+const { summarize } = require('../src/summarize');
+(async () => {
+  for (const c of cases) {
+    const text = await summarize(c.text);
+    if (!text.includes(c.wanted)) process.exitCode = 1;
+  }
+})();
+--- evals/cases.json
+[]

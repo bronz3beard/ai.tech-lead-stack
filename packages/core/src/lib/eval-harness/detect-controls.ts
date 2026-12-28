@@ -20,7 +20,7 @@ import { mayBeLoose, mayTakeAll } from './schemas';
 import { hasTest } from './test-files';
 import { Mocks } from './test-mocks';
 import { Sources } from './trace-client';
-import { type Place, surelyRuns } from './way-to-call';
+import { type Place, replacesModel, surelyRuns } from './way-to-call';
 
 export interface Control {
   id: string;
@@ -91,6 +91,12 @@ export function testControls({
     });
 }
 
+/** Whether another one than the model may answer the eval in a file. */
+const isFaked = (file: string, mocks?: ReadonlyMap<string, Mocks>) => {
+  const own = mocks?.get(file);
+  return !!own && replacesModel(own);
+};
+
 /** One `CL-EVAL` per eval script that runs a file. It covers the code
  * touchpoints that the file surely leads to (never one inside the file itself)
  * and the prompts that its strings, or those it imports, name. */
@@ -101,6 +107,7 @@ export function evalControls({
   sources,
   mocks,
   idle,
+  judges = () => true,
 }: {
   touchpoints: readonly Target[];
   graph: Graph;
@@ -109,14 +116,17 @@ export function evalControls({
   /** What the evals of a test runner mock. */
   mocks?: ReadonlyMap<string, Mocks>;
   idle?: Idle;
+  /** Whether something may judge the answers that a file gets. */
+  judges?: (file: string) => boolean;
 }): Control[] {
   const found = evals.filter(({ entries }) => entries.length > 0);
   const runsOf = surelyRuns({ graph, sources, isIdle: idle?.isIdle });
   return found.map(({ dir, key, entries }) => {
-    const names = entries
-      .filter((e) => !hasIdle(idle, sources.get(e)))
+    const proofs = entries.filter(judges);
+    const names = proofs
+      .filter((e) => !hasIdle(idle, sources.get(e)) && !isFaked(e, mocks))
       .map((e) => namesIn(sources.get(e), sources));
-    const ways = entries.map((from) =>
+    const ways = proofs.map((from) =>
       runsOf({ from, mocks: mocks?.get(from), isMeasured: true })
     );
     const hit = touchpoints.filter((t) =>
@@ -136,8 +146,9 @@ export function evalControls({
 
 /** `CL-EVAL` is unknown for a touchpoint that a doubtful eval may cover: its
  * files may lead there by an import that the graph does not follow, or, for a
- * prompt, name it; and for a prompt when a sure one names only its folder, or
- * goes over cases that are not there. */
+ * prompt, name it; and for a prompt when a sure one names only its folder, goes
+ * over cases that are not there, replaces the model, or only shows the
+ * answers. */
 export function evalNotes({
   touchpoints,
   evals,
@@ -146,6 +157,7 @@ export function evalNotes({
   mocks,
   users,
   idle,
+  judges = () => true,
 }: {
   touchpoints: readonly Target[];
   evals: readonly EvalRun[];
@@ -155,8 +167,22 @@ export function evalNotes({
   /** Each file → the files that may import it. */
   users: Graph;
   idle?: Idle;
+  judges?: (file: string) => boolean;
 }): Note[] {
-  const entries = new Set(evals.flatMap((run) => run.entries));
+  const reasons = new Map(
+    evals
+      .flatMap((run) => run.entries)
+      .map((file) => {
+        if (isFaked(file, mocks)) return [file, 'its model is faked'];
+        if (hasIdle(idle, sources.get(file)))
+          return [file, 'it has no cases, or their file was not found'];
+        return [file, judges(file) ? '' : 'it only shows or keeps its answers'];
+      })
+  );
+  const withReason = (evidence: string) => {
+    const reason = reasons.get(evidence);
+    return reason ? `${evidence}: ${reason}` : evidence;
+  };
   const names = new Map(
     [...new Set(doubts.flatMap((d) => d.files ?? []))].map((file) => [
       file,
@@ -177,13 +203,13 @@ export function evalNotes({
       );
     };
     const mayCover = (file: string) => {
-      const isSure = entries.has(file);
+      const isSure = reasons.has(file);
       if (t.class !== 'prompt')
         return leads(file) && !(isSure && file === t.file);
       const named = namedIn(names.get(file)!, t.file);
       return (
         named === 'folder' ||
-        (named === 'prompt' && (!isSure || hasIdle(idle, sources.get(file))))
+        (named === 'prompt' && (!isSure || !!reasons.get(file)))
       );
     };
     return unknownNote({
@@ -196,7 +222,7 @@ export function evalNotes({
             (runsAgent && t.class === 'prompt') ||
             files.some(mayCover)
         )
-        .map((d) => d.evidence),
+        .map((d) => withReason(d.evidence)),
     });
   });
 }

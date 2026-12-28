@@ -1,0 +1,96 @@
+=== packages/ai/src/index.ts
+--- package.json
+{ "name": "root", "private": true, "workspaces": ["packages/*"], "scripts": { "test": "npm test --workspaces" } }
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci
+      - run: npm test
+--- packages/ai/package.json
+{ "name": "@acme/ai", "main": "src/index.ts", "scripts": { "test": "vitest run" }, "dependencies": { "openai": "^6.0.0" } }
+--- packages/ai/src/index.ts
+import OpenAI from 'openai';
+const client = new OpenAI();
+export async function summarize(text: string) {
+  if (!text) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- packages/api/package.json
+{ "name": "@acme/api", "scripts": { "test": "vitest run" }, "dependencies": { "@acme/ai": "*" } }
+--- packages/api/src/run.ts
+import { summarize } from '@acme/ai';
+export const run = async (items: string[]) => Promise.all(items.map((i) => summarize(i)));
+--- packages/api/src/server.ts
+import http from 'node:http';
+import { summarize } from '@acme/ai';
+http.createServer(async (_, res) => res.end(await summarize('x'))).listen(3000);
+--- packages/api/src/run.test.ts
+import { expect, it, vi } from 'vitest';
+import { run } from './run';
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+it('runs all', async () => {
+  expect(await run(['a', 'b'])).toEqual(['ok', 'ok']);
+});
+>>> tick: the main file of another package
+>>> tick: the package exports its source
+--- packages/ai/package.json
+{ "name": "@acme/ai", "main": "dist/index.js", "exports": { ".": { "types": "./src/index.ts", "default": "./src/index.ts" } }, "dependencies": { "openai": "^6.0.0" } }
+>>> tick: a part of the package
+--- packages/ai/package.json
+{ "name": "@acme/ai", "exports": { "./summarize": "./src/index.ts" }, "dependencies": { "openai": "^6.0.0" } }
+--- packages/api/src/run.ts
+import { summarize } from '@acme/ai/summarize';
+export const run = async (items: string[]) => Promise.all(items.map((i) => summarize(i)));
+>>> tick: the client is in another package
+--- packages/llm/package.json
+{ "name": "@acme/llm", "exports": "./index.ts", "dependencies": { "openai": "^6.0.0" } }
+--- packages/llm/index.ts
+import OpenAI from 'openai';
+export const client = new OpenAI();
+--- packages/ai/src/index.ts
+import { client } from '@acme/llm';
+export async function summarize(text: string) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+>>> no tick: the other package ends before the call
+--- packages/api/src/run.test.ts
+import { expect, it } from 'vitest';
+import { run } from './run';
+it('runs all', async () => {
+  expect(await run(['', ''])).toEqual(['', '']);
+});
+>>> gap: the test replaces the other package
+--- packages/api/src/run.test.ts
+import { expect, it, vi } from 'vitest';
+import { run } from './run';
+vi.mock('@acme/ai', () => ({ summarize: async () => 'ok' }));
+it('runs all', async () => {
+  expect(await run(['a', 'b'])).toEqual(['ok', 'ok']);
+});
+>>> no test tick: a built file, which is not there
+--- packages/ai/package.json
+{ "name": "@acme/ai", "main": "dist/index.js", "dependencies": { "openai": "^6.0.0" } }
+>>> no test tick: one file for import and another one for require
+--- packages/ai/package.json
+{ "name": "@acme/ai", "main": "src/index.ts", "exports": { ".": { "import": "./src/index.ts", "require": "./old/index.cjs" } }, "dependencies": { "openai": "^6.0.0" } }
+>>> no test tick: two packages have that name
+--- examples/ai/package.json
+{ "name": "@acme/ai", "main": "index.ts" }
+--- examples/ai/index.ts
+export const summarize = async (text: string) => text;

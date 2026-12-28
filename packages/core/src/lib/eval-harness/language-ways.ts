@@ -23,6 +23,8 @@ interface Part {
   /** Whether something inside it may have left it. */
   isLeft: boolean;
   isTest: boolean;
+  /** Whether marks for a newer system stand right before it. */
+  isNewer: boolean;
   /** Holds tests or functions: the file, a class, a group of tests. */
   isHolder: boolean;
   /** What `CONDITION` said about the first `size` signs of its text. */
@@ -65,6 +67,32 @@ const NEXT =
 const ATTRIBUTE = /^\s*(?:@[\w.:]+\s*(?:\([\s\S]*\))?|#?!?\[[\s\S]*\])\s*$/;
 const TYPE =
   /^\s*(?:(?:public|private|protected|internal|abstract|final|open|sealed|static|partial|data|export|pub(?:\([^()]*\))?)\s+)*(?:class|module|object|companion|interface|trait|extension|namespace|defmodule|impl|mod|struct|enum)\b/;
+/** Swift: the newest of the systems that every Mac with an Xcode of today has:
+ * Xcode 15 asks for macOS 13. The others are of the same year. */
+const OLDEST: Readonly<Record<string, number>> = {
+  ...{ macOS: 13, OSX: 13, macCatalyst: 16 },
+  ...{ iOS: 16, iPadOS: 16, tvOS: 16, watchOS: 9 },
+};
+const AVAILABLE = /@available\s{0,9}\([^()]*\)/g;
+/** Leaves only the marks for a system that need not be there:
+ * `@available(macOS 15, *)`. */
+const withoutOldMarks = (code: string, systems: Unit['systems'] = {}) =>
+  code.replace(AVAILABLE, (mark) => {
+    const asked = mark.matchAll(
+      /\b(\w{1,9}OS|OSX|macCatalyst)[A-Za-z]{0,30}[\s,]{1,9}(?:introduced:\s{0,9})?(\d+)/g
+    );
+    const isNewer = [...asked].some(
+      ([, system, version]) =>
+        Number(version) > Math.max(OLDEST[system] ?? 0, systems[system] ?? 0)
+    );
+    return isNewer || /\bunavailable\b/.test(mark)
+      ? mark
+      : mark.replace(/[^\n]/g, ' ');
+  });
+const isForNewer = (text: string) => /@available\b/.test(text);
+/** Marks without what they stand on. */
+const ONLY_MARKS =
+  /^(?![\s\S]*\b(?:func|class|struct|enum|extension|actor|init|var|let)\b)\s*@/;
 const IGNORED_LINE = /^\s*#(?:pragma|region|endregion|nullable)\b/;
 
 /** In a statement, what follows one of these may not run. */
@@ -106,7 +134,7 @@ function openBrackets(text: string) {
 function isCondition({ text, asks }: Part) {
   if (asks.size !== text.length) {
     asks.size = text.length;
-    asks.isCondition = CONDITION.test(text);
+    asks.isCondition = CONDITION.test(text) || isForNewer(text);
   }
   return asks.isCondition;
 }
@@ -177,7 +205,7 @@ function addTo<K>(lists: Map<K, number[]>, key: K, at: number) {
   else lists.set(key, [at]);
 }
 
-interface Code extends Pick<Unit, 'language' | 'lexed'> {
+interface Code extends Pick<Unit, 'language' | 'lexed' | 'systems'> {
   /** Without comments and the contents of strings, line for line. */
   code: string;
 }
@@ -188,15 +216,16 @@ const newPart = (more: Pick<Part, 'parent' | 'indent' | 'isClear'>): Part => ({
   hasBlock: false,
   isLeft: false,
   isTest: false,
+  isNewer: false,
   isHolder: false,
   asks: { size: 0, isCondition: false },
   ...more,
 });
 
 /** The code cut into statements, in order; null when it cannot be read. */
-function piecesOf({ code, lexed, language }: Code): Piece[] | null {
+function piecesOf({ code, lexed, language, systems }: Code): Piece[] | null {
   const mark = MARKS[language];
-  const lines = code.split('\n');
+  const lines = withoutOldMarks(code, systems).split('\n');
   if (!mark || lines.length > MAX_LINES) return null;
   /** Lines that start inside a string. */
   const inString = new Set<number>();
@@ -214,6 +243,7 @@ function piecesOf({ code, lexed, language }: Code): Piece[] | null {
   const braces: { part: Part; wasLeft?: boolean }[] = [];
   /** Whether attributes of a test stand right before the next statement. */
   let isMarked = false;
+  let isNewer = false;
   const close = () => {
     const { text, parent } = top;
     if (!parent) return;
@@ -224,6 +254,9 @@ function piecesOf({ code, lexed, language }: Code): Piece[] | null {
         p.isHolder = true;
     isMarked =
       (top.isTest || isMarked) && (!/\w/.test(text) || ATTRIBUTE.test(text));
+    isNewer =
+      (top.isNewer || isForNewer(text)) &&
+      (!/\w/.test(text) || ONLY_MARKS.test(text));
     const goesThrough =
       isCondition(top) || PLAIN_BLOCK.test(text) || openBrackets(text) < 0;
     if (LEAVES.test(text) || (top.isLeft && goesThrough)) parent.isLeft = true;
@@ -232,10 +265,15 @@ function piecesOf({ code, lexed, language }: Code): Piece[] | null {
   const open = (indent: number) => {
     while (top.opens === 0 && top.indent >= indent) close();
     const isClear =
-      top.isClear && !top.isLeft && (top === root || !isCondition(top));
+      top.isClear &&
+      !top.isLeft &&
+      !isNewer &&
+      (top === root || !isCondition(top));
     top = newPart({ parent: top, indent, isClear });
     top.isTest = isMarked;
+    top.isNewer = isNewer;
     isMarked = false;
+    isNewer = false;
   };
   let next = 0;
   for (const [i, line] of lines.entries()) {
@@ -356,14 +394,14 @@ interface Body {
 
 /** Reads a file for tests. `others` is what the ones next to it declare. */
 export function waysIn(
-  { language, lexed, code: source }: Code,
+  { language, lexed, code: source, systems }: Code,
   others: Helpers = { functions: new Set(), mayDrop: new Set() }
 ): Ways {
   const functions = new Set<string>();
   const mayDrop = new Set<string>();
   // Kotlin: fun `asks if the key is set`() { … }
   const code = source.replace(/`[^`\n]+`/g, (m) => 'x'.repeat(m.length));
-  const pieces = piecesOf({ language, lexed, code });
+  const pieces = piecesOf({ language, lexed, code, systems });
   // Ruby: a condition behind a whole test, as in `end if key`.
   const isBehind =
     language === 'ruby' && /(?:^[ \t]*end|\})[ \t]+(?:if|unless)\b/m.test(code);

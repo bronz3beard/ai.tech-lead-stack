@@ -95,7 +95,7 @@ it('is no eval when an evaluation page of the product uses it', () => {
       'require_relative "../lib/eval"\nChecker.new.go\n',
   };
   expect(verdictsOf({ files, file: c.file })['CL-EVAL']).toBe(
-    'unknown app/evaluation_page.rb lib/eval.rb'
+    'unknown app/evaluation_page.rb: it is perhaps no eval lib/eval.rb: it is perhaps no eval'
   );
 });
 it('may be a script that reads its arguments', () => {
@@ -350,7 +350,7 @@ describe('known limits', () => {
       'CL-EVAL',
       {
         'cmd/eval-worker/main.go':
-          'package main\nimport "example.com/x/ask"\nfunc main() { for range jobs { ask.Ask(c, "q") } }\n',
+          'package main\nimport "example.com/x/ask"\nfunc main() { for range jobs { store.Save(ask.Ask(c, "q")) } }\n',
       },
       'present cmd/eval-worker/main.go',
     ],
@@ -367,7 +367,7 @@ describe('known limits', () => {
         [test]:
           'package ask\n\nimport "example.org/keys"\n\nfunc TestAsk(t *testing.T) { keys.Need(t); Ask(fake, "q") }\n',
       },
-      `present ${WF} ${test}`,
+      `unknown ${WF} ${test}`,
     ],
     [
       'a way out before the call',
@@ -419,6 +419,20 @@ describe('known limits', () => {
   });
 });
 
+it.each(['PHP', 'Ruby'])('stays fast on a long word in an eval: %s', (l) => {
+  const c = CASES[l];
+  const [file, text] = c.eval;
+  const word = `$x = ${'a'.repeat(200_000)};`;
+  const started = process.threadCpuUsage();
+  const got = verdictsOf({
+    files: { ...c.project, [c.file]: c.code, [file]: `${text}\n${word}\n` },
+    file: c.file,
+  });
+  const { user, system } = process.threadCpuUsage(started);
+  expect(got['CL-EVAL']).toBe(`present ${file}`);
+  expect((user + system) / 1_000).toBeLessThan(4_000);
+});
+
 it('stays fast on hostile 1 MB files', () => {
   const parts: Record<string, string[]> = {
     Go: ['//go:build ', 'skip ', '"http://x" ', '{', '\n'],
@@ -433,7 +447,16 @@ it('stays fast on hostile 1 MB files', () => {
     ],
     'C#': ['"kind" ', '[Fact', 'Process '],
     Kotlin: [': FunSpec(', ': FunSpec({ a(', 'enabled '],
-    Ruby: ['puts ', 'a.b ', ' ', '\n'],
+    Ruby: [
+      'puts ',
+      'a.b ',
+      ' ',
+      '\n',
+      ', ',
+      'fit "a" do\n',
+      'require "a"\n',
+      'filter_run_when_matching :a\n',
+    ],
     Rust: ['#[', '#[test', '#[test]\n', '#[test]fn a(){', '#[cfg(', 'fn '],
   };
   // What is read around a call of Rust, and in the tests next to it.

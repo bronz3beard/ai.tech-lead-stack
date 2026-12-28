@@ -1,6 +1,6 @@
 import { pythonTests } from '../python-tests';
 import { type Files, graphOf } from './fixtures/graph-of';
-import { stateOf } from './fixtures/state-of';
+import { plainStateOf as stateOf } from './fixtures/state-of';
 import { timeOf } from './fixtures/time-of';
 
 const FILE = 'app/ask.py';
@@ -319,11 +319,11 @@ describe('a Python test that surely comes to the call', () => {
     ],
     [
       'waits for an error',
-      'def test_a():\n    with pytest.raises(ValueError):\n        run("")\n',
+      'def test_a():\n    with pytest.raises(ValueError):\n        run("q")\n',
     ],
     [
       'waits for an error in unittest',
-      'class AskCase(unittest.TestCase):\n    def test_a(self):\n        with self.assertRaises(ValueError) as caught:\n            run("")\n        self.assertIn("", str(caught.exception))\n\n    def test_b(self):\n        self.assertRaises(ValueError, run, "")\n',
+      'class AskCase(unittest.TestCase):\n    def test_a(self):\n        with self.assertRaises(ValueError) as caught:\n            run("q")\n        self.assertIn("", str(caught.exception))\n\n    def test_b(self):\n        self.assertRaises(ValueError, run, "q")\n',
     ],
     [
       'has a fake model',
@@ -380,6 +380,14 @@ describe('a Python test that surely comes to the call', () => {
 
   it.each<[string, string, Files?]>([
     ['it only imports the code', 'def test_a():\n    assert 1 + 1 == 2\n'],
+    [
+      'it waits for the error of an empty value',
+      'def test_a():\n    with pytest.raises(ValueError):\n        run("")\n',
+    ],
+    [
+      'it waits for the error of an empty value in unittest',
+      'class AskCase(unittest.TestCase):\n    def test_a(self):\n        self.assertRaises(ValueError, run, "")\n',
+    ],
     [
       'it calls another function of the file',
       'def test_a():\n    assert shout("q") == "Q"\n    assert title("q") == "Q"\n',
@@ -584,7 +592,7 @@ describe('a Python eval', () => {
     ],
     [
       'starts a loop',
-      `async def main():\n    await arun("q")\n${MAIN}asyncio.run(main())\n`,
+      `async def main():\n    assert await arun("q")\n${MAIN}asyncio.run(main())\n`,
     ],
     [
       'gives the function to a library',
@@ -602,17 +610,17 @@ describe('a Python eval', () => {
     [
       'may end without a word',
       'evals/answers.py',
-      `def main():\n    if not os.getenv("KEY"):\n        return\n    run("q")\n${MAIN}main()\n`,
+      `def main():\n    if not os.getenv("KEY"):\n        return\n    assert run("q")\n${MAIN}main()\n`,
     ],
     [
       'may end as if all was well',
       'evals/answers.py',
-      `def main():\n    if not os.getenv("KEY"):\n        sys.exit(0)\n    run("q")\n${MAIN}main()\n`,
+      `def main():\n    if not os.getenv("KEY"):\n        sys.exit(0)\n    assert run("q")\n${MAIN}main()\n`,
     ],
     [
       'asks only when it is told to',
       'evals/answers.py',
-      `def main():\n    if "--live" in sys.argv:\n        run("q")\n${MAIN}main()\n`,
+      `def main():\n    if "--live" in sys.argv:\n        assert run("q")\n${MAIN}main()\n`,
     ],
     [
       'is a test that may leave before the call',
@@ -678,3 +686,270 @@ it.each<[string, string, string?]>([
 ])('stays fast on many %s', (_, text, product = REPO[FILE]) => {
   expect(timeFor(text, product)).toBeLessThan(16_000);
 });
+
+const ASKED = 'from app.ask import ask\n\nfor q in ["a"]:\n';
+it.each<[string, string]>([
+  ['answers in one line', `${ASKED}    a = ask(q)\n    print(${big('a, ')})\n`],
+  ['lines with it', `${ASKED}    a = ask(q)\n${big('    print(a)\n')}`],
+  ['calls around it', `${ASKED}    a = ask(q)\n    ${big('print(')}a\n`],
+  [
+    'names that each hold the next one',
+    `${ASKED}${Array.from({ length: 40_000 }, (_, i) => `    a${i} = a${i + 1}\n`).join('')}    a40000 = ask(q)\n`,
+  ],
+  [
+    'helpers that each give it to the next one',
+    `${Array.from({ length: 10_000 }, (_, i) => `def f${i}(a):\n    f${i + 1}(a)\n`).join('')}${ASKED}    f0(ask(q))\n`,
+  ],
+  [
+    'files that it writes',
+    `${ASKED}    a = ask(q)\n${Array.from({ length: 10_000 }, (_, i) => `    f${i} = open(f${i + 1})\n    f${i}.write(a)\n`).join('')}`,
+  ],
+  [
+    'files with one name',
+    `${ASKED}    a = ask(q)\n${big('    f = open(f)\n    f.write(a)\n')}`,
+  ],
+  [
+    'questions for an answer',
+    `${ASKED}    a = ask(q)\n${big('    if not a:\n        continue\n')}`,
+  ],
+  [
+    'signs in one word',
+    `${ASKED}    a = ask(q)\n    ${'b'.repeat(200_000)}\n    f = open("a")\n    f.write(a)\n`,
+  ],
+])('stays fast on an eval with many %s', (_, text) => {
+  const files = { 'evals/run.py': text, [FILE]: REPO[FILE] };
+  const time = timeOf(() =>
+    pythonTests({
+      texts: Object.entries(files).map(([file, text]) => ({ file, text })),
+      unread: [],
+      projects: [''],
+      calls: [{ file: FILE, line: 11 }],
+    }).proves('evals/run.py', { isEval: true })({ file: FILE, line: 11 })
+  );
+  expect(time).toBeLessThan(20_000);
+});
+
+const TAKES = `${REPO[FILE]}
+
+def reply(q, ask=None):
+    ask = ask or Asker().ask
+    return ask(q)
+`;
+const TESTS = 'from app.ask import *\n\n\ndef test_a():\n';
+it.each<[string, string, string?]>([
+  ['calls in calls', `${TESTS}    ${big('reply(')}\n`],
+  ['arguments', `${TESTS}    reply(${big('a, ')})\n`],
+  ['arguments of its own', `${TESTS}${big('    reply("q", ask=a)\n')}`],
+  [
+    'classes with such a method',
+    `${big('class A:\n    def ask(self):\n        pass\n')}${TESTS}    reply(A())\n`,
+  ],
+  [
+    'classes inside each other',
+    `${Array.from({ length: 1_300 }, (_, i) => `${' '.repeat(i)}class A:\n`).join('')}${' '.repeat(1_300)}def ask(self): pass\n${TESTS}    reply(A())\n`,
+  ],
+  [
+    'parameters',
+    `${TESTS}    many(1)\n`,
+    `${TAKES}\ndef many(${Array.from({ length: 10_000 }, (_, i) => `a${i}=None`).join(', ')}):\n${big('    b = a1 or c\n')}`,
+  ],
+  [
+    'questions for a parameter',
+    `${TESTS}    many(1)\n`,
+    `${TAKES}\ndef many(a=None):\n${big('    if a is None:\n        b = c\n')}`,
+  ],
+  [
+    'functions that hand it on',
+    `${TESTS}    f0(1)\n`,
+    `${TAKES}${Array.from({ length: 10_000 }, (_, i) => `\ndef f${i}(a):\n    f${i + 1}(a)\n`).join('')}`,
+  ],
+])('stays fast on many %s where a stand-in may be', (_, text, more = TAKES) => {
+  const files = { [TEST]: `${text}    Asker().ask("q")\n`, [FILE]: more };
+  const time = timeOf(() =>
+    pythonTests({
+      texts: Object.entries(files).map(([file, text]) => ({ file, text })),
+      unread: [],
+      projects: [''],
+      calls: [{ file: FILE, line: 11 }],
+    }).proves(TEST)({ file: FILE, line: 11 })
+  );
+
+  expect(time).toBeLessThan(20_000);
+});
+
+const EMPTY = 'from app.ask import *\n\n\ndef test_a():\n';
+const GUARD = `${REPO[FILE]}
+def reply(q, style=None):
+`;
+it.each<[string, string, string]>([
+  [
+    'questions for a value',
+    `${EMPTY}    reply("")\n`,
+    `${GUARD}${big('    if a or q is None:\n        return a\n')}    return ask(q)\n`,
+  ],
+  [
+    'questions in one line',
+    `${EMPTY}    reply("")\n`,
+    `${GUARD}    if ${big('q is None or ')}q:\n        return q\n    return ask(q)\n`,
+  ],
+  [
+    'choices in one line',
+    `${EMPTY}    reply("")\n`,
+    `${GUARD}    return [${big('ask(q) if a else ')}q]\n`,
+  ],
+  [
+    'lines with a choice',
+    `${EMPTY}    reply("")\n`,
+    `${GUARD}${big(`    a = [${'ask(q) if q else '.repeat(40)}q]\n`)}`,
+  ],
+  [
+    'parameters',
+    `${EMPTY}    many("")\n`,
+    `${REPO[FILE]}\ndef many(${Array.from({ length: 10_000 }, (_, i) => `a${i}=None`).join(', ')}):\n${big('    if b:\n        c = d\n')}    return ask(a0)\n`,
+  ],
+  [
+    'functions that hand it on',
+    `${EMPTY}    f0("")\n`,
+    `${REPO[FILE]}${Array.from({ length: 10_000 }, (_, i) => `\ndef f${i}(a):\n    if a:\n        f${i + 1}(a)\n        f${i + 2}(a.strip())\n`).join('')}`,
+  ],
+  [
+    'calls with other values',
+    `${EMPTY}${Array.from({ length: 5_000 }, (_, i) => `    many(${Array.from({ length: 13 }, (_, n) => ((i >> n) & 1 ? '""' : 'None')).join(', ')})\n`).join('')}`,
+    `${REPO[FILE]}\ndef many(${Array.from({ length: 13 }, (_, i) => `a${i}`).join(', ')}):\n${'    if b:\n        c = d\n'.repeat(5_000)}    return ask(a0)\n`,
+  ],
+  [
+    'cases',
+    `import pytest\n${EMPTY.replace('def test_a()', `@pytest.mark.parametrize("q", [${big('"", ')}])\ndef test_a(q)`)}    reply(q)\n`,
+    `${GUARD}    if not q:\n        return q\n    return ask(q)\n`,
+  ],
+  [
+    'names that each hold the next one',
+    `${EMPTY}${Array.from({ length: 20_000 }, (_, i) => `    a${i} = a${i + 1}\n`).join('')}    reply(a0)\n`,
+    `${GUARD}    if not q:\n        return q\n    return ask(q)\n`,
+  ],
+  [
+    'texts of another size',
+    `${EMPTY}${Array.from({ length: 1_000 }, (_, i) => `    reply("${'x'.repeat(i + 1)}")\n`).join('')}`,
+    `${GUARD}${'    if len(q) < MIN:\n        return q\n'.repeat(5_000)}    return ask(q)\nMIN = 9_000\n`,
+  ],
+  [
+    'loops over nothing',
+    `${EMPTY}${big('    for a in []:\n        reply(a)\n')}`,
+    `${GUARD}    return ask(q)\n`,
+  ],
+  [
+    'lists in one line',
+    `${EMPTY}    a = 1\n    for ${big('a[')}\n`,
+    `${GUARD}    return ask(q)\n`,
+  ],
+  [
+    'lists that are filled',
+    `${EMPTY}    a = []\n${big('    a.append(a)\n    a[0] = reply(a)\n')}`,
+    `${GUARD}    a = []\n${big('    fill(a)\n    a.append(q)\n')}    return ask(q)\n`,
+  ],
+  [
+    'requests that send nothing',
+    `${EMPTY}${big('    a.post("/a", json={"a": ""})\n')}`,
+    `${REPO[FILE]}${Array.from({ length: 2_000 }, (_, i) => `\n@app.post("/b${i}")\ndef f${i}(a):\n    ask(a)\n`).join('')}`,
+  ],
+  [
+    'values that are nothing in one request',
+    `${EMPTY}    a.post("/a", json={${Array.from({ length: 40_000 }, (_, i) => `"a${i}": "", `).join('')}})\n`,
+    `${REPO[FILE]}\n@app.post("/a")\ndef a(a):\n    ask(a)\n`,
+  ],
+  [
+    'questions inside each other',
+    `${EMPTY}    reply("")\n`,
+    `${GUARD}${Array.from({ length: 1_300 }, (_, i) => `${' '.repeat(i + 4)}if a:\n`).join('')}${' '.repeat(1_304)}return ask(q)\n`,
+  ],
+  [
+    'tests with one long helper',
+    `from app.ask import *\n\n\ndef run():\n${'    a = "b"\n'.repeat(5_000)}    reply("q")\n\n${Array.from({ length: 5_000 }, (_, i) => `\ndef test_a${i}():\n    run()\n`).join('')}\n\ndef test_b():\n    run()\n`,
+    `${GUARD}    if os.getenv("OFF"):\n        return q\n    return ask(q)\n`,
+  ],
+  [
+    'functions that ask each other for a setting',
+    `${EMPTY}    reply("q")\n`,
+    `${REPO[FILE]}\n${Array.from({ length: 20_000 }, (_, i) => `def g${i}():\n    if not g${i + 1}():\n        return None\n    return os.getenv("A${i}")\n`).join('')}\ndef reply(q):\n    if g0():\n        return "a"\n    return ask(q)\n`,
+  ],
+  [
+    'settings',
+    `${EMPTY}${big('    a = "SOME"\n')}    reply("q")\n`,
+    `${GUARD}${big('    if os.getenv("OFF"):\n        return q\n')}    return ask(q)\n`,
+  ],
+])('stays fast on many %s where a value may be empty', (_, text, product) => {
+  const files = { [TEST]: `${text}    Asker().ask("q")\n`, [FILE]: product };
+  const time = timeOf(() =>
+    pythonTests({
+      texts: Object.entries(files).map(([file, text]) => ({ file, text })),
+      unread: [],
+      projects: [''],
+      calls: [{ file: FILE, line: 11 }],
+    }).proves(TEST)({ file: FILE, line: 11 })
+  );
+  expect(time).toBeLessThan(20_000);
+});
+
+const MANY = 4_000;
+const each = (text: (i: number) => string) =>
+  Array.from({ length: MANY }, (_, i) => text(i)).join('');
+it.each<[string, string, string, number | null, ((i: number) => string)?]>([
+  [
+    'an eval that only prints',
+    'evals/run.py',
+    each((i) => `print(f${i}("q"))\n`),
+    0,
+  ],
+  [
+    'an eval that is too long to follow',
+    'evals/run.py',
+    each((i) => `assert f${i}("q") == "a"\n`),
+    null,
+  ],
+  [
+    'one test',
+    TEST,
+    `def test_a():\n${each((i) => `    assert f${i}("q") == "a"\n`)}`,
+    MANY,
+  ],
+  [
+    'one test that asks its stand-in',
+    TEST,
+    `from unittest.mock import patch\n\n\n@patch("app.ask.client")\ndef test_a(fake):\n${each((i) => `    f${i}("q")\n    fake.assert_called()\n`)}`,
+    MANY,
+  ],
+  [
+    'one test with settings',
+    TEST,
+    `def test_a(monkeypatch):\n${each((i) => `    monkeypatch.setenv("K${i}", "")\n    assert f${i}("q") == "b${i}"\n`)}`,
+    MANY,
+    (i) => `    if os.getenv("K${i}"):\n        return q\n`,
+  ],
+])(
+  'stays fast on many AI calls in %s',
+  (_, file, text, want, guard = () => '') => {
+    const product = `from openai import OpenAI\n\nclient = OpenAI()\n${each((i) => `\ndef f${i}(q):\n${guard(i)}    return client.responses.create(input=q)\n`)}`;
+    const calls = product
+      .split('\n')
+      .flatMap((line, i) =>
+        line.includes('.create(')
+          ? [{ file: FILE, line: i + 1, callee: 'responses.create' }]
+          : []
+      );
+    let proven = 0;
+    const time = timeOf(() => {
+      const proves = pythonTests({
+        texts: [
+          { file: FILE, text: product },
+          { file, text: `from app.ask import *\n\n\n${text}` },
+        ],
+        unread: [],
+        projects: [''],
+        calls,
+      }).proves(file, { isEval: file !== TEST });
+      proven = calls.filter(proves).length;
+    });
+    expect(proven).toBe(want ?? proven);
+    expect(time).toBeLessThan(3_000);
+  }
+);

@@ -1,5 +1,5 @@
 import { type Files } from './fixtures/graph-of';
-import { stateOf } from './fixtures/state-of';
+import { plainStateOf as stateOf } from './fixtures/state-of';
 
 const FILE = 'app/ask.py';
 const REPO = {
@@ -12,27 +12,31 @@ const evalState = (files: Files) =>
 const USE = 'from app.ask import ask\n';
 
 it.each([
-  ['a script', 'evals/answers.py', `${USE}ask("q")\n`],
+  ['a script', 'evals/answers.py', `${USE}assert ask("q")\n`],
   [
     'a program',
     'evals/run.py',
-    `${USE}def main():\n    ask("q")\n\nif __name__ == "__main__":\n    main()\n`,
+    `${USE}def main():\n    assert ask("q")\n\nif __name__ == "__main__":\n    main()\n`,
   ],
-  ['a test', 'evals/test_answers.py', `${USE}def test_a():\n    ask("q")\n`],
+  [
+    'a test',
+    'evals/test_answers.py',
+    `${USE}def test_a():\n    assert ask("q")\n`,
+  ],
   [
     'a script with a long signature before its call',
     'evals/run.py',
-    `${USE}def total(\n    a: int,\n) -> int:\n    return a\n\nask("q")\n`,
+    `${USE}def total(\n    a: int,\n) -> int:\n    return a\n\nassert ask("q")\n`,
   ],
   [
     'a loop over cases',
     'evals/answers.py',
-    `${USE}for q in cases:\n    print(ask(q))\n`,
+    `${USE}for q in cases:\n    assert ask(q)\n`,
   ],
   [
     'a program that a library starts',
     'evals/run.py',
-    `${USE}def main():\n    ask("q")\n\nif __name__ == "__main__":\n    fire.Fire(main)\n`,
+    `${USE}def main():\n    assert ask("q")\n\nif __name__ == "__main__":\n    fire.Fire(main)\n`,
   ],
 ])('confirms %s that runs the call', async (_, file, text) => {
   expect(await evalState({ [file]: text })).toBe('present');
@@ -62,9 +66,9 @@ it.each([
   [
     'a task of a product that has evaluations',
     'evaluation/tasks.py',
-    `${USE}ask("q")\n`,
+    `${USE}assert ask("q")\n`,
   ],
-  ['a script named evaluate', 'scripts/evaluate.py', `${USE}ask("q")\n`],
+  ['a script named evaluate', 'scripts/evaluate.py', `${USE}assert ask("q")\n`],
   [
     'a server',
     'evals/app.py',
@@ -90,7 +94,7 @@ it.each([
 });
 it('does not take a script that the product uses for one', async () => {
   const files = {
-    'app/eval.py': `${USE}def check():\n    return ask("q")\n\nprint(check())\n`,
+    'app/eval.py': `${USE}def check():\n    return ask("q")\n\nassert check()\n`,
     'app/web.py': 'from app.eval import check\ncheck()\n',
   };
   expect(await evalState(files)).toBe('unknown app/eval.py');

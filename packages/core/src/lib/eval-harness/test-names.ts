@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import type ts from 'typescript';
 
-import { importsOf, pathsIn, requiresOf } from './ast';
+import { importsOf, pathsIn } from './ast';
 import { runsTest, type Workflow } from './detect-gates';
 import { runsUnnamed } from './eval-reach';
 import {
@@ -38,7 +38,7 @@ interface Named {
 /** The files a test may start: those at a path it names, else (a built bundle)
  * every file of that name. Only for a test that can start a process. */
 function startedBy({ sf, sources, byName }: Named): string[] {
-  const used = [...importsOf(sf).map((i) => i.specifier), ...requiresOf(sf)];
+  const used = importsOf(sf).map((i) => i.specifier);
   if (!used.some((u) => /^(?:node:)?child_process$/.test(u))) return [];
   const dir = path.posix.dirname(sf.fileName);
   const words = pathsIn(sf).flatMap((p) => p.split(/\s+/));
@@ -77,6 +77,7 @@ export function testNameNotes({
   manifests,
   shellTexts,
   settings,
+  endsBefore = () => false,
 }: {
   touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
   tests: readonly string[];
@@ -86,6 +87,8 @@ export function testNameNotes({
   manifests: readonly Manifest[];
   shellTexts?: ReadonlyMap<string, string>;
   settings?: SettingsOf;
+  /** Whether a test asks for the code of a call, and that leaves before it. */
+  endsBefore?: (test: string, id: string) => boolean;
 }): Note[] {
   const byName = filesByName(sources.keys());
   const graph = mayImport({ sources, manifests });
@@ -148,7 +151,11 @@ export function testNameNotes({
                 x.imports(t.file, leadHere)) &&
               x.inCi(t.file)
           )
-          .map((x) => x.file),
+          .map(({ file }) =>
+            endsBefore(file, t.id)
+              ? `${file}: it may end before the model is asked`
+              : file
+          ),
       });
     }
     const by = read.filter((x) => namedIn(x.names, t.file) !== null);

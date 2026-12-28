@@ -25,6 +25,8 @@ import {
   hookControls,
   otherTests,
 } from './detect-gates';
+import { askersIn, judgedEvals } from './answer-ends';
+import { asksForReal, looksAtAnswer } from './checked-answers';
 import { type DataFiles, overNothing } from './empty-cases';
 import {
   EVAL_KEY,
@@ -36,9 +38,11 @@ import {
 import {
   importersOf,
   importGraph,
+  importTargets,
   mayImport,
   reaches,
   usersOf,
+  withPackages,
 } from './import-graph';
 import { limitsInput } from './input-limits';
 import type { Touchpoint } from './inventory-schema';
@@ -54,12 +58,15 @@ import { CODE_FILE, type Manifest } from './package-scripts';
 import type { PythonTests } from './python-tests';
 import type { RepoMeta } from './repo-meta';
 import { isParsed } from './required-controls';
+import { runsOfTests, withSetups } from './runner-setups';
 import { hasOpenLine, hasTest, isOpen } from './test-files';
 import { mocksOf } from './test-mocks';
 import { testNameNotes } from './test-names';
 import { settingsOf, type SettingsOf } from './test-settings';
 import { takenByTool } from './tests-taken';
 import { isEvalFile } from './walk';
+import { surelyRuns } from './way-to-call';
+import { keptAnswers } from './written-answers';
 
 export interface Check {
   id: 'P15' | 'P21';
@@ -351,17 +358,27 @@ export function collectControls({
 } {
   const { manifests, hooks, workflows, shellTexts } = meta;
   const graph = new Map([
-    ...importGraph([...sources.values()]),
+    ...importGraph([...sources.values()], sources),
     ...(python?.graph ?? []),
   ]);
   const settings = settingsOf({ sources, manifests, texts: testSettings });
   const repository = { manifests, sources, shellTexts, tests: named, settings };
   const tests = [...named, ...otherTests({ ...repository, workflows })];
   const records = meta.calibration;
-  const judges = judgesIn({ graph, records, ...repository });
-  const touchpoints = markJudges({ touchpoints: found, judges, manifests });
+  const inEvals = judgesIn({ graph, records, ...repository });
+  const touchpoints = markJudges({
+    touchpoints: found,
+    judges: inEvals,
+    manifests,
+  });
   const evals = evalRuns(repository);
   const mocks = mocksOf({ ...repository, tests, graph });
+  const mocksInEvals = withSetups({
+    runs: evals.flatMap((run) => [...(run.settings ?? [])]),
+    mocks,
+    graph,
+    sources,
+  });
   // A file that a person still has to write proves nothing, so for the tests, evals
   // and judges it is not there. With a written test beside the open line it may prove
   // something: surely when that line is in another test, which alone is left out.
@@ -369,7 +386,7 @@ export function collectControls({
   const unproven = new Set<string>();
   for (const file of [
     ...tests,
-    ...judges.mayJudge,
+    ...inEvals.mayJudge,
     ...evals.flatMap((run) => run.entries),
   ]) {
     const sf = sources.get(file);
@@ -383,9 +400,9 @@ export function collectControls({
   ) => new Map([...byFile].filter(([file]) => !files.has(file)));
   const proof = {
     graph: without(unproven, graph),
-    sources: without(unproven, sources),
+    sources: withPackages(without(unproven, sources), manifests),
   };
-  const written = without(unwritten, sources);
+  const written = withPackages(without(unwritten, sources), manifests);
   const idle = overNothing({ sources, dataFiles });
   const testsFound = testControls({
     touchpoints,
@@ -419,11 +436,69 @@ export function collectControls({
     proves: python?.proves,
   };
   const isTaken = takenByTool({ ...repository, workflows });
+  const imported = mayImport(repository);
+  const ways = {
+    touchpoints,
+    sources,
+    graph: imported,
+    targets: importTargets(repository),
+  };
+  const asksIn = askersIn(ways);
+  const askers = { sources, asksIn };
+  const isTest = new Set(tests);
+  const proving = new Set(testsFound.map((c) => c.file));
+  const mocksInTests = withSetups({
+    runs: runsOfTests(
+      tests.filter((file) => proving.has(file)),
+      repository
+    ),
+    mocks,
+    graph,
+    sources,
+  });
+  const runsOf = surelyRuns({ ...proof, isIdle: idle.isIdle });
+  const asksModel = (from: string) => {
+    const mocks = mocksInTests.get(from);
+    return touchpoints.some(runsOf({ from, mocks, isMeasured: true }));
+  };
+  // Each test is asked about many calls, and following it takes long.
+  const asked = new Map<string, ReturnType<typeof runsOf>>();
+  const endsBefore = (from: string, id: string) => {
+    if (testsOf.get(id)?.includes(from)) return false;
+    const asks =
+      asked.get(from) ??
+      runsOf({ from, mocks: mocks.get(from), isFollowed: false });
+    asked.set(from, asks);
+    return touchpoints.some((t) => t.id === id && asks(t));
+  };
+  const judges = judgedEvals({
+    ...ways,
+    entries: evals.flatMap((run) => run.entries),
+    asksIn,
+    // What is not parsed may read any file.
+    isKept: evalFiles?.length
+      ? undefined
+      : keptAnswers({
+          sources,
+          texts: [
+            ...manifests.flatMap((m) => Object.values(m.scripts)),
+            ...shellTexts.values(),
+            ...workflows.flatMap((wf) => ('error' in wf ? [] : wf.runs)),
+          ],
+        }),
+  });
   const controls = [
     // A test that its tool may leave out is no proof, but a pull request may run
     // it, so the gates look at it too.
     ...testsFound.filter(({ file }) => !file || isTaken(file)),
-    ...evalControls({ touchpoints, evals, mocks, idle, ...proof }),
+    ...evalControls({
+      touchpoints,
+      evals,
+      mocks: mocksInEvals,
+      idle,
+      judges,
+      ...proof,
+    }),
     ...typeControls({
       touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
       sources,
@@ -445,17 +520,23 @@ export function collectControls({
         unwritten,
         workflows,
         evalFiles,
-        mocks,
+        mocks: mocksInTests,
+        checksAnswer: (sf) => {
+          const { fileName: file } = sf;
+          if (!isTest.has(file)) return looksAtAnswer(sf, askers);
+          return asksForReal(sf, askers) && asksModel(file);
+        },
         ...repository,
       }),
       sources: written,
-      mocks,
-      users: usersOf(mayImport(repository)),
+      mocks: mocksInEvals,
+      users: usersOf(imported),
       idle,
+      judges,
     }),
     ...judgeNotes({
       touchpoints,
-      mayBeJudge: judges.mayBeJudge,
+      mayBeJudge: inEvals.mayBeJudge,
       records,
       sources,
     }),
@@ -470,6 +551,7 @@ export function collectControls({
       ...repository,
       tests,
       sources: written,
+      endsBefore,
     }),
   ];
   return { touchpoints, controls, checks: judged.checks, notes };

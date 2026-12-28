@@ -1,6 +1,6 @@
 import { pythonTests } from '../python-tests';
 import { type Files } from './fixtures/graph-of';
-import { stateOf } from './fixtures/state-of';
+import { plainStateOf as stateOf } from './fixtures/state-of';
 import { timeOf } from './fixtures/time-of';
 
 const FILE = 'app/ask.py';
@@ -251,15 +251,15 @@ describe('a Python test that surely runs', () => {
   });
 
   it.each<[string, string, string]>([
-    ['is one that runs', 'def test_a():\n    ask("q")\n', 'present'],
+    ['is one that runs', 'def test_a():\n    assert ask("q")\n', 'present'],
     [
       'asks for a key first, as a person starts it',
-      '@unittest.skipIf(not KEY, "no key")\ndef test_a():\n    ask("q")\n',
+      '@unittest.skipIf(not KEY, "no key")\ndef test_a():\n    assert ask("q")\n',
       'present',
     ],
     [
       'is switched off',
-      '@unittest.skip("later")\ndef test_a():\n    ask("q")\n',
+      '@unittest.skip("later")\ndef test_a():\n    assert ask("q")\n',
       'unknown',
     ],
   ])('an eval that %s', async (_, text, want) => {
@@ -448,6 +448,25 @@ describe('a Python test that surely runs', () => {
       await gate({ ...more, [TEST]: USE + test }),
       await gate({ ...more, [TEST]: USE + slow }),
     ]).toEqual([want(isOut), want(isSlowOut)]);
+  });
+
+  it('stays fast on many addresses of Django in one line', () => {
+    const routes = Array.from(
+      { length: 16_000 },
+      (_, i) => `path("a${i}/", ask), `
+    );
+    const texts = Object.entries({
+      [FILE]: REPO[FILE],
+      'app/settings.py': 'ROOT_URLCONF = "app.urls"\n',
+      'app/urls.py': `from app.ask import ask\nurlpatterns = [${routes.join('')}]\n`,
+      [TEST]: 'def test_ask(client):\n    client.post("/a1/", {"q": "a"})\n',
+    }).map(([file, text]) => ({ file, text }));
+    const call = { file: FILE, line: 18 };
+    const proves = () =>
+      pythonTests({ texts, unread: [], projects: [''], calls: [call] }).proves(
+        TEST
+      )(call);
+    expect(timeOf(proves)).toBeLessThan(4_000);
   });
 
   it('stays fast on a hook that asks for many marks', () => {
@@ -695,14 +714,14 @@ describe('a Python test that replaces something', () => {
     [
       'replaces something else',
       {
-        'evals/test_a.py': `${USE}def test_a(monkeypatch):\n    monkeypatch.setattr("app.db.save", print)\n    ask("q")\n`,
+        'evals/test_a.py': `${USE}def test_a(monkeypatch):\n    monkeypatch.setattr("app.db.save", print)\n    assert ask("q")\n`,
       },
       'present',
     ],
     [
       'replaces the AI code',
       {
-        'evals/test_a.py': `${USE}def test_a(monkeypatch):\n    monkeypatch.setattr("app.ask.Asker.ask", print)\n    ask("q")\n`,
+        'evals/test_a.py': `${USE}def test_a(monkeypatch):\n    monkeypatch.setattr("app.ask.Asker.ask", print)\n    assert ask("q")\n`,
       },
       'unknown evals/test_a.py',
     ],
@@ -710,13 +729,16 @@ describe('a Python test that replaces something', () => {
       'has its fixtures replace it',
       {
         'evals/conftest.py': ALL_FAKE,
-        'evals/test_a.py': `${USE}def test_a():\n    ask("q")\n`,
+        'evals/test_a.py': `${USE}def test_a():\n    assert ask("q")\n`,
       },
       'unknown evals/conftest.py evals/test_a.py',
     ],
     [
       'is a script next to such fixtures',
-      { 'evals/conftest.py': ALL_FAKE, 'evals/run.py': `${USE}ask("q")\n` },
+      {
+        'evals/conftest.py': ALL_FAKE,
+        'evals/run.py': `${USE}assert ask("q")\n`,
+      },
       'present',
     ],
   ])('an eval that %s', async (_, files, want) => {

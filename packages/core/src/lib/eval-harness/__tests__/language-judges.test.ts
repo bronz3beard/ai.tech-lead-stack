@@ -2,7 +2,7 @@
  * how good the answers are, not that an eval runs the call. */
 import type { Files } from './fixtures/graph-of';
 import { CALLS } from './fixtures/language-calls';
-import { stateOf } from './fixtures/state-of';
+import { plainStateOf, stateOf } from './fixtures/state-of';
 
 const JUDGE = 'evals/judge-ask.mts';
 const LABELS = 'evals/judge-ask-labels.jsonl';
@@ -76,6 +76,7 @@ describe('a file that may be more than a judge', () => {
   const evalOf = (files: Files) =>
     stateOf({ [file]: code, ...judged(file), ...files }, file, 'CL-EVAL');
 
+  const NO_ANSWERS = `${JUDGE}: it has no cases, or their file was not found`;
   it.each<[string, Files, string]>([
     [
       'it has no record',
@@ -89,12 +90,12 @@ describe('a file that may be more than a judge', () => {
           "await fetch('http://localhost:8000/ask', { method: 'POST' });"
         ),
       },
-      JUDGE,
+      NO_ANSWERS,
     ],
     [
       'it starts the program',
       { [JUDGE]: judge("execFileSync('python', ['-m', 'app.ask']);") },
-      JUDGE,
+      NO_ANSWERS,
     ],
     [
       'another script is for evals',
@@ -123,10 +124,10 @@ describe('a file that may be more than a judge', () => {
   });
 
   it.each([
-    ['present', 'from app.ask import ask\n\nprint(ask("q"))\n'],
+    ['present', 'from app.ask import ask\n\nassert ask("q")\n'],
     [
       'unknown',
-      'from app.ask import ask\n\nif input():\n    print(ask("q"))\n',
+      'from app.ask import ask\n\nif input():\n    assert ask("q")\n',
     ],
     [
       'unknown',
@@ -139,7 +140,7 @@ describe('a file that may be more than a judge', () => {
   ])('is %s for a judge in Python with %j', async (state, text) => {
     const own = 'evals/judge_ask.py';
     const files = { [file]: code, [own]: text, [RECORDS]: record(file, own) };
-    expect(await stateOf(files, file, 'CL-EVAL')).toBe(
+    expect(await plainStateOf(files, file, 'CL-EVAL')).toBe(
       state === 'unknown' ? `unknown ${own}` : state
     );
   });

@@ -52,7 +52,7 @@ const KIND_NAMES: Readonly<Record<Kind, string>> = {
 export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'SDK calls',
-    'a wrapper that re-exports `generateText` under another name, or a package with its own (`ai-sdk-ollama`); a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); calls of an AI package without rules, and agents, images and speech from `ai` (the file is named above); an AI package that is on no list; tools and an output cap in options the script cannot read',
+    'a wrapper that re-exports `generateText` under another name, or a package with its own (`ai-sdk-ollama`); a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` of those SDKs other than in a `const` at the top of a file, and dynamic `import()` (named above); calls of an AI package without rules, and agents, images and speech from `ai` (the file is named above); an AI package that is on no list; tools and an output cap in options the script cannot read',
     'a tool list passed in from elsewhere counts as given, even when it is empty at run time; an output written at the call counts, even when a spread after it replaces it',
   ],
   [
@@ -87,7 +87,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Answer checks',
-    'a check inside a function of a package whose name says that it saves, sends or shows (`db.save(data)`); `?` for a `.parse` whose schema is not traced to zod or valibot (ajv, yup and joi, a schema from `require`, a parameter without a type), for a schema that may take anything (`z.any()`, `jsonSchema(…)` without `validate`), for one whose `validate` never says no (`success: true` on every way), for a `json_schema` format of OpenAI without `strict: true` (also where an address leads to a server that keeps to the schema without it), for a check by hand (`Array.isArray`, `instanceof`, `isValid(data)`, `vector.length !== 1536`), for an answer given to another function of a package, for a function of the project between the answer and its check, for a raw answer that is also saved, returned or given to a function, for a failed check that is only logged, for a raw answer used after a check that runs only when there is one (`if (data) S.parse(data)`), and for an answer kept in a property',
+    'a check inside a function of a package whose name says that it saves, sends or shows (`db.save(data)`); `?` for a `.parse` whose schema is not traced to zod or valibot (ajv, yup and joi, a schema from a `require` other than in a `const` at the top of a file, a parameter without a type), for a schema that may take anything (`z.any()`, `jsonSchema(…)` without `validate`), for one whose `validate` never says no (`success: true` on every way), for a `json_schema` format of OpenAI without `strict: true` (also where an address leads to a server that keeps to the schema without it), for a check by hand (`Array.isArray`, `instanceof`, `isValid(data)`, `vector.length !== 1536`), for an answer given to another function of a package, for a function of the project between the answer and its check, for a raw answer that is also saved, returned or given to a function, for a failed check that is only logged, for a raw answer used after a check that runs only when there is one (`if (data) S.parse(data)`), and for an answer kept in a property',
     'a field that the schema does not name, read from the raw answer after the check; a schema that says little (`z.object({})`, `z.array(z.any())`)',
   ],
   [
@@ -127,13 +127,13 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Checks in other languages',
-    'a test that reaches the running program only through a file whose name and code do not show that it is for tests (the missing gate shows as absent); `make`, `rake` and other test tools, a container, a mark or a setting that may leave the test out, a condition or a way out before the call, and a nested project that the outer one does not list give `?`, and so does a test that comes to the call only through a function that is handed to a library (`mux.HandleFunc("/ask", s.Handle)`), a shared example of RSpec in a file of its own, a method on a value of an interface or of a type that the code does not say, an object from a container, or a method that a class gets from the one above it',
-    'a setting that leaves tests out from outside the repository (a Maven parent or a Gradle plugin from a registry); a function of a library that ends a test before the call without a failure; a mark in the code that lets only one other test run (`fit`, `solo: true`) or asks for a newer system (`@available`)',
+    'a test that reaches the running program only through a file whose name and code do not show that it is for tests (the missing gate shows as absent); `make`, `rake` and other test tools, a container, a mark or a setting that may leave the test out, a condition or a way out before the call, a test that gives only an empty value with which the code may end before the call, a mark for a newer system (`@available`) in an Xcode project without `Package.swift`, and a nested project that the outer one does not list give `?`, and so does a test that comes to the call only through a function that is handed to a library (`mux.HandleFunc("/ask", s.Handle)`), a shared example of RSpec in a file of its own, a method on a value of an interface or of a type that the code does not say, an object from a container, or a method that a class gets from the one above it',
+    'a setting that leaves tests out from outside the repository (a Maven parent or a Gradle plugin from a registry); a test that gives only a text too short to come to the call (`if len(text) < 100 { return text }`); a function of a library that ends a test before the call without a failure and whose name does not say so (in Go only one that hands something back and gets no name of a setting: `db := pgtest.New(t)`)',
   ],
   [
     'Evals in other languages',
-    'an eval without an eval word or a known eval tool in its path, code or settings (the missing eval shows as absent); one that only `evaluation`, `evaluate` or `evaluator` in its path, or the name of a tool in its code, shows to be one gives `?`, and so does one that asks for the call in a way that is not followed, as for tests',
-    'a program of the product with `eval` or `evals` in its path that waits for no requests; an eval that a mark such as `@Disabled` or `t.Skip` switches off; an eval that only prints the answers and judges none (also in Python); a stand-in for the client whose name does not say so (`Canned`, also in Python)',
+    'an eval without an eval word or a known eval tool in its path, code or settings (the missing eval shows as absent); one that only `evaluation`, `evaluate` or `evaluator` in its path, or the name of a tool in its code, shows to be one gives `?`, and so does one that asks for the call in a way that is not followed, as for tests; a test that asks the real model (it reads a key, takes its client from the settings of whoever runs it or hands the code no client at all) gives `?` with its name; in Python an answer that goes only to a call of a library whose name does not say that it judges gives `?`; in Scala only words and comparisons show that an eval judges its answers',
+    'a program of the product with `eval` or `evals` in its path that waits for no requests; an eval that a mark such as `@Disabled` or `t.Skip` switches off; a stand-in for the client that comes from a function with a variable text, a function handed over by its name (`Ask: canned`), a C# container (`AddSingleton<I, Canned>()`), or a loop or a table',
   ],
   [
     'Calls in other languages',
@@ -152,23 +152,23 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Tests and evals',
-    'an eval in TypeScript or JavaScript without a word for evals in the name of its file, its folder or its script (`npm run smoke`): the missing eval shows as absent',
-    'a way out in the code of the app before the call (`if (!text) return`), so that a test passes without it; an eval that only prints its answers, and so never fails',
+    'an eval in TypeScript or JavaScript without a word for evals in the name of its file, its folder or its script, when it hands its answers to a package that is not known as a judge or asks what it is given (`npm run smoke`): the missing eval shows as absent',
+    'a way out in the code of the app before the call on a condition that the scan cannot read (`if (await isOff()) return`), when the test only says what both ways give; an eval that only prints its answers after a look at their length, and so never fails',
   ],
   [
     'Judges',
-    'a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record; a judge in a file that the app imports too, or that has the name of a file the app imports by a path alias',
+    'a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record; a judge in a file that the app imports too, or that has the name of a file the app imports by a path alias without `paths` in a `tsconfig.json` beside a `package.json`',
     'a `chosenAtRun` record whose judge now runs on another model: the script cannot see which one ran',
   ],
   [
     'CI gate',
-    'CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a step that may run the test but need not (a condition, a lost failure, another path or flag, `make test`, `nx test`) gives `?` for that file; a runner outside the fixed list whose command and script say nothing of tests (`npm run ci` with `uvu`), and a test that starts the code through a package script, a bundle with another name (`dist/index.js`) or an alias import outside the test show as absent; a trigger only for a base branch other than `main`, `master`, `develop`, `dev` or `trunk` gives `?`',
-    'what the settings of a runner start (`globalSetup`, a plugin) is not read: it may leave the test out; `**` without quotes, which many shells read as one folder; a `branches` filter with `main`, `master`, `develop`, `dev` or `trunk` counts for every pull request; another file with the name of a bundle or of an alias import gives `?`',
+    'CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a step that may run the test but need not (a condition, a lost failure, another path or flag, `make test`, `nx test`) gives `?` for that file; a runner outside the fixed list whose command and script say nothing of tests (`npm run ci` with `uvu`), and a test that starts the code through a package script, a bundle with another name (`dist/index.js`) or, outside the test, an alias import without `paths` in a `tsconfig.json` beside a `package.json` show as absent; a trigger only for a base branch other than `main`, `master`, `develop`, `dev` or `trunk` gives `?`',
+    'what the settings of a runner start (`globalSetup`, a plugin) is not read: it may leave the test out; `**` without quotes, which many shells read as one folder; a `branches` filter with `main`, `master`, `develop`, `dev` or `trunk` counts for every pull request; another file with the name of a bundle or of such an alias import gives `?`',
   ],
   [
     'Python tests and CI',
-    'a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step or an option outside the fixed lists (`pytest --lf`, `tox`), `PYTEST_ADDOPTS` in a workflow, an import by name or a module found in two places gives `?`',
-    'a call in a loop that runs over nothing; a method of the same name on an object whose class is not written; `python_functions` or `python_classes` in the settings, which may leave a test out; a fake that a test hands over as an argument, and a setting that switches the AI code off',
+    'a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step or an option outside the fixed lists (`pytest --lf`, `tox`, `manage.py test --tag`), `PYTEST_ADDOPTS` in a workflow, an import by name, a module found in two places, a Django address from `url(…)` or from a router of Django REST framework, a `TEST_RUNNER` in the settings of Django, `manage.py` in a folder that is no package, or a test class that neither names a `TestCase` in its first line nor begins with `Test` gives `?`',
+    'a way out before the call that hangs on something other than an empty value, the length of a written text, a setting, a refused request or an early error; a function of a library that skips the test and whose name does not say so (`kit.setup()`); a method of the same name on an object whose class is not written; `python_functions` or `python_classes` in the settings, which may leave a test out',
   ],
   [
     'Damage a wrong answer can do',
@@ -500,8 +500,14 @@ function whatToBuild({
   ];
 }
 
-const openCell = (e: { evidence: string; moreEvidence: number }) =>
-  `${nameSpan(e.evidence)}${e.moreEvidence ? ` and ${e.moreEvidence} more` : ''}`;
+/** `<file>: <reason>`: only plain words are a reason, so that no name of the
+ * scanned project becomes text of the report. */
+const WITH_REASON = /^(.*?): ([a-z][a-z ,]*)$/;
+function openCell(e: { evidence: string; moreEvidence: number }) {
+  const [, file = e.evidence, reason] = WITH_REASON.exec(e.evidence) ?? [];
+  const why = reason ? ` (${reason})` : '';
+  return `${nameSpan(file)}${why}${e.moreEvidence ? ` and ${e.moreEvidence} more` : ''}`;
+}
 
 /** Every place that needs an eval and is not ranked, by file: first those with
  * none, then those where one may be there. */
@@ -528,7 +534,7 @@ function evalLines(graph: GraphFile, link: Link): string[] {
       : []),
     ...(unproven.length
       ? [
-          `**Not proven** at ${count(unproven.length, 'place')}. The file to open runs an eval but does not name the place, or the script cannot read the code there. When the eval covers the place, nothing is missing; when it does not, add one.`,
+          `**Not proven** at ${count(unproven.length, 'place')}. The file to open may hold an eval of the place. What speaks against it stands in brackets; without a reason, it does not name the place, or the script cannot read the code there. When it covers the place and judges the answers, nothing is missing; when it does not, repair it or add one.`,
           '',
           ...table(
             ['Place', 'Kind', 'What to build', 'Open'],
@@ -550,7 +556,7 @@ function couldNotTell(graph: GraphFile, link: Link): string[] {
   return [
     '## Could not tell',
     '',
-    `${count(checks, 'check')} at ${count(places.size, 'place')}. The file named may hold the check, or the script cannot read the code there. Open it: when the check is there, nothing is missing; when it is not, build it.`,
+    `${count(checks, 'check')} at ${count(places.size, 'place')}. The file named may hold the check, or the script cannot read the code there. What speaks against it stands in brackets. Open it: when the check is there, nothing is missing; when it is not, build it.`,
     '',
     ...table(
       ['Check', 'What it does', 'Folder', 'Kind', 'Places', 'Open'],

@@ -11,7 +11,8 @@ export interface Flow {
   /** Of each of these lists, one flow runs. */
   ways: Flow[][];
 }
-interface Statement {
+/** A statement with those that stand in it. */
+export interface Statement {
   /** `if` of `if a:`; empty for one that holds no others. */
   word: string;
   line: Line;
@@ -21,7 +22,7 @@ interface Statement {
 const HOLDS =
   /^\s*(?:async\s+)?(for|while|with|try|finally|if|elif|else|except|match|case)\b/;
 /** Where a sign outside of brackets stands; the end when there is none. */
-function nextSign(text: string, from: number, signs: string): number {
+export function nextSign(text: string, from: number, signs: string): number {
   let depth = 0;
   for (let i = from; i < text.length; i++) {
     const c = text[i];
@@ -31,25 +32,31 @@ function nextSign(text: string, from: number, signs: string): number {
   }
   return text.length;
 }
-function statementsOf(lines: readonly Line[]): Statement[] {
+/** The word of a line that holds others, and what stands behind its `:`, as in
+ * `if not key: return`. */
+export function splitLine(line: Line): { word: string; parts: Line[] } {
+  const { at, text } = line;
+  const word = HOLDS.exec(text)?.[1] ?? '';
+  const end = word ? nextSign(text, 0, ':') + 1 : 0;
+  if (end === 0 || end > text.length) return { word: '', parts: [line] };
+  if (!/\S/.test(text.slice(end))) return { word, parts: [line] };
+  const rest = { at: at + end, text: text.slice(end) };
+  return { word, parts: [{ at, text: text.slice(0, end) }, rest] };
+}
+/** Python itself takes no more blocks inside each other. */
+const MAX_OPEN = 100;
+export function treeOf(lines: readonly Line[]): Statement[] {
   const root: Statement[] = [];
   const open = [{ indent: -1, body: root }];
   for (const line of lines) {
-    const { at, text } = line;
-    const indent = text.search(/\S/);
+    const indent = line.text.search(/\S/);
     while (open.length > 1 && open.at(-1)!.indent >= indent) open.pop();
-    const word = HOLDS.exec(text)?.[1] ?? '';
-    const end = word ? nextSign(text, 0, ':') + 1 : 0;
-    const holds = end > 0 && end <= text.length;
-    const own: Statement = { word: holds ? word : '', line, body: [] };
+    const { word, parts } = splitLine(line);
+    const own: Statement = { word, line: parts[0], body: [] };
     open.at(-1)!.body.push(own);
-    if (!holds) continue;
-    open.push({ indent, body: own.body });
-    // `if not key: return`
-    if (!/\S/.test(text.slice(end))) continue;
-    own.line = { at, text: text.slice(0, end) };
-    const rest = { at: at + end, text: text.slice(end) };
-    own.body.push({ word: '', line: rest, body: [] });
+    if (!word) continue;
+    if (parts[1]) own.body.push({ word: '', line: parts[1], body: [] });
+    if (open.length <= MAX_OPEN) open.push({ indent, body: own.body });
   }
   return root;
 }
@@ -58,6 +65,9 @@ function statementsOf(lines: readonly Line[]): Statement[] {
 const STOPS = /\b(?:raises|assertRaises\w*|suppress)\s*\(/;
 const LEAVES_TEST =
   /(?<![.\w])raise\b|\b(?:_exit|quit|skip|skipTest|importorskip)\s*\(/;
+/** `pytest.skip("no key")`: a test may leave so, and a live one goes on when
+ * its setting is there. */
+const NEEDS_MODULE = /\bimportorskip\s*\(/;
 const LEAVES_ROUND = /(?<![.\w])(?:break|continue)\b/;
 /** `raise …`, `sys.exit(1)` and `sys.exit("no key")` */
 const FAILS = /(?<![.\w])raise\b|\b_?exit\s*\(\s*(?:[1-9]|[a-zA-Z]{0,2}["'])/;
@@ -74,16 +84,20 @@ interface Read {
 }
 const newFlow = (): Flow => ({ lines: [], ways: [] });
 
-/** What surely runs of some lines. With `mayFail`, a branch that ends the run
- * with an error counts for nothing, for a person sees that error. */
-export function flowOf(
-  lines: readonly Line[],
-  { mayFail }: { mayFail: boolean }
-): Flow {
+/** How to read what runs: a `test` runs by itself; an `eval` is started by a
+ * person, who sees an error; a `live` one runs with all that it waits for, such
+ * as a key. */
+export type Mode = 'test' | 'eval' | 'live';
+
+/** What surely runs of some lines. In an eval a branch that ends the run with an
+ * error counts for nothing; in a live test no branch that leaves it does. */
+export function flowOf(lines: readonly Line[], mode: Mode): Flow {
   const endOf = (text: string): End => {
-    if (mayFail && FAILS.test(text)) return 'error';
+    if (mode !== 'test' && FAILS.test(text)) return 'error';
     if (LEAVES_ROUND.test(text)) return 'round';
-    return LEAVES.test(text) || LEAVES_TEST.test(text) ? 'all' : null;
+    if (mode === 'live' && NEEDS_MODULE.test(text)) return null;
+    if (!LEAVES.test(text) && !LEAVES_TEST.test(text)) return null;
+    return mode === 'live' ? 'error' : 'all';
   };
   const read = (body: readonly Statement[]): Read => {
     const flow = newFlow();
@@ -105,9 +119,10 @@ export function flowOf(
       if (word === 'match') {
         some.push(...inside.map((c) => read(c.body)));
         isOneRun = inside.some((c) => /^\s*case\s+_\s*:/.test(c.line.text));
-      } else if (word === 'if' && !MAIN.test(line.text))
-        some.push(read(inside));
-      else if (word === 'with' && STOPS.test(line.text)) {
+      } else if (word === 'if' && !MAIN.test(line.text)) {
+        const own = read(inside);
+        (mode === 'live' && !own.end ? plain : some).push(own);
+      } else if (word === 'with' && STOPS.test(line.text)) {
         now.ways.push([read(inside.slice(0, 1)).flow]);
         continue;
       } else plain.push(read(inside));
@@ -134,7 +149,7 @@ export function flowOf(
     }
     return { flow, end };
   };
-  return read(statementsOf(lines)).flow;
+  return read(treeOf(lines)).flow;
 }
 
 /** A name that a line uses, with what it asks of it: `a.b.c`. Without a `root`
@@ -148,8 +163,15 @@ export interface Use {
   /** Whether it is called, or given to something that may call it; otherwise the
    * line only reads it: `a.b == 1`. */
   isUsed: boolean;
-  /** The innermost call that gets it, and where that starts. */
-  within: { name: string; at: number } | null;
+  /** The innermost call that gets it, and where that starts. In `a["b"].c(d)`
+   * the call is of `.c`, and its `owner` is `a`. */
+  within: {
+    name: string;
+    at: number;
+    owner?: string;
+    /** The one around that call. */
+    within: Use['within'];
+  } | null;
   at: number;
 }
 
@@ -215,7 +237,7 @@ const MAX_DEPTH = 60;
 const MAX_CHAIN = 20;
 
 /** A piece of a line between two commas or brackets. */
-interface Piece {
+export interface Piece {
   from: number;
   to: number;
   /** What it is in, and the place of its brackets there. */
@@ -224,7 +246,7 @@ interface Piece {
   within: Use['within'];
   depth: number;
 }
-interface Found {
+export interface Found {
   use: Use;
   piece: Piece;
   /** Behind it, and behind the call of it. */
@@ -240,22 +262,39 @@ interface Before {
   owner?: string;
 }
 
-/** Whether a condition stands above or behind a use, in the line itself. */
-function mayStop(text: string, { piece, use, end }: Found): boolean {
-  if (piece.depth > MAX_DEPTH) return true;
+/** What stands before and behind a use in its line, without what else is in the
+ * brackets around it, and the calls that get it, the innermost first; null when
+ * no person wrote it so. */
+export function around(text: string, { piece, use, end }: Found) {
+  if (piece.depth > MAX_DEPTH) return null;
   let [before, after] = ['', ''];
   let [from, to] = [use.at, end];
+  const calls = new Set<NonNullable<Use['within']>>();
   for (let p: Piece | null = piece; p; p = p.outer?.piece ?? null) {
-    if (before.length + after.length + p.to - p.from > MAX_TEXT) return true;
+    if (before.length + after.length + p.to - p.from > MAX_TEXT) return null;
     before = text.slice(p.from, from) + before;
     after += text.slice(to, p.to);
+    if (p.within) calls.add(p.within);
     if (p.outer) [from, to] = [p.outer.from, p.outer.to];
   }
-  return mayNotRun({ before, after });
+  return { before, after, calls: [...calls] };
+}
+/** `a for a in` before a list. */
+const IN_LOOP = /\bfor\s[\w\s,()*]{1,300}\sin\s+$/;
+/** Whether a condition stands above or behind a use, in the line itself. */
+function mayStop(text: string, found: Found): boolean {
+  const own = around(text, found);
+  if (!own) return true;
+  const { piece, use, end } = found;
+  const before = text.slice(Math.max(0, use.at - 310), use.at);
+  // `a for a in answers() if a`: it asks for what the list gives.
+  const isList = /\sin\s+$/.test(before.slice(-20)) && IN_LOOP.test(before);
+  const after = isList ? own.after.slice(piece.to - end) : own.after;
+  return mayNotRun({ ...own, after });
 }
 
 /** The names in a line without types (`withoutTypes`). */
-function namesIn(text: string): Found[] {
+export function namesIn(text: string): Found[] {
   const size = text.length;
   let piece: Piece = { from: 0, to: size, outer: null, within: null, depth: 0 };
   const open: { inside: Piece; name: Found | null }[] = [];
@@ -309,7 +348,12 @@ function namesIn(text: string): Found[] {
         to: size,
         outer: { piece, from: name?.use.at ?? at, to: size },
         within: isCall
-          ? { name: [root, ...chain].join('.'), at }
+          ? {
+              name: [root, ...chain].join('.'),
+              at,
+              owner: name?.use.owner,
+              within: piece.within,
+            }
           : piece.within,
         depth: piece.depth + 1,
       };

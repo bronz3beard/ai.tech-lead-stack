@@ -1,0 +1,820 @@
+=== app/core.py
+--- app/__init__.py
+--- app/core.py
+import os
+
+from openai import OpenAI
+
+def summarize(text):
+    if os.getenv("AI_OFF"):
+        return ""
+    res = OpenAI().responses.create(model="gpt-4o-mini", input=text)
+    return res.output_text
+--- app/service.py
+from app import settings
+from app.core import summarize
+
+def headline(text):
+    if not settings.AI_ENABLED:
+        return text[:20]
+    return summarize(text)
+--- app/settings.py
+import os
+
+AI_ENABLED = os.getenv("AI_ENABLED") == "1"
+>>> no test tick: Python, a test that a setting may keep from the model
+--- tests/test_core.py
+from app.core import summarize
+
+def test_text():
+    assert isinstance(summarize("A long text."), str)
+>>> no test tick: Python, a test that turns the model off
+--- tests/test_core.py
+from app.core import summarize
+
+def test_off(monkeypatch):
+    monkeypatch.setenv("AI_OFF", "1")
+    assert summarize("A long text.") == ""
+>>> test tick: Python, the answer of a stand-in is seen
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+@patch("app.core.OpenAI")
+def test_text(library):
+    library.return_value.responses.create.return_value.output_text = "short"
+    assert summarize("A long text.") == "short"
+>>> test tick: Python, the answer of a stand-in has a name
+--- tests/test_core.py
+import unittest
+from unittest.mock import Mock, patch
+
+from app.core import summarize
+
+class TestCore(unittest.TestCase):
+    def test_text(self):
+        want = "short"
+        library = Mock()
+        library.return_value.responses.create.return_value = Mock(output_text=want)
+        with patch("app.core.OpenAI", library):
+            self.assertEqual(summarize("A long text."), want)
+>>> test tick: Python, the call of a stand-in is seen
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+@patch("app.core.OpenAI")
+def test_text(library):
+    summarize("A long text.")
+    library.return_value.responses.create.assert_called_once()
+>>> test tick: Python, a test that turns the model on
+--- tests/test_core.py
+from app.core import summarize
+
+def test_text(monkeypatch, client):
+    monkeypatch.delenv("AI_OFF", raising=False)
+    assert isinstance(summarize("A long text."), str)
+>>> no test tick: Python, a test of code that a constant may switch off
+--- tests/test_service.py
+from app.service import headline
+
+def test_text():
+    assert len(headline("A long text.")) < 21
+>>> test tick: Python, a constant that the test switches on
+--- tests/test_service.py
+from unittest.mock import patch
+
+from app import settings
+from app.service import headline
+
+def test_text(monkeypatch):
+    monkeypatch.setattr(settings, "AI_ENABLED", True, raising=False)
+    monkeypatch.delenv("AI_OFF", raising=False)
+    with patch("app.core.OpenAI"):
+        assert headline("A long text.")
+>>> test tick: Python, a short answer of a stand-in
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+@patch("app.core.OpenAI")
+def test_text(library):
+    library.return_value.responses.create.return_value.output_text = "4"
+    assert summarize("2+2?") == "4"
+>>> test tick: Python, an answer of a stand-in from a file
+--- tests/answer.txt
+Paris
+--- tests/test_core.py
+from pathlib import Path
+from unittest.mock import patch
+
+from app.core import summarize
+
+ANSWER = Path(__file__).with_name("answer.txt").read_text()
+
+@patch("app.core.OpenAI")
+def test_text(library):
+    library.return_value.responses.create.return_value.output_text = ANSWER
+    assert "Paris" in summarize("Capital?")
+>>> test tick: Python, any answer where the code without the model gives none
+--- tests/test_core.py
+from app.core import summarize
+
+def test_text():
+    answer = summarize("A long text.")
+    assert answer
+>>> no test tick: Python, a test that wants no call of the model
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+@patch("app.core.OpenAI")
+def test_off(library, monkeypatch):
+    monkeypatch.setenv("AI_OFF", "1")
+    assert summarize("A long text.") == ""
+    assert not library.return_value.responses.create.called
+>>> no test tick: Python, a test that counts no call of the model
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+def test_off(monkeypatch):
+    monkeypatch.setenv("AI_OFF", "1")
+    with patch("app.core.OpenAI") as library:
+        summarize("A long text.")
+    assert library.call_count == 0
+>>> test tick: Python, a test that counts one call of the model and none of the log
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+@patch("app.core.log")
+def test_text(log):
+    with patch("app.core.OpenAI") as library:
+        summarize("A long text.")
+    assert library.call_count == 1
+    log.warning.assert_not_called()
+=== app/core.py
+--- app/__init__.py
+--- app/core.py
+import os
+
+from openai import OpenAI
+
+DEBUG = os.environ.get("DEBUG") == "1"
+
+def answer(text):
+    key = os.environ.get("OPENAI_API_KEY")
+    if not key:
+        return "no key"
+    if DEBUG:
+        print(text)
+    res = OpenAI(api_key=key).responses.create(model="gpt-4o-mini", input=text)
+    return res.output_text
+>>> no test tick: Python, a test that a missing key may keep from the model
+--- tests/test_core.py
+from app.core import answer
+
+def test_text():
+    assert answer("A long text.")
+>>> no test tick: Python, a test without a key
+--- tests/test_core.py
+from app.core import answer
+
+def test_text(monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    assert answer("A long text.") == "no key"
+>>> test tick: Python, a key for all tests
+--- tests/conftest.py
+import os
+
+os.environ["OPENAI_API_KEY"] = "sk-test"
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import answer
+
+def test_text():
+    with patch("app.core.OpenAI"):
+        assert answer("A long text.")
+=== app/core.py
+--- app/__init__.py
+--- app/core.py
+import os
+
+from openai import OpenAI
+
+def answer(text):
+    if not os.environ.get("OPENAI_API_KEY"):
+        raise RuntimeError("no key")
+    model = "gpt-4o" if os.getenv("BIG") else "gpt-4o-mini"
+    if os.getenv("SHORT"):
+        text = text[:80]
+    res = OpenAI().responses.create(model=model, input=text)
+    return res.output_text
+>>> test tick: Python, a missing key is an error and other settings change little
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import answer
+
+def test_text():
+    with patch("app.core.OpenAI"):
+        assert answer("A long text.")
+=== app/core.py
+--- app/__init__.py
+--- app/core.py
+import os
+
+from openai import OpenAI
+
+def answer(text):
+    client = OpenAI()
+    if os.getenv("FAST"):
+        res = client.responses.create(model="gpt-4o-mini", input=text)
+        return res.output_text
+    return answer_well(client, text)
+
+def answer_well(client, text):
+    res = client.responses.create(model="gpt-4o", input=text)
+    return res.output_text
+>>> test tick: Python, a setting that chooses the model
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import answer, answer_well
+
+def test_text():
+    with patch("app.core.OpenAI") as library:
+        assert answer("A long text.")
+        assert answer_well(library(), "A long text.")
+=== app/core.py
+--- app/__init__.py
+--- app/core.py
+import os
+
+from openai import OpenAI
+
+def answer(text):
+    if not text:
+        text = "Say hello."
+    elif os.getenv("AI(OFF"):
+        return ""
+    res = OpenAI().responses.create(model="gpt-4o", input=text)
+    return res.output_text
+>>> no test tick: Python, a setting with an odd name
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import answer
+
+def test_text():
+    with patch("app.core.OpenAI"):
+        assert isinstance(answer("A long text."), str)
+=== app/spam.py
+--- app/__init__.py
+--- app/spam.py
+import logging
+import os
+
+from openai import OpenAI
+
+log = logging.getLogger(__name__)
+
+def ask(text):
+    return OpenAI().responses.create(model="gpt-4o-mini", input=text).output_text
+
+def is_spam(text):
+    if not os.getenv("OPENAI_API_KEY"):
+        log.warning("no key")
+        return False
+    return ask(f"Is this spam? {text}") == "yes"
+
+def score(text):
+    if os.getenv("AI_OFF"):
+        return 0
+    return int(ask(f"How good is this? {text}"))
+
+def shorten(text):
+    if os.getenv("DRY_RUN"):
+        return text[:100]
+    return ask(f"Shorten this: {text}")
+
+def local(text):
+    return "local answer"
+
+def reply(text):
+    if os.getenv("PROVIDER") == "local":
+        return local(text)
+    return ask(text)
+>>> test tick: Python, a yes that the code without the model does not give
+--- tests/test_spam.py
+from unittest.mock import patch
+
+from app.spam import is_spam
+
+@patch("app.spam.OpenAI")
+def test_spam(library):
+    library.return_value.responses.create.return_value.output_text = "yes"
+    assert is_spam("Buy now!") is True
+>>> no test tick: Python, a no that this code gives too
+--- tests/test_spam.py
+from app.spam import is_spam
+
+def test_spam():
+    assert is_spam("Hello.") is False
+>>> no test tick: Python, a stand-in for the log
+--- tests/test_spam.py
+from unittest.mock import patch
+
+from app.spam import is_spam
+
+@patch("app.spam.log")
+def test_no_key(log):
+    assert is_spam("Hello.") is False
+    log.warning.assert_called_once()
+>>> test tick: Python, a number that this code does not give
+--- tests/test_spam.py
+from unittest.mock import patch
+
+from app.spam import score
+
+@patch("app.spam.OpenAI")
+def test_score(library):
+    library.return_value.responses.create.return_value.output_text = "7"
+    assert score("A fine day.") == 7
+>>> no test tick: Python, the number that this code gives
+--- tests/test_spam.py
+from app.spam import score
+
+def test_score():
+    assert score("A fine day.") == 0
+>>> test tick: Python, a word that is not in the text of the test
+--- tests/test_spam.py
+from unittest.mock import patch
+
+from app.spam import shorten
+
+@patch("app.spam.OpenAI")
+def test_shorten(library):
+    library.return_value.responses.create.return_value.output_text = "cats"
+    assert shorten("A long text about animals.") == "cats"
+>>> no test tick: Python, a word of the text that the test gives
+--- tests/test_spam.py
+from app.spam import shorten
+
+def test_shorten():
+    result = shorten("A long text about cats.")
+    assert "cats" in result
+>>> no test tick: Python, what another function of the code says
+--- tests/test_spam.py
+from app.spam import reply
+
+def test_reply():
+    assert reply("Hello.") == "local answer"
+>>> no test tick: Python, a switch in a block around the call
+--- app/loop.py
+import os
+
+from app.spam import ask
+
+def first(texts):
+    for text in texts:
+        if os.getenv("AI_OFF"):
+            return ""
+        return ask(text)
+--- tests/test_loop.py
+from app.loop import first
+
+def test_first():
+    assert isinstance(first(["A long text."]), str)
+=== app/greet.py
+--- app/__init__.py
+--- app/greet.py
+from openai import OpenAI
+
+CANNED = {"hello": "Hi!"}
+
+def greet(text):
+    if text.lower() in CANNED:
+        return CANNED[text.lower()]
+    client = OpenAI()
+    return client.responses.create(model="gpt-4o-mini", input=text).output_text
+>>> no test tick: Python, a test in which the model is not to be asked
+--- tests/test_greet.py
+from unittest.mock import patch
+
+from app.greet import greet
+
+@patch("app.greet.OpenAI")
+def test_greet(library):
+    assert greet("Hello") == "Hi!"
+    library.return_value.responses.create.assert_not_called()
+>>> no test tick: Python, a test that wants nothing of the library
+--- tests/test_greet.py
+from unittest.mock import patch
+
+from app.greet import greet
+
+@patch("app.greet.OpenAI")
+def test_greet(library):
+    assert greet("Hello") == "Hi!"
+    library.assert_not_called()
+=== app/keys.py
+--- app/__init__.py
+--- app/web.py
+import os
+import requests
+
+def search(text):
+    return requests.get(os.getenv("SEARCH_URL"), params={"q": text}).json()
+
+def address():
+    return os.getenv("SEARCH_URL")
+
+def look_up(text):
+    return requests.get(address(), params={"q": text}).json()
+--- app/settings.py
+MAX_LENGTH = 1000
+--- app/keys.py
+import os
+
+from openai import OpenAI
+
+from app import settings
+from app.web import look_up, search
+
+def ask(text):
+    return OpenAI().responses.create(model="gpt-4o-mini", input=text).output_text
+
+class Writer:
+    def __init__(self, client=None):
+        self.key = os.getenv("OPENAI_API_KEY")
+        self.client = client or get_client()
+
+    def write(self, text):
+        if not self.key:
+            return text[:100]
+        return ask(text)
+
+    def draw(self, text):
+        if self.client is None:
+            return "off"
+        return ask(text)
+
+class Reader:
+    def __init__(self, options):
+        self._settings = options
+
+    @property
+    def is_ready(self):
+        return self._settings.openai_api_key is not None
+
+    def read(self, text):
+        if self._settings.openai_api_key is None:
+            return "off"
+        return ask(text)
+
+    def look(self, text):
+        if self.is_ready:
+            return ask(text)
+        return "off"
+
+def is_on():
+    return bool(os.getenv("OPENAI_API_KEY"))
+
+def get_client():
+    key = os.getenv("OPENAI_API_KEY")
+    if not key:
+        return None
+    return OpenAI(api_key=key)
+
+def title(text):
+    if not is_on():
+        return text[:20]
+    return ask(text)
+
+def draft(text):
+    client = get_client()
+    if client is None:
+        return "off"
+    return ask(text)
+
+def label(text):
+    return ask(text) if os.getenv("OPENAI_API_KEY") else "off"
+
+def tag(text):
+    if "OPENAI_API_KEY" not in os.environ:
+        return "off"
+    return ask(text)
+
+def answer(text):
+    found = search(text)
+    if not found:
+        return "nothing found"
+    return ask(f"{found} {text}")
+
+def explain(text):
+    if not look_up(text):
+        return "nothing found"
+    return ask(text)
+
+def translate(text):
+    if text and not is_on():
+        return "off"
+    return ask(text)
+
+def improve(text):
+    client = None
+    if os.getenv("OPENAI_API_KEY"):
+        client = OpenAI()
+    if client is None:
+        return "off"
+    return ask(text)
+
+def correct(text):
+    if os.getenv("OPENAI_API_KEY"):
+        client = OpenAI()
+    else:
+        client = None
+    if not client:
+        return "off"
+    return ask(text)
+
+def shorten(text):
+    if len(text) > settings.MAX_LENGTH:
+        return "too long"
+    return ask(text)
+>>> no test tick: Python, a key in a member that may not be there
+--- tests/test_keys.py
+from app.keys import Writer
+
+def test_write():
+    assert isinstance(Writer().write("A long text."), str)
+>>> no test tick: Python, a client in a member that may not be there
+--- tests/test_keys.py
+from app.keys import Writer
+
+def test_draw():
+    assert isinstance(Writer().draw("A long text."), str)
+>>> test tick: Python, a client that the test gives this member
+--- tests/test_keys.py
+from unittest.mock import Mock, patch
+
+from app.keys import Writer
+
+@patch("app.keys.OpenAI")
+def test_draw(library):
+    assert isinstance(Writer(client=Mock()).draw("A long text."), str)
+>>> no test tick: Python, a key in the settings of a member
+--- tests/test_keys.py
+from types import SimpleNamespace
+
+from app.keys import Reader
+
+def test_read(options):
+    assert isinstance(Reader(options).read("A long text."), str)
+>>> no test tick: Python, a property that says whether there is a key
+--- tests/test_keys.py
+from app.keys import Reader
+
+def test_look(options):
+    assert isinstance(Reader(options).look("A long text."), str)
+>>> no test tick: Python, a function that says whether there is a key
+--- tests/test_keys.py
+from app.keys import title
+
+def test_title():
+    assert isinstance(title("A long text."), str)
+>>> test tick: Python, a test that replaces this function
+--- tests/test_keys.py
+from unittest.mock import patch
+
+from app.keys import title
+
+@patch("app.keys.OpenAI")
+@patch("app.keys.is_on", return_value=True)
+def test_title(is_on, library):
+    assert isinstance(title("A long text."), str)
+>>> no test tick: Python, a function that gives no client without a key
+--- tests/test_keys.py
+from app.keys import draft
+
+def test_draft():
+    assert isinstance(draft("A long text."), str)
+>>> test tick: Python, a test that sets the key for this function
+--- tests/test_keys.py
+from unittest.mock import patch
+
+from app.keys import draft
+
+@patch("app.keys.OpenAI")
+def test_draft(library, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    assert isinstance(draft("A long text."), str)
+>>> no test tick: Python, a key in the line of the call
+--- tests/test_keys.py
+from app.keys import label
+
+def test_label():
+    assert isinstance(label("A long text."), str)
+>>> no test tick: Python, a key that is looked for in the environment
+--- tests/test_keys.py
+from app.keys import tag
+
+def test_tag():
+    assert isinstance(tag("A long text."), str)
+>>> test tick: Python, a search whose address is a setting
+--- tests/test_keys.py
+from unittest.mock import patch
+
+from app.keys import answer
+
+@patch("app.keys.OpenAI")
+@patch("app.web.requests")
+def test_answer(requests, library):
+    assert isinstance(answer("A long text."), str)
+>>> test tick: Python, a search whose address comes from a function
+--- tests/test_keys.py
+from unittest.mock import patch
+
+from app.keys import explain
+
+@patch("app.keys.OpenAI")
+@patch("app.web.requests")
+def test_explain(requests, library):
+    assert isinstance(explain("A long text."), str)
+>>> test tick: Python, a key that is asked for beside the text
+--- tests/test_keys.py
+from unittest.mock import patch
+
+from app.keys import translate
+
+@patch("app.keys.OpenAI")
+def test_translate(library, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    assert isinstance(translate("A long text."), str)
+>>> no test tick: Python, a client that is made only with a key
+--- tests/test_keys.py
+from app.keys import improve
+
+def test_improve():
+    assert isinstance(improve("A long text."), str)
+>>> no test tick: Python, no client where there is no key
+--- tests/test_keys.py
+from app.keys import correct
+
+def test_correct():
+    assert isinstance(correct("A long text."), str)
+>>> test tick: Python, a setting for the longest text
+--- tests/test_keys.py
+from unittest.mock import patch
+
+from app.keys import shorten
+
+@patch("app.keys.OpenAI")
+def test_shorten(library):
+    assert isinstance(shorten("A long text."), str)
+=== app/chat.py
+--- app/__init__.py
+--- app/log.py
+import httpx
+from httpx_log import new_log
+
+def logging_client():
+    log = new_log()
+    return httpx.Client(event_hooks={"request": [log.send]})
+--- app/chat.py
+import os
+
+from openai import AsyncOpenAI, OpenAI
+
+from app.log import logging_client
+
+class Chat:
+    def __init__(self, base_url=None):
+        self.base_url = base_url
+
+    def client(self, is_async=False):
+        options = {"base_url": self.base_url}
+        if os.getenv("SHOW_REQUESTS"):
+            options["http_client"] = logging_client()
+        if is_async:
+            return AsyncOpenAI(**options)
+        else:
+            return OpenAI(**options)
+
+    def send(self, text):
+        client = self.client()
+        res = client.responses.create(model="gpt-4o-mini", input=text)
+        return res.output_text
+>>> test tick: Python, a setting for the log beside the way to the model
+--- tests/test_chat.py
+import json
+
+from app.chat import Chat
+
+def test_send(httpx_mock):
+    httpx_mock.add_response(json={"output": [{"content": [{"text": "short"}]}]})
+    Chat().send("A long text.")
+    asked = json.loads(httpx_mock.get_requests()[0].content)
+    assert asked["input"] == "A long text."
+>>> test tick: Python, a setting for the log of a client that is kept
+--- app/chat.py
+import os
+
+from openai import OpenAI
+
+from app.log import logging_client
+
+class Chat:
+    def __init__(self):
+        self.kept = None
+
+    def client(self):
+        if self.kept is None:
+            options = {}
+            if os.getenv("SHOW_REQUESTS"):
+                options["http_client"] = logging_client()
+            self.kept = OpenAI(**options)
+        return self.kept
+
+    def send(self, text):
+        res = self.client().responses.create(model="gpt-4o-mini", input=text)
+        return res.output_text
+--- tests/test_chat.py
+from app.chat import Chat
+
+def test_send(httpx_mock):
+    httpx_mock.add_response(json={"output": [{"content": [{"text": "short"}]}]})
+    Chat().send("A long text.")
+    assert len(httpx_mock.get_requests()) == 1
+>>> no test tick: Python, a setting without which there is no client
+--- app/chat.py
+import os
+
+from openai import OpenAI
+
+from app.log import logging_client
+
+class Chat:
+    def client(self):
+        if os.getenv("AI_ON"):
+            return OpenAI(http_client=logging_client())
+        return None
+
+    def send(self, text):
+        client = self.client()
+        if not client:
+            return ""
+        return client.responses.create(model="gpt-4o-mini", input=text).output_text
+--- tests/test_chat.py
+from app.chat import Chat
+
+def test_send():
+    assert isinstance(Chat().send("A long text."), str)
+>>> no test tick: Python, a setting without which one of two texts is the answer
+--- app/chat.py
+import os
+
+from openai import OpenAI
+
+class Chat:
+    def send(self, text):
+        return OpenAI().responses.create(model="gpt-4o-mini", input=text).output_text
+
+def reply(text, is_short=False):
+    if os.getenv("AI_ON"):
+        return Chat().send(text)
+    if is_short:
+        return "off"
+    else:
+        return "The assistant is off."
+--- tests/test_chat.py
+from app.chat import reply
+
+def test_reply():
+    assert "assistant" in reply("A long text.")
+>>> no test tick: Python, a setting in a block before the call
+--- app/chat.py
+import os
+
+from openai import OpenAI
+
+class Chat:
+    def send(self, text):
+        if text:
+            if os.getenv("AI_OFF"):
+                return ""
+        return OpenAI().responses.create(model="gpt-4o-mini", input=text).output_text
+--- tests/test_chat.py
+from app.chat import Chat
+
+def test_send():
+    assert isinstance(Chat().send("A long text."), str)

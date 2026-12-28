@@ -424,21 +424,80 @@ const RAISES =
   /^(?:raise|throw|(?:\w+::)?bail!|sys\.exit|log\.Fatal\w*)(?!\w)|^\{:error|^(?:return\s+)?Err\(/;
 /** Go: the last value that is given back is an error. */
 const GIVES_ERROR =
-  /^return\b(?:[\s\S]*,)?\s*(?:err\w*|\w*err(?:or)?s\.\w+\([\s\S]*|\w+\.Errorf\([\s\S]*)$/;
-export const raises = (text: string, { syntax }: Code) =>
+  /^return\b(?:[\s\S]*,)?\s*(?:(err\w*)|\w*err(?:or)?s\.\w+\([\s\S]*|\w+\.Errorf\([\s\S]*)$/;
+/** An error that is made on the spot, or one that is kept: `errShape`. */
+const IS_ERROR =
+  /^\s*&?(?:\w*err(?:or)?s\.\w+\(|\w+\.Errorf\(|(?:\w+\.)?(?:\w*Err(?:or)?\s*\{|[eE]rr[A-Z]\w*$))/;
+/** What a function gives back last, before its block: `(a Answer, err error)` */
+const LAST_IS_ERROR = /[\s(*.]\w*[eE]rr(?:or)?\)?\s*$/;
+const sources = new WeakMap<Code, ReadonlyMap<number, number>>();
+/** Go: for each `return …, err` the statement above it that sets the name. */
+function sourcesOf(code: Code): ReadonlyMap<number, number> {
+  const known = sources.get(code);
+  if (known) return known;
+  const out = new Map<number, number>();
+  const ofFile = new Map<string, number>();
+  let ofFunction = new Map<string, number>();
+  let end = -1;
+  for (const [i, { text, last, parent }] of code.statements.entries()) {
+    if (parent < 0 && code.heads.has(i)) [ofFunction, end] = [new Map(), last];
+    const name = GIVES_ERROR.exec(text)?.[1];
+    const by = name && (ofFunction.get(name) ?? ofFile.get(name));
+    if (typeof by === 'number') out.set(i, by);
+    const names = /\bfunc\b|^var\s/.test(text)
+      ? wordsIn(text)
+      : (assignmentIn(text)?.names ?? []);
+    for (const x of names) (i > end ? ofFile : ofFunction).set(x, i);
+  }
+  sources.set(code, out);
+  return out;
+}
+/** Go: `return …, err` surely gives back an error. The name alone says nothing:
+ * it may hold a text, no error yet, or an old one. */
+function givesError(code: Code, i: number, name: string): boolean {
+  const { statements } = code;
+  const outer = around(statements, i);
+  const fn = outer.find((p) => /\bfunc\b/.test(statements[p].text)) ?? i;
+  const { text } = statements[fn];
+  const gives = text.slice(0, Math.max(0, text.lastIndexOf('{}'))).slice(-200);
+  if (!LAST_IS_ERROR.test(gives)) return false;
+  const by = sourcesOf(code).get(i);
+  // It is set in another file of the package.
+  if (by === undefined) return true;
+  const { text: set, parent } = statements[by];
+  const right = new RegExp(`\\b${name}(?:\\s[\\w.*]+)?\\s*:?=(.*)`).exec(
+    set
+  )?.[1];
+  // Made for the whole package, or right here.
+  const isHere = by < outer.at(-1)! || parent === statements[i].parent;
+  if (isHere && IS_ERROR.test(right ?? '')) return true;
+  const isSet = new RegExp(
+    `\\b${name}\\s*!=\\s*nil\\b|(?<!!)\\berrors\\.(?:Is|As)\\(\\s*${name}\\b`
+  );
+  return outer.some((p) => {
+    const c = p >= by && p > fn ? conditionOf(code, p) : null;
+    return !!c?.isIf && c.test.split(OR).every((part) => isSet.test(part));
+  });
+}
+/** `i`: the statement, when the text is all of it. */
+export const raises = (text: string, code: Code, i?: number) => {
   // Ruby: `raise TooLong if strict`
-  !/[^\s=]\s(?:if|unless)\s/.test(text) &&
-  (RAISES.test(text) ||
-    (syntax === 'go' && GIVES_ERROR.test(text)) ||
-    (syntax === 'kotlin' && /^error\(/.test(text)));
+  if (/[^\s=]\s(?:if|unless)\s/.test(text)) return false;
+  const last = code.syntax === 'go' && GIVES_ERROR.exec(text);
+  if (last) return !last[1] || i === undefined || givesError(code, i, last[1]);
+  return (
+    RAISES.test(text) || (code.syntax === 'kotlin' && /^error\(/.test(text))
+  );
+};
 
 /** Words and signs of a statement that may leave, choose or go round. */
 export const TURNS =
   /\{\}|:$|(?<![\w.])(?:if|else|elsif|unless|for|foreach|while|until|loop|case|switch|match|when|return|break|continue|next|begin|do|and|or|guard)\b(?!:)|&&|\|\||\?/;
-/** The error that a branch surely leaves with, or undefined: before it stands
- * nothing that may go another way. */
-export const raisedIn = (branch: readonly string[], code: Code) => {
-  const at = branch.findIndex((b) => raises(b, code));
+/** The error that the branch of statement `i` surely leaves with, or undefined:
+ * before it stands nothing that may go another way. */
+export const raisedIn = (branch: readonly string[], code: Code, i: number) => {
+  const own = childrenOf(code.statements, i);
+  const at = branch.findIndex((b, n) => raises(b, code, own[n]));
   const isPlain = branch
     .slice(0, Math.max(0, at))
     .every((b) => !TURNS.test(b) || /^retry\b/.test(b));

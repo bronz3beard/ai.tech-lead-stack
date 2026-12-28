@@ -235,6 +235,7 @@ function placeOf(call: ts.CallExpression, n: ts.Node): Place | null {
 
 /** What has to be asked for before `node`, which is in `top`, runs. */
 export interface Around {
+  at: ts.Node;
   routes: readonly Route[];
   /** The path that an app has it below. */
   base: string | null;
@@ -258,7 +259,7 @@ export function routesAround(node: ts.Node, top: ts.Node): Around {
     }
     if (place.route) routes.push(place.route);
   }
-  return { routes, base, isGiven };
+  return { at: node, routes, base, isGiven };
 }
 
 const ASKS_APPS = /^(?:supertest|chai|chai-http|superagent|light-my-request)$/;
@@ -267,9 +268,6 @@ function isAgent(e: ts.Expression): boolean {
   const made = valueOf(e);
   if (!ts.isCallExpression(made) || made.arguments.length === 0) return false;
   const root = rootOf(made);
-  const from = ts.isIdentifier(root) && bindingOf(root);
-  const loaded = from && /^require\(['"`](.+)['"`]\)$/.exec(from.getText());
-  if (loaded) return ASKS_APPS.test(loaded[1]);
   return importsOf(made.getSourceFile()).some(
     ({ specifier, ...ref }) =>
       ASKS_APPS.test(specifier) &&

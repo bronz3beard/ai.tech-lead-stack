@@ -55,4 +55,19 @@ describe('buildInventory', () => {
     const inv = await buildInventory({ root, mode: 'script-only' });
     expect(inv.touchpoints.map(summary)).toEqual(EXPECTED);
   });
+  it('stays fast on a Python file with many AI calls', async () => {
+    const one = `\ndef ask_N(q):\n    return client.responses.create(model="m", input=q)\n`;
+    const all = Array.from({ length: 2_000 }, (_, i) =>
+      one.replace('N', `${i}`)
+    );
+    const long = path.join(root, 'long');
+    await mkdir(long);
+    const start = 'from openai import OpenAI\n\nclient = OpenAI()\n';
+    await writeFile(path.join(long, 'a.py'), start + all.join(''));
+    const started = process.threadCpuUsage();
+    const inv = await buildInventory({ root: long, mode: 'script-only' });
+    const { user, system } = process.threadCpuUsage(started);
+    expect(inv.touchpoints).toHaveLength(2_000);
+    expect((user + system) / 1_000).toBeLessThan(4_000);
+  });
 });

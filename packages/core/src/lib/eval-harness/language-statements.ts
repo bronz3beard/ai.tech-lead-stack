@@ -149,6 +149,8 @@ const IS_NOTE = /^@(?:.*\)|[\w.:]*)$/;
 const lineAt = (code: string, end: number) =>
   code.slice(code.lastIndexOf('\n', end) + 1, end + 1).trimStart();
 
+/** Longest statement whose next line may belong to it. */
+const MAX_LINE = 4_000;
 const RUST_HEAD = /\b(?:if|while|for|match)\s[^{}]*$/;
 const RUST_BLOCK = /\b(?:fn|impl|struct|enum|trait|mod)\s[^{}]*$/;
 /** Whether the `{` after `before` opens data, not a block of statements. */
@@ -231,7 +233,11 @@ function byBraces(code: string, syntax: Syntax): Statement[] {
       if (now < 0) continue;
       const next = nextSign(code, i);
       if (byLine && open.length === 0) {
-        const own = code.slice(out[now].at, last + 1);
+        // The lines of a longer one were read again and again.
+        const own = code.slice(
+          Math.max(out[now].at, last - MAX_LINE),
+          last + 1
+        );
         const goesOn =
           GOES_ON.test(own.slice(-5)) ||
           // `if (…)`, with what it does on the next line; `guard …`, `else {`
@@ -539,4 +545,11 @@ export function codeOf(q: {
     addTo(named, fn.name, fn);
   }
   return { syntax, text, lexed: q.lexed, statements, heads, named };
+}
+const codes = new WeakMap<Lexed, Code | null>();
+/** The same for a file whose words are read already, once for all who ask. */
+export function codeIn({ file, lexed }: { file: string; lexed: Lexed }) {
+  if (!codes.has(lexed))
+    codes.set(lexed, codeOf({ file, text: lexed.uncommented, lexed }));
+  return codes.get(lexed)!;
 }

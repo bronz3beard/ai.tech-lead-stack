@@ -1,0 +1,67 @@
+=== src/summarize.ts
+--- package.json
+{ "name": "app", "type": "module", "scripts": { "eval": "evalite" }, "dependencies": { "openai": "^6.0.0" }, "devDependencies": { "evalite": "^0.19.0", "vitest": "^3.0.0" } }
+--- src/summarize.ts
+import OpenAI from 'openai';
+const client = new OpenAI();
+export async function summarize(text: string) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- src/server.ts
+import http from 'node:http';
+import { summarize } from './summarize';
+http.createServer(async (_req, res) => res.end(await summarize('news'))).listen(3000);
+--- evals/sum.eval.ts
+import { Levenshtein } from 'autoevals';
+import { evalite } from 'evalite';
+import { summarize } from '../src/summarize';
+evalite('summaries', {
+  data: async () => [{ input: 'news', expected: 'ok' }],
+  task: async (input) => summarize(input),
+  scorers: [Levenshtein],
+});
+>>> eval tick: evalite finds the evals by their names
+>>> eval tick: a word of the path, a flag and a value
+--- package.json
+{ "name": "app", "scripts": { "eval": "evalite run ./evals/sum --threshold 70 --hideTable" }, "dependencies": { "openai": "^6.0.0" } }
+>>> eval tick: again at each change, with a setup file that replaces nothing
+--- package.json
+{ "name": "app", "scripts": { "eval": "evalite watch --threshold=70" }, "dependencies": { "openai": "^6.0.0" } }
+--- evalite.config.ts
+import { defineConfig } from 'evalite/config';
+export default defineConfig({ setupFiles: ['dotenv/config'] });
+>>> no eval tick: a word that is in no path
+--- package.json
+{ "name": "app", "scripts": { "eval": "evalite other" }, "dependencies": { "openai": "^6.0.0" } }
+>>> no eval tick: a word that is not known
+--- package.json
+{ "name": "app", "scripts": { "eval": "evalite $NAME" }, "dependencies": { "openai": "^6.0.0" } }
+>>> no eval tick: it only writes the page
+--- package.json
+{ "name": "app", "scripts": { "eval": "evalite export" }, "dependencies": { "openai": "^6.0.0" } }
+>>> no eval tick: a flag that is not known
+--- package.json
+{ "name": "app", "scripts": { "eval": "evalite --only sum" }, "dependencies": { "openai": "^6.0.0" } }
+>>> no eval tick: another folder
+--- package.json
+{ "name": "app", "scripts": { "eval": "cd tools && evalite" }, "dependencies": { "openai": "^6.0.0" } }
+>>> no eval tick: another ending
+--- evals/sum.eval.ts
+--- evals/sum.eval.tsx
+import { evalite } from 'evalite';
+import { summarize } from '../src/summarize';
+evalite('summaries', { data: [{ input: 'news', expected: 'ok' }], task: (input) => summarize(input), scorers: [({ output }) => output.length] });
+>>> no eval tick: the settings of vitest leave them out
+--- vitest.config.ts
+export default { test: { exclude: ['**/*.eval.ts'] } };
+>>> no eval tick: a setup file mocks the package
+--- evalite.config.ts
+import { defineConfig } from 'evalite/config';
+export default defineConfig({ setupFiles: ['./evals/setup.ts'] });
+--- evals/setup.ts
+import { vi } from 'vitest';
+vi.mock('openai', () => ({ default: class { chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } }; } }));

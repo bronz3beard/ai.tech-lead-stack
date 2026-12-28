@@ -1,0 +1,303 @@
+=== src/main/java/shop/Asker.java
+--- pom.xml
+<project><modelVersion>4.0.0</modelVersion></project>
+--- src/main/java/shop/Asker.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import com.openai.models.responses.ResponseCreateParams;
+
+public class Asker {
+    private final OpenAIClient client = OpenAIOkHttpClient.fromEnv();
+
+    public String ask(String q) {
+        return client.responses().create(ResponseCreateParams.builder().input(q).build()).outputText();
+    }
+}
+>>> no eval tick: Java, an eval that wants an error
+--- src/test/java/shop/evals/AskerEvalTest.java
+package shop.evals;
+
+import shop.Asker;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class AskerEvalTest {
+    @Test
+    void takesNoLongText() {
+        assertThrows(IllegalArgumentException.class, () -> new Asker().ask("x".repeat(9000)));
+    }
+}
+>>> no eval tick: Java, an eval that looks at the error
+--- src/test/java/shop/evals/AskerEvalTest.java
+package shop.evals;
+
+import shop.Asker;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class AskerEvalTest {
+    @Test
+    void takesNoLongText() {
+        var asker = new Asker();
+        var error = assertThrows(IllegalArgumentException.class, () -> asker.ask("x".repeat(9000)));
+        assertEquals("too long", error.getMessage());
+    }
+}
+>>> eval tick: Java, an eval that wants no error and the right answer
+--- src/test/java/shop/evals/AskerEvalTest.java
+package shop.evals;
+
+import org.junit.jupiter.api.Test;
+import shop.Asker;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class AskerEvalTest {
+    @Test
+    void knowsTheCapital() {
+        var asker = new Asker();
+        assertThrows(IllegalArgumentException.class, () -> asker.ask("x".repeat(9000)));
+        String answer = asker.ask("What is the capital of France?");
+        assertTrue(answer.contains("Paris"));
+    }
+}
+=== src/main/kotlin/shop/Asker.kt
+--- build.gradle.kts
+plugins { kotlin("jvm") version "2.0.0" }
+--- src/main/kotlin/shop/Asker.kt
+package shop
+
+import com.openai.client.OpenAIClient
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import com.openai.models.responses.ResponseCreateParams
+
+class Asker(private val client: OpenAIClient = OpenAIOkHttpClient.fromEnv()) {
+    fun ask(q: String): String =
+        client.responses().create(ResponseCreateParams.builder().input(q).build()).outputText()
+}
+>>> no eval tick: Kotlin, an eval that wants an error
+--- src/test/kotlin/shop/evals/AskerEvalTest.kt
+package shop.evals
+
+import shop.Asker
+
+import kotlin.test.Test
+import kotlin.test.assertFailsWith
+
+class AskerEvalTest {
+    @Test
+    fun `takes no long text`() {
+        assertFailsWith<IllegalArgumentException> {
+            Asker().ask("x".repeat(9000))
+        }
+    }
+}
+=== src/Asker.cs
+--- src/Shop.csproj
+<Project Sdk="Microsoft.NET.Sdk"></Project>
+--- src/Asker.cs
+using OpenAI.Chat;
+
+namespace Shop;
+
+public class Asker
+{
+    private readonly ChatClient _client = new("gpt-4o-mini", Environment.GetEnvironmentVariable("OPENAI_API_KEY"));
+
+    public async Task<string> AskAsync(string q)
+    {
+        ChatCompletion res = await _client.CompleteChatAsync(q);
+        return res.Content[0].Text;
+    }
+}
+>>> no eval tick: C#, an eval that wants an error
+--- evals/AskerEvalTests.cs
+using Shop;
+using Xunit;
+
+public class AskerEvalTests
+{
+    [Fact]
+    public async Task TakesNoLongText()
+    {
+        var asker = new Asker();
+        await Assert.ThrowsAsync<ArgumentException>(() => asker.AskAsync(new string('x', 9000)));
+    }
+}
+=== lib/asker.rb
+--- Gemfile
+gem "openai"
+gem "rspec"
+--- lib/asker.rb
+require "openai"
+
+class Asker
+  def initialize(client = OpenAI::Client.new)
+    @client = client
+  end
+
+  def ask(q)
+    @client.responses.create(model: "gpt-4o-mini", input: q).output_text
+  end
+end
+>>> no eval tick: Ruby, an eval that wants an error
+--- spec/evals/asker_eval_spec.rb
+require "asker"
+
+RSpec.describe Asker do
+  it "takes no long text" do
+    expect { Asker.new.ask("x" * 9000) }.to raise_error(ArgumentError)
+  end
+end
+>>> eval tick: Ruby, an eval that keeps the answer while it wants no error
+--- spec/evals/asker_eval_spec.rb
+require "asker"
+
+RSpec.describe Asker do
+  it "knows the capital" do
+    answer = nil
+    expect do
+      answer = Asker.new.ask("What is the capital of France?")
+    end.not_to raise_error
+    expect(answer).to include("Paris")
+  end
+end
+=== src/Asker.php
+--- composer.json
+{ "autoload": { "psr-4": { "App\\": "src/" } } }
+--- src/Asker.php
+<?php
+
+namespace App;
+
+use OpenAI\Client;
+
+class Asker
+{
+    private Client $client;
+
+    public function __construct()
+    {
+        $this->client = \OpenAI::client(getenv('OPENAI_API_KEY'));
+    }
+
+    public function ask(string $q): string
+    {
+        return $this->client->responses()->create(['model' => 'gpt-4o-mini', 'input' => $q])->outputText;
+    }
+}
+>>> no eval tick: PHP, an eval that wants an error
+--- tests/evals/AskerEvalTest.php
+<?php
+
+use App\Asker;
+use PHPUnit\Framework\TestCase;
+
+class AskerEvalTest extends TestCase
+{
+    public function testTakesNoLongText(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        (new Asker())->ask(str_repeat('x', 9000));
+    }
+}
+=== src/ask.rs
+--- Cargo.toml
+[package]
+name = "shop"
+--- src/lib.rs
+pub mod ask;
+--- src/ask.rs
+use async_openai::{types::CreateResponseArgs, Client};
+
+pub async fn ask(q: &str) -> anyhow::Result<String> {
+    let client = Client::new();
+    let request = CreateResponseArgs::default().model("gpt-4o-mini").input(q).build()?;
+    let response = client.responses().create(request).await?;
+    Ok(response.output_text)
+}
+>>> no eval tick: Rust, an eval that wants an error
+--- tests/evals.rs
+use shop::ask::ask;
+
+#[tokio::test]
+async fn takes_no_long_text() {
+    assert!(ask(&"x".repeat(9000)).await.is_err());
+}
+=== Sources/App/Asker.swift
+--- Package.swift
+// swift-tools-version:5.9
+--- Sources/App/Asker.swift
+import OpenAI
+
+struct Asker {
+    let client = OpenAI(apiToken: Settings.key)
+
+    func ask(_ q: String) async throws -> String {
+        let result = try await client.chats(query: ChatQuery(messages: [.user(.init(content: .string(q)))], model: .gpt4_o_mini))
+        return result.choices[0].message.content ?? ""
+    }
+}
+>>> no eval tick: Swift, an eval that wants an error
+--- Tests/Evals/AskerEvals.swift
+import Testing
+@testable import App
+
+struct AskerTests {
+    @Test func takesNoLongText() async {
+        await #expect(throws: TooLong.self) {
+            try await Asker().ask(String(repeating: "x", count: 9000))
+        }
+    }
+}
+=== lib/asker.dart
+--- pubspec.yaml
+name: shop
+--- lib/asker.dart
+import 'package:dart_openai/dart_openai.dart';
+
+class Asker {
+  Future<String> ask(String q) async {
+    final res = await OpenAI.instance.chat.create(model: 'gpt-4o-mini', messages: [user(q)]);
+    return res.choices.first.message.content!.first.text!;
+  }
+}
+>>> no eval tick: Dart, an eval that wants an error
+--- test/evals/asker_eval_test.dart
+import 'package:shop/asker.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('takes no long text', () {
+    expect(() => Asker().ask('x' * 9000), throwsA(isA<ArgumentError>()));
+  });
+}
+=== lib/shop/ask.ex
+--- mix.exs
+defmodule Shop.MixProject do
+end
+--- lib/shop/ask.ex
+defmodule Shop.Ask do
+  def ask(q) do
+    client = OpenaiEx.new(System.fetch_env!("OPENAI_API_KEY"))
+    {:ok, res} = OpenaiEx.Chat.Completions.create(client, %{model: "gpt-4o-mini", input: q})
+    res["text"]
+  end
+end
+>>> no eval tick: Elixir, an eval that wants an error
+--- test/evals/ask_eval_test.exs
+defmodule Shop.AskEvalTest do
+  use ExUnit.Case, async: true
+
+  test "takes no long text" do
+    assert_raise ArgumentError, fn -> Shop.Ask.ask(String.duplicate("x", 9000)) end
+  end
+end

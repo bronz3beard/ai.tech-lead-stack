@@ -1,0 +1,88 @@
+=== src/summarize.ts
+--- package.json
+{ "name": "app", "type": "module", "scripts": { "test": "vitest run", "eval": "vitest run --config vitest.eval.config.ts" }, "dependencies": { "openai": "^6.0.0" }, "devDependencies": { "vitest": "^4.0.0" } }
+--- src/summarize.ts
+import OpenAI from 'openai';
+const client = new OpenAI();
+export async function summarize(text: string) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- src/server.ts
+import http from 'node:http';
+import { summarize } from './summarize';
+http.createServer(async (_req, res) => res.end(await summarize('news'))).listen(3000);
+--- evals/sum.eval.ts
+import { expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+it.each([['news', 'ok'], ['more', 'fine']])('%s', async (q, want) => {
+  expect(await summarize(q)).toContain(want);
+});
+--- vitest.eval.config.ts
+import { defineConfig } from 'vitest/config';
+export default defineConfig({ test: { include: ['evals/**/*.eval.ts'], testTimeout: 60_000 } });
+>>> eval tick: the settings of vitest name the evals
+>>> eval tick: the evals have the usual name of tests
+--- evals/sum.eval.ts
+--- evals/sum.test.ts
+import { expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+it.each([['news', 'ok'], ['more', 'fine']])('%s', async (q, want) => {
+  expect(await summarize(q)).toContain(want);
+});
+--- vitest.eval.config.ts
+export default { test: { include: ['evals/**/*.test.ts'] } };
+>>> eval tick: the settings of jest name the evals
+--- package.json
+{ "name": "app", "scripts": { "test": "jest", "eval": "jest --config jest.eval.config.js" }, "dependencies": { "openai": "^6.0.0" }, "devDependencies": { "jest": "^30.0.0" } }
+--- jest.eval.config.js
+module.exports = { preset: 'ts-jest', testMatch: ['**/evals/**/*.eval.ts'] };
+--- evals/sum.eval.ts
+import { summarize } from '../src/summarize';
+it.each([['news', 'ok'], ['more', 'fine']])('%s', async (q, want) => {
+  expect(await summarize(q)).toContain(want);
+});
+>>> no eval tick: the settings name other files
+--- vitest.eval.config.ts
+import { defineConfig } from 'vitest/config';
+export default defineConfig({ test: { include: ['quality/**/*.eval.ts'] } });
+>>> no eval tick: the settings leave the eval out again
+--- vitest.eval.config.ts
+import { defineConfig } from 'vitest/config';
+export default defineConfig({ test: { include: ['evals/**/*.eval.ts'], exclude: ['**/sum.*'] } });
+>>> no eval tick: the settings name no files
+--- vitest.eval.config.ts
+import { defineConfig } from 'vitest/config';
+export default defineConfig({ test: { testTimeout: 60_000 } });
+>>> no eval tick: the names come from outside
+--- vitest.eval.config.ts
+import { defineConfig } from 'vitest/config';
+export default defineConfig({ test: { include: [process.env.EVALS] } });
+>>> no eval tick: the settings are not there
+--- package.json
+{ "name": "app", "type": "module", "scripts": { "eval": "vitest run --config vitest.quality.config.ts" }, "dependencies": { "openai": "^6.0.0" } }
+>>> no eval tick: the settings put a fake in the place of the package
+--- vitest.eval.config.ts
+import { defineConfig } from 'vitest/config';
+export default defineConfig({
+  resolve: { alias: { openai: new URL('./evals/fake-openai.ts', import.meta.url).pathname } },
+  test: { include: ['evals/**/*.eval.ts'] },
+});
+--- evals/fake-openai.ts
+export default class {
+  chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok fine' } }] }) } };
+}
+>>> no eval tick: a setup file mocks the package
+--- vitest.eval.config.ts
+import { defineConfig } from 'vitest/config';
+export default defineConfig({ test: { include: ['evals/**/*.eval.ts'], setupFiles: ['./evals/setup.ts'] } });
+--- evals/setup.ts
+import { vi } from 'vitest';
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok fine' } }] }) } };
+  },
+}));

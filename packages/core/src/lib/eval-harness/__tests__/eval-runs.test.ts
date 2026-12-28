@@ -1,5 +1,6 @@
 import { parseSource } from '../ast';
 import { evalDoubts, evalRuns, runsEval } from '../eval-runs';
+import { settingsOf } from '../test-settings';
 import { isEvalFile } from '../walk';
 
 /** The files that the script `eval` of `packages/core` runs. */
@@ -37,6 +38,33 @@ it.each([
   ['a list of the tests', 'jest --listTests evals'],
 ])('names no file for %s', (_label, text) => {
   expect(entries(text)).toEqual([]);
+});
+
+it('knows with which settings a runner runs an eval', () => {
+  const file = 'evals/a.test.ts';
+  const own = 'evals/vitest.config.ts';
+  const sources = new Map(
+    [own, 'vitest.config.ts', file].map((path) => [
+      path,
+      parseSource({ path, text: "export default {};\nit('x', () => ask());" }),
+    ])
+  );
+  const manifests = [
+    {
+      dir: '',
+      scripts: {
+        eval: `vitest run evals -c ${own}`,
+        'eval:all': 'vitest run evals',
+        'eval:jest': 'jest evals',
+      },
+      settings: { jest: { testTimeout: 1 } },
+    },
+  ];
+  const settings = settingsOf({ sources, manifests, texts: [] });
+  const runs = evalRuns({ manifests, sources, tests: [file], settings });
+  expect(
+    runs.map((run) => run.settings?.get(file)?.map((sf) => sf.fileName))
+  ).toEqual([[own], ['vitest.config.ts'], ['settings.js']]);
 });
 
 it.each([

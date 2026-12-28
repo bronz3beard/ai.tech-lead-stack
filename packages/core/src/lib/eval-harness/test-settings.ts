@@ -8,7 +8,7 @@ import path from 'node:path';
 
 import ts from 'typescript';
 
-import { importsOf, parseSource, unwrap } from './ast';
+import { givenOut, importsOf, parseSource, unwrap } from './ast';
 import { declaredAs } from './classify-provider';
 import { globFits } from './globs';
 import { resolveImport } from './import-graph';
@@ -157,9 +157,8 @@ function passesOn(e: ts.Expression): boolean {
 function exportOf(sf: ts.SourceFile | undefined): ts.Expression | undefined {
   for (const s of sf?.statements ?? []) {
     if (ts.isExportAssignment(s)) return s.expression;
-    const e = ts.isExpressionStatement(s) ? s.expression : undefined;
-    if (e && ts.isBinaryExpression(e) && e.left.getText() === 'module.exports')
-      return e.right;
+    const given = givenOut(s);
+    if (given && !given.name) return given.value;
   }
   return undefined;
 }
@@ -238,7 +237,13 @@ function textsIn(value: ts.Expression | undefined): string[] | null {
 }
 
 /** Whether the settings of a runner surely take a test file. */
-type Takes = (file: string) => boolean;
+interface Takes {
+  (file: string): boolean;
+  /** The settings themselves. */
+  settings?: readonly ts.SourceFile[];
+  /** They say themselves which files they take. */
+  isChosen?: boolean;
+}
 const NOT_SURE: Takes = () => false;
 
 /** Reads the settings in one file, for a runner that starts from `dir`. */
@@ -300,7 +305,7 @@ function readSettings({
   const below = (from: string, text: string) =>
     under(from, text.replace(/^<rootDir>\/?/, './')) ?? '..';
   const start = at[0] ? below(dir, at[0].texts![0] ?? '..') : dir;
-  return (file) => {
+  const takesIt: Takes = (file) => {
     const isIn = (folder: string) =>
       /^\.?$/.test(folder) || file.startsWith(`${folder}/`);
     const fits = (by: Kind['takes'], key: string, pattern: string) =>
@@ -320,6 +325,7 @@ function readSettings({
       left.every((l) => l.texts!.every((t) => fits(leaves, l.key, t) === false))
     );
   };
+  return Object.assign(takesIt, { isChosen: taken.length > 0 });
 }
 
 /** The settings of a runner that is started in the folder `at`, with those that
@@ -363,21 +369,23 @@ export function settingsOf({
     settings: ts.SourceFile | string;
     dir: string;
   }): Takes => {
-    const text = typeof settings === 'string' ? settings : settings.text;
-    if (!kind.usual) {
-      const isOpen = kind.others.some((k) =>
-        new RegExp(`\\b${k}\\b`).test(text)
-      );
-      return () => !isOpen;
-    }
     const sf =
       typeof settings === 'string'
         ? parseSource({
             path: path.posix.join(dir, 'settings.js'),
-            text: `module.exports = ${text}`,
+            text: `module.exports = ${settings}`,
           })
         : settings;
-    return readSettings({ kind, settings: sf, dir, sources });
+    const isOpen = kind.others.some((k) =>
+      new RegExp(`\\b${k}\\b`).test(sf.text)
+    );
+    const taken: Takes = kind.usual
+      ? readSettings({ kind, settings: sf, dir, sources })
+      : () => !isOpen;
+    return Object.assign((file: string) => taken(file), {
+      settings: [sf],
+      isChosen: taken.isChosen,
+    });
   };
   const find = ({ name, at, given }: Parameters<SettingsOf>[0]): Takes => {
     const kind = KINDS[name];
@@ -388,10 +396,11 @@ export function settingsOf({
         ? NOT_SURE
         : takesOf({ kind, settings, dir });
     };
-    const every =
-      (some: readonly Takes[]): Takes =>
-      (file) =>
-        some.every((takes) => takes(file));
+    const every = (some: readonly Takes[]): Takes =>
+      Object.assign((file: string) => some.every((takes) => takes(file)), {
+        settings: some.flatMap((takes) => takes.settings ?? []),
+        isChosen: some.every((takes) => takes.isChosen),
+      });
     if (given.length > 0) return every(given.map((g) => inFile(under(at, g))));
     if (!kind) return () => true;
     for (let dir = plain(at); ; dir = plain(path.posix.dirname(dir))) {

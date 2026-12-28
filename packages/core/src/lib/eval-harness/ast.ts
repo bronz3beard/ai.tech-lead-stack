@@ -51,7 +51,48 @@ export function parseSource({ path, text }: { path: string; text: string }) {
 export const lineOf = (sf: ts.SourceFile, node: ts.Node) =>
   sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
 
-/** Static imports, `export … from`, and `import('<literal>')`, in source order. */
+/** The module that `import('x')` or `require('x')` loads. */
+function moduleIn(e: ts.Node): string | null {
+  if (!ts.isCallExpression(e)) return null;
+  const { expression: by, arguments: args } = e;
+  const isLoad =
+    by.kind === ts.SyntaxKind.ImportKeyword ||
+    (ts.isIdentifier(by) && by.text === 'require');
+  return isLoad && args[0] && ts.isStringLiteralLike(args[0])
+    ? args[0].text
+    : null;
+}
+/** What `const a = require('x')`, `const { a } = require('x')` and
+ * `const a = require('x').a` at the top of a file name, as an import does: the
+ * whole module is also its default. */
+export function requiredBy(d: ts.VariableDeclaration): ImportRef | null {
+  const { name, initializer: from, parent: list } = d;
+  const isOnTop = ts.isSourceFile(list.parent.parent);
+  if (!from || !isOnTop || !(list.flags & ts.NodeFlags.Const)) return null;
+  const part = ts.isPropertyAccessExpression(from) ? from : null;
+  const module = part?.expression ?? from;
+  const specifier = moduleIn(module);
+  if (specifier === null) return null;
+  const ref = importRef(specifier);
+  if (ts.isIdentifier(name)) {
+    const { text: local } = name;
+    return part
+      ? { ...ref, named: [{ imported: part.name.text, local }] }
+      : { ...ref, namespace: local, defaultName: local };
+  }
+  if (part || !ts.isObjectBindingPattern(name)) return null;
+  const named = name.elements.flatMap((e) =>
+    ts.isIdentifier(e.name) && !e.initializer && !e.dotDotDotToken
+      ? [{ imported: (e.propertyName ?? e.name).getText(), local: e.name.text }]
+      : []
+  );
+  return named.length === name.elements.length ? { ...ref, named } : null;
+}
+const nodeOver = ({ parent }: ts.Node) =>
+  ts.isPropertyAccessExpression(parent) ? parent.parent : parent;
+
+/** Static imports, `export … from`, and what `import('<literal>')` and
+ * `require('<literal>')` load, in source order. */
 export const importsOf = oncePer((sf: ts.SourceFile) => {
   const out: ImportRef[] = [];
   const visit = (node: ts.Node): void => {
@@ -83,13 +124,12 @@ export const importsOf = oncePer((sf: ts.SourceFile) => {
           elements.every((e) => e.isTypeOnly);
       }
       out.push(ref);
-    } else if (
-      ts.isCallExpression(node) &&
-      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-      node.arguments[0] &&
-      ts.isStringLiteral(node.arguments[0])
-    ) {
-      out.push(importRef(node.arguments[0].text));
+    }
+    const loaded = moduleIn(node);
+    if (loaded !== null) {
+      const over = nodeOver(node);
+      const named = ts.isVariableDeclaration(over) ? requiredBy(over) : null;
+      out.push(named ?? importRef(loaded));
     }
     ts.forEachChild(node, visit);
   };
@@ -97,17 +137,14 @@ export const importsOf = oncePer((sf: ts.SourceFile) => {
   return out;
 });
 
-/** The targets of `require('<literal>')`, in source order. */
-export const requiresOf = (sf: ts.SourceFile): string[] =>
-  callsOf(sf).flatMap(({ callee, receiver, node }) => {
-    const [target] = node.arguments;
-    return callee === 'require' &&
-      receiver === null &&
-      target &&
-      ts.isStringLiteralLike(target)
-      ? [target.text]
-      : [];
-  });
+/** The name, or none for all of it, and the value of `exports.a = …` and
+ * `module.exports = …`. */
+export function givenOut(st: ts.Statement) {
+  const set = ts.isExpressionStatement(st) ? st.expression : null;
+  if (!set || !ts.isBinaryExpression(set)) return null;
+  const to = /^(?:module\.)?exports(?:\.(\w+))?$/.exec(set.left.getText());
+  return to && { name: to[1] as string | undefined, value: unwrap(set.right) };
+}
 
 export const enclosingFunction = (n: ts.Node) => {
   let f = n.parent;

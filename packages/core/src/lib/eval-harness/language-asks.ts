@@ -6,7 +6,9 @@
  * that is not known, the same name may be the method of a fake. Read with text
  * patterns, so a doubt is a no. Pure.
  */
+import { type Find, getsNothing, type Stop, stopsOf } from './language-empty';
 import { PATH, type Unit } from './language-links';
+import { codeIn } from './language-statements';
 import {
   type Around,
   type Helpers,
@@ -48,6 +50,8 @@ interface Name {
 
 /** More of them no person wrote. */
 const MAX_LEADS = 200;
+/** One function asks no more often for one thing. */
+const MAX_ASKS = 20;
 const MAX_NAMES = 2_000;
 const MAX_VALUES = 50;
 /** What is in brackets is not longer. */
@@ -317,7 +321,9 @@ function askingIn(unit: Unit, through: ReadonlyMap<string, string>) {
     }
   };
   for (const { 0: name, index } of body.matchAll(PATH)) addName(index, name);
-  // `@url` is no name for `PATH`.
+  // `$this->ask()`, `@url`: these are no names for `PATH`.
+  if (language === 'php')
+    for (const m of body.matchAll(/(?<=\$)this\.\w+/g)) addName(m.index, m[0]);
   if (language === 'elixir')
     for (const m of body.matchAll(/@(\w+)/g)) addName(m.index + 1, m[1]);
   /** The names in the code with this word that surely, or in the file of the
@@ -402,8 +408,8 @@ function askingIn(unit: Unit, through: ReadonlyMap<string, string>) {
       if (opening(body, m.index) >= 0) isGiven = true;
       else if (made.get(from) === 'given') isFound = true;
       else if (made.has(from)) isMade = true;
-      // C#: `private readonly Asker _asker = new(client);`
-      else if (/\bnew\s*\(\s*$/.test(m[0]) && isOf(type, name)) isMade = true;
+      // C#: `private readonly Asker _asker = new(new Client());`
+      else if (/=\s*new\s*\(/.test(m[0]) && isOf(type, name)) isMade = true;
       else if (
         isOf(type, matchAt(/[$@]?(\w+)(?!\w|\s*[(.])/y, body, from)?.[1])
       )
@@ -595,12 +601,36 @@ function askingIn(unit: Unit, through: ReadonlyMap<string, string>) {
   return { asksOf, mayFake, makersOf, mayReplace, around };
 }
 
+/** Where each sign of the body stands in the code. Both have the same lines, but
+ * `::`, `->` and `&.` are one sign in the body. */
+function placesOf({ body, lexed: { code } }: Unit): number[] {
+  const out: number[] = [];
+  let at = 0;
+  for (let i = 0; i < body.length; i++) {
+    if (body[i] === '\n') at = code.indexOf('\n', at);
+    out.push(at);
+    const long =
+      body[i] === '.' && /^(?:::|\??->|&\.)/.exec(code.slice(at, at + 3));
+    at += long ? long[0].length : 1;
+  }
+  return out;
+}
+/** Where a file asks something that leads to the call. */
+export interface AskedAt {
+  file: string;
+  /** In the code of the file. */
+  at: number;
+  lead: Lead;
+}
 /** One on the way from the call to a test. */
 interface Step {
   lead: Lead;
+  /** The classes whose object was given on the way to it. */
   given: readonly Class[];
   /** The functions before it. */
   way: readonly Lead[];
+  /** The parameters that may end it before the call when they are empty. */
+  stops: readonly Stop[];
 }
 /** For an AI call: the files that ask for it, and the tests among them that
  * surely come to where they do. */
@@ -635,7 +665,26 @@ export function asksIn({
     ways.set(unit, own);
     return own;
   };
+  const places = new Map<Unit, readonly number[]>();
+  const placeOf = (unit: Unit, at: number) => {
+    const own = places.get(unit) ?? placesOf(unit);
+    places.set(unit, own);
+    return own[at];
+  };
   const tests = units.filter(isForTests);
+  /** By its name: the functions of the product. */
+  const named = new Map<string, ReturnType<Find>>();
+  const find: Find = (name) => {
+    const known =
+      named.get(name) ??
+      units.flatMap((unit) => {
+        const isIn = unit.lexed.code.includes(name) && !isForTests(unit);
+        const code = isIn ? codeIn(unit) : null;
+        return (code?.named.get(name) ?? []).map((fn) => ({ code: code!, fn }));
+      });
+    named.set(name, known);
+    return known;
+  };
   const fakes = new Map<string, boolean>();
   const mayBeFaked = (given: Class): boolean => {
     const key = `${given.file} ${given.type}`;
@@ -661,8 +710,14 @@ export function asksIn({
   return ({ file, line }: { file: string; line: number }) => {
     const asking = new Set<string>();
     const coming = new Set<string>();
+    const asks: AskedAt[] = [];
+    /** The tests that ask with nothing but an empty value, and the others. */
+    const ending = new Set<string>();
+    const going = new Set<string>();
+    const endsBefore = (from: string) => ending.has(from) && !going.has(from);
     const own = byFile.get(file);
-    if (!own) return { asking, coming };
+    const result = { asking, coming, asks, endsBefore };
+    if (!own) return { ...result, getsNothingAt: () => false };
     let start = 0;
     for (let n = 1; n < line; n++) start = own.body.indexOf('\n', start) + 1;
     const next = own.body.indexOf('\n', start);
@@ -670,20 +725,40 @@ export function asksIn({
       next < 0 ? own.body.length : Math.max(start, next - 1)
     );
     const first = place && leadAt(file, place);
-    /** Each lead with the classes whose object was given on the way to it. */
-    const seen = new Map<string, readonly Class[]>();
+    const at = placeOf(own, start + own.body.slice(start).search(/\S/));
+    /** The ways to the call from each of them, and how often it asks. */
+    const seen = new Map<string, { ways: Step[]; asks: number }>();
     const queue: Step[] = [];
-    const add = ({ lead, given, way }: Step) => {
+    const add = (step: Omit<Step, 'stops'>, stopsNow: () => Step['stops']) => {
+      const { lead, given } = step;
       const key = [lead.file, lead.type, lead.name].join(' ');
-      const before = seen.get(key);
-      if (before && (before.length === 0 || given.length > 0)) return;
-      seen.set(key, given);
-      queue.push({ lead, given, way });
+      const known = seen.get(key) ?? { ways: [], asks: 0 };
+      seen.set(key, known);
+      known.asks++;
+      /** Whether a test that comes to the call on this way does so already. */
+      const isKnown = (stops: readonly Stop[]) =>
+        known.ways.some(
+          (way) =>
+            (given.length > 0 || way.given.length === 0) &&
+            way.stops.every((a) =>
+              stops.some((b) => a.index === b.index && a.kind === b.kind)
+            )
+        );
+      if (known.asks > MAX_ASKS || isKnown([])) return;
+      const next = { ...step, stops: stopsNow() };
+      if (isKnown(next.stops)) return;
+      known.ways.push(next);
+      queue.push(next);
     };
-    if (first) add({ lead: first, given: [], way: [] });
-    for (const { lead, given, way: before } of queue) {
-      if (queue.length > MAX_LEADS)
-        return { asking, coming: new Set<string>() };
+    const stops = stopsOf({ code: codeIn(own), at, find });
+    if (first) add({ lead: first, given: [], way: [] }, () => stops);
+    /** Whether a call beside it, in the same file, gets only an empty value. */
+    const getsNothingAt = (unit: Unit, at: number) =>
+      getsNothing({ code: codeIn(unit), at, name: first?.name ?? '', stops });
+    for (const step of queue) {
+      const { lead, given, way: before, stops } = step;
+      if (seen.size > MAX_LEADS)
+        return { ...result, coming: new Set<string>(), getsNothingAt };
       const files = new Set([lead.file, ...(users.get(lead.file) ?? [])]);
       const makers = lead.type ? makersOf(lead, files) : [];
       for (const from of files) {
@@ -694,12 +769,20 @@ export function asksIn({
         const hasHeirs = !HAS_NO_HEIRS.has(unit.language);
         for (const ask of reader.asksOf(lead, makers)) {
           const all = ask.isGiven && hasHeirs ? [...given, lead] : given;
-          if (ask.isRun) asking.add(from);
+          if (ask.isRun) {
+            asking.add(from);
+            asks.push({ file: from, at: placeOf(unit, ask.at), lead });
+          }
           // An address that is only named is no function.
           const way = ask.isRun ? [...before, lead] : before;
+          const asked = { code: codeIn(unit), at: placeOf(unit, ask.at) };
+          const isNothing =
+            isTest && getsNothing({ ...asked, name: lead.name, stops });
+          if (isTest) (isNothing ? ending : going).add(from);
           const isSure =
             !isTest ||
             (ask.isRun &&
+              !isNothing &&
               !all.some(mayBeFaked) &&
               !way.some(reader.mayReplace) &&
               waysOf(unit).comesTo([ask.at]));
@@ -707,10 +790,13 @@ export function asksIn({
           if (isTest) coming.add(from);
           const around = reader.around(ask.at);
           const next = around && leadAt(from, around);
-          if (next) add({ lead: next, given: all, way });
+          if (!next) continue;
+          add({ lead: next, given: all, way }, () =>
+            stopsOf({ ...asked, next: { name: lead.name, stops }, find })
+          );
         }
       }
     }
-    return { asking, coming };
+    return { ...result, getsNothingAt };
   };
 }

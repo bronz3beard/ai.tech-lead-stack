@@ -1,0 +1,658 @@
+=== ask/ask.go
+--- go.mod
+module example.org/shop
+--- ask/ask.go
+package ask
+
+import (
+	"context"
+
+	"github.com/openai/openai-go"
+)
+
+var client = openai.NewClient()
+
+func Ask(ctx context.Context, q string) (string, error) {
+	res, err := client.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+>>> no eval tick: Go, a test that hands over only a text
+--- ask/ask_test.go
+package ask
+
+import (
+	"context"
+	"strings"
+	"testing"
+)
+
+func TestAskCapital(t *testing.T) {
+	got, err := Ask(context.Background(), "What is the capital of France?")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "Paris") {
+		t.Errorf("got %q", got)
+	}
+}
+>>> no eval tick: Go, a table of texts
+--- ask/ask_test.go
+package ask
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestAsk(t *testing.T) {
+	cases := []struct{ q, want string }{
+		{"What is the capital of France?", "Paris"},
+		{"What is the capital of Italy?", "Rome"},
+	}
+	for _, c := range cases {
+		got, err := Ask(t.Context(), c.q)
+		if err != nil || !strings.Contains(got, c.want) {
+			t.Errorf("%s: got %q, %v", c.q, got, err)
+		}
+	}
+}
+>>> eval gap: Go, another client in the place of that of the package
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+
+	"github.com/openai/openai-go"
+)
+
+func TestAsk(t *testing.T) {
+	client = openai.NewClient(answering(t, "Paris"))
+	got, _ := Ask(t.Context(), "q")
+	if got != "Paris" {
+		t.Fatal(got)
+	}
+}
+>>> eval gap: Go, a written answer for the address of the model
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+
+	"github.com/h2non/gock"
+)
+
+func TestAsk(t *testing.T) {
+	defer gock.Off()
+	gock.New("https://api.openai.com").Post("/v1/responses").Reply(200).JSON(map[string]string{"output_text": "Paris"})
+	got, _ := Ask(t.Context(), "What is the capital of France?")
+	if got != "Paris" {
+		t.Fatal(got)
+	}
+}
+>>> eval gap: Go, a transport for all that answers by itself
+--- ask/ask_test.go
+package ask
+
+import (
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+type canned string
+
+func (c canned) RoundTrip(*http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(c)))}, nil
+}
+
+func TestAsk(t *testing.T) {
+	http.DefaultTransport = canned(`{"output_text": "Paris"}`)
+	got, _ := Ask(t.Context(), "What is the capital of France?")
+	if got != "Paris" {
+		t.Fatal(got)
+	}
+}
+>>> eval gap: Go, a TestMain with an own server
+--- ask/main_test.go
+package ask
+
+import (
+	"net/http/httptest"
+	"os"
+	"testing"
+)
+
+func TestMain(m *testing.M) {
+	srv := httptest.NewServer(answers("Paris"))
+	os.Setenv("OPENAI_BASE_URL", srv.URL)
+	os.Exit(m.Run())
+}
+--- ask/ask_test.go
+package ask
+
+import "testing"
+
+func TestAsk(t *testing.T) {
+	got, _ := Ask(t.Context(), "q")
+	if got != "Paris" {
+		t.Fatal(got)
+	}
+}
+>>> eval gap: Go, a test that wants an error
+--- ask/ask_test.go
+package ask
+
+import "testing"
+
+func TestAskFails(t *testing.T) {
+	if _, err := Ask(t.Context(), "Hello"); err == nil {
+		t.Fatal("no error")
+	}
+}
+=== src/main/java/shop/Asker.java
+--- pom.xml
+<project><modelVersion>4.0.0</modelVersion></project>
+--- src/main/java/shop/Asker.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import com.openai.models.responses.ResponseCreateParams;
+
+public class Asker {
+    private final OpenAIClient client = OpenAIOkHttpClient.fromEnv();
+
+    public String ask(String q) {
+        return client.responses().create(ResponseCreateParams.builder().input(q).build()).outputText();
+    }
+}
+>>> no eval tick: Java, a test that hands over only a text
+--- src/test/java/shop/AskerTest.java
+package shop;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class AskerTest {
+    @Test
+    void knowsTheCapital() {
+        var asker = new Asker();
+        String answer = asker.ask("What is the capital of France?");
+        assertTrue(answer.contains("Paris"));
+    }
+}
+>>> no eval tick: Java, an object from the container
+--- src/test/java/shop/AskerTest.java
+package shop;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@SpringBootTest
+class AskerTest {
+    @Autowired
+    private Asker asker;
+
+    @Test
+    void knowsTheCapital() {
+        assertThat(asker.ask("What is the capital of France?")).contains("Paris");
+    }
+}
+>>> eval gap: Java, a container with a stand-in
+--- src/test/java/shop/AskerTest.java
+package shop;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@SpringBootTest
+class AskerTest {
+    @MockitoBean
+    private OpenAIClient client;
+
+    @Autowired
+    private Asker asker;
+
+    @Test
+    void asks() {
+        when(client.responses().create(any()).outputText()).thenReturn("Paris");
+        assertThat(asker.ask("q")).isEqualTo("Paris");
+    }
+}
+>>> eval gap: Java, a test that wants an error
+--- src/test/java/shop/AskerTest.java
+package shop;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class AskerTest {
+    @Test
+    void takesNoLongText() {
+        assertThrows(IllegalArgumentException.class, () -> new Asker().ask("x".repeat(9000)));
+    }
+}
+>>> eval gap: Java, a test that looks at the error
+--- src/test/java/shop/AskerTest.java
+package shop;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class AskerTest {
+    @Test
+    void takesNoLongText() {
+        var asker = new Asker();
+        var error = assertThrows(IllegalArgumentException.class, () -> asker.ask("x".repeat(9000)));
+        assertEquals("too long", error.getMessage());
+    }
+}
+=== src/main/kotlin/shop/Asker.kt
+--- build.gradle.kts
+plugins { kotlin("jvm") version "2.0.0" }
+--- src/main/kotlin/shop/Asker.kt
+package shop
+
+import com.openai.client.OpenAIClient
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import com.openai.models.responses.ResponseCreateParams
+
+class Asker(private val client: OpenAIClient = OpenAIOkHttpClient.fromEnv()) {
+    fun ask(q: String): String =
+        client.responses().create(ResponseCreateParams.builder().input(q).build()).outputText()
+}
+>>> no eval tick: Kotlin, a test that hands over only a text
+--- src/test/kotlin/shop/AskerTest.kt
+package shop
+
+import kotlin.test.Test
+import kotlin.test.assertContains
+
+class AskerTest {
+    private val asker = Asker()
+
+    @Test
+    fun `knows the capital`() {
+        assertContains(asker.ask("What is the capital of France?"), "Paris")
+    }
+}
+>>> eval gap: Kotlin, a client that a helper makes
+--- src/test/kotlin/shop/AskerTest.kt
+package shop
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class AskerTest {
+    @Test
+    fun asks() {
+        assertEquals("Paris", Asker(clientThatSays("Paris")).ask("q"))
+    }
+}
+>>> eval gap: Kotlin, a test that wants an error
+--- src/test/kotlin/shop/AskerTest.kt
+package shop
+
+import kotlin.test.Test
+import kotlin.test.assertFailsWith
+
+class AskerTest {
+    @Test
+    fun `takes no long text`() {
+        assertFailsWith<IllegalArgumentException> {
+            Asker().ask("x".repeat(9000))
+        }
+    }
+}
+=== src/Asker.cs
+--- src/Shop.csproj
+<Project Sdk="Microsoft.NET.Sdk"></Project>
+--- src/Asker.cs
+using OpenAI.Chat;
+
+namespace Shop;
+
+public class Asker
+{
+    private readonly ChatClient _client = new("gpt-4o-mini", Environment.GetEnvironmentVariable("OPENAI_API_KEY"));
+
+    public async Task<string> AskAsync(string q)
+    {
+        ChatCompletion res = await _client.CompleteChatAsync(q);
+        return res.Content[0].Text;
+    }
+}
+>>> no eval tick: C#, a test that hands over only a text
+--- tests/AskerTests.cs
+using Shop;
+using Xunit;
+
+public class AskerTests
+{
+    [Fact]
+    public async Task KnowsTheCapital()
+    {
+        var asker = new Asker();
+        var answer = await asker.AskAsync("What is the capital of France?");
+        Assert.Contains("Paris", answer);
+    }
+}
+>>> eval gap: C#, a test that wants an error
+--- tests/AskerTests.cs
+using Shop;
+using Xunit;
+
+public class AskerTests
+{
+    [Fact]
+    public async Task TakesNoLongText()
+    {
+        var asker = new Asker();
+        await Assert.ThrowsAsync<ArgumentException>(() => asker.AskAsync(new string('x', 9000)));
+    }
+}
+=== lib/asker.rb
+--- Gemfile
+gem "openai"
+gem "rspec"
+--- lib/asker.rb
+require "openai"
+
+class Asker
+  def initialize(client = OpenAI::Client.new)
+    @client = client
+  end
+
+  def ask(q)
+    @client.responses.create(model: "gpt-4o-mini", input: q).output_text
+  end
+end
+>>> no eval tick: Ruby, a spec that hands over only a text
+--- spec/asker_spec.rb
+require "asker"
+
+RSpec.describe Asker do
+  subject(:asker) { Asker.new }
+
+  it "knows the capital" do
+    expect(asker.ask("What is the capital of France?")).to include("Paris")
+  end
+end
+>>> eval gap: Ruby, a helper of all specs that lets no request out
+--- spec/spec_helper.rb
+require "webmock/rspec"
+require "vcr"
+
+VCR.configure do |c|
+  c.cassette_library_dir = "spec/cassettes"
+  c.hook_into :webmock
+end
+--- spec/asker_spec.rb
+require "asker"
+
+RSpec.describe Asker do
+  it "knows the capital", :recorded do
+    expect(Asker.new.ask("What is the capital of France?")).to include("Paris")
+  end
+end
+>>> eval gap: Ruby, a test that wants an error
+--- spec/asker_spec.rb
+require "asker"
+
+RSpec.describe Asker do
+  it "takes no long text" do
+    expect { Asker.new.ask("x" * 9000) }.to raise_error(ArgumentError)
+  end
+end
+=== src/Asker.php
+--- composer.json
+{ "autoload": { "psr-4": { "App\\": "src/" } } }
+--- src/Asker.php
+<?php
+
+namespace App;
+
+use OpenAI\Client;
+
+class Asker
+{
+    private Client $client;
+
+    public function __construct()
+    {
+        $this->client = \OpenAI::client(getenv('OPENAI_API_KEY'));
+    }
+
+    public function ask(string $q): string
+    {
+        return $this->client->responses()->create(['model' => 'gpt-4o-mini', 'input' => $q])->outputText;
+    }
+}
+>>> no eval tick: PHP, a test that hands over only a text
+--- tests/AskerTest.php
+<?php
+
+use App\Asker;
+use PHPUnit\Framework\TestCase;
+
+class AskerTest extends TestCase
+{
+    public function testCapital(): void
+    {
+        $question = 'What is the capital of France?';
+        $this->assertStringContainsString('Paris', (new Asker())->ask($question));
+    }
+}
+>>> eval gap: PHP, a test that wants an error
+--- tests/AskerTest.php
+<?php
+
+use App\Asker;
+use PHPUnit\Framework\TestCase;
+
+class AskerTest extends TestCase
+{
+    public function testTakesNoLongText(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        (new Asker())->ask(str_repeat('x', 9000));
+    }
+}
+=== src/ask.rs
+--- Cargo.toml
+[package]
+name = "shop"
+--- src/lib.rs
+pub mod ask;
+--- src/ask.rs
+use async_openai::{types::CreateResponseArgs, Client};
+
+pub async fn ask(q: &str) -> anyhow::Result<String> {
+    let client = Client::new();
+    let request = CreateResponseArgs::default().model("gpt-4o-mini").input(q).build()?;
+    let response = client.responses().create(request).await?;
+    Ok(response.output_text)
+}
+>>> no eval tick: Rust, a test that hands over only a text
+--- tests/ask.rs
+use shop::ask::ask;
+
+#[tokio::test]
+async fn knows_the_capital() {
+    let answer = ask("What is the capital of France?").await.unwrap();
+    assert!(answer.contains("Paris"));
+}
+>>> no eval tick: Rust, a test in the file that hands over only a text
+--- src/ask.rs
+use async_openai::{types::CreateResponseArgs, Client};
+
+pub async fn ask(q: &str) -> anyhow::Result<String> {
+    let client = Client::new();
+    let request = CreateResponseArgs::default().model("gpt-4o-mini").input(q).build()?;
+    let response = client.responses().create(request).await?;
+    Ok(response.output_text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn knows_the_capital() {
+        assert!(ask("What is the capital of France?").await.unwrap().contains("Paris"));
+    }
+}
+>>> eval gap: Rust, a test that wants an error
+--- tests/ask.rs
+use shop::ask::ask;
+
+#[tokio::test]
+async fn takes_no_long_text() {
+    assert!(ask(&"x".repeat(9000)).await.is_err());
+}
+=== Sources/App/Asker.swift
+--- Package.swift
+// swift-tools-version:5.9
+--- Sources/App/Asker.swift
+import OpenAI
+
+struct Asker {
+    let client = OpenAI(apiToken: Settings.key)
+
+    func ask(_ q: String) async throws -> String {
+        let result = try await client.chats(query: ChatQuery(messages: [.user(.init(content: .string(q)))], model: .gpt4_o_mini))
+        return result.choices[0].message.content ?? ""
+    }
+}
+>>> no eval tick: Swift, a test that hands over only a text
+--- Tests/AppTests/AskerTests.swift
+import XCTest
+@testable import App
+
+final class AskerTests: XCTestCase {
+    func testCapital() async throws {
+        let answer = try await Asker().ask("What is the capital of France?")
+        XCTAssertTrue(answer.contains("Paris"))
+    }
+}
+>>> eval gap: Swift, a test that wants an error
+--- Tests/AppTests/AskerTests.swift
+import Testing
+@testable import App
+
+struct AskerTests {
+    @Test func takesNoLongText() async {
+        await #expect(throws: TooLong.self) {
+            try await Asker().ask(String(repeating: "x", count: 9000))
+        }
+    }
+}
+=== lib/asker.dart
+--- pubspec.yaml
+name: shop
+--- lib/asker.dart
+import 'package:dart_openai/dart_openai.dart';
+
+class Asker {
+  Future<String> ask(String q) async {
+    final res = await OpenAI.instance.chat.create(model: 'gpt-4o-mini', messages: [user(q)]);
+    return res.choices.first.message.content!.first.text!;
+  }
+}
+>>> no eval tick: Dart, a test that hands over only a text
+--- test/asker_test.dart
+import 'package:shop/asker.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('knows the capital', () async {
+    final answer = await Asker().ask('What is the capital of France?');
+    expect(answer, contains('Paris'));
+  });
+}
+>>> eval gap: Dart, a test that wants an error
+--- test/asker_test.dart
+import 'package:shop/asker.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('takes no long text', () {
+    expect(() => Asker().ask('x' * 9000), throwsA(isA<ArgumentError>()));
+  });
+}
+=== lib/shop/ask.ex
+--- mix.exs
+defmodule Shop.MixProject do
+end
+--- lib/shop/ask.ex
+defmodule Shop.Ask do
+  def ask(q) do
+    client = OpenaiEx.new(System.fetch_env!("OPENAI_API_KEY"))
+    {:ok, res} = OpenaiEx.Chat.Completions.create(client, %{model: "gpt-4o-mini", input: q})
+    res["text"]
+  end
+end
+>>> no eval tick: Elixir, a test that hands over only a text
+--- test/shop/ask_test.exs
+defmodule Shop.AskTest do
+  use ExUnit.Case, async: true
+
+  test "knows the capital" do
+    assert Shop.Ask.ask("What is the capital of France?") =~ "Paris"
+  end
+end
+>>> eval gap: Elixir, a module of the settings in the place of the client
+--- config/test.exs
+import Config
+config :shop, client: Shop.Canned
+--- test/test_helper.exs
+Mox.defmock(Shop.MockClient, for: Shop.ClientBehaviour)
+ExUnit.start()
+--- test/shop/ask_test.exs
+defmodule Shop.AskTest do
+  use ExUnit.Case, async: true
+
+  test "asks" do
+    assert Shop.Ask.ask("q") == "Paris"
+  end
+end
+>>> eval gap: Elixir, a function that answers each request
+--- config/test.exs
+import Config
+config :shop, req_options: [plug: {Req.Test, Shop.Ask}]
+--- test/shop/ask_test.exs
+defmodule Shop.AskTest do
+  use ExUnit.Case, async: true
+
+  setup {Req.Test, :verify_on_exit!}
+
+  test "asks" do
+    Req.Test.expect(Shop.Ask, fn conn -> Req.Test.json(conn, %{text: "Paris"}) end)
+    assert Shop.Ask.ask("What is the capital of France?") == "Paris"
+  end
+end
+>>> eval gap: Elixir, a test that wants an error
+--- test/shop/ask_test.exs
+defmodule Shop.AskTest do
+  use ExUnit.Case, async: true
+
+  test "takes no long text" do
+    assert_raise ArgumentError, fn -> Shop.Ask.ask(String.duplicate("x", 9000)) end
+  end
+end

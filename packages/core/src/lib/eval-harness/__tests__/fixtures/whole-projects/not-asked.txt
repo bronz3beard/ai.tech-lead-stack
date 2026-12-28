@@ -1,0 +1,173 @@
+=== src/summarize.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "test": "vitest run" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" }
+}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm ci
+      - run: npm test
+--- src/server.ts
+import http from 'node:http';
+import { summarize } from './summarize';
+
+http.createServer(async (_req, res) => res.end(await summarize('news'))).listen(3000);
+>>> tick: a ticket is not made
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+interface Tickets {
+  create(text: string): Promise<void>;
+}
+
+export async function summarize(text: string, tickets?: Tickets) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  const answer = res.choices[0].message.content ?? '';
+  if (!answer) await tickets?.create(text);
+  return answer;
+}
+--- test/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+const create = vi.hoisted(() => vi.fn(async () => ({ choices: [{ message: { content: 'ok' } }] })));
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('opens no ticket for a good answer', async () => {
+  const tickets = { create: vi.fn() };
+  await summarize('news', tickets);
+  expect(tickets.create).not.toHaveBeenCalled();
+});
+>>> tick: the model is not asked yet, and then once
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+interface Tickets {
+  create(text: string): Promise<void>;
+}
+
+export async function summarize(text: string, tickets?: Tickets) {
+  await new Promise((done) => setTimeout(done, 500));
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  const answer = res.choices[0].message.content ?? '';
+  if (!answer) await tickets?.create(text);
+  return answer;
+}
+--- test/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+const create = vi.hoisted(() => vi.fn(async () => ({ choices: [{ message: { content: 'ok' } }] })));
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('waits', async () => {
+  vi.useFakeTimers();
+  const answer = summarize('news');
+  expect(create).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(500);
+  await answer;
+  expect(create).toHaveBeenCalledTimes(1);
+});
+>>> no test tick: the list of calls has no length
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+interface Tickets {
+  create(text: string): Promise<void>;
+}
+
+export async function summarize(text: string, tickets?: Tickets) {
+  if (/password/.test(text)) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  const answer = res.choices[0].message.content ?? '';
+  if (!answer) await tickets?.create(text);
+  return answer;
+}
+--- test/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+const create = vi.hoisted(() => vi.fn(async () => ({ choices: [{ message: { content: 'ok' } }] })));
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('does not send a secret', async () => {
+  await summarize('my password');
+  expect(create.mock.calls).toHaveLength(0);
+});
+>>> no test tick: a hook says it after each test
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (/password/.test(text)) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { afterEach, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+afterEach(() => {
+  expect(create).not.toHaveBeenCalled();
+});
+it('does not ask for a secret', async () => {
+  await summarize('my password');
+});
+>>> no test tick: the same with assert
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+interface Tickets {
+  create(text: string): Promise<void>;
+}
+
+export async function summarize(text: string, tickets?: Tickets) {
+  if (/password/.test(text)) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  const answer = res.choices[0].message.content ?? '';
+  if (!answer) await tickets?.create(text);
+  return answer;
+}
+--- test/summarize.test.ts
+import { assert, expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+const create = vi.hoisted(() => vi.fn(async () => ({ choices: [{ message: { content: 'ok' } }] })));
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('does not send a secret', async () => {
+  await summarize('my password');
+  assert.strictEqual(create.mock.calls.length, 0);
+});

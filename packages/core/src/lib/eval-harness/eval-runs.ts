@@ -4,6 +4,8 @@
  * programs and the test runners behind it. What looks like an eval and cannot
  * be followed is a doubt: it may cover any call. Pure.
  */
+import path from 'node:path';
+
 import type ts from 'typescript';
 
 import { oncePer } from './ast';
@@ -40,6 +42,8 @@ export interface EvalRun {
   maybe: string[];
   /** It also runs something that is not followed. */
   isOpen: boolean;
+  /** Each file that a test runner runs, with the settings of that runner. */
+  settings?: ReadonlyMap<string, readonly ts.SourceFile[]>;
 }
 
 interface Repository {
@@ -111,6 +115,43 @@ function readerIn(dir: string, sources: ReadonlyMap<string, ts.SourceFile>) {
   };
 }
 
+/** Flags of evalite that choose no evals. */
+const FLAG_OF_EVALITE =
+  /^--(?:hideTable|no-cache|(?:threshold|outputPath)=.*)$/;
+/** What `evalite [run|watch|serve] [path]` runs: every `*.eval.ts` below its
+ * folder whose path holds that word (https://v1.evalite.dev/api/cli), with its
+ * settings and those of vitest, which runs them. Null for another command, and
+ * where the settings may choose too. */
+function evaliteRun(
+  { words, at, isGuess }: Other,
+  sources: ReadonlyMap<string, ts.SourceFile>
+) {
+  if (programOf(words[0]) !== 'evalite' || at === null || isGuess) return null;
+  const args = words
+    .slice(/^(?:run|watch|serve)$/.test(words[1]) ? 2 : 1)
+    .filter((w, i, all) => !/^--(?:threshold|outputPath)$/.test(all[i - 1]))
+    .filter((w) => !/^--(?:threshold|outputPath)$/.test(w))
+    .filter((w) => !FLAG_OF_EVALITE.test(w));
+  const [wanted = '', ...more] = args;
+  if (more.length > 0 || /^-|[$*`]|^(?:export|install)$/.test(wanted))
+    return null;
+  const settings = [...sources.values()].filter(
+    ({ fileName }) =>
+      path.posix.relative(at, path.posix.dirname(fileName)) === '' &&
+      /^(?:evalite|vitest|vite)\.config\.\w+$/.test(
+        path.posix.basename(fileName)
+      )
+  );
+  if (settings.some((s) => /\b(?:exclude|projects|workspace)\b/.test(s.text)))
+    return null;
+  const files = [...sources.keys()].filter((file) => {
+    const own = path.posix.relative(at, file);
+    const isBelow = !own.startsWith('../') && /\.eval\.m?ts$/.test(own);
+    return isBelow && own.includes(wanted.replace(/^\.\//, ''));
+  });
+  return files.length > 0 ? { files, settings } : null;
+}
+
 /** What the scripts and steps of a repository run by themselves or through
  * others. They call each other, so each command is read once. */
 function runReader({
@@ -133,9 +174,15 @@ function runReader({
     const read = readerOf(step.dir);
     const entries = new Set<string>();
     const maybe = new Set<string>();
+    const settingsOf = new Map<string, readonly ts.SourceFile[]>();
     let isOpen = isCut;
     for (const other of others) {
-      const command = read(other);
+      const ofEvalite = evaliteRun(other, sources);
+      for (const file of ofEvalite?.files ?? []) {
+        entries.add(file);
+        settingsOf.set(file, ofEvalite!.settings);
+      }
+      const command = ofEvalite ? null : read(other);
       if (!command) continue;
       isOpen ||= command.isOpen;
       if (command.file) (command.isMaybe ? maybe : entries).add(command.file);
@@ -143,31 +190,40 @@ function runReader({
     }
     for (const runner of runners) {
       const { paths, isUnclear, configs } = runner.tests;
+      // `--config vitest.eval.config.ts` with `include: ['evals/**/*.eval.ts']`
+      const isChosen =
+        paths.length === 0 && configs.length > 0 && !!runner.takes?.isChosen;
       const named = [
         ...tests.filter(
           (file) => paths.length === 0 || namesTest({ runner, file }) !== false
         ),
         ...[...sources.keys()].filter(
-          (f) => isGiven(runner, f) && !tests.includes(f)
+          (f) =>
+            (isGiven(runner, f) || (isChosen && runner.takes!(f))) &&
+            !tests.includes(f)
         ),
       ].filter((file) => takes(runner, file) !== 'no');
       for (const file of named) {
         const sf = sources.get(file);
         const isRun =
-          paths.length > 0 &&
+          (paths.length > 0 || isChosen) &&
           takes(runner, file) === 'yes' &&
           (!sf ||
             hasTest(sf) ||
             (runner.name === 'node --test' && isProgram(sf)));
         (isRun ? entries : maybe).add(file);
+        if (isRun && runner.takes?.settings)
+          settingsOf.set(file, runner.takes.settings);
       }
-      isOpen ||= isUnclear || configs.length > 0 || named.length === 0;
+      isOpen ||=
+        isUnclear || (configs.length > 0 && !isChosen) || named.length === 0;
     }
     return {
       entries: [...entries].sort(),
       maybe: [...maybe].sort(),
       isOpen,
       scripts,
+      ...(settingsOf.size > 0 && { settings: settingsOf }),
     };
   };
   return {
@@ -201,12 +257,12 @@ export function evalRuns({
   const entriesOf = new Map(
     all.map((a) => [nameOf(a.dir, a.key), new Set(a.entries)])
   );
-  return all.map(({ dir, key, entries, maybe, isOpen, scripts }) => {
+  return all.map(({ scripts, entries, ...run }) => {
     const called = [
       ...new Set(scripts.map((s) => nameOf(s.dir, s.name))),
     ].flatMap((name) => entriesOf.get(name) ?? []);
     const own = entries.filter((e) => !called.some((a) => a.has(e)));
-    return { dir, key, entries: own, maybe, isOpen };
+    return { ...run, entries: own };
   });
 }
 
@@ -235,6 +291,7 @@ export function evalDoubts({
   unwritten = new Set(),
   workflows = [],
   evalFiles = [],
+  checksAnswer = () => false,
   ...repository
 }: Repository & {
   evals: readonly EvalRun[];
@@ -242,6 +299,8 @@ export function evalDoubts({
   unwritten?: ReadonlySet<string>;
   workflows?: readonly Workflow[];
   evalFiles?: readonly OtherEval[];
+  /** Whether a program or a test looks at what the model says. */
+  checksAnswer?: (sf: ts.SourceFile) => boolean;
 }): EvalDoubt[] {
   const { readRun, leadsToEval } = runReader(repository);
   const looked = ({
@@ -313,11 +372,18 @@ export function evalDoubts({
     ),
   ];
   const reachOf = reachIn(repository);
-  // A test that asks the real model may be an eval under another name.
-  const live = (repository.tests ?? []).filter((file) => {
-    const sf = repository.sources?.get(file);
+  // A test or a program that asks the real model may be an eval under another
+  // name.
+  const tests = new Set(repository.tests);
+  const known = new Set([...evals.flatMap((run) => run.entries), ...unwritten]);
+  const live = [...(repository.sources ?? NO_SOURCES)].flatMap(([file, sf]) => {
     const mocks = repository.mocks?.get(file);
-    return sf && waitsForSetting(sf) && !(mocks && replacesModel(mocks));
+    const waits =
+      tests.has(file) &&
+      waitsForSetting(sf) &&
+      !(mocks && replacesModel(mocks));
+    const isKnown = known.has(file) || isEvalFile(file);
+    return waits || (!isKnown && checksAnswer(sf)) ? [file] : [];
   });
   return [
     ...doubts.flatMap(({ evidence, files: own }) => {

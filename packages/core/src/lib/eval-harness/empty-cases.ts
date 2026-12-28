@@ -1,16 +1,17 @@
 /**
  * Lists with nothing in them. An eval that goes over one asks its model nothing,
  * so it proves nothing. A list is empty when the code says so (`[]`), or the
- * file that it comes from (`cases.json` with `[]`); any other one may have
- * something in it.
+ * file that it comes from (`cases.json` with `[]`) or that is not there; any
+ * other one may have something in it.
  */
 import path from 'node:path';
 
 import ts from 'typescript';
 
 import { callsOf, importsOf, oncePer, pathsIn, unwrap } from './ast';
-import { declarationOf } from './classify-provider';
+import { declarationOf, literalText } from './classify-provider';
 import { resolveImport } from './import-graph';
+import { pathUses } from './path-uses';
 import { readCapped } from './read-capped';
 
 type Sources = ReadonlyMap<string, ts.SourceFile>;
@@ -19,6 +20,10 @@ export type DataFiles = ReadonlyMap<string, boolean>;
 
 const DATA_FILE =
   /(?<![\w.-])[\w.-]{1,100}\.(?:jsonl?|ndjson|ya?ml|csv)(?![\w.-])/g;
+/** The whole name of such a file, without a part that a variable gives. */
+const IS_DATA = /^[\w.-]+\.(?:jsonl?|ndjson|ya?ml|csv)$/;
+/** Functions that need a file that is there. */
+const READS = /^(?:import$|require$|(?:read|load|parse|open|createRead)\w*$)/;
 /** A file with nothing in it is smaller. */
 const MAX_BYTES = 1_000;
 
@@ -69,7 +74,7 @@ export async function readDataFiles({
 
 /** What a file does with the lists that have a name: `cases.push(…)`,
  * `cases[0] = …`, `fill(cases)`. */
-const filledIn = oncePer((sf: ts.SourceFile) => {
+export const filledIn = oncePer((sf: ts.SourceFile) => {
   const out = new Set<string>();
   const visit = (n: ts.Node): void => {
     if (
@@ -118,13 +123,27 @@ const HOLDS_CASES = /case|data|row|sample|input|question|example/i;
 /** Reads what goes over a list with nothing in it. */
 export function overNothing({
   sources,
-  dataFiles = new Map(),
+  dataFiles: known,
 }: {
   sources: Sources;
   dataFiles?: DataFiles;
 }) {
-  /** Whether the file at a path in the code has nothing in it; null when it is
-   * none of the files with data. */
+  const dataFiles: DataFiles = known ?? new Map();
+  /** Whether the code names a file with data that is not there, and does
+   * nothing but read it: another one may be made when the code runs. */
+  const isMissing = (given: string): boolean => {
+    const name = path.posix.basename(given);
+    return (
+      !!known &&
+      IS_DATA.test(name) &&
+      !/:\/\/|\bnode_modules\b/.test(given) &&
+      [...sources.values()].every((sf) =>
+        (pathUses(sf).get(name) ?? []).every((by) => by && READS.test(by))
+      )
+    );
+  };
+  /** Whether the file at a path in the code has nothing in it, or is not there;
+   * null when it is no file with data. */
   const isEmptyFile = (from: string, given: string): boolean | null => {
     const at = path.posix
       .normalize(given.replace(/^.*\$/, ''))
@@ -136,7 +155,8 @@ export function overNothing({
     }
     const end = `/${at.replace(/^(?:\.\.\/)+/, '')}`;
     const all = [...dataFiles].filter(([file]) => file.endsWith(end));
-    return all.length > 0 ? all.every(([, isEmpty]) => isEmpty) : null;
+    if (all.length > 0) return all.every(([, isEmpty]) => isEmpty);
+    return isMissing(given) || null;
   };
   /** Whether all files with data that an expression names have nothing in them;
    * null when it names none. */
@@ -166,6 +186,7 @@ export function overNothing({
       const at = { from: sf.fileName, specifier };
       const data = resolveImport({ ...at, files: dataFiles });
       if (data) return dataFiles.get(data)!;
+      if (specifier.startsWith('.') && isMissing(specifier)) return true;
       const code = sources.get(resolveImport({ ...at, files: sources }) ?? '');
       const made = code && exportedAs(code, wanted);
       return !!made && !filledIn(code).has(wanted) && isEmpty(made, steps - 1);
@@ -200,6 +221,9 @@ export function overNothing({
       !/^Object$/.test(callee.expression.getText())
     )
       return isEmpty(callee.expression, steps - 1);
+    // `require('./cases.json')`, `await import('./cases.json')`
+    const module = /^(?:require|import)$/.test(name) && literalText(first);
+    if (module) return isEmptyFile(x.getSourceFile().fileName, module) === true;
     return (
       (TAKES_LIST.test(name) && !!first && isEmpty(first, steps - 1)) ||
       namesEmptyFile(x, 2) === true

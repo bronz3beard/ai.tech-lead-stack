@@ -28,6 +28,12 @@ export interface Manifest {
   /** The place of those that have no version: `workspace:@acme/core@*`,
    * `npm:brain.js@2`, `file:../core`, `../core`. */
   places?: Readonly<Record<string, string>>;
+  /** What others import from it → the one file that this stands for:
+   * `@acme/ai` → `src/index.ts`. */
+  entries?: Readonly<Record<string, string>>;
+  /** The path aliases of the `tsconfig.json` beside it, and the places that each
+   * may stand for: `@/*` → `src/*`. None without such a file. */
+  aliases?: Readonly<Record<string, readonly string[]>>;
   /** The settings of a test runner in it, by the name of the runner. */
   settings?: Readonly<Record<string, unknown>>;
 }

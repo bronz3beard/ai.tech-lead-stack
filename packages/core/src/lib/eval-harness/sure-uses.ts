@@ -9,7 +9,7 @@ import ts from 'typescript';
 import { callsOf, oncePer } from './ast';
 import { bindingOf, declaredAs } from './classify-provider';
 import { type Around, requestOf, type Route, routesAround } from './routes';
-import { isSkip, lastName, namesOf, runsCode } from './test-files';
+import { isSkip, isTestCall, lastName, namesOf, runsCode } from './test-files';
 
 /** A part of a module that a file uses. */
 export interface Use {
@@ -68,10 +68,11 @@ const usesInside = (scope: ts.Node) => (name: ts.Identifier) =>
   usesOfName(name, null).filter(
     (id) => id.pos >= scope.pos && id.end <= scope.end
   );
-const usesInFile = (name: ts.Identifier) => usesOfName(name, declaredAs(name));
+export const usesInFile = (name: ts.Identifier) =>
+  usesOfName(name, declaredAs(name));
 
 /** `(x)`, `await x`, `x!`, `x as T` */
-const isAround = (n: ts.Node) =>
+export const isAround = (n: ts.Node) =>
   ts.isParenthesizedExpression(n) ||
   ts.isAwaitExpression(n) ||
   ts.isNonNullExpression(n) ||
@@ -160,19 +161,24 @@ const RUNS_LATER = /^(?:on|once|catch|addEventListener|addListener|mock\w*)$/;
 const AT_ONCE =
   /^(?:map|flatMap|forEach|filter|reduce|find|some|every|then|finally)$/;
 
+/** `expect(ask).rejects.toThrow()` for the `expect(ask)` in it. */
+export function chainOf(call: ts.CallExpression): ts.Expression {
+  let whole: ts.Expression = call;
+  while (
+    ts.isPropertyAccessExpression(whole.parent) ||
+    (ts.isCallExpression(whole.parent) && whole.parent.expression === whole)
+  )
+    whole = whole.parent;
+  return whole;
+}
+
 /** Whether a call surely calls the functions that it gets. */
 function callsItsValues(call: ts.CallExpression | ts.NewExpression): boolean {
   if (ts.isNewExpression(call)) return true;
   const names = namesOf(call.expression).map((n) => n.text);
   if (LOOKS_ONLY.test(names[0] ?? '')) {
-    let whole: ts.Node = call;
-    while (
-      ts.isPropertyAccessExpression(whole.parent) ||
-      (ts.isCallExpression(whole.parent) && whole.parent.expression === whole)
-    )
-      whole = whole.parent;
     // `expect(ask).toThrow()`, `assert.rejects(ask)`, `vi.waitFor(ask)`
-    return namesOf(whole as ts.Expression).some((n) =>
+    return namesOf(chainOf(call)).some((n) =>
       /throw|reject|resolve|wait|poll|isolate/i.test(n.text)
     );
   }
@@ -293,12 +299,16 @@ export const loadsModule = (node: ts.Node): node is ts.CallExpression =>
   (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
     node.expression.getText() === 'require');
 
+/** A request, and the call that makes it. */
+type Asked = Route & { by: ts.CallExpression };
+
 /** Reads what surely runs. `callsAtOnce` says whether a call surely calls the
- * functions that it gets, and `isIdle` whether a loop or a call has nothing to
- * go over. */
+ * functions that it gets, `isIdle` whether a loop or a call has nothing to go
+ * over, and `runs` whether a node runs whenever the one around it does. */
 function reader(
   callsAtOnce: (call: ts.CallExpression | ts.NewExpression) => boolean,
-  isIdle: (n: ts.Node) => boolean = () => false
+  isIdle: (n: ts.Node) => boolean = () => false,
+  runs = runsWith
 ) {
   const known = new WeakMap<ts.Node, boolean>();
   /** Whether the value of a variable, a function, or the class or the object that
@@ -313,6 +323,8 @@ function reader(
       answer = givenIn(code.name).some((n) => usesOfName(n, code).some(isUsed));
     else if (ts.isClassDeclaration(code))
       answer = givenIn(code.name).some((n) => usesOfName(n, null).some(isUsed));
+    // `const ask = require('./a').ask`
+    else if (ts.isIdentifier(code)) answer = usesInFile(code).some(isUsed);
     else answer = isUsed(code);
     known.set(code, answer);
     return answer;
@@ -327,9 +339,7 @@ function reader(
     const { parent } = node;
     const isInLoop =
       ts.isIterationStatement(parent, false) && node === parent.statement;
-    return (
-      runsWith(node, parent) && !(isInLoop && isIdle(parent)) && isRun(parent)
-    );
+    return runs(node, parent) && !(isInLoop && isIdle(parent)) && isRun(parent);
   }
 
   /** Whether the value of `e` is surely called, or handed to code that calls it. */
@@ -413,19 +423,40 @@ function reader(
   });
 
   /** What a file surely asks an app for when it is loaded. */
-  const requests = oncePer((sf: ts.SourceFile): Route[] =>
+  const requests = oncePer((sf: ts.SourceFile): Asked[] =>
     callsOf(sf).flatMap(({ node }) => {
       const asked = requestOf(node);
-      return asked && isRun(node) ? [asked] : [];
+      return asked && isRun(node) ? [{ ...asked, by: node }] : [];
     })
   );
 
   return { isRun, sureUses, membersAsked, requests };
 }
 /** For a test or an eval: what it hands to a kit or to a helper runs. */
-export const checkReader = (isIdle: (n: ts.Node) => boolean) =>
-  reader(callsItsValues, isIdle);
+export const checkReader = (
+  isIdle: (n: ts.Node) => boolean,
+  /** Whether a test may be skipped in what a statement calls. */
+  maySkip: (s: ts.Statement) => boolean
+) => {
+  const firstSkip = oncePer((code: ts.Block | ts.SourceFile) =>
+    code.statements.find(maySkip)
+  );
+  return reader(callsItsValues, isIdle, (node, parent) => {
+    if (!runsWith(node, parent)) return false;
+    if (!ts.isBlock(parent) && !ts.isSourceFile(parent)) return true;
+    const skip = firstSkip(parent);
+    return !skip || node.pos < skip.end;
+  });
+};
 /** For other code: `app.post('/ask', ask)` calls nothing yet. */
 export const ofCode = reader(
   (call) => ts.isCallExpression(call) && AT_ONCE.test(lastName(call))
+);
+/** What may run when a file is started, whatever the conditions around it are. */
+export const mayRun = reader(
+  (call) =>
+    ts.isCallExpression(call) &&
+    (AT_ONCE.test(lastName(call)) || isTestCall(call)),
+  undefined,
+  () => true
 );

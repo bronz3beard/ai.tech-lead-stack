@@ -1,0 +1,143 @@
+=== app/core.py
+--- app/__init__.py
+--- app/limits.py
+MIN_SIZE = 40
+MAX_SIZE = 90
+--- app/core.py
+from openai import OpenAI
+
+from app.limits import MAX_SIZE, MIN_SIZE
+
+client = OpenAI()
+MIN_WORDS: int = 5
+
+def ask(text):
+    res = client.responses.create(model="gpt-4o-mini", input=text)
+    return res.output_text
+
+def summarize(text, style="short"):
+    if len(text) < 60:
+        return text
+    return ask(f"{style} {text}")
+
+def limited(text):
+    if len(text) > MAX_SIZE:
+        raise ValueError("too long")
+    if len(text.strip()) < MIN_SIZE:
+        return text
+    return ask(text)
+
+def titled(text):
+    words = text.split()
+    if len(words) < MIN_WORDS:
+        return text.title()
+    return ask(text)
+
+def counted(text, min_size=40):
+    size = len(text)
+    if size <= min_size:
+        return text
+    return ask(text)
+--- tests/conftest.py
+import pytest
+
+class FakeClient:
+    pass
+
+@pytest.fixture
+def fake_client(monkeypatch):
+    monkeypatch.setattr("app.core.client", FakeClient())
+>>> no test tick: Python, a text that is too short to be summarized
+--- tests/test_core.py
+from app.core import summarize
+
+def test_short_text_stays():
+    assert summarize("short") == "short"
+>>> no test tick: Python, short texts from a list and from names
+--- tests/test_core.py
+import pytest
+
+from app.core import summarize
+
+NOTE = "A note."
+
+def test_note():
+    assert summarize(NOTE, style="long") == NOTE
+
+@pytest.mark.parametrize("text", ["one", "one two"])
+def test_each(text):
+    assert summarize(text) == text
+
+def test_all():
+    for text in ["", "a", "b c"]:
+        assert summarize(text) == text
+>>> no test tick: Python, a text under a limit that has a name elsewhere
+--- tests/test_core.py
+from app.core import limited
+
+def test_short_text_stays():
+    assert limited("short") == "short"
+>>> no test tick: Python, a text above a limit
+--- tests/test_core.py
+import pytest
+
+from app.core import limited
+
+def test_long_text():
+    with pytest.raises(ValueError):
+        limited("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen")
+>>> no test tick: Python, a text with too few words
+--- tests/test_core.py
+from app.core import titled
+
+def test_title():
+    assert titled("the first three") == "The First Three"
+>>> no test tick: Python, a length that is kept in a name
+--- tests/test_core.py
+from app.core import counted
+
+def test_short_text_stays():
+    assert counted("short") == "short"
+>>> test tick: Python, a text that is long enough
+--- tests/test_core.py
+from app.core import summarize
+
+def test_long_text(fake_client):
+    assert summarize("one two three four five six seven eight nine ten eleven twelve") == "Numbers."
+>>> test tick: Python, a short text and a long one
+--- tests/test_core.py
+import pytest
+
+from app.core import summarize
+
+@pytest.mark.parametrize("text", ["short", "one two three four five six seven eight nine ten eleven twelve"])
+def test_each(text, fake_client):
+    assert summarize(text)
+>>> test tick: Python, a text between two limits
+--- tests/test_core.py
+from app.core import limited
+
+def test_text(fake_client):
+    assert limited("one two three four five six seven eight nine") == "Numbers."
+>>> test tick: Python, enough words
+--- tests/test_core.py
+from app.core import titled
+
+def test_words(fake_client):
+    assert titled("a b c d e f") == "Letters."
+>>> test tick: Python, a text whose length is not written
+--- tests/test_core.py
+from app.core import summarize
+
+def test_repeated(fake_client):
+    assert summarize("word " * 40) == "Words."
+
+def test_filled(fake_client):
+    name = "Ann"
+    assert summarize(f"{name}") == "Ann"
+>>> test tick: Python, a limit that the test sets lower
+--- tests/test_core.py
+from app.core import counted
+
+def test_low_limit(fake_client):
+    assert counted("short", min_size=2) == "Short."

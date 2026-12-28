@@ -24,7 +24,9 @@ export function verdictsOf({
   ci?: string;
   unread?: string[];
   otherTests?: { file: string; text: string }[];
-}): Record<string, string> {
+} & Partial<
+  Pick<Parameters<typeof languageVerdicts>[0], 'pythonLinks' | 'pythonProves'>
+>): Record<string, string> {
   const texts = Object.entries(files).map(([f, text]) => ({ file: f, text }));
   const { touchpoints } = detectUnparsed({ file, text: files[file] });
   if (touchpoints.length !== 1)

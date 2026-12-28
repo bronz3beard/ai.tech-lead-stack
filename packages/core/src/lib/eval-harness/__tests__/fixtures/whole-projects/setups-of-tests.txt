@@ -1,0 +1,188 @@
+=== src/summarize.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "test": "vitest run" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" }
+}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm ci
+      - run: npm test
+--- src/server.ts
+import http from 'node:http';
+import { summarize } from './summarize';
+
+http.createServer(async (_req, res) => res.end(await summarize('news'))).listen(3000);
+--- src/client.ts
+import OpenAI from 'openai';
+
+export const client = new OpenAI();
+--- src/summarize.ts
+import { client } from './client';
+
+export async function summarize(text: string) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+it('gives the answer', async () => {
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> no eval tick: a test that nothing stands between it and the model
+>>> no eval tick: a setup file that only reads settings
+--- vitest.config.ts
+import path from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { setupFiles: ['./test/setup.ts'] } });
+--- test/setup.ts
+import 'dotenv/config';
+>>> eval gap: a setup file that starts a server of msw
+--- vitest.config.ts
+import path from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { setupFiles: ['./test/setup.ts'] } });
+--- test/setup.ts
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+
+setupServer(
+  http.post('https://api.openai.com/v1/chat/completions', () => HttpResponse.json({ choices: [] }))
+).listen();
+>>> eval gap: a setup file that replaces the client of the app
+--- vitest.config.ts
+import path from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { setupFiles: ['./test/setup.ts'] } });
+--- test/setup.ts
+import { vi } from 'vitest';
+
+vi.mock('../src/client', () => ({ client: { chat: { completions: { create: async () => ({ choices: [] }) } } } }));
+>>> eval gap: another package under the name of the client
+--- vitest.config.ts
+import path from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { alias: { openai: path.resolve('test/openai.ts') } } });
+--- test/openai.ts
+export default class {
+  chat = { completions: { create: async () => ({ choices: [{ message: { content: 'in May' } }] }) } };
+}
+>>> eval gap: a server on this machine
+--- vitest.config.ts
+import path from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { globalSetup: './test/start.ts', env: { OPENAI_BASE_URL: 'http://localhost:4010/v1' } } });
+--- test/start.ts
+import http from 'node:http';
+
+export default () => void http.createServer((_req, res) => res.end('{}')).listen(4010);
+>>> eval gap: jest with another package under the name of the client
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "test": "jest" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "jest": "^30.0.0" },
+  "jest": { "moduleNameMapper": { "^openai$": "<rootDir>/test/openai.ts" } }
+}
+--- test/summarize.test.ts
+import { summarize } from '../src/summarize';
+
+it('gives the answer', async () => {
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+--- test/openai.ts
+export default class {
+  chat = { completions: { create: async () => ({ choices: [{ message: { content: 'in May' } }] }) } };
+}
+>>> eval gap: jest with a mock beside the packages
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "test": "jest" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "jest": "^30.0.0" }
+}
+--- test/summarize.test.ts
+import { summarize } from '../src/summarize';
+
+it('gives the answer', async () => {
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+--- __mocks__/openai.ts
+export default class {
+  chat = { completions: { create: async () => ({ choices: [{ message: { content: 'in May' } }] }) } };
+}
+>>> no eval tick: the same test also without the setup file
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "test": "jest", "test:live": "jest --config jest.live.config.js" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "jest": "^30.0.0" },
+  "jest": { "moduleNameMapper": { "^openai$": "<rootDir>/test/openai.ts" } }
+}
+--- test/summarize.test.ts
+import { summarize } from '../src/summarize';
+
+it('gives the answer', async () => {
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+--- jest.live.config.js
+export default { testTimeout: 60000 };
+--- test/openai.ts
+export default class {
+  chat = { completions: { create: async () => ({ choices: [{ message: { content: 'in May' } }] }) } };
+}
+>>> eval gap: a test that waits for a key, and a setup file with a server of msw
+--- vitest.config.ts
+import path from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { setupFiles: ['./test/setup.ts'] } });
+--- test/setup.ts
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+
+setupServer(
+  http.post('https://api.openai.com/v1/chat/completions', () => HttpResponse.json({ choices: [] }))
+).listen();
+--- test/summarize.test.ts
+import { expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+it.skipIf(!process.env.CI)('gives the answer', async () => {
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> eval gap: the same beside a package with tests of its own
+--- vitest.config.ts
+import path from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { alias: { openai: path.resolve('test/openai.ts') } } });
+--- test/openai.ts
+export default class {
+  chat = { completions: { create: async () => ({ choices: [{ message: { content: 'in May' } }] }) } };
+}
+--- packages/ui/package.json
+{ "name": "ui", "scripts": { "test": "vitest run" }, "devDependencies": { "vitest": "^4.0.0" } }

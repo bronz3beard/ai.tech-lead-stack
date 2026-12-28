@@ -95,6 +95,18 @@ export function pythonImports({ code }: Pick<Lexed, 'code'>): Imported[] {
 const DYNAMIC =
   /\b(?:import_module|__import__|run_path|run_module|spec_from_file_location|SourceFileLoader|iter_modules|walk_packages|entry_points)\b/;
 
+/** Django names the files with its addresses in a text: `include("chat.urls")`,
+ * and the first one in its settings. */
+const NAMES_URLS =
+  /\b(?:(ROOT_URLCONF)\s{0,9}=|include\s{0,9}\()\s{0,9}\(?\s{0,9}["']$/;
+/** A test that asks for an address of Django: with the client that it imports,
+ * or with the one that pytest-django gives. */
+const ASKS_DJANGO =
+  /\b(?:django|rest_framework)\.test\b|\b(?:def\s{1,9}test|fixture\b[^\n]{0,200}\n\s{0,99}(?:async\s{1,9})?def\s)\w{0,200}\s{0,9}\([^)]{0,500}\b(?:admin_|async_)?client\b/;
+
+/** More files with settings no person wrote. */
+const MAX_SETTINGS = 20;
+
 /** Longest dotted name looked up. */
 const MAX_DEPTH = 20;
 
@@ -104,6 +116,9 @@ export interface PythonGraph {
   unresolved: Set<string>;
   /** What the imports of each file name. */
   bound: Map<string, Bound[]>;
+  /** The first files with addresses of Django, for each test that may ask for
+   * one. */
+  urls: Map<string, string[]>;
   /** The file a dotted name (`svc.app.client`) leads to, longest first. */
   fileOf: (dotted: string) => string | null;
   /** Whether a module that starts with this name may be in the repository. */
@@ -160,6 +175,8 @@ export function pythonGraph({
   const graph = new Map<string, string[]>();
   const unresolved = new Set<string>(unread);
   const bound = new Map<string, Bound[]>();
+  const urls = new Map<string, string[]>();
+  const settings = new Map<string, string[]>();
   for (const { file, lexed } of files) {
     const to = new Set<string>();
     const given: Bound[] = [];
@@ -202,9 +219,21 @@ export function pythonGraph({
         });
       }
     }
+    for (const { text, at } of lexed.strings) {
+      const names = NAMES_URLS.exec(lexed.code.slice(Math.max(0, at - 60), at));
+      const found = names ? places(text.split('.', MAX_DEPTH)) : [];
+      if (add(found) && names![1]) settings.set(file, found);
+    }
+    if (ASKS_DJANGO.test(lexed.code)) urls.set(file, []);
     to.delete(file);
     graph.set(file, [...to].sort());
   }
+  // The settings are loaded before such a test, and they name the rest.
+  for (const [file, own] of settings.size > 0 ? urls : [])
+    for (const [from, found] of [...settings].slice(0, MAX_SETTINGS)) {
+      own.push(...found);
+      graph.set(file, [...new Set([...graph.get(file)!, from])].sort());
+    }
   const fileOf = (dotted: string) => {
     const parts = dotted.split('.', MAX_DEPTH);
     for (let n = parts.length; n > 0; n--) {
@@ -213,5 +242,5 @@ export function pythonGraph({
     }
     return null;
   };
-  return { graph, unresolved, bound, fileOf, isHere, packagesAbove };
+  return { graph, unresolved, bound, urls, fileOf, isHere, packagesAbove };
 }

@@ -10,7 +10,7 @@ import { runsOn, type Workflow } from './detect-gates';
 import { HIDES_MARK, MAY_MARK, usesMadeMark } from './dotnet-marks';
 import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
-import { asksIn } from './language-asks';
+import { type AskedAt, asksIn } from './language-asks';
 import {
   type Ci,
   ciFor,
@@ -31,7 +31,13 @@ import {
   unitsOf,
   withoutTextBlocks,
 } from './language-links';
+import { asksRealModel, mayReplace, usesLibrary } from './language-live';
+import { nearOf } from './language-near';
 import { foldersAbove, isProjectFile, runsTest } from './language-runs';
+import { mayRunOne } from './language-singles';
+import { onlyShows } from './language-shown';
+import { whatIsHanded } from './language-stand-ins';
+import { addTo, closing } from './language-statements';
 import { type Helpers, helpersOf, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
 import { isUnwritten } from './not-written';
@@ -51,6 +57,8 @@ export interface Verdict {
   state: 'present' | 'absent' | 'unknown';
   evidence: string[];
 }
+/** Who asks for one AI call. */
+type Asks = ReturnType<ReturnType<typeof asksIn>>;
 /** An AI call, and all that a check of it may read. */
 interface Place {
   touchpoint: Pick<Touchpoint, 'id' | 'file' | 'line' | 'class'>;
@@ -63,6 +71,11 @@ interface Place {
   maybeUsers: ReadonlySet<string>;
   /** The files with a test that surely comes to it. */
   coming: ReadonlySet<string>;
+  /** Whether a call in the same file gets only an empty value, with which it
+   * may end before the AI call. */
+  getsNothingAt: (unit: Unit, at: number) => boolean;
+  /** Whether all that a file asks for it gets nothing else. */
+  endsBefore: (file: string) => boolean;
   helpers: Helpers;
   /** Files of its language that could not be read. */
   unread: readonly string[];
@@ -145,11 +158,59 @@ export const ownPart = (t: Text): Text => splitTests(t)[0];
  * it comes to the call is read in `language-ways.ts`. */
 const MAY_SKIP =
   /skip|pending|->todo\(|disabled|incomplete|inconclusive|\bAssert\.Pass\(|\bignored?\b|\bxit\b|\bx(?:describe|context)\b|\bassum(?:e|ption)|(?:enabled|disabled)(?:if|on)|^[ \t]*#if\b/im;
-const maySkip = ({ lexed: { code } }: Unit) => MAY_SKIP.test(code);
+/** Dart runs only this test of the file. */
+const IS_ALONE = /\bsolo\s{0,9}:(?!\s{0,9}false\b)/;
+const maySkip = ({ language, lexed: { code } }: Unit) =>
+  MAY_SKIP.test(code) || (language === 'dart' && IS_ALONE.test(code));
+/** Go: what gets only the test asks something of it, and may end it:
+ * `keys.Need(t, "OPENAI_API_KEY")`. `require.NoError(t, err)` checks a value. */
+const GETS_ONLY_TEST =
+  /(?:^|[{;])[ \t]*(\w+)\.(\w+)\([ \t]*(?:tb?|\w+\.T\(\))(?:,[ \t]*(?:(["`]) *\3|\d[\w.]*|true|false))*\)(?=[ \t]*(?:$|[;}]))/gm;
+/** `key := keys.Need(t, "OPENAI_API_KEY")`: the name of a setting and nothing
+ * else, unlike `assert.Equal(t, "NEEDS_REVIEW", got)`. */
+const ASKS_A_SETTING =
+  /(?<![\w.])(\w+)\.(\w+)\([ \t]*(?:tb?|\w+\.T\(\))(?:,[ \t]*["`][A-Z][A-Z\d]*(?:_[A-Z\d]+)+["`])+\)/g;
+/** What it runs when the test is over. */
+const RUNS_LAST = /\.Cleanup(?=\()|\bdefer[ \t]+func\(\)[ \t]*(?=\{)/g;
+/** Stands last in a test. */
+const IS_LAST = /^[ \t]*\n\}/;
+/** Whether a function of a library may end a test of the file. `packages` are
+ * those of the repository: what they do is read. */
+function mayEndByLibrary(u: Unit, packages: ReadonlySet<string>) {
+  if (u.language !== 'go') return false;
+  // `github.com/acme/keys/v2` is `keys`.
+  const imports = new Map(
+    [...u.imports].map(([as, from]) => [
+      /^v\d+$/.test(as) ? path.posix.basename(path.posix.dirname(from)) : as,
+      from,
+    ])
+  );
+  const { code, uncommented } = u.lexed;
+  const late = [...code.matchAll(RUNS_LAST)].map((m) => {
+    const open = m.index + m[0].length;
+    return [open, open + closing(code.slice(open, open + 5_000), 0)];
+  });
+  return [
+    ...code.matchAll(GETS_ONLY_TEST),
+    ...uncommented.matchAll(ASKS_A_SETTING),
+  ].some(({ 0: all, 1: name, 2: does, index }) => {
+    const from = imports.get(name) ?? '';
+    // The library of Go has no dot in the first part of its names.
+    const isOther = /^[^/]+\./.test(from) && !packages.has(from);
+    // `httpmock.Activate(t)`, `gomega.RegisterTestingT(t)`, `env.Set(t, …)`
+    if (!isOther || /^(?:Activate|Register|Set)/.test(does)) return false;
+    const isInTest = code.startsWith(
+      '\nfunc Test',
+      code.lastIndexOf('\nfunc ', index)
+    );
+    const isLast = isInTest && IS_LAST.test(code.slice(index + all.length));
+    return !isLast && !late.some(([a, b]) => a < index && index < b);
+  });
+}
 /** Attributes and annotations that tie a test to a system or a setting, by the
  * words that their names have in every test library. */
 const ON_A_CONDITION =
-  /(?:[@[]\\?|,\s{0,9}(?=\w{1,99}\())(?:\w{1,60}[.\\]){0,9}\w{0,60}?(?:Platform|Condition(?:al)?|Requires?|Only|Unless|If)(?![a-z])|@Test\([^()]{0,500}\benabled\b/;
+  /(?:[@[]\\?|,\s{0,9}(?=\w{1,99}\())(?:\w{1,60}[.\\]){0,9}\w{0,60}?(?:Platform|JreRange|Condition(?:al)?|Requires?|Only|Unless|If)(?![a-z])|@Test\([^()]{0,500}\benabled\b/;
 const HAS_ATTRIBUTES = new Set(['jvm', 'dotnet', 'php', 'dart']);
 /** The systems and processors of `go tool dist list`, and older ones: Go takes
  * a file that ends in one only there. */
@@ -163,10 +224,11 @@ const isAllAbstract = ({ code }: Lexed) =>
     code
   );
 const HAS_ABSTRACT = new Set(['jvm', 'dotnet', 'php']);
-/** Kotest runs no `xtest`, and none named `!…`; `f:…` stops all others. */
+/** Kotest runs no `xtest`, and none named `!…`; `f:…` and `ftest` stop all
+ * others. */
 const isOffInKotest = ({ code, strings }: Lexed) =>
   /:\s{0,9}\w{1,20}Spec\(/.test(code) &&
-  (/\bx(?:test|then|should|scenario|expect|given|when|feature)\(|\benabled\s{0,9}=/i.test(
+  (/\b[fx](?:test|then|should|scenario|expect|given|when|feature|context|describe|it)\(|\benabled\s{0,9}=/i.test(
     code
   ) ||
     strings.some((s) => /^(?:!|f:)/.test(s.text)));
@@ -297,7 +359,9 @@ function callsAt({
   const calls = found(`(?<!\\bfn\\s{1,9})${PATH}${call}`).filter((m) =>
     m[1] ? isMine(m[1]) : !isAnother
   );
-  if (!type) return calls.map((m) => m.index);
+  /** Where the name stands. */
+  const at = (m: RegExpMatchArray) => m.index! + m[0].lastIndexOf(name);
+  if (!type) return calls.map(at);
   const values = new Set(
     found(`\\blet\\s{1,9}(?:mut\\s{1,9})?(\\w+)[^;]{0,300}?\\b${type}\\b`).map(
       (m) => m[1]
@@ -311,27 +375,29 @@ function callsAt({
       `\\b${type}(?:::\\w{1,60})?\\s{0,9}[({][^;]{0,300}?[)}]\\s{0,9}\\.\\s{0,9}${call}`
     ),
   ];
-  return [...calls, ...onValues].map((m) => m.index);
+  return [...calls, ...onValues].map(at);
 }
+
+/** Where the tests in the file of the call itself ask for it. */
+const inFile = ({ own, touchpoint: t }: Place, tests: Unit) =>
+  callsAt({ own, line: t.line, tests });
+/** Whether a test surely comes to the call. */
+const comesTo = (p: Place, { unit, file }: Pick<Test, 'unit' | 'file'>) =>
+  file === p.touchpoint.file
+    ? waysIn({ ...unit, code: unit.lexed.code }, p.helpers).comesTo(
+        inFile(p, unit).filter((at) => !p.getsNothingAt(unit, at)),
+        true
+      )
+    : p.coming.has(unit.file);
 
 /** `CL-TEST` and `CL-GATE`: tests that use the call, and whether every pull
  * request runs one of them and fails with it. */
 function testVerdicts(p: Place): Verdict[] {
   const { touchpoint: t, own, tests, users, ci } = p;
-  const inFile = (unit: Unit) => callsAt({ own, line: t.line, tests: unit });
   const using = tests.filter(({ unit, file }) =>
-    file === t.file ? inFile(unit).length > 0 : users.has(unit.file)
+    file === t.file ? inFile(p, unit).length > 0 : users.has(unit.file)
   );
-  const sure = using.filter(
-    ({ unit, file, isSure }) =>
-      isSure &&
-      (file === t.file
-        ? waysIn({ ...unit, code: unit.lexed.code }, p.helpers).comesTo(
-            inFile(unit),
-            true
-          )
-        : p.coming.has(unit.file))
-  );
+  const sure = using.filter((x) => x.isSure && comesTo(p, x));
   const verdict = verdictOn(t);
   const names = (list: readonly Test[]) => list.map((x) => x.file);
   const runs = ci.whole.flatMap((run) =>
@@ -349,16 +415,21 @@ function testVerdicts(p: Place): Verdict[] {
       ...found,
       verdict('CL-GATE', 'present', [runs[0].workflow, runs[0].file]),
     ];
+  const endsBefore = ({ unit, file }: Test) => {
+    if (file !== t.file) return p.endsBefore(unit.file);
+    const asks = inFile(p, unit);
+    return asks.length > 0 && asks.every((at) => p.getsNothingAt(unit, at));
+  };
+  const near = tests.filter(
+    (x) =>
+      x.file === t.file ||
+      x.isOutside ||
+      p.maybeUsers.has(x.unit.file) ||
+      mentions(x.unit, own)
+  );
   const maybe = [
-    ...names(using),
-    ...names(
-      tests.filter(
-        (x) =>
-          x.file === t.file ||
-          x.isOutside ||
-          p.maybeUsers.has(x.unit.file) ||
-          mentions(x.unit, own)
-      )
+    ...[...using, ...near].map((x) =>
+      endsBefore(x) ? `${x.file}: it may end before the model is asked` : x.file
     ),
     ...p.unread,
   ];
@@ -402,9 +473,9 @@ const NAMED = /^(?:async[ \t]+)?(?:def|function|class)[ \t]+(\w+)/gm;
 /** The names in a line of which something is called: `Ask` and `run` of
  * `Ask.run(q)`, but none of `[views.answer]` and `Ask::class`. */
 const CALLED =
-  /\w+(?=(?:(?:\.|::|->)\w+[!?]?){0,9}(?:\(|\/\d)|::class\)->\w+\()/g;
+  /\b\w+(?=(?:(?:\.|::|->)\w+[!?]?){0,9}(?:\(|\/\d)|::class\)->\w+\()/g;
 /** Ruby needs no brackets. */
-const CALLED_IN_RUBY = /\w+(?=\s{0,9}(?:\(|\.\w))|^\w+(?![ \t]*[=,])/g;
+const CALLED_IN_RUBY = /\b\w+(?=\s{0,9}(?:\(|\.\w))|^\w+(?![ \t]*[=,])/g;
 /** The names that are called in the code that runs when a script starts. */
 function calledAtTop(code: string, called: RegExp) {
   const names = new Set<string>();
@@ -416,6 +487,11 @@ function calledAtTop(code: string, called: RegExp) {
   }
   return names;
 }
+const NO_EVAL = 'it is perhaps no eval';
+/** Ruby: here the library that answers for the net lets the calls through. */
+const ASKS_THE_NET = /\bWebMock\.(?:allow_net_connect|disable)!/g;
+/** Laravel and Symfony start these by their name: `php artisan eval:tagger`. */
+const COMMAND = /\bextends\s+Command\b/;
 /** A file that may be an eval, with what it does in any case. */
 interface EvalFile {
   /** Its name in the links, and the file it is in. */
@@ -426,9 +502,9 @@ interface EvalFile {
   unit?: Unit;
   isTest: boolean;
   isProgram: boolean;
-  /** Its name alone does not say it, it waits for requests, nothing in it runs,
-   * or its model is not a real one. */
-  isDoubtful: boolean;
+  /** Why it is no proof in any case: its name alone does not say that it is an
+   * eval, it waits for requests, or its model is not a real one. */
+  doubt?: string;
   /** The names a script calls when it is started. */
   top: ReadonlySet<string>;
   /** Python: `if __name__ == "__main__":` */
@@ -462,19 +538,27 @@ function evalFile({
     language === 'ruby' &&
     (/\bx(?:describe|context)\b/.test(code) ||
       (!isTest && /\bx(?:it|specify|example)\b/.test(code)));
+  const doubt = () => {
+    if (!isSurelyNamedEval(file) || SERVES.test(code)) return NO_EVAL;
+    if (isOff) return 'a part of it is switched off';
+    // In Python the lines that run are known: `python-proofs.ts` reads those.
+    if (
+      (isTest || language !== 'python') &&
+      STAND_IN_NAME.test(code.replace(ASKS_THE_NET, ''))
+    )
+      return 'a name in it says that its model may be faked';
+  };
   return {
     id,
     file,
     language,
     unit,
     isTest,
-    isProgram: (program?.test(code) ?? false) || id.endsWith('/main.swift'),
-    isDoubtful:
-      !isSurelyNamedEval(file) ||
-      SERVES.test(code) ||
-      isOff ||
-      // In Python the lines that run are known: `python-proofs.ts` reads those.
-      ((isTest || language !== 'python') && STAND_IN_NAME.test(code)),
+    isProgram:
+      (program?.test(code) ?? false) ||
+      id.endsWith('/main.swift') ||
+      (language === 'php' && COMMAND.test(code)),
+    doubt: doubt(),
     top: program
       ? new Set()
       : calledAtTop(code, language === 'ruby' ? CALLED_IN_RUBY : CALLED),
@@ -491,8 +575,10 @@ function evalVerdict({
   users,
   maybeUsers,
   asks,
+  shows,
   startsUse,
   mayBelong,
+  live,
 }: Pick<Place, 'touchpoint' | 'users' | 'maybeUsers'> & {
   own?: Unit;
   evals: readonly string[];
@@ -500,11 +586,16 @@ function evalVerdict({
   code: readonly EvalFile[];
   /** Whether it asks for the call, and not only for what stands beside it. */
   asks: (e: EvalFile) => boolean;
+  /** Whether nothing in it may judge the answers. */
+  shows: (e: EvalFile) => boolean;
   /** Whether a script leads to the call from its top. */
   startsUse: (e: EvalFile) => boolean;
   /** Whether any other file may still be its eval, once there is a program
    * that runs evals of something else. */
   mayBelong: (file: string) => boolean;
+  /** The other tests that ask the model itself: each may be an eval under
+   * another name. */
+  live: () => readonly string[];
 }): Verdict {
   const verdict = verdictOn(t);
   // The file of the call is never its own eval.
@@ -514,15 +605,24 @@ function evalVerdict({
   const isWordOfProduct = code.some(
     (e) => e.isProduct && isSurelyNamedEval(e.file)
   );
-  const proof = others.filter(
-    (e) =>
-      users.has(e.id) &&
-      !e.isProduct &&
-      !e.isDoubtful &&
-      asks(e) &&
-      e.proves(t) &&
-      (e.isTest ? !isWordOfProduct : e.isProgram || startsUse(e))
-  );
+  /** Why one that asks for the call proves nothing about it. */
+  const whyNot = (e: EvalFile) => {
+    if (e.isProduct || e.doubt === NO_EVAL || (e.isTest && isWordOfProduct))
+      return NO_EVAL;
+    // In Python the proof itself follows a script from its top.
+    const starts = e.isProgram || e.language === 'python' || startsUse(e);
+    if (!e.isTest && !starts) return 'nothing was found that runs it';
+    // `python-proofs.ts` says yes or no, and not why.
+    if (!e.proves(t))
+      return e.language === 'python'
+        ? 'it was not seen to ask the real model and judge its answers'
+        : 'its model is faked';
+    return shows(e) ? 'it only shows or keeps its answers' : e.doubt;
+  };
+  const asking = others
+    .filter((e) => users.has(e.id) && asks(e))
+    .map((e) => ({ file: e.file, reason: whyNot(e) }));
+  const proof = asking.filter((e) => !e.reason);
   if (proof.length)
     return verdict(
       'CL-EVAL',
@@ -545,14 +645,25 @@ function evalVerdict({
   );
   const hasEval = others.some(
     (e) =>
-      !e.isDoubtful &&
+      !e.doubt &&
       (e.isTest ||
         e.isProgram ||
         (e.top.size > 0 && isSurelyNamedEval(path.posix.dirname(e.file))))
   );
-  const maybe = evals.filter((f) =>
-    files.has(f) ? mayUse.has(f) : f === t.file || !hasEval || mayBelong(f)
-  );
+  const reasons = new Map(asking.map((e) => [e.file, e.reason]));
+  const named = evals
+    .filter((f) =>
+      files.has(f) ? mayUse.has(f) : f === t.file || !hasEval || mayBelong(f)
+    )
+    .map((f) => (reasons.has(f) ? `${f}: ${reasons.get(f)}` : f));
+  // A Python test that asks the real model is named only without an eval.
+  const real = own || named.length === 0 ? live() : [];
+  const maybe = [
+    ...named,
+    ...real.map(
+      (f) => `${f}: it may ask the real model, but is perhaps no eval`
+    ),
+  ];
   return maybe.length
     ? verdict('CL-EVAL', 'unknown', maybe)
     : verdict('CL-EVAL', 'absent', [...files]);
@@ -655,6 +766,7 @@ export function languageVerdicts({
           u.language === language && u.names.some((n) => HIDES_MARK.test(n))
       )
   );
+  const packages = new Set(units.map((u) => u.home));
   const testsOf = once((language) => {
     const isHidden = hidesMarks(language);
     const found = units
@@ -667,7 +779,7 @@ export function languageVerdicts({
           isMarked || (language === 'dotnet' && MAY_MARK.test(code));
         const file = fileOf(unit);
         const mayReach = isOutside(unit);
-        const isSwitch = maySkip(unit);
+        const isSwitch = maySkip(unit) || mayEndByLibrary(unit, packages);
         return holds ||
           isTestPath(file) ||
           file !== unit.file ||
@@ -681,6 +793,7 @@ export function languageVerdicts({
                 isSure:
                   isMarked &&
                   !isHidden &&
+                  !isSwitch &&
                   !isSurelyNamedEval(file) &&
                   !mayNotRun(unit, textOf.get(file) ?? ''),
                 isOutside: mayReach,
@@ -711,9 +824,19 @@ export function languageVerdicts({
           path.posix.dirname(u.file) === path.posix.dirname(file) &&
           u.names.some((name) => words.has(name))
       );
-    const isAllOff = found.some(
-      (x) => FOR_ALL.test(x.file) && /skip|\bexit\b/i.test(x.unit.lexed.code)
-    );
+    const isAllOff =
+      found.some(
+        (x) => FOR_ALL.test(x.file) && /skip|\bexit\b/i.test(x.unit.lexed.code)
+      ) ||
+      mayRunOne({
+        language,
+        tests: found.map((x) => x.unit),
+        options: texts.filter((t) =>
+          path.posix.basename(t.file).startsWith('.rspec')
+        ),
+        files: new Set(byFile.keys()),
+        isUnread: unread.some((f) => languageOf(f) === language),
+      });
     /** Folders whose tests start in a `TestMain` that may end early. */
     const mains = new Set(
       found
@@ -796,7 +919,88 @@ export function languageVerdicts({
   const usersOf = once((file) =>
     reachedFrom({ graph: sureUsers, from: [file] })
   );
+  const isBeside = (file: string) =>
+    isTestPath(file) || isSurelyNamedEval(file);
+  /** The tests and evals of one language in one folder. */
+  const beside = new Map<string, Unit[]>();
+  const folderOf = ({ language, file }: Unit) =>
+    `${language} ${path.posix.dirname(file)}`;
+  for (const u of byFile.values())
+    if (isBeside(u.file)) addTo(beside, folderOf(u), u);
+  /** The file of an eval, and what it uses of its folder. */
+  const unitsNear = once((file) => {
+    const unit = byFile.get(file)!;
+    const used = [...reachedFrom({ graph: sure, from: [file] })].flatMap(
+      (f) => {
+        const u = byFile.get(f);
+        return u?.language === unit.language && isBeside(f) ? [u] : [];
+      }
+    );
+    return nearOf({ unit, used, beside: beside.get(folderOf(unit)) ?? [] });
+  });
+  const handed = once((file) =>
+    whatIsHanded({ units: unitsNear(file), through, isBeside })
+  );
+  /** Whether nothing in an eval may judge the answers it asks for. */
+  const shows = (
+    { id, language }: Pick<EvalFile, 'id' | 'language'>,
+    asks: readonly AskedAt[]
+  ) =>
+    language !== 'python' &&
+    onlyShows({
+      units: unitsNear(id),
+      asked: asks
+        .filter((a) => !isBeside(a.lead.file))
+        .map(({ file, at, lead }) => ({
+          file,
+          at,
+          name: lead.name || lead.type,
+        })),
+    });
   const isEval = new Set(evals);
+  const isLive = once((file) =>
+    asksRealModel({
+      units: unitsNear(file),
+      textOf: (unit) => textOf.get(fileOf(unit)) ?? '',
+      handsOwn: () => handed(file) === 'its own',
+    })
+  );
+  /** By language: whether nothing is put in the place of the model for all
+   * tests. */
+  const isAsIs = ({ unit }: Test) =>
+    !mayReplace(unit) && !usesLibrary(unit.language, unit.lexed.uncommented);
+  const isAsIsForAll = once((language) =>
+    testsOf(language)
+      .filter((x) => !x.holds || TEST_MAIN.test(x.unit.body))
+      .every(isAsIs)
+  );
+  /** Whether a test surely comes to the call and hands over no client. */
+  const handsNone = (p: Place, { asking }: Asks, x: Test) =>
+    (comesTo(p, x) ||
+      // Nobody can tell where a container takes its objects from.
+      (CONTAINER.test(x.unit.lexed.code) && asking.has(x.unit.file))) &&
+    handed(x.unit.file) === 'written' &&
+    isAsIs(x) &&
+    isAsIsForAll(x.unit.language);
+  /** Tests that ask the real model for a call, and do not only show what it
+   * answers. */
+  const liveTests = (p: Place, asked: Asks) =>
+    p.tests.filter((x) => {
+      const { unit, file, holds } = x;
+      const mayUse =
+        file === p.touchpoint.file
+          ? inFile(p, unit).length > 0
+          : p.users.has(unit.file) ||
+            p.maybeUsers.has(unit.file) ||
+            mentions(unit, p.own);
+      if (!holds || isEval.has(file) || !mayUse) return false;
+      const asks = asked.asks.filter((a) => a.file === unit.file);
+      const { language } = unit;
+      return (
+        (isLive(unit.file) || handsNone(p, asked, x)) &&
+        !shows({ id: unit.file, language }, asks)
+      );
+    });
   const evalFiles = [
     ...units
       .filter((u) => isEval.has(fileOf(u)))
@@ -819,8 +1023,11 @@ export function languageVerdicts({
     proves:
       e.language === 'python'
         ? pythonProves(e.id, { isEval: true })
-        : () => true,
+        : () => handed(e.id) !== 'its own',
   }));
+  const pythonTestFiles = [...pythonLinks.keys()].filter(
+    (f) => isTestPath(f) && !isEval.has(f)
+  );
   return touchpoints
     .filter((t) => t.class !== 'prompt' && !isParsed(t.file))
     .flatMap((touchpoint) => {
@@ -835,25 +1042,38 @@ export function languageVerdicts({
         users,
         maybeUsers: reachedFrom({ graph: maybeUsers, from: [file] }),
       };
-      const evalOne = evalVerdict({
-        ...at,
-        own,
-        evals,
-        code: evalFiles.filter((e) => e.language === language),
-        asks: (e) => !asks || asks.asking.has(e.id),
-        startsUse: ({ id, top, isScript }) =>
-          isScript ||
-          [id, ...(links.get(id) ?? []).filter((f) => users.has(f))].some((f) =>
-            namesIn(f).some((name) => top.has(name))
+      const evalOne = (live: () => readonly string[]) =>
+        evalVerdict({
+          ...at,
+          own,
+          evals,
+          live,
+          code: evalFiles.filter((e) => e.language === language),
+          asks: (e) => !asks || asks.asking.has(e.id),
+          shows: (e) => !!asks && shows(e, asks.asks),
+          startsUse: ({ id, top, isScript }) =>
+            isScript ||
+            [id, ...(links.get(id) ?? []).filter((f) => users.has(f))].some(
+              (f) => namesIn(f).some((name) => top.has(name))
+            ),
+          mayBelong: (f) => mayBeEval({ file: f, text: textOf.get(f), names }),
+        });
+      if (!own)
+        return [
+          evalOne(() =>
+            pythonTestFiles.filter(
+              (f) =>
+                users.has(f) && pythonProves(f, { isLive: true })(touchpoint)
+            )
           ),
-        mayBelong: (f) => mayBeEval({ file: f, text: textOf.get(f), names }),
-      });
-      if (!own) return [evalOne];
+        ];
       const starts = workflows.map((wf) => runsOn(wf, file));
       const place: Place = {
         ...at,
         own,
         coming: asks!.coming,
+        getsNothingAt: asks!.getsNothingAt,
+        endsBefore: asks!.endsBefore,
         helpers: helpersIn(language),
         tests: testsOf(language),
         unread: unread.filter((f) => languageOf(f) === language),
@@ -864,7 +1084,8 @@ export function languageVerdicts({
         takes,
         isPlain: (f) => isPlain(`${language} ${f}`),
       };
-      return [...testVerdicts(place), evalOne];
+      const live = () => liveTests(place, asks!).map((x) => x.file);
+      return [...testVerdicts(place), evalOne(live)];
     });
 }
 

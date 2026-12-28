@@ -156,19 +156,28 @@ function unknownNotes({
 }): Note[] {
   const unknown = new Map(touchpoints.map((t) => [t.id, t.unknown]));
   const key = (n: Note) => [n.touchpointId, n.rung, ...n.evidence].join('\n');
-  /** Two detectors may name the same file for one check. */
-  const named = new Set<string>();
-  return notes
-    .filter((n) => {
-      const id = n.rung.startsWith('LR7-')
-        ? n.rung.replace('LR7-', 'lr7:')
-        : `control:${n.rung}`;
-      return n.state === 'unknown' && unknown.get(n.touchpointId)?.includes(id);
-    })
+  const kept = notes.filter((n) => {
+    const id = n.rung.startsWith('LR7-')
+      ? n.rung.replace('LR7-', 'lr7:')
+      : `control:${n.rung}`;
+    return n.state === 'unknown' && unknown.get(n.touchpointId)?.includes(id);
+  });
+  const itemOf = (n: Note, e: string) => [n.touchpointId, n.rung, e].join('\n');
+  /** Two detectors may name the same file for one check. The one that says why,
+   * `<file>: <reason>`, counts. */
+  const named = new Set(
+    kept.flatMap((n) =>
+      n.evidence.flatMap((e) => {
+        const [file, reason] = e.split(': ');
+        return reason ? [itemOf(n, file)] : [];
+      })
+    )
+  );
+  return kept
     .sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
     .flatMap((n) => {
       const evidence = n.evidence.filter((e) => {
-        const item = [n.touchpointId, n.rung, e].join('\n');
+        const item = itemOf(n, e);
         return !named.has(item) && named.add(item);
       });
       return evidence.length > 0 ? [{ ...n, evidence }] : [];
