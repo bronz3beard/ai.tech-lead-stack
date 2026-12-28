@@ -102,6 +102,35 @@ const ROWS: [string, string, Files, Want][] = [
     rust('#[test]\nfn adds() { assert_eq!(add(1), 1); }\n'),
     'unknown',
   ],
+  ...(
+    [
+      ['of its module', 'crate::ask::ask(fake);', 'present'],
+      ['of the module around it', 'super::ask(fake);', 'present'],
+      ['of another module', 'crate::cache::ask("q");', 'unknown'],
+      ['of a type of the same name', 'uuid::Ask::ask(1);', 'unknown'],
+      [
+        'that another module gave',
+        'use crate::cache::ask; ask("q");',
+        'unknown',
+      ],
+      [
+        'that another module gave with others',
+        'use crate::cache::{ask, Entry}; ask("q");',
+        'unknown',
+      ],
+      ['of its own', 'fn ask(a: u8) {} ask(1);', 'unknown'],
+    ] satisfies [string, string, Want][]
+  ).map(([what, call, want]): [string, string, Files, Want] => [
+    `a Rust test that calls a function ${what}`,
+    'Rust',
+    {
+      ...rust(
+        `#[cfg(test)]\nmod tests {\n    #[test]\n    fn a() { ${call} }\n}\n`
+      ),
+      'src/cache.rs': 'pub fn ask(q: &str) -> u8 { 1 }\n',
+    },
+    want,
+  ]),
   [
     'a Rust test of another function, in a file that uses the call',
     'Rust',

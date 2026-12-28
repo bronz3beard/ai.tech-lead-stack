@@ -244,32 +244,46 @@ function callsAt({
       .at(-1)?.[1];
   const name = last(/\bfn[ \t]+(\w+)/g);
   if (!name) return [];
-  const call = `${name}\\s{0,9}\\(`;
-  const found = (pattern: string) => [
-    ...code.matchAll(new RegExp(pattern, 'g')),
-  ];
-  const at = found(`(?<![.\\w])(?<!\\bfn\\s{1,9})${call}`).map((m) => m.index);
   // `impl<C: Into<Client>> Ask for Asker<C>`: the last name is the type.
   const type = last(/\bimpl\b([^{;]{0,300})\{/g)
     ?.replace(/\bwhere\b[\s\S]*/, '')
     .replace(/<[^<>]*>/g, '')
     .replace(/<[^<>]*>/g, '')
     .match(/(\w+)\s*$/)?.[1];
-  if (!type) return at;
+  const module = /([^/]+?)(?:\/mod)?\.rs$/.exec(own.file)?.[1] ?? '';
+  const mine = new Set(['self', 'super', 'Self', module, type]);
+  if (/^(?:lib|main)$/.test(module)) mine.add('crate');
+  /** Whether `crate::ask::` leads to this file: its last name says it. */
+  const isMine = (path: string) => !path || mine.has(path.split('::').at(-2));
+  const call = `${name}\\s{0,9}\\(`;
+  const PATH = '(?<![.\\w:])((?:\\w+::)*)';
+  const found = (pattern: string) => [
+    ...code.matchAll(new RegExp(pattern, 'g')),
+  ];
+  // `use crate::cache::{ask, Entry};` and a function of the tests themselves.
+  const isAnother =
+    found(`\\bfn\\s{1,9}${name}\\b`).length > 0 ||
+    found(
+      `\\buse\\s{1,9}((?:\\w+::)+)(?:${name}\\b|\\{[^{}]{0,2000}\\b${name}\\b)`
+    ).some((m) => !isMine(m[1]));
+  const calls = found(`(?<!\\bfn\\s{1,9})${PATH}${call}`).filter((m) =>
+    m[1] ? isMine(m[1]) : !isAnother
+  );
+  if (!type) return calls.map((m) => m.index);
   const values = new Set(
     found(`\\blet\\s{1,9}(?:mut\\s{1,9})?(\\w+)[^;]{0,300}?\\b${type}\\b`).map(
       (m) => m[1]
     )
   );
-  return [
-    ...at,
-    ...found(`\\b(\\w+)\\s{0,9}\\.\\s{0,9}${call}`)
-      .filter((m) => values.has(m[1]))
-      .map((m) => m.index),
+  const onValues = [
+    ...found(`\\b(\\w+)\\s{0,9}\\.\\s{0,9}${call}`).filter((m) =>
+      values.has(m[1])
+    ),
     ...found(
       `\\b${type}(?:::\\w{1,60})?\\s{0,9}[({][^;]{0,300}?[)}]\\s{0,9}\\.\\s{0,9}${call}`
-    ).map((m) => m.index),
+    ),
   ];
+  return [...calls, ...onValues].map((m) => m.index);
 }
 
 /** `CL-TEST` and `CL-GATE`: tests that use the call, and whether every pull

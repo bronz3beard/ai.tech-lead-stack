@@ -35,7 +35,8 @@ interface Piece {
   part: Part;
 }
 
-/** Longer or deeper code is not read: no person wrote it as a test. */
+/** Larger, longer or deeper code is not read: no person wrote it as a test. */
+const MAX_LINES = 50_000;
 const MAX_TEXT = 2_000;
 const MAX_DEPTH = 60;
 const MAX_USES = 1_000;
@@ -187,7 +188,8 @@ const newPart = (more: Pick<Part, 'parent' | 'indent' | 'isClear'>): Part => ({
 /** The code cut into statements, in order; null when it cannot be read. */
 function piecesOf({ code, lexed, language }: Code): Piece[] | null {
   const mark = MARKS[language];
-  if (!mark) return null;
+  const lines = code.split('\n');
+  if (!mark || lines.length > MAX_LINES) return null;
   /** Lines that start inside a string. */
   const inString = new Set<number>();
   for (const { at, end, text } of lexed.strings)
@@ -228,7 +230,7 @@ function piecesOf({ code, lexed, language }: Code): Piece[] | null {
     isMarked = false;
   };
   let next = 0;
-  for (const [i, line] of code.split('\n').entries()) {
+  for (const [i, line] of lines.entries()) {
     const from = next;
     next += line.length + 1;
     const indent = line.search(/\S/);
