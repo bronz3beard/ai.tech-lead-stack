@@ -83,8 +83,8 @@ const MAX_VALUE = 200;
 const NO_VALUE =
   /^(?:undefined|unknown|boolean|required|optional|SecretStr|SecretString)$/i;
 
-/** `config.apiKey`, `process.env.E2E_KEY!`. A word with a digit before a letter
- * may be a value, unless it is in capitals. */
+/** `config.apiKey`, `settings.E2E_KEY!`. A word with a digit before a letter may
+ * be a value, unless it is in capitals. */
 const WORD =
   '(?:[A-Z][A-Z\\d_]*(?![\\w$])|[A-Za-z_$](?:(?!\\d[A-Za-z])[\\w$])*)';
 const PATH = new RegExp(`^!*${WORD}(?:\\??\\.${WORD})+!?$`);
