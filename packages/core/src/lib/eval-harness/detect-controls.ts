@@ -301,9 +301,9 @@ export function promptTypeControls({
       .sort()
       .flatMap((key) => {
         const text = scripts[key];
-        const words = scriptParts({ manifests, dir, text, shellTexts }).flatMap(
-          (part) => wordsOf(part.text)
-        );
+        const words = scriptParts({ manifests, dir, text, shellTexts })
+          .filter((part) => !part.isGuess)
+          .flatMap((part) => wordsOf(part.text));
         const hit = prompts.filter((p) => namedIn(words, p.file) !== null);
         if (hit.length === 0) return [];
         const dirs = [...new Set(hit.map((p) => placeOf(p.file).dir))].sort();

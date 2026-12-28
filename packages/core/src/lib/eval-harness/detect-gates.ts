@@ -453,10 +453,14 @@ export function checkProgramNotes({
         return isGate
           ? withoutKey({ file: manifestFile(dir), manifests, dir, text })
           : [];
-      const files = scriptParts({ manifests, dir, text, shellTexts }).flatMap(
-        (part) => codeFiles({ dir, ...part })
-      );
-      return programsAt(files, isGate);
+      const parts = scriptParts({ manifests, dir, text, shellTexts });
+      const files = parts.flatMap((part) => codeFiles({ dir, ...part }));
+      return [
+        ...programsAt(files, isGate),
+        ...parts.flatMap(({ text: own, from, isGuess }) =>
+          from && isGuess ? [{ file: from, isGate, names: wordsOf(own) }] : []
+        ),
+      ];
     })
   );
   const programs = [...inScripts, ...inSteps];
@@ -532,7 +536,9 @@ export function ciGateControls({
       ? packagesRun({ manifests, dir, call }).flatMap((m) => {
           const text = m.scripts[call.name];
           const script = { manifests, dir: m.dir, text, shellTexts };
-          const words = scriptParts(script).flatMap((p) => wordsOf(p.text));
+          const words = scriptParts(script)
+            .filter((part) => !part.isGuess)
+            .flatMap((part) => wordsOf(part.text));
           return prompts.filter((p) => namedIn(words, p.file) !== null);
         })
       : [];

@@ -6,6 +6,15 @@
  */
 import path from 'node:path';
 
+import {
+  type AliasCall,
+  type Command,
+  commandsIn,
+  withPrograms,
+} from './shell-commands';
+
+export type { AliasCall } from './shell-commands';
+
 export interface Manifest {
   /** Repo-relative folder of the `package.json` ('' for the root). */
   dir: string;
@@ -21,103 +30,15 @@ export const CODE_FILE = /\.(?:ts|tsx|mts|cts|js|mjs|cjs)$/;
 const SEPARATORS = new Set(['&&', '||', ';', '|']);
 
 /** A repo-relative path for `file` under `dir`, or null above the root. */
-function under(dir: string, file: string): string | null {
+export function under(dir: string, file: string): string | null {
   const joined = path.posix.normalize(path.posix.join(dir, file));
   return joined.startsWith('../') ? null : joined;
 }
 
-const MANAGERS = new Set(['npm', 'pnpm', 'yarn']);
-/** Flags that take the next word as their value: a package, or its folder. */
-const PACKAGE_FLAGS = new Set(['--filter', '-F', '--workspace', 'workspace']);
-const FOLDER_FLAGS = new Set(['-C', '--dir', '--prefix', '--cwd']);
-const ALL_FLAGS = new Set([
-  ...['-r', '--recursive', '-ws', '--workspaces', 'workspaces'],
-]);
-/** Words before the name of a script that say nothing about its place. */
-const RUNS = new Set(['run', 'run-script', 'foreach']);
-/** Package-manager commands that are not scripts. */
-const BUILTINS = new Set(['exec', 'dlx', 'install', 'i', 'ci', 'add', 'x']);
-const NAME = /^[A-Za-z][\w:.-]*$/;
-/** No path of a real repository is longer. */
-const MAX_PATH = 1_000;
-/** So many words of one command are read. */
-const MAX_WORDS = 50;
-
-/** A package script that a text runs. */
-export interface AliasCall {
-  name: string;
-  /** The package that `--filter`, `-F` or `-w` selects. */
-  filter: string | null;
-  /** In every package that has it (`-r`, `--workspaces`). */
-  isAll?: true;
-  /** Where it runs, from the folder of the text (`cd`, `-C`, `--prefix`); null
-   * when a variable gives it. */
-  folder?: string | null;
-}
-
-/** The folder after `cd to`; null when it is not known. */
-const goTo = (from: string | null, to: string | undefined) =>
-  from === null || !to || /^[/~-]|\$/.test(to) || from.length > MAX_PATH
-    ? null
-    : path.posix.normalize(path.posix.join(from, to));
-
 /** The scripts `text` runs with `npm|pnpm|yarn [flags] [run] <name>`, in
  * order, each with the place it runs in. */
-export function aliasCalls(text: string): AliasCall[] {
-  const words = text
-    .replace(/["']/g, '')
-    .replace(
-      /(?:\$\{\{ {0,9}github\.workspace {0,9}\}\}|\$\{?GITHUB_WORKSPACE\}?)\/?/g,
-      './'
-    )
-    .replace(/\$\{\{[^{}\n]{0,80}\}\}/g, '$X')
-    .replace(/\\\r?\n/g, ' ')
-    .replace(/\n/g, ' ; ')
-    .replace(/(&&|\|\||[;|()])/g, ' $1 ')
-    .split(/\s+/);
-  const calls: AliasCall[] = [];
-  let here: string | null = '.';
-  const outer: (string | null)[] = [];
-  words.forEach((word, i) => {
-    if (word === 'cd') here = goTo(here, words[i + 1]);
-    if (word === '(') outer.push(here);
-    if (word === ')' && outer.length > 0) here = outer.pop() ?? null;
-    if (!MANAGERS.has(word)) return;
-    let name: string | null = null;
-    let filter: string | null = null;
-    let isAll = false;
-    let isRun = false;
-    let folder = here;
-    for (let j = i + 1; j < Math.min(words.length, i + MAX_WORDS); j += 1) {
-      const [flag, value] = /^-.*?=/.test(words[j])
-        ? words[j].split(/=(.*)/)
-        : [words[j]];
-      if (SEPARATORS.has(flag) || /^(?:--|[()])$/.test(flag)) break;
-      // What follows the name goes to the script, but npm reads its own flags.
-      if (name && word !== 'npm') break;
-      const isPackage =
-        PACKAGE_FLAGS.has(flag) || (flag === '-w' && word === 'npm');
-      if (isPackage || FOLDER_FLAGS.has(flag)) {
-        const given = value ?? words[(j += 1)];
-        if (isPackage) filter = given ?? null;
-        else folder = goTo(here, given);
-      } else if (ALL_FLAGS.has(flag)) isAll = true;
-      else if (!name && RUNS.has(flag)) isRun = true;
-      else if (!name && !flag.startsWith('-')) {
-        if (!NAME.test(flag) || (!isRun && BUILTINS.has(flag))) break;
-        name = flag;
-      }
-    }
-    if (name)
-      calls.push({
-        name,
-        filter,
-        ...(isAll && { isAll }),
-        ...(folder !== '.' && { folder }),
-      });
-  });
-  return calls;
-}
+export const aliasCalls = (text: string): AliasCall[] =>
+  withPrograms(commandsIn({ text })).flatMap((c) => c.call ?? []);
 
 /** The script names `text` runs, in order, without repeats. */
 export const aliasNames = (text: string) => [
@@ -208,6 +129,8 @@ export function entryFile({
 export interface ScriptText {
   text: string;
   from?: string;
+  /** Only a program that may not run it names it. */
+  isGuess?: true;
 }
 
 /** A path without a variable at its start: `$ROOT/a.ts` is `a.ts`. */
@@ -276,54 +199,20 @@ const inFolders = (folders: readonly string[], files: readonly string[]) => {
   return [...new Set(paths)].filter((f) => f !== null).sort();
 };
 
-const SHELLS = new Set(['bash', 'sh', 'source', '.']);
-/** What may stand before a command: words of the shell, and programs that run
- * the command after them. */
-const BEFORE = new Set(
-  (
-    'then do else elif if while until ! { time sudo env exec command nohup nice ' +
-    'xvfb-run cross-env dotenv npx npm pnpm yarn dlx'
-  ).split(' ')
-);
+/** Where the `.sh` files that `commands` of a script run may be, sorted. */
+const shellFilesOf = ({
+  commands,
+  ...script
+}: ScriptText & { dir: string; commands: readonly Command[] }): string[] =>
+  inFolders(
+    foldersOf(script),
+    commands.flatMap(({ file }) => (file ? [withoutVariable(file)] : []))
+  );
 
-/** The `.sh` file that a command runs, or null when it only names one. */
-function shellRun(command: string): string | null {
-  const words = command
-    // `a) bash x.sh` in a `case`, `run() { bash x.sh`.
-    .replace(/^\s*(?:[^\s()]*|[\w-]+\()\)\s/, ' ')
-    // `X="a b"`, unless a command in it gives the value.
-    .replace(/(^|\s)\w+=(?:"[^"$`]*"|'[^']*')/g, ' ')
-    .replace(/["']/g, '')
-    .split(/[\s`()<>]+/)
-    .filter(Boolean);
-  for (let i = 0; ;) {
-    while (BEFORE.has(words[i]) || /^(?:-|\w+=)/.test(words[i] ?? '')) i += 1;
-    const word = words[i] ?? '';
-    if (!SHELLS.has(word.slice(word.lastIndexOf('/') + 1)))
-      return word.endsWith('.sh') ? word : null;
-    i += 1;
-    for (; /^[-+]/.test(words[i] ?? ''); i += 1) {
-      if (/^-\w*n/.test(words[i]) || words[i + 1] === 'noexec') return null;
-      // `-c`: a command follows.
-      if (/^-\w*c$/.test(words[i])) break;
-      if (/^[-+]\w*o$/i.test(words[i])) i += 1;
-    }
-    if (!/^-/.test(words[i] ?? '')) {
-      const file = words[i] ?? '';
-      return file.endsWith('.sh') ? file : null;
-    }
-  }
-}
-
-/** The `.sh` files a script runs, by itself or with `bash`, `sh` or `source`,
- * wherever they may be, sorted. */
-export function shellFiles(script: ScriptText & { dir: string }): string[] {
-  const files = linesOf(script.text).flatMap((command) => {
-    const file = shellRun(command);
-    return file ? [withoutVariable(file)] : [];
-  });
-  return inFolders(foldersOf(script), files);
-}
+/** The `.sh` files a script runs, by itself or with a shell, also those behind
+ * a program that may not run them. */
+export const shellFiles = (script: ScriptText & { dir: string }) =>
+  shellFilesOf({ ...script, commands: withPrograms(commandsIn(script)) });
 
 /** The code files a script names in its `words`, wherever they may be. A
  * leading `$VAR/` stands for one of the folders. */
@@ -355,13 +244,18 @@ export function scriptParts({
 }): ScriptText[] {
   const parts: ScriptText[] = [{ text: expandAlias({ manifests, dir, text }) }];
   const seen = new Set<string>();
-  // The list grows while it is read.
-  for (const part of parts)
-    for (const file of shellFiles({ dir, ...part })) {
-      const own = shellTexts.get(file);
-      if (own === undefined || seen.has(file)) continue;
-      seen.add(file);
-      parts.push({ text: own, from: file });
+  // The guesses come last; the list grows while it is read.
+  for (const isGuess of [false, true])
+    for (const part of parts) {
+      const commands = withPrograms(commandsIn(part)).filter(
+        (c) => isGuess || !c.isGuess
+      );
+      for (const file of shellFilesOf({ dir, ...part, commands })) {
+        const own = shellTexts.get(file);
+        if (own === undefined || seen.has(file)) continue;
+        seen.add(file);
+        parts.push({ text: own, from: file, ...(isGuess && { isGuess }) });
+      }
     }
   return parts;
 }

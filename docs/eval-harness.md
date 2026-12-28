@@ -244,43 +244,46 @@ a check in a folder or a package that a variable names), a missing `CL-GATE` is
 unknown for every parsed file and prompt. A `validate*`, `lint*` or `check*`
 script may also run a TypeScript or JavaScript program, directly or through
 `.sh` files that may call each other. Such a file counts when a command runs it,
-by its name or with `bash`, `sh` or `source`; one that is only read
-(`shellcheck x.sh`, `bash -n x.sh`) does not, nor does the word after
-`--ignore`, `--exclude` and the like. When that program names the prompt or its
-folder, a missing `CL-TYPE` is unknown, and so is a missing `CL-GATE` when a
-pull request runs the script: naming a folder does not prove a check. A
-pull-request step that runs such a program (`node`, `tsx`, `ts-node`, `bun` or
-`deno`, also after `npx` or `pnpm exec`) or a `.sh` file, itself or through a
-package script with another name, makes both unknown in the same way: nothing
-says whether it is a check. A test that names the prompt or its folder in one
-path does the same. A test that imports `child_process` may start the code it
-names: when a pull request runs that test, a missing `CL-GATE` is unknown for
-the file at the path it names, or else for every file with the name of the
-program (`dist/server.mjs` may be built from `src/server/index.ts`), and for the
-files these import. A test that uses `require('./…')` or a path alias (`@/`,
-`~/`, `#`) does the same without starting anything; an alias is matched by its
-last name. An MCP server's `CL-TYPE` is unknown when a function that takes the
-tool arguments was not found, or when it reads them after a check whose failure
-may not stop it: the answer is only logged, is given to another function, or is
-tested by an `if` that goes on. One that reads them with no check before is
-always a gap. The `CL-TYPE` of an agent command in an array is unknown when no
-`spawnSync`, `execFileSync` or `execSync` in the same function runs it, and that
-of one after `$` always; a call that gets the command's name runs it itself.
-That of a `text-generation` or `tool-use` call, and of an agent command that
-such a call runs, is unknown when the function neither checks the answer nor
-reads it as data (the text with `JSON.parse` or another format parser, the input
-of a tool): it may never be used as data. With a check, it is a gap when the
-data is used before the check, in a branch without it, or after a failure that
-does not stop the code. It is unknown when that is not sure: a field was only
-looked at, all of the data went to another function, only a part of it was
-checked, a function of the project made the value that the check gets, or the
-raw text is saved, returned or given away as well. A name in a comment is no
-evidence, and no evidence ever gives ✓. The matrix prints `?`, the score counts
-them as met, and the priority is a lower bound, so an unknown never raises a
-priority and never makes a ranked gap. Each touchpoint in `graph.json` lists
-them in `unknown`, also when its priority is exact, and `notes` there gives the
-files behind them, when a detector named any. In another language the call facts
-(`usesTools`, `hasRetry`, …) are `false` because they were not read.
+by its name or with a shell (`bash`, `sh`, `zsh`, `source`), also behind a
+setting (`A=b`), `timeout 60`, `npx`, `dotenv --`, `xargs` and the like, and in
+the commands of `concurrently` and `bash -c`; one that is only named or read
+(`echo "bash x.sh"`, `shellcheck x.sh`, `bash -n x.sh`) does not, nor does the
+word after `--ignore`, `--exclude` and the like. Behind a program that may not
+run it (`docker run img ./x.sh`), a missing rung is unknown. When that program
+names the prompt or its folder, a missing `CL-TYPE` is unknown, and so is a
+missing `CL-GATE` when a pull request runs the script: naming a folder does not
+prove a check. A pull-request step that runs such a program (`node`, `tsx`,
+`ts-node`, `bun` or `deno`, also after `npx` or `pnpm exec`) or a `.sh` file,
+itself or through a package script with another name, makes both unknown in the
+same way: nothing says whether it is a check. A test that names the prompt or
+its folder in one path does the same. A test that imports `child_process` may
+start the code it names: when a pull request runs that test, a missing `CL-GATE`
+is unknown for the file at the path it names, or else for every file with the
+name of the program (`dist/server.mjs` may be built from `src/server/index.ts`),
+and for the files these import. A test that uses `require('./…')` or a path
+alias (`@/`, `~/`, `#`) does the same without starting anything; an alias is
+matched by its last name. An MCP server's `CL-TYPE` is unknown when a function
+that takes the tool arguments was not found, or when it reads them after a check
+whose failure may not stop it: the answer is only logged, is given to another
+function, or is tested by an `if` that goes on. One that reads them with no
+check before is always a gap. The `CL-TYPE` of an agent command in an array is
+unknown when no `spawnSync`, `execFileSync` or `execSync` in the same function
+runs it, and that of one after `$` always; a call that gets the command's name
+runs it itself. That of a `text-generation` or `tool-use` call, and of an agent
+command that such a call runs, is unknown when the function neither checks the
+answer nor reads it as data (the text with `JSON.parse` or another format
+parser, the input of a tool): it may never be used as data. With a check, it is
+a gap when the data is used before the check, in a branch without it, or after a
+failure that does not stop the code. It is unknown when that is not sure: a
+field was only looked at, all of the data went to another function, only a part
+of it was checked, a function of the project made the value that the check gets,
+or the raw text is saved, returned or given away as well. A name in a comment is
+no evidence, and no evidence ever gives ✓. The matrix prints `?`, the score
+counts them as met, and the priority is a lower bound, so an unknown never
+raises a priority and never makes a ranked gap. Each touchpoint in `graph.json`
+lists them in `unknown`, also when its priority is exact, and `notes` there
+gives the files behind them, when a detector named any. In another language the
+call facts (`usesTools`, `hasRetry`, …) are `false` because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
@@ -338,7 +341,7 @@ test.
 | Comment and string skipping | code inside an interpolated string; code between a `/*` in a string that spans lines and the next `*/`                                                                                                                                                                                                                                                                       | a call or host written inside a heredoc, or a string that spans lines without a multi-line delimiter                                                                   |
 | Tests in other languages    | application code under a `test`, `tests` or `spec` folder                                                                                                                                                                                                                                                                                                                    | tests inside a source file (Rust `#[cfg(test)]`) or named another way                                                                                                  |
 | Keys and model ids          | code that names a provider key or model id and reaches the model some other way                                                                                                                                                                                                                                                                                              | none: neither is a touchpoint by itself                                                                                                                                |
-| Prompt checks elsewhere     | a check in another language that names neither the prompt's file nor its folder, and lists files outside the fixed ways (a shell `find`, a library); a folder built from parts in a variable; a `.sh` file that another program runs (`docker`, `ssh`); shell code in a workflow step; an eval that names only the folder gives `?`                                          | a string, program or test that names the folder for another reason gives `?`; a common file name used elsewhere, or a script that runs in a package, can tick          |
+| Prompt checks elsewhere     | a check in another language that names neither the prompt's file nor its folder, and lists files outside the fixed ways (a shell `find`, a library); a folder built from parts in a variable; shell code in a workflow step; `?` for an eval that names only the folder, and for a `.sh` file behind a program that may not run it (`docker`, `ssh`)                         | a string, program or test that names the folder for another reason gives `?`; a common file name used elsewhere, or a script that runs in a package, can tick          |
 | Judges                      | a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record; a judge in a file that the app imports too, or that has the name of a file the app imports by a path alias                                                                                                                                               | a `chosenAtRun` record whose judge now runs on another model: the script cannot see which one ran                                                                      |
 | CI gate                     | runners outside the fixed list; CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a test that starts the code through a package script, a bundle with another name (`dist/index.js`) or an alias import outside the test shows as absent                                                       | the runner in a pull_request step need not be the one that runs the touchpoint's test; another file with the name of a bundle or of an alias import gives `?`          |
 | Python tests and CI         | a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step outside the fixed list, an import by name or a module found in two places gives `?`                                                                                                               | the step need not run that test (`pytest other/`, a `paths` filter); a `conftest.py` that is loaded but not used; an import only for types                             |

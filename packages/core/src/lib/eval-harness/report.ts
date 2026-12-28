@@ -101,7 +101,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Prompt checks elsewhere',
-    'a check in another language that names neither the prompt’s file nor its folder, and lists files outside the fixed ways (a shell `find`, a library); a folder built from parts in a variable; a `.sh` file that another program runs (`docker`, `ssh`); shell code in a workflow step; an eval that names only the folder gives `?`',
+    'a check in another language that names neither the prompt’s file nor its folder, and lists files outside the fixed ways (a shell `find`, a library); a folder built from parts in a variable; shell code in a workflow step; `?` for an eval that names only the folder, and for a `.sh` file behind a program that may not run it (`docker`, `ssh`)',
     'a string, program or test that names the folder for another reason gives `?`; a common file name used elsewhere, or a script that runs in a package, can tick',
   ],
   [
