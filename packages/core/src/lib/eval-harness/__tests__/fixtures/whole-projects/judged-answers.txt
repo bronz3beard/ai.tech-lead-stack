@@ -650,3 +650,208 @@ class TestAnswers(unittest.TestCase):
         res = TestClient(app).post("/summary", params={"text": "The invoice is due Monday."})
         self.assertEqual(res.status_code, 200)
         self.assertIn("Monday", res.text)
+=== app/core.py
+--- app/__init__.py
+--- app/core.py
+from openai import OpenAI
+
+client = OpenAI()
+
+def ask(q):
+    res = client.responses.create(model="gpt-4o-mini", input=q)
+    return res.output_text
+>>> eval tick: Python, answers that one test keeps in its class and another judges
+--- evals/test_quality.py
+import unittest
+
+from app.core import ask
+
+class TestQuality(unittest.TestCase):
+    answers = {}
+
+    def test_1_ask(self):
+        for q in ["Capital of France?"]:
+            self.answers[q] = ask(q)
+
+    def test_2_judge(self):
+        for q, answer in self.answers.items():
+            self.assertIn("Paris", answer)
+>>> eval tick: Python, answers that one test adds to a list of its class
+--- evals/test_quality.py
+from app.core import ask
+
+class TestQuality:
+    answers = []
+
+    def test_1_ask(self):
+        for q in ["Capital of France?"]:
+            self.answers.append(ask(q))
+
+    def test_2_judge(self):
+        assert all("Paris" in a for a in self.answers)
+>>> eval tick: Python, an answer that one test gives its class
+--- evals/test_quality.py
+import unittest
+
+from app.core import ask
+
+class TestQuality(unittest.TestCase):
+    def test_1_ask(self):
+        TestQuality.answer = ask("Capital of France?")
+
+    def test_2_judge(self):
+        self.assertIn("Paris", TestQuality.answer)
+>>> eval tick: Python, an answer that one test gives its class without its name
+--- evals/test_quality.py
+import unittest
+
+from app.core import ask
+
+class TestQuality(unittest.TestCase):
+    def test_1_ask(self):
+        type(self).answer = ask("Capital of France?")
+
+    def test_2_judge(self):
+        self.assertIn("Paris", self.answer)
+>>> eval tick: Python, answers that are judged at the end of the class
+--- evals/test_quality.py
+import unittest
+
+from app.core import ask
+
+class TestQuality(unittest.TestCase):
+    answers = []
+
+    def test_ask(self):
+        for q in ["Capital of France?"]:
+            self.answers.append(ask(q))
+
+    @classmethod
+    def tearDownClass(cls):
+        right = sum("Paris" in a for a in cls.answers)
+        assert right / len(cls.answers) > 0.8
+>>> eval tick: Python, answers that one test keeps in its file
+--- evals/test_quality.py
+from app.core import ask
+
+ANSWERS = []
+
+def test_1_ask():
+    for q in ["Capital of France?"]:
+        ANSWERS.append(ask(q))
+
+def test_2_judge():
+    assert all("Paris" in a for a in ANSWERS)
+>>> no eval tick: Python, an answer that only its own test has
+--- evals/test_quality.py
+import unittest
+
+from app.core import ask
+
+class TestQuality(unittest.TestCase):
+    def test_1_ask(self):
+        self.answer = ask("Capital of France?")
+        print(self.answer)
+
+    def test_2_other(self):
+        self.answer = str(3)
+        self.assertEqual("3", self.answer)
+>>> no eval tick: Python, answers that no other test looks at
+--- evals/test_quality.py
+import unittest
+
+from app.core import ask
+
+class TestQuality(unittest.TestCase):
+    answers = []
+
+    def test_1_ask(self):
+        self.answers.append(ask("Capital of France?"))
+
+    def test_2_other(self):
+        self.assertEqual(3, 1 + 2)
+>>> no eval tick: Python, a list that is new for each test
+--- evals/test_quality.py
+import unittest
+
+from app.core import ask
+
+class TestQuality(unittest.TestCase):
+    def setUp(self):
+        self.answers = []
+
+    def test_1_ask(self):
+        self.answers.append(ask("Capital of France?"))
+        print(self.answers)
+
+    def test_2_judge(self):
+        for answer in self.answers:
+            self.assertIn("Paris", answer)
+>>> no eval tick: Python, the test that judges does not run
+--- evals/test_quality.py
+import unittest
+
+from app.core import ask
+
+class TestQuality(unittest.TestCase):
+    answers = []
+
+    def test_1_ask(self):
+        self.answers.append(ask("Capital of France?"))
+
+    @unittest.skip("later")
+    def test_2_judge(self):
+        for answer in self.answers:
+            self.assertIn("Paris", answer)
+>>> no eval tick: Python, a list of the same name in another class
+--- evals/test_quality.py
+import unittest
+
+from app.core import ask
+
+class TestQuality(unittest.TestCase):
+    answers = []
+
+    def test_ask(self):
+        self.answers.append(ask("Capital of France?"))
+
+class TestOther(unittest.TestCase):
+    answers = ["Paris"]
+
+    def test_judge(self):
+        for answer in self.answers:
+            self.assertIn("Paris", answer)
+>>> no eval tick: Python, a log that one test writes to and another looks at
+--- evals/test_quality.py
+import io
+import unittest
+
+from app.core import ask
+
+LINES = io.StringIO()
+
+class TestQuality(unittest.TestCase):
+    log = io.StringIO()
+
+    def test_1_ask(self):
+        answer = ask("Capital of France?")
+        self.log.write(answer)
+        LINES.write(answer)
+
+    def test_2_log(self):
+        self.assertEqual("strict", self.log.errors)
+        self.assertEqual("strict", LINES.errors)
+>>> no eval tick: Python, an answer in an object of its own test
+--- evals/test_quality.py
+from types import SimpleNamespace
+
+from app.core import ask
+
+def test_1_ask():
+    row = SimpleNamespace()
+    row.answer = ask("Capital of France?")
+    print(row)
+
+def test_2_row():
+    row = SimpleNamespace(answer="Paris")
+    assert row.answer == "Paris"

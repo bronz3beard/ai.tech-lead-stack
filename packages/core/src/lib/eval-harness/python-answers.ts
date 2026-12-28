@@ -6,7 +6,14 @@
 import path from 'node:path';
 
 import type { Line } from './python-blocks';
-import type { Followed, Place, pythonFollow } from './python-follow';
+import {
+  ADDS,
+  type Followed,
+  type Place,
+  type pythonFollow,
+  SELF,
+  TARGETS,
+} from './python-follow';
 import { compares, doneBy, saysSomething } from './python-judging';
 import { IMPORT } from './python-names';
 import {
@@ -115,13 +122,11 @@ export function pythonAnswers({
     )
   );
 
-  return ({
-    own,
-    ...asked
-  }: Pick<
+  type Asked = Pick<
     Followed,
     'own' | 'fixtures' | 'isSource' | 'members' | 'effort'
-  >): boolean => {
+  >;
+  const look = ({ own, ...asked }: Asked) => {
     const ofEval = new Set([...own].map((p) => p.file));
     const members = new Set(asked.members);
     /** Whether a name stands for something that gives the answer. */
@@ -153,11 +158,7 @@ export function pythonAnswers({
       written.set(line, isFor);
       return isFor;
     };
-    const {
-      isFound,
-      isSeen,
-      own: all,
-    } = follow({
+    return follow({
       ...asked,
       own,
       endsAt: (place) => {
@@ -189,8 +190,60 @@ export function pythonAnswers({
         return does === 'judges' ? true : null;
       },
     });
-    if (isFound || isSeen) return isFound;
+  };
+
+  /** Whether an object is there for more than one function. */
+  const isShared = (part: Part, name: string) =>
+    SELF.test(name) || (names.resolve(part, name)?.parts.length ?? 0) > 0;
+  /** The functions that say a word, of the tests that run together, and what is
+   * known of answers that are kept for them. */
+  const togetherIn = oncePer((tests: readonly Part[]) => {
+    const saying = new Map<string, Part[]>();
+    for (const part of tests)
+      for (const word of new Set(
+        part.lines.flatMap((l) => l.text.match(/\w+/g) ?? [])
+      ))
+        addTo(saying, word, part);
+    return { saying, known: new Map<string, boolean>() };
+  });
+  /** `together` are the tests that see what this one keeps outside of it. */
+  return (asked: Asked, together: readonly Part[]): boolean => {
+    const { isFound, isSeen, own, holds, members } = look(asked);
+    if (isFound) return true;
     // It asks for the answer in another way, such as an address of the app.
-    return all.some(doesCompare);
+    if (!isSeen) return own.some(doesCompare);
+    const [ofItself, outside] = [new Set<string>(), new Set<string>()];
+    for (const part of asked.own) {
+      if (part.kind !== 'def') continue;
+      for (const { line, found } of statementsOf(part)) {
+        const target = TARGETS.exec(line.text)?.[0] ?? '';
+        for (const { use, end } of found) {
+          const isAdded = ADDS.test(use.chain.at(-1) ?? '');
+          if (!isAdded && use.at >= target.length) continue;
+          const [name, ...more] = use.chain.slice(0, isAdded ? -1 : undefined);
+          const isIn = isAdded || line.text[end - 1] === ']';
+          if (!name) outside.add(use.root);
+          // `self.answer = …`: no other test has it.
+          else if (use.root === 'self' && !isIn) ofItself.add(name);
+          else if (more.length === 0 && isShared(part, use.root))
+            outside.add(name);
+        }
+      }
+    }
+    const isKept = (name: string) => outside.has(name) && !ofItself.has(name);
+    const kept = [...members].filter(isKept);
+    const values = [...holds].filter(
+      (p) => p.kind === 'value' && isKept(p.name)
+    );
+    const { saying, known } = togetherIn(together);
+    const all = [...kept, ...values.map((p) => p.name)];
+    const key = all.sort().join();
+    if (!known.has(key)) {
+      const others = new Set(all.flatMap((name) => saying.get(name) ?? []));
+      const isSource = (part: Part) => values.includes(part);
+      const later = look({ ...asked, own: others, members: kept, isSource });
+      known.set(key, later.isFound);
+    }
+    return known.get(key)!;
   };
 }

@@ -441,6 +441,7 @@ export function pythonProofs({
         ...hooks.map((h) => h.at),
       ],
       mode,
+      tests: () => tests.filter((t) => !t.isOut).map((t) => t.block),
     });
     const hasAsync =
       settings.texts.some(({ text }) => ASYNC.test(text)) ||
@@ -455,6 +456,7 @@ export function pythonProofs({
       );
       let comesTo: ((call: Call) => boolean) | undefined;
       return {
+        block: blocks[0],
         names: blocks.map((b) => b.name).reverse(),
         nodes: by,
         isOut:

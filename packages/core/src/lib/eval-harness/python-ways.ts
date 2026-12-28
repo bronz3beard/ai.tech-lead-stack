@@ -124,6 +124,7 @@ const SET_UPS = [
   'setup_method',
   'setup_class',
 ];
+const TEAR_DOWNS = ['tearDownClass', 'teardown_class', 'tearDown'];
 const AUTO = /^\s*@[\s\S]*\bautouse\b/;
 const FIXTURE = /^\s*@[^(]*\bfixture\b/;
 const PROPERTY = /^\s*@[\w.]*property\b/;
@@ -679,7 +680,8 @@ export function pythonWays({
   /** Whether an eval judges what the parts on the way to a call give. */
   const judgesIn = (
     leading: readonly Part[],
-    asked: Pick<Followed, 'own' | 'fixtures' | 'effort'>
+    asked: Pick<Followed, 'own' | 'fixtures' | 'effort'>,
+    together: readonly Part[]
   ) => {
     const answers = new Set(
       leading.filter(
@@ -688,13 +690,16 @@ export function pythonWays({
           CALLS.some(({ name }) => memberOf(p, name).length > 0)
       )
     );
-    return judgesAnswer({
-      ...asked,
-      isSource: (part) => answers.has(part),
-      members: leading.flatMap((p) =>
-        p.kind === 'def' && p.block.parent?.kind === 'class' ? [p.name] : []
-      ),
-    });
+    return judgesAnswer(
+      {
+        ...asked,
+        isSource: (part) => answers.has(part),
+        members: leading.flatMap((p) =>
+          p.kind === 'def' && p.block.parent?.kind === 'class' ? [p.name] : []
+        ),
+      },
+      together
+    );
   };
 
   /** Follows the tests of a file, or an eval. */
@@ -702,8 +707,11 @@ export function pythonWays({
     file,
     before,
     mode,
+    tests,
   }: {
     file: string;
+    /** All that run. */
+    tests: () => readonly Block[];
     /** What runs before each of them. */
     before: readonly { file: string; block: Block }[];
     /** An eval or a live test has to ask the model itself, and to judge the
@@ -716,6 +724,16 @@ export function pythonWays({
       effort: { left: MAX_STEPS },
     };
     const lines = { left: MAX_SIZE };
+    /** What sees the same as a test that stands in a class or in the file. */
+    const togetherIn = oncePer((around: Block): Part[] => {
+      const own = tests().filter((b) => b.parent === around);
+      const holder = partOf(file, around);
+      const ends = holder?.kind === 'class' ? TEAR_DOWNS : [];
+      return [
+        ...own.flatMap((b) => partOf(file, b) ?? []),
+        ...ends.flatMap((name) => memberOf(holder!, name)),
+      ];
+    });
     const asksIn = [file, ...loadedFor(file)].flatMap((f) => urls.get(f) ?? []);
     const waiting = new Set([...new Set(asksIn)].flatMap(routesFrom));
     /** With the classes that a test uses (`given`), what these change. */
@@ -757,7 +775,12 @@ export function pythonWays({
       );
       const judges = oncePer(
         (leads: ReadonlySet<string>) =>
-          mode === 'test' || judgesIn(onTheWay(leads), asked)
+          mode === 'test' ||
+          judgesIn(
+            onTheWay(leads),
+            asked,
+            test[0]?.parent ? togetherIn(test[0].parent) : []
+          )
       );
       const comesTo = (call: Call): boolean => {
         const found = statementsIn(call.file).get(call.line);

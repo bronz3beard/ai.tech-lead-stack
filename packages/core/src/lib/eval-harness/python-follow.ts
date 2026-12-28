@@ -20,13 +20,15 @@ import {
 const DEF = /^\s*(?:async\s+)?def\b/;
 export const SELF = /^(?:self|cls)$/;
 const RETURNS = /^\s*(?:return|yield)\b|=\s{0,9}yield\b/;
-const TARGETS = /^[^=(!<>]*[^=(!<>]=(?!=)/;
+export const TARGETS = /^[^=(!<>]*[^=(!<>]=(?!=)/;
 const LOOP = /(?<![.\w])for\s+([\w\s,()*]{1,300}?)\sin\b/g;
 /** `for a in answers:`, `with open(…) as a:` behind it. */
 const GOES_OVER = /^[\w\s,()]*\bin\s+(\w+)\s*:|\bas\s+(\w+)/;
-const ADDS = /^(?:append|add|put|put_nowait|extend|update)$/;
+export const ADDS = /^(?:append|add|put|put_nowait|extend|update)$/;
 /** `want: str = ""` in a class */
 const FIELD = /^\s*(\w+)\s*(?::|=(?!=))/;
+/** The class of a test, without its name. */
+const OWN_CLASS = /\btype\(self\)|\bself\.__class__\b/g;
 
 /** More names in one line no person wrote. */
 const MAX_NAMES = 50;
@@ -116,7 +118,10 @@ export function pythonFollow(names: ReturnType<typeof pythonParts>) {
       .filter((l) => !IMPORT.test(l.text) && !/^\s*class\b/.test(l.text))
       .flatMap((l) => {
         const { parameters } = withoutTypes(l.text);
-        const { text } = withoutTypes(names.codeOf(part, l));
+        const code = names.codeOf(part, l);
+        const { text } = withoutTypes(
+          code.replace(OWN_CLASS, (own) => 'cls'.padStart(own.length))
+        );
         const { word, parts } = splitLine({ at: l.at, text });
         return parts.map((line, i) => ({
           line,
@@ -309,7 +314,7 @@ export function pythonFollow(names: ReturnType<typeof pythonParts>) {
       size = known();
       for (const part of queue) if ((isFound = readPart(part))) break;
     }
-    return { isFound, isSeen, has, own: [...queue] };
+    return { isFound, isSeen, has, own: [...queue], holds, members };
   };
   return { statementsOf, sizeOf, parametersOf, parameterAt, follow };
 }
