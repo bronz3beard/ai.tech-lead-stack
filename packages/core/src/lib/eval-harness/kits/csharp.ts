@@ -96,6 +96,7 @@ function startOf(place: KitPlace) {
 
 export const csharp: Kit = {
   project: /\.slnx?$/,
+  reads: /\.csproj$/,
   shape: {
     needs: `using System.Text.Json; and .NET 9 or newer (on 7 and 8, leave out
 RespectNullableAnnotations; null then gets through).

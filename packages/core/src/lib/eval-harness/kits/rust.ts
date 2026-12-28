@@ -39,6 +39,7 @@ ${add} serde_json serde --features serde/derive`;
 
 export const rust: Kit = {
   project: /^Cargo\.toml$/,
+  reads: /(?:^|\/)src\/lib\.rs$/,
   shape: {
     needs: serde('cargo add'),
     fields: `#[derive(serde::Deserialize)]

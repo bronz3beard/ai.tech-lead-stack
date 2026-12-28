@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 import type { Touchpoint } from '../inventory-schema';
-import { type Unit, unitsOf } from '../language-links';
+import { languageOf, type Unit, unitsOf } from '../language-links';
 import { commentMark } from '../lex';
 
 /** Files to add, from the folder of the project. */
@@ -49,6 +49,8 @@ export interface Job {
 export interface Kit {
   /** The file that marks the folder of a project, by its base name. */
   project: RegExp;
+  /** The other files that it reads, by their path. */
+  reads?: RegExp;
   /** For a build of many modules: its commands run in the outermost folder that
    * holds such a file, not in the nearest one. */
   outermost?: true;
@@ -261,6 +263,10 @@ export const kitPlace = ({
   sources: Parameters<typeof unitsOf>[0];
 }): KitPlace => {
   const own = path.posix.relative(folder, file);
+  // The code of the other calls says nothing about this one, and takes long to read.
+  const readable = sources.filter(
+    (s) => s.file === file || !languageOf(s.file)
+  );
   return {
     file: own,
     name: nameOf(file),
@@ -272,7 +278,7 @@ export const kitPlace = ({
       ...s,
       file: path.posix.relative(folder, s.file),
     })),
-    unit: unitsOf(sources).find((u) => u.file === file) ?? null,
+    unit: unitsOf(readable).find((u) => u.file === file) ?? null,
   };
 };
 

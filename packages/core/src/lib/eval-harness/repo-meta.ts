@@ -197,20 +197,18 @@ async function texts({
   );
 }
 
-export async function readRepoMeta({
+/** Each `package.json` that parses, with the scripts whose program is there;
+ * `problems` names the others. */
+export async function manifestsOf({
   root,
-  manifestFiles,
+  files,
 }: {
   root: string;
-  manifestFiles: readonly string[];
-}): Promise<RepoMeta> {
+  files: readonly { file: string; text: string }[];
+}): Promise<Pick<RepoMeta, 'manifests' | 'problems'>> {
   const problems: string[] = [];
   const manifests: Manifest[] = [];
-  for (const { file, text } of await texts({
-    root,
-    files: manifestFiles,
-    problems,
-  })) {
+  for (const { file, text } of files) {
     try {
       const manifest = manifestSchema.parse(JSON.parse(text));
       const { name, scripts } = manifest;
@@ -238,6 +236,23 @@ export async function readRepoMeta({
     }
   }
   await dropBroken({ root, manifests, problems });
+  return { manifests, problems };
+}
+
+export async function readRepoMeta({
+  root,
+  manifestFiles,
+}: {
+  root: string;
+  manifestFiles: readonly string[];
+}): Promise<RepoMeta> {
+  const problems: string[] = [];
+  const read = await texts({ root, files: manifestFiles, problems });
+  const { manifests, problems: notRead } = await manifestsOf({
+    root,
+    files: read,
+  });
+  problems.push(...notRead);
   const hookFiles = await filesIn(root, '.ai/hooks', /\.json$/);
   const hooks = (await texts({ root, files: hookFiles, problems })).map(
     parseHook

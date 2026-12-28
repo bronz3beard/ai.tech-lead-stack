@@ -40,6 +40,23 @@ const KITS: Readonly<Record<string, Kit>> = {
   '.rs': rust,
 };
 
+const kitOf = (file: string): Kit | undefined =>
+  KITS[path.posix.extname(file).toLowerCase()];
+
+/** Whether the recipes for the calls in `files` read a file of the repository: one
+ * of these in a language with code of its own, or a project file of that
+ * language. */
+export function readsFor(files: readonly string[]) {
+  const calls = new Set(files.filter(kitOf));
+  const kits = new Set([...calls].flatMap((file) => kitOf(file) ?? []));
+  return (file: string) =>
+    calls.has(file) ||
+    [...kits].some(
+      ({ project, reads }) =>
+        project.test(path.posix.basename(file)) || reads?.test(file)
+    );
+}
+
 const UNKNOWN_FOLDER = `The steps have to run in the folder of the project, beside its go.mod, pom.xml and the
 like. Is that not the first folder? Add to each "run": working-directory: "<its folder>".`;
 
@@ -110,7 +127,7 @@ export function languageFiles({
   requirement: string;
   sources: Parameters<typeof kitPlace>[0]['sources'];
 }): Solution['files'] {
-  const kit = KITS[path.posix.extname(file).toLowerCase()];
+  const kit = kitOf(file);
   const { folder, marker } = kit
     ? projectOf({ file, sources, kit })
     : { folder: '', marker: '' };

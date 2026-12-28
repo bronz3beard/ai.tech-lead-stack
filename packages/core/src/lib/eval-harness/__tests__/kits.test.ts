@@ -851,3 +851,21 @@ it.each([
     expect(Date.now() - started).toBeLessThan(2_000);
   }
 );
+
+it('a recipe does not read the files of the other calls again', () => {
+  const calls = Array.from({ length: 300 }, (_, i) => `m${i}/ask.go`);
+  const sources = [
+    { file: 'go.mod', text: 'module example.com/shop\n' },
+    ...calls.map((file) => ({ file, text: go.code })),
+  ];
+  const started = process.cpuUsage();
+  for (const file of calls) {
+    const place = { class: 'text-generation', file, line: 3 } as const;
+    const { files } = solutionFor({ place, requirement: 'CL-EVAL', sources });
+    expect(files[1].code).toContain(
+      `"example.com/shop/${file.replace('/ask.go', '')}"`
+    );
+  }
+  const { user, system } = process.cpuUsage(started);
+  expect((user + system) / 1000).toBeLessThan(3_000);
+});

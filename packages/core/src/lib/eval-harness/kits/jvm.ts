@@ -223,6 +223,7 @@ class ${name} {
 
 export const java: Kit = {
   project: /^(?:pom\.xml|(?:settings|build)\.gradle(?:\.kts)?)$/,
+  reads: /\.gradle(?:\.kts)?$|\.versions\.toml$/,
   outermost: true,
   shape: {
     needs: `Java 16 or newer and com.fasterxml.jackson.core:jackson-databind (tried with 2.21;
