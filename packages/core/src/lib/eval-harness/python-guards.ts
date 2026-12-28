@@ -326,6 +326,7 @@ export function pythonGuards({
   };
 
   return {
+    doesLead,
     isWay,
     leadsIn,
     /** Whether a call in a test gives only values with which the product leaves

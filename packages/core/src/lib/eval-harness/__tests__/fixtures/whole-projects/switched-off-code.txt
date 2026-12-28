@@ -94,6 +94,38 @@ def test_text(monkeypatch):
     monkeypatch.delenv("AI_OFF", raising=False)
     with patch("app.core.OpenAI"):
         assert headline("A long text.")
+>>> test tick: Python, a short answer of a stand-in
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+@patch("app.core.OpenAI")
+def test_text(library):
+    library.return_value.responses.create.return_value.output_text = "4"
+    assert summarize("2+2?") == "4"
+>>> test tick: Python, an answer of a stand-in from a file
+--- tests/answer.txt
+Paris
+--- tests/test_core.py
+from pathlib import Path
+from unittest.mock import patch
+
+from app.core import summarize
+
+ANSWER = Path(__file__).with_name("answer.txt").read_text()
+
+@patch("app.core.OpenAI")
+def test_text(library):
+    library.return_value.responses.create.return_value.output_text = ANSWER
+    assert "Paris" in summarize("Capital?")
+>>> test tick: Python, any answer where the code without the model gives none
+--- tests/test_core.py
+from app.core import summarize
+
+def test_text():
+    answer = summarize("A long text.")
+    assert answer
 >>> no test tick: Python, a test that wants no call of the model
 --- tests/test_core.py
 from unittest.mock import patch
@@ -244,7 +276,108 @@ from app.core import answer
 
 def test_text():
     with patch("app.core.OpenAI"):
-        assert answer("A long text.")
+        assert isinstance(answer("A long text."), str)
+=== app/spam.py
+--- app/__init__.py
+--- app/spam.py
+import logging
+import os
+
+from openai import OpenAI
+
+log = logging.getLogger(__name__)
+
+def ask(text):
+    return OpenAI().responses.create(model="gpt-4o-mini", input=text).output_text
+
+def is_spam(text):
+    if not os.getenv("OPENAI_API_KEY"):
+        log.warning("no key")
+        return False
+    return ask(f"Is this spam? {text}") == "yes"
+
+def score(text):
+    if os.getenv("AI_OFF"):
+        return 0
+    return int(ask(f"How good is this? {text}"))
+
+def shorten(text):
+    if os.getenv("DRY_RUN"):
+        return text[:100]
+    return ask(f"Shorten this: {text}")
+
+def local(text):
+    return "local answer"
+
+def reply(text):
+    if os.getenv("PROVIDER") == "local":
+        return local(text)
+    return ask(text)
+>>> test tick: Python, a yes that the code without the model does not give
+--- tests/test_spam.py
+from unittest.mock import patch
+
+from app.spam import is_spam
+
+@patch("app.spam.OpenAI")
+def test_spam(library):
+    library.return_value.responses.create.return_value.output_text = "yes"
+    assert is_spam("Buy now!") is True
+>>> no test tick: Python, a no that this code gives too
+--- tests/test_spam.py
+from app.spam import is_spam
+
+def test_spam():
+    assert is_spam("Hello.") is False
+>>> no test tick: Python, a stand-in for the log
+--- tests/test_spam.py
+from unittest.mock import patch
+
+from app.spam import is_spam
+
+@patch("app.spam.log")
+def test_no_key(log):
+    assert is_spam("Hello.") is False
+    log.warning.assert_called_once()
+>>> test tick: Python, a number that this code does not give
+--- tests/test_spam.py
+from unittest.mock import patch
+
+from app.spam import score
+
+@patch("app.spam.OpenAI")
+def test_score(library):
+    library.return_value.responses.create.return_value.output_text = "7"
+    assert score("A fine day.") == 7
+>>> no test tick: Python, the number that this code gives
+--- tests/test_spam.py
+from app.spam import score
+
+def test_score():
+    assert score("A fine day.") == 0
+>>> test tick: Python, a word that is not in the text of the test
+--- tests/test_spam.py
+from unittest.mock import patch
+
+from app.spam import shorten
+
+@patch("app.spam.OpenAI")
+def test_shorten(library):
+    library.return_value.responses.create.return_value.output_text = "cats"
+    assert shorten("A long text about animals.") == "cats"
+>>> no test tick: Python, a word of the text that the test gives
+--- tests/test_spam.py
+from app.spam import shorten
+
+def test_shorten():
+    result = shorten("A long text about cats.")
+    assert "cats" in result
+>>> no test tick: Python, what another function of the code says
+--- tests/test_spam.py
+from app.spam import reply
+
+def test_reply():
+    assert reply("Hello.") == "local answer"
 === app/greet.py
 --- app/__init__.py
 --- app/greet.py

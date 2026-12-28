@@ -3,15 +3,18 @@
  * before it with `if os.getenv("AI_OFF"): return ""`, and nothing in the test
  * shows that the model was asked or that the setting is right. Pure.
  */
+import type { Line } from './python-blocks';
+import type { Gives, pythonClaims } from './python-claims';
 import { type pythonFilled, SETS } from './python-filled';
 import type { pythonGuards } from './python-guards';
 import { oncePer, type Part, type pythonParts } from './python-parts';
-import type { Statement } from './python-uses';
+import { namesIn, type Statement } from './python-uses';
 
 /** A setting, and whether it has to be there for the call. */
 interface Switch {
   name: string;
   isOn: boolean;
+  gives: Gives;
 }
 
 /** `os.getenv("AI_OFF")`, `settings.AI_OFF`, `config["AI_OFF"]` */
@@ -20,30 +23,24 @@ const SETTING =
 const CONDITION = /^\s*(?:el)?if\b([\s\S]*):\s*$/;
 /** `if not on:`, `if on is None:`, `if mode != "live":` */
 const IS_NOT = /^\s*not\b|\bis\s+None\b|!=/;
-/** What a test sees of the model that it replaces. */
-const WAS_ASKED =
-  /\bassert_(?:called|awaited|any_call|any_await|has_calls|has_awaits)\w*|\.\s*(?:called|awaited|call_count|await_count|call_args\w*|await_args\w*|mock_calls|calls|requests)\b/;
-/** `client.create.return_value = answer`, `Mock(text=answer)` */
-const STANDS_IN = /\b(?:return_value|side_effect|\w*Mock|SimpleNamespace)\b/;
-/** A name that stands for a value of the test: `answer`. */
-const VALUE =
-  /(?<![.\w])(?!(?:None|and|as|assert|await|else|for|if|in|is|lambda|not|or|with)\b)[A-Za-z_]\w*(?!\w|\s*[.(=])/g;
-const ASSERTS = /^\s*(?:assert\b|self\s*\.\s*assert)/;
 /** Takes a setting away, or gives it nothing. */
 const TURNS_OFF =
   /\b(?:delenv|pop|del|False|None)\b|["']\s*["']|["'](?:0|false|no|off)["']/i;
 
-/** More of them no person wrote. */
-const MAX_SETTINGS = 20;
+const RETURNS = /^\s*return\b/;
+/** More in one line no person wrote. */
+const MAX_PARTS = 20;
 
 export function pythonSwitches({
   parts: names,
   filled: { bodyOf },
   guards: { isWay, leadsIn },
+  claims: { sawAsked, isShown },
 }: {
   parts: ReturnType<typeof pythonParts>;
   filled: ReturnType<typeof pythonFilled>;
   guards: ReturnType<typeof pythonGuards>;
+  claims: ReturnType<typeof pythonClaims>;
 }) {
   /** The setting that some code reads. */
   const settingIn = (part: Part, code: string, at: number): string | null => {
@@ -52,6 +49,23 @@ export function pythonSwitches({
     const from = at + m.index + m[0].length;
     const line = { at: from - 1, text: code.slice(from - at - 1) };
     return m[1] ?? names.textsIn(part, line)[0]?.text ?? null;
+  };
+  /** What a function gives with such a line; nothing without one. */
+  const givesOf = (part: Part, line?: Line): Gives => {
+    const code = line?.text.replace(RETURNS, '').trim() ?? 'None';
+    const used = line ? namesIn(line.text) : [];
+    const from = used
+      .flatMap(({ use }) => names.partsFor(part, use).parts)
+      .slice(0, MAX_PARTS)
+      .flatMap((p) => p.lines.flatMap((l) => names.textsIn(p, l)));
+    const own = line ? names.textsIn(part, line) : [];
+    return {
+      code,
+      texts: [...own, ...from].map((t) => t.text),
+      isPlain: !/[A-Za-z_]/.test(
+        code.replace(/\b(?:None|True|False|x+)\b/g, '')
+      ),
+    };
   };
   /** The settings with which a function leaves before it asks the model. */
   const switchesIn = oncePer((part: Part): Switch[] => {
@@ -85,9 +99,15 @@ export function pythonSwitches({
         if (setting) {
           const isNot = IS_NOT.test(code);
           const doesLead = leadsIn(part, inside);
-          const leaves = inside.some((s) => /^\s*return\b/.test(s.line.text));
-          if (doesLead !== last > i && (doesLead || leaves))
-            found.push({ name: setting, isOn: doesLead !== isNot });
+          const off = (doesLead ? body.slice(i + 1) : inside).find((s) =>
+            RETURNS.test(s.line.text)
+          );
+          if (doesLead !== last > i && (doesLead || off))
+            found.push({
+              name: setting,
+              isOn: doesLead !== isNot,
+              gives: givesOf(part, off?.line),
+            });
         }
         if (word && !read(inside)) return false;
         if (isWay(part, line)) return false;
@@ -98,34 +118,11 @@ export function pythonSwitches({
     return found;
   });
 
-  /** Whether the lines of a test show that the model answered: they look at its
-   * stand-in, or want something that the stand-in says. */
-  const sawModel = (own: readonly Part[]): boolean => {
-    const wanted = new Set<string>();
-    const said: string[] = [];
-    /** The names of the values in a stand-in. */
-    const given = new Set<string>();
-    const named: string[] = [];
-    for (const part of own)
-      for (const line of part.lines) {
-        if (WAS_ASKED.test(line.text)) return true;
-        const values = line.text.match(VALUE) ?? [];
-        if (STANDS_IN.test(line.text)) for (const v of values) given.add(v);
-        if (ASSERTS.test(line.text)) named.push(...values);
-        const texts = names.textsIn(part, line).map((t) => t.text.trim());
-        if (!ASSERTS.test(line.text)) said.push(...texts);
-        else for (const text of texts) if (text) wanted.add(text);
-      }
-    const all = said.join('\n');
-    return (
-      named.some((name) => given.has(name)) ||
-      [...wanted].some((text) => text.length > 2 && all.includes(text))
-    );
-  };
-  const isRight = (own: readonly Part[], { name, isOn }: Switch): boolean => {
+  /** Whether a function of a test sets it so that the model is asked. */
+  const isRightIn = oncePer(({ name, isOn }: Switch) => {
     const said = name.replace(/\W/g, '\\$&');
     const word = new RegExp(`(?<!\\w)${said}(?!\\w)`, 'i');
-    return own.some((part) =>
+    return oncePer((part: Part) =>
       part.lines.some((line) => {
         const texts = names.textsIn(part, line);
         const isNamed =
@@ -136,15 +133,28 @@ export function pythonSwitches({
         return isOn !== TURNS_OFF.test(`${code} ${all}`);
       })
     );
-  };
+  });
   /** For what runs with a test: its own code, and the product on the way. */
-  return (own: readonly Part[], onTheWay: readonly Part[]): boolean => {
+  return ({
+    own,
+    onTheWay,
+    chain,
+  }: {
+    own: readonly Part[];
+    onTheWay: readonly Part[];
+    /** How the product asks the model: `client`, `responses`, `create`. */
+    chain: readonly string[];
+  }): boolean => {
     const all = new Map(
-      onTheWay.flatMap(switchesIn).map((s) => [`${s.name} ${s.isOn}`, s])
+      onTheWay
+        .flatMap(switchesIn)
+        .map((s) => [JSON.stringify([s.name, s.isOn, s.gives.code]), s])
     );
-    const isOpen =
-      all.size > MAX_SETTINGS ||
-      [...all.values()].some((s) => !isRight(own, s));
-    return isOpen && !sawModel(own);
+    const open = [...all.values()].filter((s) => !own.some(isRightIn(s)));
+    return (
+      open.length > 0 &&
+      !sawAsked(own, chain) &&
+      open.some((s) => !isShown(own, s.gives))
+    );
   };
 }

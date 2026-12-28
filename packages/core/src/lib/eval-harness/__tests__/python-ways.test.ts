@@ -858,6 +858,11 @@ it.each<[string, string, string]>([
     `${GUARD}${Array.from({ length: 1_300 }, (_, i) => `${' '.repeat(i + 4)}if a:\n`).join('')}${' '.repeat(1_304)}return ask(q)\n`,
   ],
   [
+    'tests with one long helper',
+    `from app.ask import *\n\n\ndef run():\n${'    a = "b"\n'.repeat(5_000)}    reply("q")\n\n${Array.from({ length: 5_000 }, (_, i) => `\ndef test_a${i}():\n    run()\n`).join('')}\n\ndef test_b():\n    run()\n`,
+    `${GUARD}    if os.getenv("OFF"):\n        return q\n    return ask(q)\n`,
+  ],
+  [
     'settings',
     `${EMPTY}${big('    a = "SOME"\n')}    reply("q")\n`,
     `${GUARD}${big('    if os.getenv("OFF"):\n        return q\n')}    return ask(q)\n`,

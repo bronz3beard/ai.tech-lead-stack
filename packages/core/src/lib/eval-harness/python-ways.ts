@@ -201,8 +201,8 @@ export function pythonWays({
     },
   });
 
-  const claims = pythonClaims(parts);
-  const mayBeOff = pythonSwitches({ parts, filled, guards });
+  const claims = pythonClaims({ parts, guards });
+  const mayBeOff = pythonSwitches({ parts, filled, guards, claims });
 
   /** `self.asker = …` anywhere: `self.asker("q")` calls what it holds, and
    * `show(self.asker)` gives on no method of that name. */
@@ -678,13 +678,14 @@ export function pythonWays({
           judges(leads) &&
           (mode !== 'test' ||
             (claims.sawAsked(asked.own, chainOf(call)) !== false &&
-              !mayBeOff(
-                asked.own,
-                [...seen].filter(
+              !mayBeOff({
+                own: asked.own,
+                onTheWay: [...seen].filter(
                   (p) =>
                     !isTestSide(p.file) && leads.has(nameIn(p.file, p.name))
-                )
-              ))) &&
+                ),
+                chain: chainOf(call),
+              }))) &&
           !standIns.handsOver({
             ...asked,
             leads,
