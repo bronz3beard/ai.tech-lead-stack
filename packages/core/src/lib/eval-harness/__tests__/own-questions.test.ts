@@ -3,6 +3,7 @@
  */
 import { callsOf, parseSource } from '../ast';
 import { ownValues } from '../own-questions';
+import { timeOf } from './fixtures/time-of';
 
 /** Whether the code says itself what it gives to `ask`. */
 function isOwn(text: string, others: Record<string, string> = {}): boolean {
@@ -66,12 +67,13 @@ describe('a question of the code itself', () => {
   });
 
   it('is looked for in linear time', () => {
-    const since = Date.now();
     const names = [...Array(3_000).keys()];
     const chain = names.map((i) => `const a${i + 1} = [a${i}, a${i}];`);
-    isOwn(`const a0 = 'x';\n${chain.join('\n')}\nask(a3000);`);
-    isOwn(`ask([${"{ q: 'x' },".repeat(20_000)}]);`);
-    isOwn(`ask(${'f('.repeat(1_000)}1${')'.repeat(1_000)});`);
-    expect(Date.now() - since).toBeLessThan(5000);
+    const time = timeOf(() => {
+      isOwn(`const a0 = 'x';\n${chain.join('\n')}\nask(a3000);`);
+      isOwn(`ask([${"{ q: 'x' },".repeat(20_000)}]);`);
+      isOwn(`ask(${'f('.repeat(1_000)}1${')'.repeat(1_000)});`);
+    });
+    expect(time).toBeLessThan(5000);
   });
 });

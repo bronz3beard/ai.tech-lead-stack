@@ -3,6 +3,7 @@
  */
 import { callsOf, parseSource } from '../ast';
 import { isUnasked } from '../not-asked';
+import { timeOf } from './fixtures/time-of';
 
 const IN_CLIENT = (create: string) =>
   `vi.mock('openai', () => ({ default: class { chat = { completions: { ${create} } }; } }));`;
@@ -168,13 +169,14 @@ ${inTest(after)}`;
 
   it('is not looked for without end', () => {
     const text = `ask('x'); '${'expect(('.repeat(50_000)}';`;
-    const since = Date.now();
-    isSaid(text);
-    isSaid(`${VARIABLES}\n${inTest(NOT_CALLED.repeat(10_000))}`);
     const many = `${VARIABLES}\n${inTest(NOT_CALLED).repeat(2_000)}`;
-    const sf = parseSource({ path: 'a.test.ts', text: many });
-    for (const c of callsOf(sf))
-      if (c.callee === 'ask') isUnasked(c.node, c.node);
-    expect(Date.now() - since).toBeLessThan(4000);
+    const time = timeOf(() => {
+      isSaid(text);
+      isSaid(`${VARIABLES}\n${inTest(NOT_CALLED.repeat(10_000))}`);
+      const sf = parseSource({ path: 'a.test.ts', text: many });
+      for (const c of callsOf(sf))
+        if (c.callee === 'ask') isUnasked(c.node, c.node);
+    });
+    expect(time).toBeLessThan(4000);
   });
 });

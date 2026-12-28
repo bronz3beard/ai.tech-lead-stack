@@ -2,6 +2,7 @@ import ts from 'typescript';
 
 import { parseSource } from '../ast';
 import { UNKNOWN, valuesGiven } from '../given-values';
+import { timeOf } from './fixtures/time-of';
 
 /** What the function in `code` gives back when it gets `given`. */
 const valueFor = (code: string, given: string) => {
@@ -132,8 +133,6 @@ describe('what an expression gives', () => {
         `const ${n} = ${names[i + 1] ?? "'x'"} || ${names[i + 1] ?? "'x'"};`
     );
     const code = `${lines.join('\n')}\nfunction f(x) { return !a0; }`;
-    const since = Date.now();
-    valueFor(code, "''");
-    expect(Date.now() - since).toBeLessThan(1000);
+    expect(timeOf(() => valueFor(code, "''"))).toBeLessThan(1000);
   });
 });

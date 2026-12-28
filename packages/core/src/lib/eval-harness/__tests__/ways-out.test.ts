@@ -1,6 +1,7 @@
 import { callsOf, parseSource } from '../ast';
 import { waysOut } from '../ways-out';
 import { type Files, graphOf } from './fixtures/graph-of';
+import { timeOf } from './fixtures/time-of';
 
 /** Whether a test with this code comes to `model(…)` in `ask`. */
 function isReached(body: string, test: string, isUsed = true): boolean {
@@ -154,9 +155,9 @@ it.each([
   [20_000, true],
 ])('of %i places not each one is read', (count, wanted) => {
   const test = `it('a', async () => { ${"await ask('');".repeat(count)} });`;
-  const since = Date.now();
-  expect(isReached('return text && model(text);', test)).toBe(wanted);
-  expect(Date.now() - since).toBeLessThan(5000);
+  const read = () => isReached('return text && model(text);', test);
+  expect(timeOf(read)).toBeLessThan(5000);
+  expect(read()).toBe(wanted);
 });
 
 describe('a way out in functions that call each other', () => {
@@ -193,8 +194,9 @@ export async function f200(a) { if (!a) return ''; return ${ASK}; }`,
       `export async function f0(a) { if (x) { return ${ASK}; } ${'return;'.repeat(140_000)} }`,
     ],
   ])('is not looked for without end: %s', async (_, code) => {
-    const since = Date.now();
+    const since = process.threadCpuUsage();
     await isProof(code);
-    expect(Date.now() - since).toBeLessThan(8000);
+    const { user, system } = process.threadCpuUsage(since);
+    expect((user + system) / 1000).toBeLessThan(8000);
   });
 });

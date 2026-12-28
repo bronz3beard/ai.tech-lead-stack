@@ -1,6 +1,7 @@
 import { judgedEvals, mayJudge } from '../answer-ends';
 import { parseSource } from '../ast';
 import { valueNamesIn } from '../sure-uses';
+import { timeOf } from './fixtures/time-of';
 
 /** Whether something may judge what `ask` gives in the file `a.ts`. */
 const judges = (text: string, others: Record<string, string> = {}) => {
@@ -131,11 +132,9 @@ it('reads code in which functions call each other for long', () => {
   const chain = names.map(
     (f, i) => `function ${f}(a) { return ${names[i + 1] ?? 'f0'}(a); }`
   );
-  const since = Date.now();
-  expect(judges(`${chain.join('\n')}\nconsole.log(f0(await ask('x')));`)).toBe(
-    false
-  );
-  expect(Date.now() - since).toBeLessThan(4000);
+  const text = `${chain.join('\n')}\nconsole.log(f0(await ask('x')));`;
+  expect(timeOf(() => judges(text))).toBeLessThan(4000);
+  expect(judges(text)).toBe(false);
 });
 
 it('a file that is not parsed may judge its answers', () => {

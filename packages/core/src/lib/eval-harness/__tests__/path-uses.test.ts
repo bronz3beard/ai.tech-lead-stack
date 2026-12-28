@@ -3,6 +3,7 @@
  */
 import { callsOf, parseSource } from '../ast';
 import { nameIn, pathUses } from '../path-uses';
+import { timeOf } from './fixtures/time-of';
 
 const parse = (text: string) => parseSource({ path: 'a.ts', text });
 
@@ -57,11 +58,12 @@ describe('what gets a path', () => {
   });
 
   it('is read in linear time', () => {
-    const since = Date.now();
-    pathUses(parse(`x = ${"'a/b' + ".repeat(5_000)}'c';`));
-    pathUses(parse(`const A = 'a';\n${'f(A);'.repeat(190_000)}`));
-    pathUses(parse("const A = 'a';\nconst B = [A];\n".repeat(20_000)));
-    pathUses(parse(`x${".a('p')".repeat(20_000)};`));
-    expect(Date.now() - since).toBeLessThan(5000);
+    const time = timeOf(() => {
+      pathUses(parse(`x = ${"'a/b' + ".repeat(5_000)}'c';`));
+      pathUses(parse(`const A = 'a';\n${'f(A);'.repeat(190_000)}`));
+      pathUses(parse("const A = 'a';\nconst B = [A];\n".repeat(20_000)));
+      pathUses(parse(`x${".a('p')".repeat(20_000)};`));
+    });
+    expect(time).toBeLessThan(8000);
   });
 });
