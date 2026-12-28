@@ -6,5 +6,11 @@
  */
 export const NOT_WRITTEN = 'Not written yet';
 
-/** Whether the text of a program still has them. */
-export const isUnwritten = (text: string) => text.includes(NOT_WRITTEN);
+/** They stop a program: `throw new Error('…`, `raise X, "…`, `panic("…`. */
+const STOPS = new RegExp(
+  `\\b(?:throw|raise|panic|fail|Fatal|TODO)\\b[^;]{0,80}?["'\`]${NOT_WRITTEN}`
+);
+
+/** Whether a program still stops with them; not one that only has them in a text
+ * or a comment. */
+export const isUnwritten = (text: string) => STOPS.test(text);

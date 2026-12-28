@@ -1,0 +1,50 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const titleOf = (text: string) => text || 'Not written yet';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx jest
+--- src/a.test.ts
+import { ask, titleOf } from './a';
+@@
+>>> met: a test of a text with the words of a recipe
+it('names an empty text', () => { expect(titleOf('')).toBe('Not written yet'); });
+it('asks', async () => { expect(await ask('x')).toBeDefined(); });
+>>> met: a comment with these words
+// Not written yet: a case for a long question.
+it('asks', async () => { expect(await ask('x')).toBeDefined(); });
+>>> gap: the line of a recipe that stops
+it('asks', async () => {
+  throw new Error('Not written yet'); // your call goes here
+  expect(await ask('x')).toBeDefined();
+});
+>>> gap: the same line in two
+it('asks', async () => {
+  const answer = async (q: string) => {
+    throw new Error(
+      `Not written yet: nothing answers "${q}"`
+    );
+  };
+  expect(await answer('x')).toEqual(await ask('x'));
+});
+
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- package.json
+{"scripts":{"eval":"tsx evals/run.ts"}}
+--- evals/run.ts
+import { ask } from '../src/a';
+@@
+>>> met: an eval that looks for these words
+const { text } = await ask('Write a title');
+if (text.includes('Not written yet')) process.exitCode = 1;
