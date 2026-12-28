@@ -23,13 +23,13 @@ interface Read {
   imports: Map<string, string>;
   /** Packages whose names it can use as if they were its own. */
   open: string[];
-  /** Names with a meaning of their own in this file, such as a variable. */
-  own: Set<string>;
 }
 export interface Unit extends Read {
   file: string;
   language: string;
   lexed: Lexed;
+  /** Names with a meaning of their own in this file, such as a variable. */
+  own: ReadonlySet<string>;
   /** Every name in the code. */
   words: ReadonlySet<string>;
   /** Every dotted name in the code: `ask.Ask`. */
@@ -38,9 +38,16 @@ export interface Unit extends Read {
 interface Rule {
   /** The file that names the project, where imports start with that name. */
   manifest?: string;
-  /** The part of the code whose names count as used. */
-  code: (code: string) => string;
-  read: (q: { file: string; lexed: Lexed; project: Source | null }) => Read;
+  /** `q string` in Go, `String q` in Java; none when a sign is between them. */
+  order?: 'name type' | 'type name';
+  /** Its import statements. */
+  importLine?: RegExp;
+  /** `code` is the part whose names count as used; all of it when left out. */
+  read: (q: {
+    file: string;
+    lexed: Lexed;
+    project: Source | null;
+  }) => Read & { code?: string };
 }
 
 const LETTER = '\\p{L}\\p{N}_';
@@ -86,13 +93,15 @@ function goNames(code: string) {
     for (const part of list?.[1].split(',') ?? [])
       names.push(part.trim().split(/\s/, 1)[0]);
   }
-  // No other file can use these.
-  return names.filter((n) => !['', '_', 'init', 'main'].includes(n));
+  return names.filter((n) => n !== '');
 }
 
-/** Go code without its interfaces: a method there looks like a call. */
+/** Go code without its imports and interfaces: a method there looks like a
+ * call. */
 const goCode = (code: string) =>
+  blank(code.slice(0, goBody(code))) +
   code
+    .slice(goBody(code))
     .replace(/\b(?:interface|struct)[ \t]*\{\s?\}/g, blank)
     .replace(/\binterface[ \t]*\{[^{}]*\}/g, blank);
 /** Where the declarations start: every import stands before them. */
@@ -115,40 +124,106 @@ function goImports({ code, strings }: Lexed): Pick<Read, 'imports' | 'open'> {
   }
   return { imports, open };
 }
+
+/** Words that can stand before the use of a name; after any other word, the
+ * name is being declared. */
+const BEFORE_A_USE = new Set(
+  (
+    'new return throw throws yield await is as in out ref typeof instanceof ' +
+    'extends implements with by when case and or not else import static ' +
+    'public private protected internal final abstract sealed readonly const ' +
+    'override virtual async late required using'
+  ).split(' ')
+);
 /** Variables, fields, keys, parameters and methods. A name with a small letter
  * must also be called each time: variables have such names too. */
-function goOwn(code: string) {
+function ownNames({
+  code,
+  order,
+  file,
+}: Pick<Rule, 'order'> & { code: string; file: string }) {
   const own = new Set<string>();
   const tokens = code.match(TOKEN) ?? [];
-  const isWord = (t: string) => /^[\p{L}_]/u.test(t);
+  const isWord = (t = '') => /^[\p{L}_]/u.test(t);
+  // There an object needs `new`, so `Ask(` alone is a method.
+  const callsWithNew = /\.(?:java|cs)$/.test(file);
   tokens.forEach((name, i) => {
     const [before, next, after] = [tokens[i - 1], tokens[i + 1], tokens[i + 2]];
     if (!isWord(name) || before === '.') return;
-    if (
-      [':=', '=', ':'].includes(next) ||
-      isWord(next ?? '') ||
-      (next === '[' && after === ']') ||
-      (next === '*' && isWord(after ?? '')) ||
-      (before === ')' && next === '(') ||
-      (/^\p{Ll}/u.test(name) && next !== '(' && next !== '.')
-    )
+    const isCall = next === '(';
+    const isDeclared =
+      order === 'name type'
+        ? isWord(next) ||
+          (next === '[' && after === ']') ||
+          (next === '*' && isWord(after)) ||
+          (before === ')' && isCall)
+        : order === 'type name' &&
+          next !== '.' &&
+          ((isWord(before) && !BEFORE_A_USE.has(before)) ||
+            (isCall && ['>', ']', '?'].includes(before)) ||
+            (isCall && callsWithNew && before !== 'new'));
+    const isVariable = /^\p{Ll}/u.test(name) && !isCall && next !== '.';
+    if ([':=', '=', ':'].includes(next) || isDeclared || isVariable)
       own.add(name);
   });
   return own;
 }
 
+/** Reads the names on the outermost level of a file. What is inside a type can
+ * only be named through that type. */
+function outerNames(kinds: string) {
+  const modifiers = `(?:@?[${LETTER}.]+(?:\\([^()\\n]*\\))?[ \\t]+)*?`;
+  const declaration = new RegExp(
+    `^([ \\t]*)${modifiers}(?:${kinds})([${LETTER}]+)(?![${LETTER}.])`,
+    'gmu'
+  );
+  return (code: string) => {
+    const found = [...code.matchAll(declaration)];
+    const depth = found.reduce((d, m) => Math.min(d, m[1].length), Infinity);
+    return found.filter((m) => m[1].length === depth).map((m) => m[2]);
+  };
+}
+
+const jvmNames = outerNames(
+  `(?:enum[ \\t]+class|fun[ \\t]+interface|class|interface|object|record|enum|trait|typealias|type|val|var|(?:fun|def)(?:[ \\t]*<[^<>\\n]*>)?)[ \\t]+(?:[${LETTER}]+\\.)?`
+);
+function readJvm({ file, lexed: { code } }: { file: string; lexed: Lexed }) {
+  const imports = new Map<string, string>();
+  const open: string[] = [];
+  for (const [, name, all, alias] of code.matchAll(
+    /^[ \t]*import[ \t]+(?:static[ \t]+)?([\w.]+?)(?:\.([*_])|[ \t]+as[ \t]+(\w+))?[ \t;\r]*$/gm
+  ))
+    if (all) open.push(name);
+    else imports.set(alias ?? name.replace(/^.*\./, ''), name);
+  const declared = /^[ \t]*package[ \t]+([\w.]+)/m;
+  // With no package, `src/main/java` and `src/test/java` are one place.
+  const folder = dirOf(file).replace(/\bsrc\/(?:main|test)\/\w+/, 'src');
+  return {
+    names: jvmNames(code),
+    home: declared.exec(code)?.[1] ?? `./${folder}`,
+    imports,
+    open,
+    code: code.replace(declared, blank),
+  };
+}
+
 const RULES: Readonly<Record<string, Rule>> = {
   go: {
     manifest: 'go.mod',
-    code: goCode,
+    order: 'name type',
     read: ({ file, lexed, project }) => ({
       ...goImports(lexed),
       names: goNames(lexed.code),
       home:
         goHome(file, project) +
         (/^package[ \t]+\w+_test\b/m.test(lexed.code) ? '_test' : ''),
-      own: goOwn(goCode(lexed.code).slice(goBody(lexed.code))),
+      code: goCode(lexed.code),
     }),
+  },
+  jvm: {
+    order: 'type name',
+    importLine: /^[ \t]*import\b.*$/gm,
+    read: readJvm,
   },
 };
 
@@ -168,13 +243,23 @@ export function unitsOf(files: readonly Source[]): Unit[] {
     if (!rule) return [];
     const lexed = lex(f);
     const project = rule.manifest ? nearest(f.file, rule.manifest) : null;
-    const read = rule.read({ file: f.file, lexed, project });
-    const unit = { file: f.file, language, lexed, ...read };
-    const code = rule.code(lexed.code);
+    const { code = lexed.code, ...read } = rule.read({
+      file: f.file,
+      lexed,
+      project,
+    });
+    const body = rule.importLine ? code.replace(rule.importLine, blank) : code;
     return [
       {
-        ...unit,
-        names: [...new Set(read.names)],
+        ...read,
+        file: f.file,
+        language,
+        lexed,
+        // No other file can use the three names left out here.
+        names: [...new Set(read.names)].filter(
+          (n) => !['_', 'init', 'main'].includes(n)
+        ),
+        own: ownNames({ code: body, order: rule.order, file: f.file }),
         words: new Set(code.match(WORD)),
         paths: new Set(code.match(PATH)),
       },
@@ -209,14 +294,21 @@ export function linksOf(units: readonly Unit[]): { sure: Graph; maybe: Graph } {
       const [first, ...rest] = dotted.split('.', MAX_DEPTH);
       if (own.has(first)) continue;
       const imported = imports.get(first);
-      const starts = imported ? [imported] : open.map((o) => `${o}.${first}`);
+      // `import static app.Ask.ask` uses what `app.Ask` declares.
+      const starts = imported
+        ? [imported, imported.replace(/\.[^.]*$/, '')]
+        : open.map((o) => `${o}.${first}`);
+      // The full name, written out.
+      if (!imported && rest.length > 0) starts.push(first);
+      const files = new Set<string>();
       for (let name of starts)
         for (const part of ['', ...rest]) {
           if (part) name += `.${part}`;
-          const files = declared.get(`${language} ${name}`) ?? [];
-          // Two files with the same name: no telling which one it is.
-          if (files.length === 1 && files[0] !== file) found.add(files[0]);
+          for (const f of declared.get(`${language} ${name}`) ?? [])
+            files.add(f);
         }
+      // Two files with the same name: no telling which one it is.
+      if (files.size === 1) for (const f of files) if (f !== file) found.add(f);
     }
     sure.set(file, [...found].sort());
     const isOwn = new Set(from.names);

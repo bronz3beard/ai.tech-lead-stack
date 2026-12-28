@@ -54,6 +54,16 @@ describe('unitsOf: Go', () => {
       'example.com/tools/gen_test'
     );
   });
+  it('knows a Java file with no package from its folder', () => {
+    const files = {
+      'src/main/java/Ask.java': 'class Ask {}\n',
+      'src/test/java/AskTest.java': 'class AskTest { Ask a; }\n',
+      'tools/Run.java': 'class Run { Ask a; }\n',
+    };
+    const ask = ['src/main/java/Ask.java'];
+    expect(links(files, 'src/test/java/AskTest.java').sure).toEqual(ask);
+    expect(links(files, 'tools/Run.java')).toEqual({ sure: [], may: ask });
+  });
   it('reads no file of a language it has no rule for', () => {
     expect(units({ 'a.lua': 'function ask() end' })).toEqual([]);
   });
@@ -136,6 +146,97 @@ describe('linksOf: Go', () => {
   });
 });
 
+/** Per language: the repository, the file that asks, then texts that surely use
+ * the first file and texts that may only look like it. */
+interface LinkCase {
+  repo: Files;
+  from: string;
+  uses: Record<string, string>;
+  not: Record<string, string>;
+  /** A second file that declares the same name. */
+  twin: string;
+}
+const LINKS: Record<string, LinkCase> = {
+  Java: {
+    repo: {
+      'src/main/java/app/Ask.java':
+        'package app;\n\npublic final class Ask {\n  enum Status { OK }\n  static String ask(String q) { return q; }\n}\n',
+    },
+    from: 'src/test/java/app/AskTest.java',
+    uses: {
+      'the same package':
+        'package app;\nclass T { void a() { Ask.ask("q"); } }',
+      'a new object': 'package app;\nclass T { Object a = new Ask(); }',
+      'an import': 'package t;\nimport app.Ask;\nclass T { Ask a; }',
+      'a static import':
+        'package t;\nimport static app.Ask.ask;\nclass T { String a = ask("q"); }',
+      'a whole package': 'package t;\nimport app.*;\nclass T { Ask a; }',
+      'the full name': 'package t;\nclass T { app.Ask a; }',
+      'Windows line ends':
+        'package t;\r\nimport app.Ask;\r\nclass T { Ask a; }',
+    },
+    not: {
+      'something else': 'package app;\nclass T { Total a; }',
+      'a longer word': 'package app;\nclass T { AskAll a; ReAsk b; }',
+      'a comment': 'package app;\n// Ask.ask()\nclass T { /* Ask */ }',
+      'a string':
+        'package app;\nclass T { String a = "Ask", b = """\nAsk\n"""; }',
+      'another package': 'package t;\nclass T { Ask a; }',
+      'an import of another one':
+        'package app;\nimport vendor.Ask;\nclass T { Ask a; }',
+      'a package that starts the same':
+        'package t;\nimport app2.*;\nclass T { Ask a; }',
+      'its own nested class':
+        'package app;\nclass T { static class Ask {} Ask a; }',
+      'a method of that name':
+        'package app;\nclass T { void Ask() {} void b() { Ask(); } }',
+      'a nested name': 'package app;\nclass T { Status a = Status.OK; }',
+    },
+    twin: 'lib/src/main/java/app/Ask.java',
+  },
+  Kotlin: {
+    repo: {
+      'src/main/kotlin/app/Ask.kt':
+        'package app\n\nsuspend fun ask(q: String): String = q\n\ndata class Answer(val a: String)\n',
+    },
+    from: 'src/test/kotlin/app/AskTest.kt',
+    uses: {
+      'the same package': 'package app\nclass T { fun a() { ask("q") } }',
+      'a type': 'package app\nval a = Answer("q")',
+      'an import': 'package t\nimport app.ask\nval a = ask("q")',
+      'another name for it': 'package t\nimport app.ask as q\nval a = q("q")',
+    },
+    not: {
+      'something else': 'package app\nval a = total(1)',
+      'a method': 'package app\nval a = client.ask("q")',
+      'its own function':
+        'package app\nclass T { fun ask() {} fun b() { ask() } }',
+      'a parameter': 'package app\nfun b(ask: () -> Unit) { ask() }',
+      'a variable': 'package app\nfun b() { val ask = f(); ask() }',
+      'a string': 'package app\nval a = "ask()"',
+    },
+    twin: 'lib/src/main/kotlin/app/Ask.kt',
+  },
+};
+describe.each(Object.entries(LINKS))('linksOf: %s', (_, c) => {
+  const [file] = Object.keys(c.repo);
+  const from = (text: string) => links({ ...c.repo, [c.from]: text }, c.from);
+  it.each(Object.entries(c.uses))('follows %s', (_, text) => {
+    expect(from(text).sure).toEqual([file]);
+  });
+  it.each(Object.entries(c.not))('is not sure about %s', (_, text) => {
+    expect(from(text).sure).toEqual([]);
+  });
+  it('is not sure when two files declare the name', () => {
+    const files = { ...c.repo, [c.twin]: c.repo[file] };
+    const [text] = Object.values(c.uses);
+    expect(links({ ...files, [c.from]: text }, c.from)).toEqual({
+      sure: [],
+      may: [file, c.twin].sort(),
+    });
+  });
+});
+
 describe('mentions', () => {
   const says = (text: string, file = 'ask/ask.go') => {
     const [from, to] = units({
@@ -174,6 +275,22 @@ const HOSTILE: [string, string[]][] = [
       'const (\n',
       'func A\n',
       'package a\n',
+    ],
+  ],
+  [
+    'a.java',
+    [
+      '\n',
+      ' ',
+      'public\n',
+      'public ',
+      '@A(',
+      'import a\n',
+      'import a.',
+      'package a\n',
+      'class A\n',
+      'fun <',
+      'a<',
     ],
   ],
 ];
