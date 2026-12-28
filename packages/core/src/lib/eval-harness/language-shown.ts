@@ -31,6 +31,9 @@ const MAX_CALLS = 20;
 /** They show what they are given. */
 const SHOWS =
   /^(?:(?:System\.(?:out|err)|Console(?:\.(?:Out|Error))?|\$?std(?:out|err)|STD(?:OUT|ERR)|fmt|io|IO|Kernel|\w*[lL]og(?:ger|s|ging)?|LOG(?:GER)?|os\.Std(?:out|err)|slog|Debug|Trace|tb?|this|self)\.)*(?:e?[pP]rint\w*!?|[pP]uts|pp?|Write(?:Line|String)?(?:Async)?|write(?:ln)?|echo|inspect|[iI]nfo\w*!?|[dD]ebug\w*!?|[wW]arn\w*!?|[tT]race\w*!?|(?<=[lL]og\w*\.)[eE]rror\w*|dbg!|[lL]og[f!]?|var_dump|var_export|print_r|dump|dd|NSLog)$/;
+/** The same without brackets, in Ruby and PHP. */
+const SHOWS_NEXT =
+  /(?:^|[\s;{|>])(?:(?:\$?std(?:out|err)|STD(?:OUT|ERR))\.)?(?:puts|pp?|print|warn|echo)\s[^;]*_answer/i;
 /** They judge what they are given, by the words in their names. */
 const JUDGES =
   /assert|expect|require|ensure|should|must|scor|grad(?:e|ing)|judg|\brat(?:e|ing)|eval|check|verif|valid|match|pass|correct|accura|similar|distance|contain|includ|equal|xct|(?<![a-z])(?:is|has)(?=[A-Z_])|\?$/i;
@@ -130,7 +133,7 @@ export function onlyShows({
 
   /** The text of a statement, with `_answer` for each answer in it. */
   const marked = ({ code, asks, held }: Own, i: number) => {
-    const { statements } = code;
+    const { statements, syntax } = code;
     // `let` is no name of a call elsewhere.
     let text = statements[i].text.replace(/\.let(?=\s*\()/g, '.also');
     const own = [...(asks.get(i) ?? [])];
@@ -140,6 +143,18 @@ export function onlyShows({
       if (!call) break;
       text = put(text, call, ANSWER);
     }
+    // `replier.reply "q"`, `&Shop.Ask.ask/1`, `cities.map(ask)`
+    const rest = /ruby|elixir/.test(syntax)
+      ? '(?:\\/\\d|[ \\t]+["\'\\w:@][^)\\]}]*)?'
+      : '';
+    if (own.length > 0)
+      text = text.replace(
+        new RegExp(
+          `(?:[@$\\w]|\\([^()]*\\)|[?!]?\\s?(?:\\.|::)\\s?){0,99}(?<!\\w)(?:${own.join('|')})\\b[?!]?(?!\\s*[:=(])${rest}`,
+          'g'
+        ),
+        ANSWER
+      );
     const names = [...held];
     if (names.length > 0)
       text = text.replace(
@@ -158,7 +173,8 @@ export function onlyShows({
   const useOf = (text: string, c: Call) => {
     const before = text.slice(0, c.from);
     const to = text.slice(c.from, c.close - c.args.length);
-    const isOn = hasAnswer(to);
+    const isPiped = /_answer\s*\|>\s*$/.test(before.slice(-99));
+    const isOn = isPiped || hasAnswer(to);
     if (!isOn && !hasAnswer(c.args)) return null;
     if (COMPARES.test(c.args)) return 'judges';
     const args = split(c.args);
@@ -197,6 +213,10 @@ export function onlyShows({
         text = put(text, call, use === 'ends' ? '_own' : ANSWER);
         break;
       }
+      if (text.includes('|>'))
+        text = text
+          .replace(/[^|;=]{0,300}\|>\s*_answer\b/g, ANSWER)
+          .replace(/_answer\s*\|>\s*_own/g, '_own');
       if (text === before) break;
     }
     return text;
@@ -228,6 +248,7 @@ export function onlyShows({
       (/^(?:ruby|elixir)$/.test(syntax) && /_answer(?:\.\w+)*\?/.test(text))
     )
       return true;
+    if (SHOWS_NEXT.test(text)) return false;
     const { text: written } = statements[i];
     if (
       TAKES_APART.test(text) ||

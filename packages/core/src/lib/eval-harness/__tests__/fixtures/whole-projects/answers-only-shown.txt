@@ -807,6 +807,26 @@ class Replier
     @client.chat(parameters: { model: "gpt-4o-mini", messages: [{ role: "user", content: text }] })
   end
 end
+>>> no eval tick: Ruby, an eval that prints each answer
+--- evals/run.rb
+require_relative "../lib/replier"
+
+abort "no key" if ENV["OPENAI_API_KEY"].nil?
+
+["What is the capital of France?", "And of Italy?"].each do |question|
+  answer = Replier.new.reply(question)
+  puts "#{question}: #{answer}"
+end
+>>> no eval tick: Ruby, a spec that shows the answer
+--- spec/evals/replier_eval_spec.rb
+require_relative "../../lib/replier"
+
+RSpec.describe Replier do
+  it "answers" do
+    answer = Replier.new.reply("What is the capital of France?")
+    puts answer
+  end
+end
 >>> eval tick: Ruby, an eval that counts the right answers
 --- evals/run.rb
 require_relative "../lib/replier"
@@ -952,6 +972,24 @@ final class Asker
         $res = $this->client->responses()->create(['model' => 'gpt-4o-mini', 'input' => $question]);
         return $res->outputText;
     }
+}
+>>> no eval tick: PHP, an eval that prints each answer
+--- evals/run.php
+<?php
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use Shop\Asker;
+
+$key = getenv('OPENAI_API_KEY');
+if ($key === false) {
+    fwrite(STDERR, "no key\n");
+    exit(1);
+}
+$asker = new Asker(OpenAI::client($key));
+foreach (['What is the capital of France?', 'And of Italy?'] as $question) {
+    $answer = $asker->ask($question);
+    echo "$question: $answer\n";
 }
 >>> eval tick: PHP, an eval that counts the right answers
 --- evals/run.php
