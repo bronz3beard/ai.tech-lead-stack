@@ -1172,6 +1172,10 @@ describe('the prompt check', () => {
     ['a colon in a comment', PROMPT.replace(': b', ': b # when: c')],
     ['a word that starts with null', PROMPT.replace(': b', ': null values')],
     ['a dash in front of a word', PROMPT.replace(': b', ': -b')],
+    ['a word that starts with true', PROMPT.replace(': b', ': true or not')],
+    ['a number in a text', PROMPT.replace(': b', ': 7 rules')],
+    ['a number in quotes', PROMPT.replace(': b', ': "7"')],
+    ['a version', PROMPT.replace(': b', ': 1.2.3')],
   ])('accepts %s, as YAML does', (_, text) => {
     expect(isText(text)).toBe(true);
     expect(verdict({ [P]: text })).toEqual({ status: 0, output: '' });
@@ -1201,6 +1205,8 @@ describe('the prompt check', () => {
     ...['null', 'NULL', '~', '~ # todo', '[]', '{}', '[b, c]', '|', '>-'],
     ...['|\n\n  \n', 'when: b', 'b when:', '\n  b: c', '\n  - b', '- b'],
     ...['b\n  when: c', '"b" c', '*b', '&b', '!b', '@b', '`b`', '%b', '?'],
+    ...['true', 'True', 'FALSE', 'false # todo', '7', '+3', '-1.5', '.5', '1.'],
+    ...['1e3', '-2.5E-3', '0x1F', '0o17', '.inf', '-.INF', '.nan', '\n  true'],
   ])('refuses %j as a description, as YAML does', (value) => {
     const text = PROMPT.replace(': b', () => `: ${value}`);
     expect(isText(text)).toBe(false);

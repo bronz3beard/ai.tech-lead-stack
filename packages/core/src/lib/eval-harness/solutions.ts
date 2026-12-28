@@ -142,6 +142,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 // A text in quotes that has something in it, and ends.
 const QUOTED =
   /^(?:"(?=[^"]*[^"\\s])(?:[^"\\\\]|\\\\.)*"|'(?=[^']*[^'\\s])(?:[^']|'')*')\\s*(?:#.*)?$/;
+// What YAML reads as nothing, as true or false, or as a number.
+const NO_TEXT =
+  /^(?:null|~|true|false|[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?|0x[\\da-f]+|0o\\d+|[-+]?\\.inf|\\.nan|)$/i;
 
 /** Whether YAML reads a value, its lines put in one, as a text that is not empty. */
 function isText(value) {
@@ -149,7 +152,7 @@ function isText(value) {
   // A block has at least one line below its sign.
   if (/^[|>]/.test(value)) return /^[|>][-+\\d]* \\S/.test(value);
   const plain = value.replace(/(?:^| )#.*/, '');
-  return !/^(?:null|~|)$|^[-?](?: |$)|^[[\\]{},&*!%@\`]|:(?: |$)/i.test(plain);
+  return !NO_TEXT.test(plain) && !/^[-?](?: |$)|^[[\\]{},&*!%@\`]|:(?: |$)/.test(plain);
 }
 
 let checked = 0;
