@@ -1,4 +1,5 @@
 import { buildGraph } from '../graph';
+import { passTargets } from '../model-pass';
 import { DETECTOR_LIMITS, priorityText, renderReport } from '../report';
 import { discoverStack } from '../../stack/stack';
 import { ladderV1, touchpoint } from './fixtures/inputs';
@@ -376,10 +377,11 @@ describe('the detector limits', () => {
 
 describe('renderReport with model passes (full mode)', () => {
   const pass = {
-    schemaVersion: 1 as const,
+    schemaVersion: 2 as const,
     touchpointId: chat.id,
     promptSha256: 'a'.repeat(64),
-    failureMode: 'Model wording.',
+    verdict: 'true' as const,
+    quote: 'const reply = await chat();',
   };
 
   it('puts a merged pass only inside its model markers, after the template text', () => {
@@ -392,31 +394,37 @@ describe('renderReport with model passes (full mode)', () => {
       text.indexOf(`<!-- model:${chat.id} -->`),
       text.indexOf('<!-- /model -->')
     );
-    expect(block).toContain('Model wording.');
-    expect(text.split('Model wording.')).toHaveLength(2);
+    expect(block).toContain(pass.quote);
+    expect(text.split(pass.quote)).toHaveLength(2);
+    expect(text).toContain('## Model checks (full mode)');
+    expect(text).toContain('It changes no gap and no priority.');
     expect(text).toContain('cannot see whether the agent host used tools');
     expect(entriesOf(text)).toEqual(entries);
   });
 
   it('shows a verdict as advice, with the line it quotes', () => {
     const quote = 'const a = `${b}` ?? ``;';
+    const { requirement } = passTargets(graph)[0].gap;
     const text = renderReport({
       graph,
       kinds,
       passes: { merged: [{ ...pass, verdict: 'false', quote }], dropped: [] },
     });
     expect(text).toContain(
-      `Model check (advice) of \`${chat.file}:${chat.line}\`: false, \`\`\` ${quote} \`\`\``
+      `- \`${chat.file}:${chat.line}\`, ${requirement}: false, \`\`\` ${quote} \`\`\``
     );
     const unsure = renderReport({
       graph,
       kinds,
-      passes: { merged: [{ ...pass, verdict: 'unsure' }], dropped: [] },
+      passes: {
+        merged: [{ ...pass, verdict: 'unsure', quote: undefined }],
+        dropped: [],
+      },
     });
     expect(unsure).toMatch(/: unsure$/m);
   });
 
-  it('lists passes dropped after one retry and keeps their template text', () => {
+  it('lists the answers dropped after one retry', () => {
     const text = renderReport({
       graph,
       kinds,
@@ -424,7 +432,7 @@ describe('renderReport with model passes (full mode)', () => {
     });
     expect(text).not.toContain('<!-- model:');
     expect(text).toContain(
-      'Model passes dropped after one retry (template text kept): `x-1234abcd.json`'
+      'Answers refused twice and left out: `x-1234abcd.json`'
     );
   });
 });

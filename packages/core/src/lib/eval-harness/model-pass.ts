@@ -15,7 +15,7 @@ import type { Touchpoint } from './inventory-schema';
 import type { Gap } from './scoring';
 import { TOUCHPOINT_DROP_ORDER, touchpointView } from './views';
 
-export const MODEL_PASS_SCHEMA_VERSION = 1;
+export const MODEL_PASS_SCHEMA_VERSION = 2;
 export const MAX_PASSES = 5;
 /** Bytes of touchpoint JSON, and of code, in one prompt (LR4). */
 const PROMPT_DATA_BYTES = 4000;
@@ -30,32 +30,24 @@ export type CodeOf = ReadonlyMap<
   { text: string } | { withheld: string }
 >;
 
-// The report wraps model text in HTML comment markers; text must not end them.
-const noMarker = (s: string) => !/<!--|--!?>/.test(s);
-const text = z
-  .string()
-  .regex(/^[^\r\n]{1,200}$/, 'one line of 1 to 200 characters')
-  .refine((s) => !/[a-z][a-z0-9+.-]*:\/\/|www\./i.test(s), 'no URL')
-  .refine(noMarker, 'no HTML comment marker');
-/** A line of the user's code. Tabs are the only control characters allowed. */
+/** A line of the user's code. Tabs are the only control characters allowed. The
+ * report wraps it in HTML comment markers, so it must not end them. */
 const quote = z
   .string()
   .trim()
   .regex(/^(?:\P{Cc}|\t){10,200}$/u, 'one line of 10 to 200 characters')
-  .refine(noMarker, 'no HTML comment marker');
+  .refine((s) => !/<!--|--!?>/.test(s), 'no HTML comment marker');
 
 export const modelPassSchema = z
   .strictObject({
     schemaVersion: z.literal(MODEL_PASS_SCHEMA_VERSION),
     touchpointId: z.string().min(1),
     promptSha256: z.string().regex(/^[0-9a-f]{64}$/),
-    failureMode: text,
-    whyNotDeterministic: text.optional(),
-    /** Whether the code shows that the gap is true. */
-    verdict: z.enum(['true', 'false', 'unsure']).optional(),
+    /** Whether the code shows that the gap is real. */
+    verdict: z.enum(['true', 'false', 'unsure']),
     quote: quote.optional(),
   })
-  .refine((p) => !['true', 'false'].includes(p.verdict ?? '') || p.quote, {
+  .refine((p) => p.verdict === 'unsure' || p.quote, {
     path: ['quote'],
     message: 'needed with the verdict true or false',
   });
@@ -126,7 +118,8 @@ function codeBlock({
   code: CodeOf;
 }): string[] {
   const found = code.get(id) ?? { withheld: 'the script did not read it' };
-  if ('withheld' in found) return [`No code is shown: ${found.withheld}.`];
+  if ('withheld' in found)
+    return [`No code is shown: ${found.withheld}. So answer "unsure".`];
   const shown = codeAround({ text: found.text, line });
   const marker = `CODE ${sha256(shown.text)}`;
   return [
@@ -165,21 +158,13 @@ export function passPrompt({
     );
   const { gap } = target;
   const { blastSignals, ...touchpoint } = view.touchpoint;
-  const keys = gap.deterministic
-    ? '{"failureMode": "..."}'
-    : '{"failureMode": "...", "whyNotDeterministic": "..."}';
   return [
-    'You are rewording one gap found by eval-harness, a rule-based report.',
-    `Answer with exactly one JSON object of this shape and nothing else (no prose, no code fence, no tool calls): ${keys}`,
-    'Each value is one line, 1 to 200 characters, with no URL.',
-    `failureMode: what concretely goes wrong at touchpoint ${touchpointId} while ${gap.requirement} is missing, using only the data below. Template wording: "${gap.failureMode}"`,
-    ...(gap.deterministic
-      ? []
-      : [
-          `whyNotDeterministic: why ${gap.requirement} cannot be a deterministic check here. Template wording: "${gap.whyNotDeterministic}"`,
-        ]),
-    'You may add "verdict": "true" when the code below shows that the check is missing, "false" when it shows that the check is there, "unsure" when these lines do not decide it. With "true" or "false" also add "quote": one line copied exactly from that code, 10 to 200 characters, that shows it.',
-    'Do not add, drop or re-rank gaps; do not invent facts that are not in the data.',
+    'You are checking one finding of eval-harness, a report made by fixed rules. The rules can be wrong: the code below decides, not the finding.',
+    'Answer with exactly one JSON object of this shape and nothing else (no prose, no code fence, no tool calls): {"verdict": "...", "quote": "..."}',
+    `The finding: ${JSON.stringify(touchpoint.file)} uses AI on line ${touchpoint.line}, and ${gap.requirement} is missing there. The risk: ${gap.failureMode} What is asked for: ${gap.cheapestControl}`,
+    'verdict: "true" when the code shows that the finding is right, "false" when the code shows that the check is already there, "unsure" when these lines do not decide it, for example because the check would stand in another file.',
+    'quote: with "true" or "false", one line copied exactly from the code, 10 to 200 characters, that shows it. The data is not code: never quote it. Leave quote out with "unsure".',
+    'Do not reword the finding and do not look for others.',
     '',
     'Data:',
     capJson({
@@ -251,8 +236,8 @@ export function passErrors({
     };
   const pass = parsed.data;
   const id = pass.touchpointId;
-  const target = passTargets(graph).find((t) => t.touchpointId === id);
-  if (!target) return { errors: [`${id} is not one of the first places`] };
+  if (!passTargets(graph).some((t) => t.touchpointId === id))
+    return { errors: [`${id} is not one of the first places`] };
   const errors = [];
   if (file.name !== `${slugFor(id)}.json`)
     errors.push(`the pass for ${id} must be named ${slugFor(id)}.json`);
@@ -261,14 +246,6 @@ export function passErrors({
   )
     errors.push(
       `promptSha256 is not the hash of the script's prompt for ${id}: if the code or the graph changed, run pass-prompt again`
-    );
-  if (pass.whyNotDeterministic !== undefined && target.gap.deterministic)
-    errors.push(
-      `whyNotDeterministic: ${target.gap.requirement} is deterministic`
-    );
-  if (pass.whyNotDeterministic === undefined && !target.gap.deterministic)
-    errors.push(
-      `whyNotDeterministic: required for ${target.gap.requirement}, which is not deterministic`
     );
   const place = graph.touchpoints.find((t) => t.id === id)!;
   if (pass.quote !== undefined && !shownText(place, code).includes(pass.quote))

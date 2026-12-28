@@ -16,10 +16,10 @@ The scripts never call a model, the network or a child process. They read the
 target repository and write only under
 `<root>/.tls/output/eval-harness/<YYYY-MM-DD>/`. Git ignores `.tls/` through its
 own `.tls/.gitignore`, which holds `*`; your `.gitignore` is not changed. The
-skill (`/tls:eval-harness`) runs them and, in full mode, lets a model reword the
-failure mode of at most five touchpoints' top gaps. The script checks the
-answer's shape (one line, no URL, bound to its prompt), not whether the wording
-is true.
+skill (`/tls:eval-harness`) runs them and, in full mode, lets a model check at
+most five gaps against the code. The script checks the answer's shape (a verdict
+and a line that stands in that code, bound to its prompt), not whether the
+verdict is right.
 
 ## Run it
 
@@ -747,10 +747,10 @@ cuts `retroEntries`, `findings`, `controls`, `checks`, `notes`, then `gaps`.
 
 ## Model passes (full mode)
 
-In full mode the skill rewords the failure mode of one place for each of the
-first entries, at most five places; everything else stays the template text.
-`summary` lists them under `modelChecks` when the run was in full mode. Per
-place:
+The rules can be wrong. So in full mode a model reads the code around one place
+of each of the first entries, at most five places, and says whether the gap is
+real; it rewords nothing. `summary` lists them under `modelChecks` when the run
+was in full mode. Per place:
 
 1. `pass-prompt <id>` writes the exact prompt to `passes/<slug>.prompt.txt`:
    fixed instructions, that touchpoint's `show` data (at most 4000 bytes) and
@@ -771,19 +771,20 @@ place:
    any the model wrote; an answer that is not one JSON object is kept as is, so
    `merge` rejects it.
 
-`merge` checks each pass: `failureMode` (and `whyNotDeterministic`, required
-exactly when the gap's requirement is a non-deterministic rung) is one line of
-1–200 characters with no URL scheme (`x://`) or `www.` and no HTML comment
-marker; the file name and the SHA-256 match the script's prompt, so a changed
-file needs a new `pass-prompt`; the touchpoint is one of the first places. An
-answer may add a `verdict` on the gap (`true`, `false` or `unsure`) and a
-`quote`: one line of 10–200 characters that stands in the code the prompt
-showed. `true` and `false` need one. The report prints both as advice; they
-change no gap and no priority. The first invalid result for a file fails the
-merge (exit 1, nothing merged, counted in `passes/attempts.json`); a second
-invalid result drops that file. Valid passes appear in `report.md` under "Model
-wording (full mode)", each inside a `<!-- model:<touchpointId> -->` block; the
-entries keep the template text.
+The answer is `{"verdict": "...", "quote": "..."}`. `true` means that the code
+shows that the check is missing, `false` that the code shows that the check is
+there, and `unsure` that these lines do not decide it. `true` and `false` need a
+`quote`: one line of 10–200 characters copied from the code the prompt shows.
+
+`merge` checks each pass: the shape above and no other field; no HTML comment
+marker in the quote; the quote stands in the lines the prompt shows; the file
+name and the SHA-256 match the script's prompt, so a changed file needs a new
+`pass-prompt`; the touchpoint is one of the first places. The first invalid
+result for a file fails the merge (exit 1, nothing merged, counted in
+`passes/attempts.json`); a second invalid result drops that file. Valid passes
+appear in `report.md` under "Model checks (full mode)", each inside a
+`<!-- model:<touchpointId> -->` block. They are advice: they change no gap and
+no priority. On `false`, look at the quoted line before you build anything.
 
 ## Local models
 

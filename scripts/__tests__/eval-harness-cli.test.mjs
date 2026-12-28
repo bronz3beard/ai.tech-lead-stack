@@ -482,6 +482,7 @@ for (const [name, args, message] of [
 
 // E3b2: `merge` validates pass files once, then drops (the one-retry rule).
 const reportFile = path.join(path.dirname(graphFile), 'report.md');
+const QUOTE = 'export const go = (model) => generateText({ model });';
 /** A fresh run and prompt; returns the pass file path and its valid body. */
 function freshPass() {
   fs.rmSync(passesDir, { recursive: true, force: true });
@@ -492,8 +493,8 @@ function freshPass() {
     .update(fs.readFileSync(prompt))
     .digest('hex');
   const file = prompt.replace(/\.prompt\.txt$/, '.json');
-  const body = { schemaVersion: 1, touchpointId: ID, promptSha256 };
-  return { file, body: { ...body, failureMode: 'Model wording.' } };
+  const body = { schemaVersion: 2, touchpointId: ID, promptSha256 };
+  return { file, body: { ...body, verdict: 'true', quote: QUOTE } };
 }
 const merge = (cls = 'large') =>
   run('merge', '--root', target, '--model-class', cls);
@@ -504,16 +505,18 @@ test('merge puts a valid pass in a model block and leaves no attempts file', () 
   const r = merge();
   assert.equal(r.status, 0, r.stderr);
   const report = fs.readFileSync(reportFile, 'utf8');
-  assert.match(report, new RegExp(`<!-- model:${ID} -->\\n.*Model wording\\.`));
+  const block = report.split(`<!-- model:${ID} -->\n`)[1] ?? '';
+  assert.ok(block.split('\n')[0].endsWith(`: true, \`${QUOTE}\``), block);
   assert.ok(!fs.existsSync(path.join(passesDir, 'attempts.json')));
 });
 
 test('merge fails an invalid pass once (exit 1), then drops it (exit 0)', () => {
   const { file, body } = freshPass();
-  fs.writeFileSync(file, JSON.stringify({ ...body, failureMode: 'a\nb' }));
+  const other = { ...body, quote: 'const made = up();' };
+  fs.writeFileSync(file, JSON.stringify(other));
   const first = merge();
   assert.equal(first.status, 1, first.stderr);
-  assert.match(first.stderr, /failureMode/);
+  assert.match(first.stderr, /quote is not in chat\.ts/);
   const attempts = path.join(passesDir, 'attempts.json');
   assert.deepEqual(JSON.parse(fs.readFileSync(attempts, 'utf8')), {
     [path.basename(file)]: 1,
@@ -523,7 +526,7 @@ test('merge fails an invalid pass once (exit 1), then drops it (exit 0)', () => 
   assert.ok(!fs.existsSync(file) && !fs.existsSync(attempts));
   const report = fs.readFileSync(reportFile, 'utf8');
   assert.ok(!report.includes('<!-- model:'));
-  assert.match(report, /dropped after one retry.*\.json/);
+  assert.match(report, /refused twice and left out: .*\.json/);
 });
 
 for (const [name, cls, message] of [
@@ -557,12 +560,12 @@ test('merge with an attempts.json that is a folder exits 2', () => {
 test('pass-wrap wraps <slug>.answer.txt so merge accepts it', () => {
   const { file } = freshPass();
   const answer = file.replace(/\.json$/, '.answer.txt');
-  fs.writeFileSync(answer, '{"failureMode": "Wrapped wording."}\n');
+  fs.writeFileSync(answer, '{"verdict": "unsure"}\n');
   const r = run('pass-wrap', ID, '--root', target, '--model-class', 'large');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), `pass: ${file}`);
   assert.equal(merge().status, 0);
-  assert.match(fs.readFileSync(reportFile, 'utf8'), /Wrapped wording\./);
+  assert.match(fs.readFileSync(reportFile, 'utf8'), /^- .*: unsure$/m);
 });
 
 // Every command that writes under .tls/ makes the ignore file when it is gone.
@@ -575,7 +578,7 @@ test('pass-prompt and pass-wrap put back a missing .tls/.gitignore', () => {
   fs.rmSync(ignore);
   fs.writeFileSync(
     file.replace(/\.json$/, '.answer.txt'),
-    '{"failureMode": "W."}\n'
+    '{"verdict": "unsure"}\n'
   );
   run('pass-wrap', ID, '--root', target, '--model-class', 'large');
   assert.equal(fs.readFileSync(ignore, 'utf8'), '*\n', 'pass-wrap');

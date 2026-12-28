@@ -313,30 +313,22 @@ function modelSection(
   const targets = passTargets(graph);
   const blocks = passes.merged.flatMap((p) => {
     const gap = targets.find((t) => t.touchpointId === p.touchpointId)?.gap;
-    const why = p.whyNotDeterministic
-      ? ` Why not deterministic: ${p.whyNotDeterministic}`
-      : '';
-    const check = `Model check (advice) of \`${gap?.evidence[0]}\`: ${p.verdict}${p.quote ? `, ${codeSpan(p.quote)}` : ''}`;
     return [
       `<!-- model:${p.touchpointId} -->`,
-      `- \`${p.touchpointId}\` (${gap?.requirement ?? '?'}): ${p.failureMode}${why}`,
-      ...(p.verdict ? [`- ${check}`] : []),
+      `- \`${gap?.evidence[0]}\`, ${gap?.requirement}: ${p.verdict}${p.quote ? `, ${codeSpan(p.quote)}` : ''}`,
       '<!-- /model -->',
     ];
   });
   const dropped = passes.dropped.map((f) => `\`${f}\``).join(', ');
   return [
-    '## Model wording (full mode)',
+    '## Model checks (full mode)',
+    '',
+    'A model read the code around one place of each of the first entries. **true**: the code shows that the check is missing. **false**: the code shows that the check is there, so look at the quoted line before you build anything. **unsure**: these lines do not decide it. This is advice. It changes no gap and no priority.',
     '',
     'Each block answers the script’s own prompt (its SHA-256 is checked) as a plain completion; the script cannot see whether the agent host used tools.',
     '',
     ...blocks,
-    ...(dropped
-      ? [
-          '',
-          `Model passes dropped after one retry (template text kept): ${dropped}`,
-        ]
-      : []),
+    ...(dropped ? ['', `Answers refused twice and left out: ${dropped}`] : []),
     '',
   ];
 }
