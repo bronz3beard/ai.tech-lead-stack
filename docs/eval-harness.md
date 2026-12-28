@@ -583,6 +583,8 @@ class without an `__init__` or in a `TestCase`. These prove nothing and leave
   class or the file (`pytestmark`), also under a condition or with a name of its
   own (`needs_key = pytest.mark.skipif(…)`);
 - a test whose fixtures, set-up, helpers or hooks in `conftest.py` may skip;
+- a test that loads a helper, a `conftest.py` or an `__init__.py` of the tests
+  that may skip at its top (`pytest.importorskip("numpy")`);
 - an `async` test where nothing names `asyncio`, `anyio` or `trio`;
 - a test that a `conftest.py` leaves out: by a mark (a hook that asks for it) or
   by its file (`collect_ignore`);

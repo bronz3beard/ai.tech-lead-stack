@@ -108,6 +108,8 @@ export interface PythonGraph {
   fileOf: (dotted: string) => string | null;
   /** Whether a module that starts with this name may be in the repository. */
   isHere: (name: string) => boolean;
+  /** The `__init__.py` files that run before a module does. */
+  packagesAbove: (file: string) => string[];
 }
 
 export function pythonGraph({
@@ -143,7 +145,6 @@ export function pythonGraph({
   const places = (parts: readonly string[]) => [
     ...new Set(roots.flatMap((r) => under(r, parts))),
   ];
-  /** The `__init__.py` files that run before a module does. */
   const packagesAbove = (file: string) => {
     const out: string[] = [];
     for (
@@ -212,5 +213,5 @@ export function pythonGraph({
     }
     return null;
   };
-  return { graph, unresolved, bound, fileOf, isHere };
+  return { graph, unresolved, bound, fileOf, isHere, packagesAbove };
 }

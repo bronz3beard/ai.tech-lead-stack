@@ -139,7 +139,10 @@ export function pythonProofs({
   settings,
 }: {
   files: readonly { file: string; lexed: Lexed }[];
-  imports: Pick<PythonGraph, 'graph' | 'bound' | 'fileOf' | 'isHere'>;
+  imports: Pick<
+    PythonGraph,
+    'graph' | 'bound' | 'fileOf' | 'isHere' | 'packagesAbove'
+  >;
   calls: readonly Call[];
   /** Each `conftest.py` that pytest loads for a file. */
   conftestsOf: (file: string) => readonly string[];
@@ -263,7 +266,16 @@ export function pythonProofs({
     const above = loadedFor(file).filter(isTestSide);
     const hooks = [file, ...above].flatMap(hooksOf);
     const tops = [file, ...above].map((f) => nameIn(f, TOP));
-    const nodes = [...tops, ...hooks.map((h) => h.node)];
+    /** The tops of what else is there for the tests and loads before them. */
+    const loaded = [
+      ...reachedFrom({
+        graph: imports.graph,
+        from: [file, ...above].flatMap((f) => [f, ...imports.packagesAbove(f)]),
+      }),
+    ]
+      .filter((f) => isTestSide(f) && f !== file && !above.includes(f))
+      .map((f) => nameIn(f, TOP));
+    const nodes = [...tops, ...loaded, ...hooks.map((h) => h.node)];
     const isReplaced = (to: string, by: readonly string[]) =>
       by.some((n) => replacing(to).has(n));
     const reached = reachedFrom({ graph: imports.graph, from: [file] });
@@ -297,6 +309,8 @@ export function pythonProofs({
         (isEval
           ? isLineAt(tops[0], IS_OFF)
           : tops.some((n) => skipping.has(n)) ||
+            // A mark there is for the tests of that file.
+            loaded.some((n) => leaving.has(n)) ||
             isLineAt(tops[0], NO_TEST) ||
             [file, ...above].some((f) =>
               RENAMES_SKIP.test(read.get(f)!.lexed.code)
