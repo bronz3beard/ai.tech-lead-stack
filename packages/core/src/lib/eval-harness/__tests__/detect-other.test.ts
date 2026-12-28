@@ -76,7 +76,44 @@ describe('detectOther: agent CLIs and the MCP tool surface', () => {
     ]);
   });
 
+  it('finds a command that a call gets as a name and its arguments', () => {
+    expect(
+      detect(
+        "spawnSync('claude', ['-p', q], { cwd });",
+        "const args = ['exec', ...more, q];",
+        "const out = await execFileAsync('codex', args);",
+        "await execa('gemini', ['--model', m, '-p', q]);",
+        "cp.spawn('ollama', ['run', 'gemma4:31b']);"
+      )
+    ).toEqual([
+      ['src/a.ts#agent-cli:claude:1', 1, 'agent-cli', 'anthropic/cloud'],
+      ['src/a.ts#agent-cli:codex:1', 3, 'agent-cli', 'openai/cloud'],
+      ['src/a.ts#agent-cli:gemini:1', 4, 'agent-cli', 'google/cloud'],
+      ['src/a.ts#agent-cli:ollama:1', 5, 'agent-cli', 'ollama/local'],
+    ]);
+  });
+
+  it('finds a command written after `$`', () => {
+    expect(
+      detect(
+        'await $`claude -p ${q}`;',
+        'await $({ cwd })`codex exec --json ${q}`;',
+        'await $`ollama run gemma4:31b`;'
+      )
+    ).toEqual([
+      ['src/a.ts#agent-cli:claude:1', 1, 'agent-cli', 'anthropic/cloud'],
+      ['src/a.ts#agent-cli:codex:1', 2, 'agent-cli', 'openai/cloud'],
+      ['src/a.ts#agent-cli:ollama:1', 3, 'agent-cli', 'ollama/local'],
+    ]);
+  });
+
   it.each([
+    ['a command in a variable', "spawn(bin, ['-p', q]);"],
+    ['arguments in a parameter', "const f = (a) => spawn('claude', a);"],
+    ['a name without arguments', "ask('claude', q);"],
+    ['a version check after `$`', '$`claude --version`;'],
+    ['another template', 'css`claude -p ${q}`;'],
+    ['a word every object has', "const x = ['constructor', 'run'];"],
     ['a version check', "run('claude', ['--version']);"],
     ['a config call', "run('claude', ['mcp', 'add', name]);"],
     ['an unknown CLI', "const x = ['aider', 'run'];"],

@@ -518,6 +518,22 @@ describe('an agent command', () => {
       [],
     ],
     [
+      'run by its name, parsed',
+      "const { stdout } = await execa('codex', ['exec', q]);\nS.parse(JSON.parse(stdout));",
+      ['parse of the result at line 3'],
+    ],
+    [
+      'run by its name, read as JSON without a check',
+      "const out = execFileSync('codex', ['exec', q]);\nreturn JSON.parse(out);",
+      [],
+    ],
+    [
+      'run by its name, read through events',
+      "const p = spawn('codex', ['exec', q]);\np.stdout.on('data', (d) => S.parse(d));",
+      NOTE,
+    ],
+    ['run after `$`', 'await $`codex exec ${q}`;', NOTE],
+    [
       'read through events',
       `${ARGV}\nspawn(argv[0], argv.slice(1)).stdout.on('data', f);`,
       NOTE,

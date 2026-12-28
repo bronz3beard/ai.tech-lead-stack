@@ -1,13 +1,14 @@
 /**
  * AI touchpoints that are not AI SDK calls (plan E1d): raw `fetch` to an
- * embeddings endpoint, agent CLI argument arrays, the MCP tool handler. Syntax
+ * embeddings endpoint, agent CLI commands, the MCP tool handler. Syntax
  * only; a URL or command built at run time is a known miss.
  */
 import ts from 'typescript';
 
-import { callsOf, lineOf } from './ast';
+import { callsOf, lineOf, oncePer } from './ast';
 import { bindingOf } from './classify-provider';
 import type { Provider, TouchpointClass } from './inventory-schema';
+import { valueOf } from './options';
 
 export interface OtherTouchpoint {
   id: string;
@@ -34,6 +35,51 @@ const literal = (e: ts.Expression) =>
   ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)
     ? e.text
     : null;
+
+/** The words of a command, null for one that is not a literal: an array, a call
+ * with a name and an array (`spawn('claude', ['-p', q])`), or a template after
+ * `$`. */
+function wordsIn(n: ts.Node): (string | null)[] {
+  if (ts.isArrayLiteralExpression(n)) return n.elements.map(literal);
+  if (ts.isTaggedTemplateExpression(n)) {
+    const tag = ts.isCallExpression(n.tag) ? n.tag.expression : n.tag;
+    if (!ts.isIdentifier(tag) || tag.text !== '$') return [];
+    const text = ts.isTemplateExpression(n.template)
+      ? [n.template.head, ...n.template.templateSpans.map((s) => s.literal)]
+      : [n.template];
+    return text.flatMap((part) => part.text.trim().split(/\s+/));
+  }
+  if (!ts.isCallExpression(n) || n.arguments.length < 2) return [];
+  const name = literal(n.arguments[0]);
+  if (name === null || !Object.hasOwn(AGENT_CLIS, name)) return [];
+  const args = valueOf(n.arguments[1]);
+  // `spawn('claude', ['claude', '-p'])`: the array is found by itself.
+  return ts.isArrayLiteralExpression(args) && !agentCommand(args)
+    ? [name, ...args.elements.map(literal)]
+    : [];
+}
+
+/** The agent command written at `n`, when it gives the agent a prompt. */
+function agentCommand(n: ts.Node) {
+  const words = wordsIn(n);
+  const cli = words[0] ?? '';
+  return Object.hasOwn(AGENT_CLIS, cli) &&
+    words.some((w) => w && PROMPT_ARGS.has(w))
+    ? { cli, words }
+    : null;
+}
+
+/** The agent commands of a file, in source order. */
+export const agentCommandsOf = oncePer((sf: ts.SourceFile) => {
+  const out: { cli: string; words: (string | null)[]; node: ts.Node }[] = [];
+  const visit = (node: ts.Node): void => {
+    const command = agentCommand(node);
+    if (command) out.push({ ...command, node });
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return out;
+});
 
 /** A literal, or `process.env.X || '<literal>'`; an identifier follows its nearest `const`. */
 function urlText(e: ts.Expression | undefined): string | null {
@@ -73,30 +119,20 @@ export function detectOther(sf: ts.SourceFile): OtherTouchpoint[] {
       node,
     });
   }
-  const visit = (node: ts.Node): void => {
-    if (ts.isArrayLiteralExpression(node)) {
-      const words = node.elements.map((e) => literal(e));
-      const cli = words[0] ?? '';
-      if (AGENT_CLIS[cli] && words.some((w) => w && PROMPT_ARGS.has(w))) {
-        const n = out.filter((t) => t.callee === cli).length + 1;
-        const provider = {
-          ...AGENT_CLIS[cli],
-          evidence: `[${words.join(' ')}]`,
-        };
-        out.push({
-          id: `${file}#agent-cli:${cli}:${n}`,
-          file,
-          line: lineOf(sf, node),
-          callee: cli,
-          class: 'agent-cli',
-          provider,
-          node,
-        });
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sf);
+  const counts = new Map<string, number>();
+  for (const { cli, words, node } of agentCommandsOf(sf)) {
+    const n = (counts.get(cli) ?? 0) + 1;
+    counts.set(cli, n);
+    out.push({
+      id: `${file}#agent-cli:${cli}:${n}`,
+      file,
+      line: lineOf(sf, node),
+      callee: cli,
+      class: 'agent-cli',
+      provider: { ...AGENT_CLIS[cli], evidence: `[${words.join(' ')}]` },
+      node,
+    });
+  }
   const handler = callsOf(sf).find(
     (c) =>
       c.callee === 'setRequestHandler' &&

@@ -107,15 +107,15 @@ code (`.ts .tsx .mts .cts .js .mjs .cjs`) and prompt files. Test files
 for the control joins. TypeScript and JavaScript are read from their syntax
 tree; there is no type checker. Other languages are read as [below](#languages).
 
-| Class               | Found when                                                                                                                                                                                               | Id                                        |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `text-generation`   | `generateText` or `streamText` imported from `ai`, with no `output`, `schema` or `tools` key                                                                                                             | `<file>#<callee>:<n>`                     |
-| `structured-output` | `generateObject` or `streamObject`, or a call above with `output` or `schema`, and no `tools` key                                                                                                        | `<file>#<callee>:<n>`                     |
-| `tool-use`          | a call above with a `tools` key (it wins over `output`/`schema`)                                                                                                                                         | `<file>#<callee>:<n>`                     |
-| `embedding`         | `embed` or `embedMany` from `ai`; or a plain `fetch(…)` call (not `window.fetch`) whose URL (a literal, or `process.env.X \|\| '<literal>'`, directly or through one `const`) contains `/api/embeddings` | `<file>#<callee>:<n>`, `<file>#fetch:<n>` |
-| `agent-cli`         | an array literal starting with `codex`, `claude`, `gemini`, `agy` or `ollama` that contains `exec`, `-p`, `--print` or `run`                                                                             | `<file>#agent-cli:<cli>:<n>`              |
-| `mcp-tool-surface`  | a `setRequestHandler(CallToolRequestSchema, …)` call                                                                                                                                                     | `<file>#mcp-tools:1`                      |
-| `prompt`            | a markdown file at `.ai/skills/*.md`, `.ai/*-skills/*.md`, `.claude/skills/*/SKILL.md` or `.claude/agents/*.md` whose leading `---` block is YAML with a string `name`                                   | `<file>#prompt:<name>`                    |
+| Class               | Found when                                                                                                                                                                                                                                                             | Id                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `text-generation`   | `generateText` or `streamText` imported from `ai`, with no `output`, `schema` or `tools` key                                                                                                                                                                           | `<file>#<callee>:<n>`                     |
+| `structured-output` | `generateObject` or `streamObject`, or a call above with `output` or `schema`, and no `tools` key                                                                                                                                                                      | `<file>#<callee>:<n>`                     |
+| `tool-use`          | a call above with a `tools` key (it wins over `output`/`schema`)                                                                                                                                                                                                       | `<file>#<callee>:<n>`                     |
+| `embedding`         | `embed` or `embedMany` from `ai`; or a plain `fetch(…)` call (not `window.fetch`) whose URL (a literal, or `process.env.X \|\| '<literal>'`, directly or through one `const`) contains `/api/embeddings`                                                               | `<file>#<callee>:<n>`, `<file>#fetch:<n>` |
+| `agent-cli`         | `codex`, `claude`, `gemini`, `agy` or `ollama` with `exec`, `-p`, `--print` or `run` among its words: an array literal (`['claude', '-p', q]`), a call with the name and an array (`spawn('claude', ['-p', q])`, the array also in a `const`), or a template after `$` | `<file>#agent-cli:<cli>:<n>`              |
+| `mcp-tool-surface`  | a `setRequestHandler(CallToolRequestSchema, …)` call                                                                                                                                                                                                                   | `<file>#mcp-tools:1`                      |
+| `prompt`            | a markdown file at `.ai/skills/*.md`, `.ai/*-skills/*.md`, `.claude/skills/*/SKILL.md` or `.claude/agents/*.md` whose leading `---` block is YAML with a string `name`                                                                                                 | `<file>#prompt:<name>`                    |
 
 Direct calls to `openai`, `@anthropic-ai/sdk`, `@google/genai` and `ollama` get
 the same classes ([below](#direct-sdk-calls)). `<n>` counts that callee in the
@@ -239,18 +239,19 @@ from `src/server/index.ts`), and for the files these import. A test that uses
 `require('./…')` or a path alias (`@/`, `~/`, `#`) does the same without
 starting anything; an alias is matched by its last name. An MCP server's
 `CL-TYPE` is unknown when a function that takes the tool arguments was not
-found; one that reads them unchecked is always a gap. An agent command's
-`CL-TYPE` is unknown when no `spawnSync`, `execFileSync` or `execSync` in the
-same function runs it. That of a `text-generation` call, and of an agent command
-that such a call runs, is unknown when the function neither checks the text nor
-reads it with `JSON.parse` or another format parser: the text may never be used
-as data. A name in a comment is no evidence, and no evidence ever gives ✓. The
-matrix prints `?`, the score counts them as met, and the priority is a lower
-bound, so an unknown never raises a priority and never makes a ranked gap. Each
-touchpoint in `graph.json` lists them in `unknown`, also when its priority is
-exact, and `notes` there gives the files behind them, when a detector named any.
-In another language the call facts (`usesTools`, `hasRetry`, …) are `false`
-because they were not read.
+found; one that reads them unchecked is always a gap. The `CL-TYPE` of an agent
+command in an array is unknown when no `spawnSync`, `execFileSync` or `execSync`
+in the same function runs it, and that of one after `$` always; a call that gets
+the command's name runs it itself. That of a `text-generation` call, and of an
+agent command that such a call runs, is unknown when the function neither checks
+the text nor reads it with `JSON.parse` or another format parser: the text may
+never be used as data. A name in a comment is no evidence, and no evidence ever
+gives ✓. The matrix prints `?`, the score counts them as met, and the priority
+is a lower bound, so an unknown never raises a priority and never makes a ranked
+gap. Each touchpoint in `graph.json` lists them in `unknown`, also when its
+priority is exact, and `notes` there gives the files behind them, when a
+detector named any. In another language the call facts (`usesTools`, `hasRetry`,
+…) are `false` because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
@@ -287,7 +288,7 @@ test.
 | SDK calls                   | a wrapper that re-exports `generateText` under another name; a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); SDKs outside the fixed list; tools and an output cap in options the script cannot read | a tool list passed in from elsewhere counts as given, even when it is empty at run time                                                                         |
 | Provider                    | factories created in another file and passed in, or built in an `if` block or by a helper (reported `dynamic`)                                                                                                                                                                                                                       | a `baseURL` env name outside the fixed list (reported `unknown`, never `local`)                                                                                 |
 | Raw HTTP                    | in a parsed file that also builds a model client: a host held in a `const` and called elsewhere                                                                                                                                                                                                                                      | a non-model service on the same path                                                                                                                            |
-| Agent CLI                   | commands built by string concatenation; in a shell script, more than 200 characters between the command and its prompt flag                                                                                                                                                                                                          | output read through events, in another function or not at all gives `?`                                                                                         |
+| Agent CLI                   | a command in one string (`exec("claude -p …")`), or with its name or arguments in a parameter; in a shell script, more than 200 characters between the command and its prompt flag                                                                                                                                                   | output read through events, in another function or not at all gives `?`; a list or call with such words that runs nothing                                       |
 | MCP tools                   | a handler built at run time, a default export, and a map that is not written out in the same file give `?`                                                                                                                                                                                                                           | another method or export with the same name may be read                                                                                                         |
 | Prompts                     | prompt files outside the fixed globs                                                                                                                                                                                                                                                                                                 | a markdown file with `name` frontmatter that is not a prompt                                                                                                    |
 | Safeguards                  | retries, budgets or shape checks under other names; a limit set in another function of the file, in a callback, or two or more files away; a retry in the caller; a caller that limits other data gives `?`                                                                                                                          | a listed name that does not actually bound the input; a `.parse` of the result by an object other than `JSON`, `Date`, `YAML` and the like that checks no shape |

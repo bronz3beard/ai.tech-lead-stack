@@ -5,6 +5,7 @@ import ts from 'typescript';
 import { callsOf, lineOf, unwrap } from './ast';
 import { declarationOf } from './classify-provider';
 import { callAt } from './detect-direct-calls';
+import { agentCommandsOf } from './detect-other';
 import {
   enclosingFunction,
   formatParseOfResult,
@@ -167,19 +168,15 @@ type Call = Pick<
 
 const RUN_SYNC = new Set(['spawnSync', 'execFileSync', 'execSync']);
 
-/** The calls that run an agent command and give its output back: those in the
- * same function that get its array, or the `const` that holds it. */
+/** The calls that run an agent command and give its output back: the call that
+ * gets its name, or those in the same function that get its array, or the
+ * `const` that holds it. */
 function agentRuns(sf: ts.SourceFile, t: Call): ts.CallExpression[] {
-  const find = (n: ts.Node): ts.ArrayLiteralExpression | undefined =>
-    ts.isArrayLiteralExpression(n) &&
-    lineOf(sf, n) === t.line &&
-    n.elements[0] &&
-    ts.isStringLiteralLike(n.elements[0]) &&
-    n.elements[0].text === t.callee
-      ? n
-      : ts.forEachChild(n, find);
-  const array = find(sf);
-  if (!array) return [];
+  const array = agentCommandsOf(sf).find(
+    (c) => c.cli === t.callee && lineOf(sf, c.node) === t.line
+  )?.node;
+  if (!array || ts.isTaggedTemplateExpression(array)) return [];
+  if (ts.isCallExpression(array)) return [array];
   let held: ts.Node = array;
   while (ts.isExpression(held)) held = held.parent;
   const isArray = (n: ts.Node): boolean =>
