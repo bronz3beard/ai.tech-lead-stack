@@ -1,0 +1,53 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+--- package.json
+{"scripts":{"test":"vitest run"}}
+--- src/a.test.ts
+import { it } from 'vitest';
+@@
+>>> met: it imports the code in the test
+it('x', async () => { (await import('./a')).ask('x'); });
+>>> unknown: it loads the files of a pattern
+const all = import.meta.glob('./*.ts');
+it('x', async () => { for (const load of Object.values(all)) await load(); });
+>>> unknown: it requires a path that it puts together
+import path from 'node:path';
+it('x', () => { require(path.join(__dirname, 'a')).ask('x'); });
+>>> unknown: it asks the app that runs
+it('x', async () => { await fetch('http://localhost:3000/api/ask'); });
+>>> unknown: it asks an address from the settings
+import request from 'supertest';
+it('x', async () => { await request(process.env.APP).get('/ask'); });
+>>> unknown: its helper asks the app
+import { get } from './testing/__tests__/app';
+it('x', async () => { await get('/ask'); });
+--- src/testing/__tests__/app.ts
+export const get = (at: string) => fetch(`${process.env.APP}${at}`);
+>>> unknown: it starts what a variable names
+import { spawnSync } from 'node:child_process';
+it('x', () => { spawnSync(process.env.BIN!, ['x']); });
+>>> gap: it starts git
+import { spawnSync } from 'node:child_process';
+it('x', () => { spawnSync('git', ['status']); });
+>>> gap: it asks another service
+it('x', async () => { await fetch('https://example.com/health'); });
+>>> gap: other code that it runs asks an address from the settings
+import { price } from './price';
+it('x', async () => { await price('x'); });
+--- src/price.ts
+export const price = (id: string) => fetch(`${process.env.SHOP}/${id}`);
+>>> gap: it imports another file
+import { b } from './b';
+it('x', () => { b(); });
+--- src/b.ts
+export const b = () => 1;

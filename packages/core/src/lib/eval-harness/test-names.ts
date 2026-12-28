@@ -9,6 +9,7 @@ import type ts from 'typescript';
 
 import { importsOf, pathsIn, requiresOf } from './ast';
 import { runsTest, type Workflow } from './detect-gates';
+import { runsUnnamed } from './eval-reach';
 import {
   filesByName,
   mayImport,
@@ -23,6 +24,7 @@ import { namedIn, namesIn } from './prompt-names';
 import { isParsed } from './required-controls';
 import { type Mocks, namedBy } from './test-mocks';
 import type { SettingsOf } from './test-settings';
+import { isTestPath } from './walk';
 
 type Sources = ReadonlyMap<string, ts.SourceFile>;
 
@@ -64,7 +66,8 @@ function startedBy({ sf, sources, byName }: Named): string[] {
 /** `CL-TYPE` for a prompt whose name or folder a test has in a path, and
  * `CL-GATE` when a pull request runs that test. `CL-GATE` for code that such a
  * test may start, name or import, itself or through the files that code
- * imports, but for the files that the test mocks. */
+ * imports, but for the files that the test mocks. A test that runs something
+ * without a name may do so for any code. */
 export function testNameNotes({
   touchpoints,
   tests,
@@ -87,6 +90,14 @@ export function testNameNotes({
   const byName = filesByName(sources.keys());
   const graph = mayImport({ sources, manifests });
   const users = usersOf(graph);
+  /** A test and the helpers for tests that it imports. */
+  const helpersOf = (test: string) => {
+    const seen = new Set([test]);
+    // The set grows while it is read.
+    for (const file of seen)
+      for (const f of graph.get(file) ?? []) if (isTestPath(f)) seen.add(f);
+    return [...seen];
+  };
   const read = tests.map((file) => {
     const sf = sources.get(file);
     const without = [...(mocks.get(file)?.all ?? [])];
@@ -109,6 +120,10 @@ export function testNameNotes({
             ...namedBy(sf, sources).filter((f) => !without.includes(f)),
           ]
         : [],
+      runsUnnamed: helpersOf(file).some((f) => {
+        const own = sources.get(f);
+        return !!own && runsUnnamed(own);
+      }),
       /** Whether the test still leads to `to` without what it mocks. */
       imports: (to: string, leadHere: ReadonlySet<string>) => {
         if (!leadHere.has(file)) return false;
@@ -128,7 +143,8 @@ export function testNameNotes({
         evidence: read
           .filter(
             (x) =>
-              (x.runs.some((f) => leadHere.has(f)) ||
+              (x.runsUnnamed ||
+                x.runs.some((f) => leadHere.has(f)) ||
                 x.imports(t.file, leadHere)) &&
               x.inCi(t.file)
           )

@@ -1,8 +1,7 @@
 /**
- * What an eval runs without an import that names it: the program that it
- * starts, the app that it asks by an address, a module whose name is built at
- * run time. An eval of such a form may cover any call. Syntax only, no file
- * access.
+ * What an eval or a test runs without an import that names it: the program that
+ * it starts, the app that it asks by an address, a module whose name is built at
+ * run time. One of such a form may cover any call. Syntax only, no file access.
  */
 import ts from 'typescript';
 
@@ -152,6 +151,9 @@ const startedBy = oncePer((sf: ts.SourceFile): Started | null => {
   };
   return isOpen(sf) ? null : { programs, runsAgent };
 });
+
+/** Whether a file may run something that has no name in it. */
+export const runsUnnamed = (sf: ts.SourceFile) => startedBy(sf) === null;
 
 /** What evals run. */
 export interface Reach {
