@@ -14,12 +14,13 @@ import {
   projectFolder,
   workflow,
 } from './kits/kit';
+import { go } from './kits/go';
 import { python } from './kits/python';
 import { commentMark } from './lex';
 import type { Solution } from './solutions';
 
 /** By file ending: Java and Kotlin share their tools, but not their code. */
-const KITS: Readonly<Record<string, Kit>> = { '.py': python };
+const KITS: Readonly<Record<string, Kit>> = { '.go': go, '.py': python };
 
 /** By `<class> <requirement>`, or by `<requirement>` for any call. */
 const STEPS: Readonly<Record<string, string>> = {
@@ -94,9 +95,14 @@ export function languageFiles({
   const comment = (text: string) =>
     text.replace(/^/gm, `${commentMark(file)} `);
   const atPlace = (code: string) => [{ path: `${file}:${line}`, code }];
-  const filesOf = (part: Files | string) =>
+  const steps =
+    requirement === 'CL-EVAL'
+      ? evalSteps(place.cases)
+      : (STEPS[`${cls} ${requirement}`] ?? STEPS[requirement]);
+  /** A sentence says why there can be no code, and what to do follows it. */
+  const filesOf = (part: Files | string = '') =>
     typeof part === 'string'
-      ? atPlace(comment(part))
+      ? atPlace(comment(part ? `${part}\n${steps}` : steps))
       : part.map((f) => ({ ...f, path: inProject(f.path) }));
   if (kit && requirement === 'CL-GATE')
     return [
@@ -106,10 +112,8 @@ export function languageFiles({
   if (requirement === 'CL-EVAL')
     return [
       { path: inProject(place.cases), code: CASES },
-      ...filesOf(kit ? kit.eval(place) : evalSteps(place.cases)),
+      ...filesOf(kit?.eval(place)),
     ];
   const code = kit && codeAtCall({ kit, cls, requirement, comment });
-  return code
-    ? atPlace(code)
-    : filesOf(STEPS[`${cls} ${requirement}`] ?? STEPS[requirement]);
+  return code ? atPlace(code) : filesOf();
 }

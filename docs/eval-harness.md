@@ -813,11 +813,16 @@ add by hand. In another language a file whose path has any other sign gets no
 test and no eval, and in ours one with a `#`, a `?` or a `%`, which no import
 can name, gets no eval, and no test either when that sign is in its own name.
 
-Python has its own in `kits/`: a starting test for pytest, an eval, the answer
-check, the input limit and the second try, with the import names, folders and
-commands of the project. What a language has no code for is told in steps, as a
-comment in that language, and an eval also gets its cases file,
+The languages below have their own in `kits/`: a starting test, an eval, the
+answer check, the input limit and the second try, with the import names, folders
+and commands of the project. What a language has no code for is told in steps,
+as a comment in that language, and an eval also gets its cases file,
 `evals/<name>.json`, which is the same everywhere (`language-solutions.ts`).
+
+| Language | Test tool | Told in steps                                  |
+| -------- | --------- | ---------------------------------------------- |
+| Python   | pytest    | -                                              |
+| Go       | `go test` | the eval; the test when the package is unknown |
 
 `solutionFor` can get the `package.json` files of the project. With them the
 pull request job runs in the folder of the package that holds the file, whose

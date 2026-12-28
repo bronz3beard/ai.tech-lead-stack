@@ -2,11 +2,12 @@ import { kitPlace, packageOf, pascal } from '../kits/kit';
 import { lex } from '../lex';
 import { solutionFor } from '../solutions';
 import { type Files, graphOf } from './fixtures/graph-of';
+import { go } from './fixtures/kits/go';
 import { python } from './fixtures/kits/python';
 import type { Edit } from './fixtures/kits/rows';
 
 /** One line per language that has its own code. */
-const LANGUAGES = [python];
+const LANGUAGES = [python, go];
 
 /** The languages in which the scan follows a check to its proof. There the test
  * asks for all three states: a gap, still a gap after the paste alone, and
@@ -190,9 +191,11 @@ describe.each(LANGUAGES)(
 
     it.each(rows.names)(
       'names what is in $file as the language does',
-      ({ file, project = {}, holds, ...paths }) => {
+      ({ file, code: own, project = {}, holds, ...paths }) => {
         const place = { class: 'text-generation', file, line: 1 } as const;
-        const sources = sourcesIn({ ...project, [file]: '' });
+        const sources = sourcesIn(
+          own === undefined ? project : { ...project, [file]: own }
+        );
         const [test, ...checks] = solutionFor({
           place,
           requirement: 'CL-GATE',

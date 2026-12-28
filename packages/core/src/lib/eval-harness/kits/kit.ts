@@ -46,11 +46,12 @@ export interface Kit {
   /** Two tries. In place of the call it stops with `NOT_WRITTEN`, and only the
    * error of a wrong shape leads to the second one. */
   retry: string;
-  /** A starting test, or a sentence when there can be no code. */
+  /** A starting test, or why there can be no code: the steps follow it. */
   test: (place: KitPlace) => Files | string;
   /** The steps of a workflow, the last one runs the tests. */
   ci: (place: KitPlace) => string[];
-  /** The program that runs the cases, or a sentence. It stops with `TOO_FEW`,
+  /** The program that runs the cases, or why there can be none; '' when the
+   * steps say it all. It stops with `TOO_FEW`,
    * prints PASS or FAIL for each case, and exits with 1 when one failed. */
   eval: (place: KitPlace) => Files | string;
 }

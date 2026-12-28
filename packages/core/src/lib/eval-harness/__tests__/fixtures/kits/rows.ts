@@ -19,6 +19,8 @@ export interface KitRows {
   /** Files whose names are easy to get wrong. */
   names: readonly {
     file: string;
+    /** Its text; without it the kit gets none. */
+    code?: string;
     /** The project files above it, such as `go.mod`. */
     project?: Files;
     /** Where its test and its eval go; `<file>:1` when they are told in words. */
