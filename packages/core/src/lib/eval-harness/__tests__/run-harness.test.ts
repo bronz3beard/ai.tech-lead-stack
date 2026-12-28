@@ -13,6 +13,7 @@ import path from 'node:path';
 
 import { renderReport } from '../report';
 import { readLatestGraph, runHarness, writeOutput } from '../run-harness';
+import { graphOf } from './fixtures/graph-of';
 import { ladderV1 } from './fixtures/inputs';
 
 let root: string;
@@ -23,16 +24,15 @@ const put = async (file: string, text: string) => {
 
 beforeAll(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), 'eh-run-'));
-  await put(
-    'src/chat.ts',
-    "import { generateText } from 'ai';\nexport const go = (model) => generateText({ model });\n"
-  );
+  await put('src/chat.ts', CALL);
   await put('src/chat.test.ts', "import { go } from './chat';\ngo;\n");
   await put('package.json', JSON.stringify({ scripts: { test: 'jest' } }));
 });
 afterAll(() => rm(root, { recursive: true, force: true }));
 
 const now = new Date('2026-12-14T09:30:00Z');
+const CALL =
+  "import { generateText } from 'ai';\nexport const go = (model) => generateText({ model });\n";
 
 describe('runHarness', () => {
   it('builds the graph of a repo: touchpoints, controls, source statuses', async () => {
@@ -54,6 +54,24 @@ describe('runHarness', () => {
       'ai-impact-baseline not-run',
       'retro-ledger not-enabled',
     ]);
+  });
+
+  it('names what a path cannot name, and keeps going', async () => {
+    const graph = await graphOf({
+      '~/lib/a.ts': CALL,
+      '~/package.json': '{}',
+      'x:/b.py': 'import openai\n',
+      '~$notes.md': '',
+      'src/c\\d.ts': CALL,
+      'src/~e/f.ts': CALL,
+    });
+    expect(graph.touchpoints.map((t) => t.file)).toEqual(['src/~e/f.ts']);
+    expect(graph.couldNotSee.filter((l) => l.includes('a path'))).toEqual(
+      ['src/c\\d.ts', 'x:/', '~$notes.md', '~/'].map(
+        (place) =>
+          `${place}: not read (a path may not start with ~ or a drive, or hold a backslash)`
+      )
+    );
   });
 
   it('names an unreadable test file in couldNotSee and keeps going', async () => {

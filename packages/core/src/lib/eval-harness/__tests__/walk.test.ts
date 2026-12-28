@@ -52,6 +52,7 @@ describe('walk', () => {
       manifests: ['package.json', 'packages/x/package.json'],
       pythonConfigs: [],
       prompts: ['.ai/skills/README.md', '.ai/skills/s.md'],
+      skipped: [],
     });
     expect(stack.map((l) => [l.id, l.files, l.manifests])).toEqual([
       ['typescript-javascript', 5, ['package.json', 'packages/x/package.json']],

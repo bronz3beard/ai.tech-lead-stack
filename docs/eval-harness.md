@@ -176,8 +176,10 @@ there; otherwise `null`.
   one run are not read. In TypeScript and JavaScript a file whose code is nested
   more than 1,500 levels deep (generated code, as a rule) is not read. A `.sh`
   file that a script names is read only when it is a plain file inside the
-  repository, not a folder or a link to another place. Each file that is not
-  read is named under "What I could not see", and the rest of the report is
+  repository, not a folder or a link to another place. A folder or file at the
+  root whose name starts with `~` or a drive (`c:`), and a name with a
+  backslash, is not read either, since a path like that points to another place.
+  Each is named under "What I could not see", and the rest of the report is
   made.
 
 ### Output schemas

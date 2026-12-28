@@ -7,6 +7,7 @@
  */
 import path from 'node:path';
 
+import { repoPath } from '../findings/audit-finding-schema';
 import { listFiles } from '../stack/scan';
 import {
   discoverStack,
@@ -46,6 +47,22 @@ export const isTestPath = (rel: string) => {
   );
 };
 
+const isUsable = (file: string) => repoPath.safeParse(file).success;
+
+/** One line per place whose files no result can name. */
+function skippedOf(files: readonly string[]): string[] {
+  const places = files.map((file) => {
+    const parts = file.split('/');
+    const upTo = parts.map((_, i) => parts.slice(0, i + 1).join('/'));
+    const place = upTo.find((p) => !isUsable(p))!;
+    return place === file ? file : `${place}/`;
+  });
+  return [...new Set(places)].map(
+    (place) =>
+      `${place}: not read (a path may not start with ~ or a drive, or hold a backslash)`
+  );
+}
+
 export async function walk(root: string): Promise<{
   code: string[];
   unparsed: string[];
@@ -56,9 +73,12 @@ export async function walk(root: string): Promise<{
   /** Python settings that can name a module or change how tests run. */
   pythonConfigs: string[];
   prompts: string[];
+  /** What is not in the lists, with the reason. */
+  skipped: string[];
   stack: StackLanguage[];
 }> {
-  const all = await listFiles(root);
+  const listed = await listFiles(root);
+  const all = listed.filter(isUsable);
   const code: string[] = [];
   const unparsed: string[] = [];
   const unparsedTests: string[] = [];
@@ -85,6 +105,7 @@ export async function walk(root: string): Promise<{
     manifests,
     pythonConfigs,
     prompts,
+    skipped: skippedOf(listed.filter((file) => !isUsable(file))),
     stack: discoverStack(all),
   };
 }

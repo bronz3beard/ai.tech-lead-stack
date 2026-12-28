@@ -209,7 +209,12 @@ export async function buildInventory({
   }
   const { code: texts, skipped } =
     others ?? (await readUnparsed({ root, ...listed }));
-  const limits = [...unread, ...skipped, ...unseenSdks({ sources, direct })];
+  const limits = [
+    ...listed.skipped,
+    ...unread,
+    ...skipped,
+    ...unseenSdks({ sources, direct }),
+  ];
   for (const { file, text } of texts) {
     const lexed = lex({ file, text });
     const found = detectUnparsed({ file, text, lexed });
