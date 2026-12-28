@@ -9,13 +9,31 @@ import { nodeOf } from './python-called';
 import { DEF, type pythonFilled, type Values } from './python-filled';
 import { anyNamed } from './python-names';
 import {
+  cutAt,
   insideOf,
   type Nothing,
   piecesOf,
   readNothing,
 } from './python-nothing';
 import { oncePer, type Part, type pythonParts } from './python-parts';
-import { namesIn, type Statement, type Use } from './python-uses';
+import {
+  type Found,
+  namesIn,
+  type Piece,
+  type Statement,
+  type Use,
+} from './python-uses';
+
+interface State {
+  part: Part;
+  values: Values;
+}
+
+/** `self.assertRaises(ValueError, ask, "")` */
+/** `return text and ask(text)` */
+const START = /^\s*(?:return|yield|await|\w+\s*=(?!=))\s*/;
+/** The characters of functions that are read, each with other values. */
+const MAX_SIZE = 10_000_000;
 
 export function pythonGuards({
   parts: names,
@@ -30,6 +48,7 @@ export function pythonGuards({
   /** Whether there is an AI call in a line. */
   isCallAt: (part: Part, line: Line) => boolean;
 }) {
+  let left = MAX_SIZE;
   /** What the parameters of a function hold when they are not given. */
   const defaultsOf = oncePer((part: Part): Values => {
     const head = part.lines.find((l) => DEF.test(l.text));
@@ -65,6 +84,8 @@ export function pythonGuards({
       return values;
     };
   };
+  const readFor = ({ values }: State) =>
+    readNothing((name) => values.get(name) ?? null);
   const doesLead = (part: Part, use: Use): boolean => {
     if (!use.isUsed && !use.isCalled) return false;
     const { parts, chain } = names.partsFor(part, use);
@@ -88,5 +109,39 @@ export function pythonGuards({
       return leading.get(s)!;
     });
 
-  return { isWay, leadsIn, readCall };
+  /** Whether a condition in the line itself leaves a use out. */
+  const isLeftOut = (
+    text: string,
+    { piece, use, end }: Found,
+    state: State
+  ) => {
+    const { truthOf } = readFor(state);
+    const cut = (code: string, word: string) =>
+      cutAt(code, new RegExp(`\\s${word}\\s`));
+    let [from, to] = [use.at, end];
+    for (let p: Piece | null = piece; p; p = p.outer?.piece ?? null) {
+      left -= p.to - p.from;
+      if (left < 0) return false;
+      const before = text.slice(p.from, from).replace(START, '');
+      const after = text.slice(to, p.to);
+      // `ask(text) if text else ""`, `"" if not text else ask(text)`
+      const then = cut(cut(after, 'if')?.[1] ?? '', 'else')?.[0];
+      const other = cut(cut(before, 'if')?.[1] ?? '', 'else');
+      // `text and ask(text)`, `ask(t) for t in texts`
+      const first = /\sand\s*$/.test(before.slice(-20)) && before;
+      const loop = cut(cut(after, 'for')?.[1] ?? '', 'in')?.[1];
+      if (
+        (then && truthOf(then) === false) ||
+        (other && truthOf(other[0]) === true) ||
+        (first &&
+          truthOf(first.slice(0, first.lastIndexOf('and'))) === false) ||
+        (loop && truthOf(cut(loop, 'if')?.[0] ?? loop) === false)
+      )
+        return true;
+      if (p.outer) [from, to] = [p.outer.from, p.outer.to];
+    }
+    return false;
+  };
+
+  return { isWay, leadsIn, readCall, isLeftOut };
 }
