@@ -94,6 +94,112 @@ tsx scripts/eval.ts
 --- scripts/eval.ts
 console.log('todo: import ../src/a');
 
+>>> unknown: a shell file that is not there
+bash scripts/run-all.sh
+>>> met|unknown: the built file
+tsc && node dist/eval.js
+>>> met|unknown: a program that need not run it
+watcher tsx scripts/eval.ts
+>>> met|unknown: a file that a variable names
+tsx $EVAL
+>>> unknown: evalite
+evalite
+>>> unknown: evalite, again at each change
+evalite watch
+>>> unknown: promptfoo
+npx promptfoo@latest eval -c promptfooconfig.yaml
+>>> unknown: braintrust
+braintrust eval evals/
+>>> unknown: make
+make eval
+>>> unknown: a script in a package that a variable names
+npm --prefix $APP run eval
+>>> met|unknown: a test runner with a config of its own
+vitest run -c vitest.eval.config.ts
+--- vitest.eval.config.ts
+export default { test: { include: ['evals/**/*.eval.ts'] } };
+--- evals/a.eval.ts
+import { it } from 'vitest';
+import { summarise } from '../src/a';
+it('s', async () => { await summarise('x'); });
+>>> met|unknown: a test runner for all tests
+vitest run
+--- src/a.test.ts
+import { summarise } from './a';
+it('s', async () => { await summarise('x'); });
+>>> met|unknown: a file that gets the code as an argument
+tsx scripts/env.ts src/a.ts
+--- scripts/eval.ts
+export {};
+>>> met|unknown: an alias in the eval
+tsx scripts/eval.ts
+--- scripts/eval.ts
+import { summarise } from '@/a';
+await summarise('x');
+--- tsconfig.json
+{"compilerOptions":{"paths":{"@/*":["src/*"]}}}
+>>> met|unknown: a key that is no word for evals
+--- package.json
+{"scripts":{"bench":"tsx scripts/eval.ts"}}
+>>> unknown: a program for evals in a script with another key
+--- package.json
+{"scripts":{"quality":"evalite"}}
+>>> unknown: promptfoo in a script with another key
+--- package.json
+{"scripts":{"quality":"promptfoo eval"}}
+>>> met|unknown: a workflow that runs the file
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- .github/workflows/nightly.yml
+on: workflow_dispatch
+jobs:
+  e:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx tsx scripts/eval.ts
+>>> unknown: a workflow that runs a program for evals
+--- scripts/eval.ts
+export {};
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- .github/workflows/nightly.yml
+on: workflow_dispatch
+jobs:
+  e:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx promptfoo eval
+>>> met|unknown: a workflow for evals that runs a file with another name
+--- scripts/eval.ts
+export {};
+--- scripts/bench.ts
+import { summarise } from '../src/a';
+await summarise('x');
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- .github/workflows/evals.yml
+on: workflow_dispatch
+jobs:
+  e:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx tsx scripts/bench.ts
+>>> met|unknown: a file that nothing runs
+--- package.json
+{"scripts":{"build":"tsc"}}
+>>> gap: the shell's own eval in a workflow
+--- scripts/eval.ts
+export {};
+--- package.json
+{"scripts":{"build":"webpack --devtool eval"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  e:
+    runs-on: ubuntu-latest
+    steps:
+      - run: eval "$(ssh-agent -s)"
+
 === CL-EVAL src/a.ts
 --- src/a.ts
 import { generateText } from 'ai';
@@ -112,3 +218,35 @@ vitest run evals
 node --import tsx --test evals/*.test.ts
 >>> gap|unknown: jest on another folder
 jest e2e
+>>> met|unknown: a file for a program that finds it by its name
+evalite
+--- evals/a.eval.ts
+import { evalite } from 'evalite';
+import { summarise } from '../src/a';
+evalite('s', { data: () => [], task: (i) => summarise(i), scorers: [] });
+
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+>>> gap: no eval
+--- package.json
+{"scripts":{"test":"jest"}}
+>>> gap|unknown: a test
+--- src/a.test.ts
+import { summarise } from './a';
+it('x', () => summarise('q'));
+--- package.json
+{"scripts":{"test":"jest"}}
+>>> met|unknown: another form of the word
+--- scripts/run.ts
+import { summarise } from '../src/a';
+await summarise('x');
+--- package.json
+{"scripts":{"evaluate":"tsx scripts/run.ts"}}
+>>> gap: words that only hold it
+--- src/medieval.ts
+export { summarise } from './a';
+--- package.json
+{"scripts":{"retrieval":"tsx src/medieval.ts"}}

@@ -22,8 +22,14 @@ import {
   ciGateNotes,
   hookControls,
 } from './detect-gates';
-import { evalRuns, JUDGE_KEY } from './eval-runs';
-import { importersOf, importGraph, mayImport, reaches } from './import-graph';
+import { evalDoubts, evalRuns, JUDGE_KEY } from './eval-runs';
+import {
+  importersOf,
+  importGraph,
+  mayImport,
+  reaches,
+  usersOf,
+} from './import-graph';
 import { limitsInput } from './input-limits';
 import type { Touchpoint } from './inventory-schema';
 import {
@@ -242,15 +248,13 @@ export function collectControls({
     ...importGraph([...sources.values()]),
     ...(python?.graph ?? []),
   ]);
+  const repository = { manifests, sources, shellTexts, tests };
   const touchpoints = markJudges({
     touchpoints: found,
-    manifests,
     graph,
-    sources,
-    shellTexts,
-    tests,
+    ...repository,
   });
-  const evals = evalRuns({ manifests, sources, shellTexts, tests });
+  const evals = evalRuns(repository);
   const testsFound = testControls({
     touchpoints,
     graph,
@@ -288,7 +292,13 @@ export function collectControls({
   const notes = [
     ...unreadCiNotes({ touchpoints, meta }),
     ...ciGateNotes(gates),
-    ...evalNotes({ touchpoints, evals, sources }),
+    ...evalNotes({
+      touchpoints,
+      evals,
+      doubts: evalDoubts({ evals, workflows, ...repository }),
+      sources,
+      users: usersOf(mayImport(repository)),
+    }),
     ...typeNotes({ touchpoints, sources }),
     ...mcp.notes,
     ...safeguardNotes({ touchpoints, graph, sources }),

@@ -7,8 +7,8 @@ import { declarationOf } from './classify-provider';
 import { nameOf } from './checks';
 import { callAt } from './detect-direct-calls';
 import { agentCommandsOf } from './detect-other';
-import type { EvalRun } from './eval-runs';
-import { reaches } from './import-graph';
+import type { EvalDoubt, EvalRun } from './eval-runs';
+import { reachedFrom, reaches } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
 import { type Manifest, scriptParts, wordsOf } from './package-scripts';
@@ -78,7 +78,8 @@ export function evalControls({
   evals: readonly EvalRun[];
   sources: ReadonlyMap<string, ts.SourceFile>;
 }): Control[] {
-  return evals.map(({ dir, key, entries }) => {
+  const found = evals.filter(({ entries }) => entries.length > 0);
+  return found.map(({ dir, key, entries }) => {
     const names = entries.map((e) => namesIn(sources.get(e), sources));
     const hit = touchpoints.filter((t) =>
       t.class === 'prompt'
@@ -97,34 +98,47 @@ export function evalControls({
   });
 }
 
-/** `CL-EVAL` is unknown for a prompt when an eval names only its folder: it may
- * run every prompt there, or read one. */
+/** `CL-EVAL` is unknown for a touchpoint that a doubtful eval may cover: its
+ * files may lead there by an import that the graph does not follow, or, for a
+ * prompt, name it; and for a prompt when a sure one names only its folder. */
 export function evalNotes({
   touchpoints,
   evals,
+  doubts,
   sources,
+  users,
 }: {
   touchpoints: readonly Target[];
   evals: readonly EvalRun[];
+  doubts: readonly EvalDoubt[];
   sources: ReadonlyMap<string, ts.SourceFile>;
+  /** Each file → the files that may import it. */
+  users: Graph;
 }): Note[] {
-  const entries = evals.flatMap((run) =>
-    run.entries.map((entry) => ({
-      entry,
-      literals: namesIn(sources.get(entry), sources),
-    }))
+  const entries = new Set(evals.flatMap((run) => run.entries));
+  const names = new Map(
+    [...new Set(doubts.flatMap((d) => d.files ?? []))].map((file) => [
+      file,
+      namesIn(sources.get(file), sources),
+    ])
   );
-  return touchpoints
-    .filter((t) => t.class === 'prompt')
-    .flatMap((t) =>
-      unknownNote({
-        touchpointId: t.id,
-        rung: 'CL-EVAL',
-        evidence: entries
-          .filter((e) => namedIn(e.literals, t.file) === 'folder')
-          .map((e) => e.entry),
-      })
-    );
+  return touchpoints.flatMap((t) => {
+    const leadHere = reachedFrom({ graph: users, from: [t.file] });
+    const mayCover = (file: string) => {
+      const isSure = entries.has(file);
+      if (t.class !== 'prompt')
+        return leadHere.has(file) && !(isSure && file === t.file);
+      const named = namedIn(names.get(file)!, t.file);
+      return named === 'folder' || (named === 'prompt' && !isSure);
+    };
+    return unknownNote({
+      touchpointId: t.id,
+      rung: 'CL-EVAL',
+      evidence: doubts
+        .filter(({ files }) => files === null || files.some(mayCover))
+        .map((d) => d.evidence),
+    });
+  });
 }
 
 type Call = Pick<

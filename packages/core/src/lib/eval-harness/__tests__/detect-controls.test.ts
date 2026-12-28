@@ -7,7 +7,7 @@ import {
   typeControls,
   typeNotes,
 } from '../detect-controls';
-import { evalRuns, JUDGE_KEY } from '../eval-runs';
+import { evalDoubts, evalRuns, JUDGE_KEY } from '../eval-runs';
 import { importGraph } from '../import-graph';
 import type { TouchpointClass } from '../inventory-schema';
 import type { Manifest } from '../package-scripts';
@@ -294,6 +294,19 @@ describe('promptTypeControls', () => {
 });
 
 describe('evalControls for prompts', () => {
+  /** The notes for prompts when only `sources` are there. */
+  const notesOf = (
+    input: Pick<Parameters<typeof evalNotes>[0], 'touchpoints' | 'sources'>
+  ) => {
+    const repository = {
+      manifests: [{ dir: '', scripts: { eval: 'tsx scripts/eval.ts' } }],
+      sources: input.sources,
+    };
+    const found = evalRuns(repository);
+    const doubts = evalDoubts({ evals: found, ...repository });
+    return evalNotes({ ...input, evals: found, doubts, users: new Map() });
+  };
+
   it('attaches a prompt whose folder and name the eval entry has in strings', () => {
     const entry = parseSource({
       path: 'scripts/eval.ts',
@@ -354,7 +367,7 @@ describe('evalControls for prompts', () => {
       sources: new Map([[path, parseSource({ path, text })]]),
     };
     const [control] = evalControls({ ...input, graph });
-    const notes = evalNotes(input);
+    const notes = notesOf(input);
     expect(control.attachedTo).toEqual(expected === 'met' ? ['s'] : []);
     expect(notes).toEqual(
       expected === 'unknown'
@@ -390,7 +403,7 @@ describe('evalControls for prompts', () => {
     };
     const [control] = evalControls({ ...input, graph });
     expect(control.attachedTo).toEqual(expected === 'met' ? ['s'] : []);
-    expect(evalNotes(input).length).toBe(expected === 'unknown' ? 1 : 0);
+    expect(notesOf(input).length).toBe(expected === 'unknown' ? 1 : 0);
   });
 
   it('stays fast with very many prompts and strings', () => {

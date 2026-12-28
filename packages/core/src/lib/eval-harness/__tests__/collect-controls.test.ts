@@ -327,6 +327,7 @@ describe('a limit set by the caller', () => {
       ['src/chat.ts', ''],
       [file, text],
       ['src/far.ts', "import './caller';\ntruncate(x);\n"],
+      ['scripts/judge.ts', ''],
     ];
     return collectControls({
       touchpoints: [tp('src/chat.ts', null)],
