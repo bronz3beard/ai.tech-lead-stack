@@ -17,6 +17,7 @@ import {
   type ModelMessage,
 } from 'ai';
 import fs from 'fs/promises';
+import { createRequire } from 'module';
 import path from 'path';
 import { parseArgs } from 'util';
 import { fitToContext, withRetry } from '../../src/lib/ai/call-guards';
@@ -298,8 +299,26 @@ async function main(): Promise<number> {
   return belowBar.length === 0 ? 0 : 1;
 }
 
-// Only when started directly: a test imports this file.
-if (process.argv[1]?.endsWith(path.join('aristotle', 'eval.ts'))) {
+/**
+ * True when this file is the script that was started, false when it is
+ * imported. The loader says which file the start name means: tsx also takes it
+ * without an extension, as `eval.js` or through a symlink. The repository's
+ * `isMain(import.meta.url)` cannot be used, because the tests load this file as
+ * CommonJS, where `import.meta` is a syntax error.
+ */
+function isStartedDirectly(): boolean {
+  const started = process.argv[1];
+  if (!started) return false;
+  try {
+    return createRequire(started)
+      .resolve(started.replace(/\.js$/, ''))
+      .endsWith(path.join('scripts', 'aristotle', 'eval.ts'));
+  } catch {
+    return false; // Not a file, for example an argument to `node -e`.
+  }
+}
+
+if (isStartedDirectly()) {
   main()
     .then((code) => process.exit(code))
     .catch((err: unknown) => {
