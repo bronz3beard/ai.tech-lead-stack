@@ -398,6 +398,24 @@ describe('renderReport with model passes (full mode)', () => {
     expect(entriesOf(text)).toEqual(entries);
   });
 
+  it('shows a verdict as advice, with the line it quotes', () => {
+    const quote = 'const a = `${b}` ?? ``;';
+    const text = renderReport({
+      graph,
+      kinds,
+      passes: { merged: [{ ...pass, verdict: 'false', quote }], dropped: [] },
+    });
+    expect(text).toContain(
+      `Model check (advice) of \`${chat.file}:${chat.line}\`: false, \`\`\` ${quote} \`\`\``
+    );
+    const unsure = renderReport({
+      graph,
+      kinds,
+      passes: { merged: [{ ...pass, verdict: 'unsure' }], dropped: [] },
+    });
+    expect(unsure).toMatch(/: unsure$/m);
+  });
+
   it('lists passes dropped after one retry and keeps their template text', () => {
     const text = renderReport({
       graph,

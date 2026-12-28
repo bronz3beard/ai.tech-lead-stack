@@ -775,11 +775,15 @@ place:
 exactly when the gap's requirement is a non-deterministic rung) is one line of
 1–200 characters with no URL scheme (`x://`) or `www.` and no HTML comment
 marker; the file name and the SHA-256 match the script's prompt, so a changed
-file needs a new `pass-prompt`; the touchpoint is one of the first places. The
-first invalid result for a file fails the merge (exit 1, nothing merged, counted
-in `passes/attempts.json`); a second invalid result drops that file. Valid
-passes appear in `report.md` under "Model wording (full mode)", each inside a
-`<!-- model:<touchpointId> -->` block; the entries keep the template text.
+file needs a new `pass-prompt`; the touchpoint is one of the first places. An
+answer may add a `verdict` on the gap (`true`, `false` or `unsure`) and a
+`quote`: one line of 10–200 characters that stands in the code the prompt
+showed. `true` and `false` need one. The report prints both as advice; they
+change no gap and no priority. The first invalid result for a file fails the
+merge (exit 1, nothing merged, counted in `passes/attempts.json`); a second
+invalid result drops that file. Valid passes appear in `report.md` under "Model
+wording (full mode)", each inside a `<!-- model:<touchpointId> -->` block; the
+entries keep the template text.
 
 ## Local models
 

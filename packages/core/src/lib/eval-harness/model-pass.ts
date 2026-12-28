@@ -30,20 +30,35 @@ export type CodeOf = ReadonlyMap<
   { text: string } | { withheld: string }
 >;
 
+// The report wraps model text in HTML comment markers; text must not end them.
+const noMarker = (s: string) => !/<!--|--!?>/.test(s);
 const text = z
   .string()
   .regex(/^[^\r\n]{1,200}$/, 'one line of 1 to 200 characters')
   .refine((s) => !/[a-z][a-z0-9+.-]*:\/\/|www\./i.test(s), 'no URL')
-  // The report wraps model text in HTML comment markers; text must not end them.
-  .refine((s) => !/<!--|--!?>/.test(s), 'no HTML comment marker');
+  .refine(noMarker, 'no HTML comment marker');
+/** A line of the user's code. Tabs are the only control characters allowed. */
+const quote = z
+  .string()
+  .trim()
+  .regex(/^(?:\P{Cc}|\t){10,200}$/u, 'one line of 10 to 200 characters')
+  .refine(noMarker, 'no HTML comment marker');
 
-export const modelPassSchema = z.strictObject({
-  schemaVersion: z.literal(MODEL_PASS_SCHEMA_VERSION),
-  touchpointId: z.string().min(1),
-  promptSha256: z.string().regex(/^[0-9a-f]{64}$/),
-  failureMode: text,
-  whyNotDeterministic: text.optional(),
-});
+export const modelPassSchema = z
+  .strictObject({
+    schemaVersion: z.literal(MODEL_PASS_SCHEMA_VERSION),
+    touchpointId: z.string().min(1),
+    promptSha256: z.string().regex(/^[0-9a-f]{64}$/),
+    failureMode: text,
+    whyNotDeterministic: text.optional(),
+    /** Whether the code shows that the gap is true. */
+    verdict: z.enum(['true', 'false', 'unsure']).optional(),
+    quote: quote.optional(),
+  })
+  .refine((p) => !['true', 'false'].includes(p.verdict ?? '') || p.quote, {
+    path: ['quote'],
+    message: 'needed with the verdict true or false',
+  });
 export type ModelPass = z.infer<typeof modelPassSchema>;
 
 export const sha256 = (s: string) =>
@@ -91,13 +106,23 @@ export function codeAround({ text, line }: { text: string; line: number }) {
   };
 }
 
+type Place = Pick<Touchpoint, 'id' | 'file' | 'line'>;
+
+/** The code the prompt shows for a place; empty when it may not be shown. */
+function shownText({ id, line }: Place, code: CodeOf): string {
+  const found = code.get(id);
+  return found && 'text' in found
+    ? codeAround({ text: found.text, line }).text
+    : '';
+}
+
 /** The code of a place between two marker lines. The marker is a hash of that
  * code, so the code cannot hold the line that ends its block. */
 function codeBlock({
   place: { id, file, line },
   code,
 }: {
-  place: Pick<Touchpoint, 'id' | 'file' | 'line'>;
+  place: Place;
   code: CodeOf;
 }): string[] {
   const found = code.get(id) ?? { withheld: 'the script did not read it' };
@@ -153,6 +178,7 @@ export function passPrompt({
       : [
           `whyNotDeterministic: why ${gap.requirement} cannot be a deterministic check here. Template wording: "${gap.whyNotDeterministic}"`,
         ]),
+    'You may add "verdict": "true" when the code below shows that the check is missing, "false" when it shows that the check is there, "unsure" when these lines do not decide it. With "true" or "false" also add "quote": one line copied exactly from that code, 10 to 200 characters, that shows it.',
     'Do not add, drop or re-rank gaps; do not invent facts that are not in the data.',
     '',
     'Data:',
@@ -244,6 +270,9 @@ export function passErrors({
     errors.push(
       `whyNotDeterministic: required for ${target.gap.requirement}, which is not deterministic`
     );
+  const place = graph.touchpoints.find((t) => t.id === id)!;
+  if (pass.quote !== undefined && !shownText(place, code).includes(pass.quote))
+    errors.push(`quote is not in ${place.file}, in the lines the prompt shows`);
   return errors.length ? { errors } : { pass, errors };
 }
 

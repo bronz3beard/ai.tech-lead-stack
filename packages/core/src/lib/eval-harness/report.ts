@@ -296,6 +296,14 @@ function whatToBuild(graph: GraphFile): string[] {
   ];
 }
 
+/** Text from the user's code as inline code: the fence is longer than any run of
+ * backticks in it. */
+function codeSpan(text: string): string {
+  const runs = (text.match(/`+/g) ?? []).map((run) => run.length);
+  const fence = '`'.repeat(Math.max(0, ...runs) + 1);
+  return runs.length ? `${fence} ${text} ${fence}` : `${fence}${text}${fence}`;
+}
+
 /** Full mode: merged model passes, each in its own model block, and the
  * files dropped after one retry. The entries keep the template text. */
 function modelSection(
@@ -308,9 +316,11 @@ function modelSection(
     const why = p.whyNotDeterministic
       ? ` Why not deterministic: ${p.whyNotDeterministic}`
       : '';
+    const check = `Model check (advice) of \`${gap?.evidence[0]}\`: ${p.verdict}${p.quote ? `, ${codeSpan(p.quote)}` : ''}`;
     return [
       `<!-- model:${p.touchpointId} -->`,
       `- \`${p.touchpointId}\` (${gap?.requirement ?? '?'}): ${p.failureMode}${why}`,
+      ...(p.verdict ? [`- ${check}`] : []),
       '<!-- /model -->',
     ];
   });

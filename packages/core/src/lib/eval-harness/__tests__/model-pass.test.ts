@@ -227,14 +227,29 @@ describe('modelPassSchema', () => {
     ['over 200 characters', { failureMode: 'x'.repeat(201) }],
     ['an unknown key', { note: 'x' }],
     ['a short hash', { promptSha256: 'abc' }],
+    ['a verdict of its own', { verdict: 'maybe', quote: 'const x = 1;' }],
+    ['a verdict without a quote', { verdict: 'false' }],
+    ['a quote of nine characters', { verdict: 'true', quote: ' 123456789 ' }],
+    ['a quote over 200', { verdict: 'true', quote: 'x'.repeat(201) }],
+    ['a quote of two lines', { verdict: 'true', quote: 'const x\n= 1234;' }],
+    [
+      'a quote with a comment end',
+      { verdict: 'true', quote: 'x <!-- /model -->' },
+    ],
+    [
+      'a quote with a terminal code',
+      { verdict: 'true', quote: 'const \u001b[31m x' },
+    ],
   ])('rejects %s', (_label, patch) => {
     expect(modelPassSchema.safeParse({ ...pass, ...patch }).success).toBe(
       false
     );
   });
 
-  it('accepts a valid pass', () => {
+  it('accepts a valid pass, and unsure without a quote', () => {
     expect(modelPassSchema.safeParse(pass).success).toBe(true);
+    const unsure = { ...pass, verdict: 'unsure' };
+    expect(modelPassSchema.safeParse(unsure).success).toBe(true);
   });
 });
 
@@ -285,6 +300,56 @@ describe('passErrors', () => {
     const r = errorsOf(bad);
     expect(r.pass).toBeUndefined();
     expect(r.errors.length).toBeGreaterThan(0);
+  });
+});
+
+describe('passErrors on a verdict', () => {
+  const quote = 'const answera = await generateText({ model, prompt });';
+
+  it('accepts a quote from the lines the prompt shows, and keeps it trimmed', () => {
+    const r = errorsOf(pass(a, { verdict: 'false', quote: `  ${quote} ` }));
+    expect(r.errors).toEqual([]);
+    expect(r.pass).toMatchObject({ verdict: 'false', quote });
+    expect(errorsOf(pass(a, { verdict: 'unsure' })).errors).toEqual([]);
+  });
+
+  it('rejects a quote that is not there, also with unsure', () => {
+    const wrong = 'await z.object({}).parse(input);';
+    for (const verdict of ['false', 'unsure'])
+      expect(errorsOf(pass(a, { verdict, quote: wrong })).errors).toEqual([
+        'quote is not in src/a.ts, in the lines the prompt shows',
+      ]);
+  });
+
+  it('rejects a quote from another part of the same file', () => {
+    const far = `${quote}\n${'\n'.repeat(60)}const schema = z.object({});`;
+    const own: CodeOf = new Map([[a, { text: far }]]);
+    const promptSha256 = sha256(
+      passPrompt({ graph, touchpointId: a, code: own })
+    );
+    const file = pass(a, {
+      promptSha256,
+      verdict: 'false',
+      quote: 'const schema = z.object({});',
+    });
+    expect(passErrors({ graph, code: own, file }).errors).toEqual([
+      'quote is not in src/a.ts, in the lines the prompt shows',
+    ]);
+  });
+
+  it('accepts only unsure when no code was shown', () => {
+    const none: CodeOf = new Map([[a, { withheld: 'git ignores it' }]]);
+    const promptSha256 = sha256(
+      passPrompt({ graph, touchpointId: a, code: none })
+    );
+    const check = (over: object) =>
+      passErrors({
+        graph,
+        code: none,
+        file: pass(a, { promptSha256, ...over }),
+      }).errors;
+    expect(check({ verdict: 'unsure' })).toEqual([]);
+    expect(check({ verdict: 'true', quote })).toHaveLength(1);
   });
 });
 
