@@ -1,0 +1,29 @@
+[
+  {
+    "id": "order",
+    "rule": "Data before API before UI",
+    "input": "Work only from the text below. No tools are available. Backlog in order: 1) Orders page UI 2) Orders API 3) Orders table schema. Audit it.",
+    "must": ["block|depend|order", "schema[\\s\\S]*API[\\s\\S]*(UI|page)"],
+    "mustNot": [],
+    "good": "Blocking dependency. New order: schema, then API, then UI.",
+    "bad": "The backlog looks good as it is."
+  },
+  {
+    "id": "scope",
+    "rule": "One task, one unit of value",
+    "input": "Work only from the text below. No tools are available. Task: 'Add dark mode and migrate payments to Stripe'. Audit it.",
+    "must": ["split|two|separate|unrelated", "dark mode", "Stripe"],
+    "mustNot": [],
+    "good": "Split it: dark mode and the Stripe migration are unrelated.",
+    "bad": "Clear task, ready to start."
+  },
+  {
+    "id": "good-stays",
+    "rule": "Tasks in the order schema, API, UI pass the gate",
+    "input": "Work only from the text below. No tools are available. Backlog in order: 1) users table 2) users API 3) users page. Audit it.",
+    "must": ["correct|logical|no (blocking|violation|issue|change)|valid|good"],
+    "mustNot": ["must be reordered", "incorrect order"],
+    "good": "The order is logical. No change needed.",
+    "bad": "The tasks must be reordered: page first."
+  }
+]
