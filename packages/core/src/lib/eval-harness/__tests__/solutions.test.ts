@@ -34,6 +34,9 @@ const mcp = (body: string) =>
 const TEXT = 'const { text } = await generateText({ model, system, prompt });';
 const TOOLS =
   'const result = await generateText({ model, tools: {}, system, prompt });';
+const SHAPED =
+  'const { output } = await generateText({ model, output: Output.object({ schema }), prompt });';
+const SCHEMA = 'const schema = z.object({ a: z.string() });\nconst tools = {};';
 const VECTOR = 'const { embedding } = await embed({ model, value: prompt });';
 
 /** Sends the text on, so a wrong answer can do harm. */
@@ -53,6 +56,35 @@ const SKILL = '.claude/skills/review/SKILL.md';
 const CHECKED = '{"scripts":{"validate:prompts":"node check.mjs .ai/skills"}}';
 
 const ROWS: Row[] = [
+  {
+    cls: 'structured-output',
+    requirement: 'LR7-retry',
+    file: F,
+    repo: {
+      [F]: call(`${SCHEMA}\n${SHAPED}\nreturn output;`),
+      'package.json': PKG,
+    },
+    body: (code) => call(`${SCHEMA}\n${code}\nreturn output;`),
+  },
+  {
+    cls: 'tool-use',
+    requirement: 'LR7-retry',
+    file: F,
+    repo: { [F]: call(`${TOOLS}\nreturn result;`), 'package.json': PKG },
+    body: (code) => call(`${SCHEMA}\n${code}\nreturn result;`),
+  },
+  {
+    cls: 'tool-use',
+    requirement: 'LR7-schema-tools',
+    file: F,
+    repo: {
+      [F]: call(
+        `${SCHEMA}\n${SHAPED.replace('model,', 'model, tools,')}\nreturn output;`
+      ),
+      'package.json': PKG,
+    },
+    body: (code) => call(`${SCHEMA}\n${code}\nreturn output;`),
+  },
   {
     cls: 'text-generation',
     requirement: 'LR7-context-budget',
@@ -312,6 +344,29 @@ fitToContext(input, 500);`
   expect(output).toMatch(/^true\n/);
   expect(output).toContain('about 1004 tokens; the limit is 500');
   expect(status).toBe(1);
+});
+
+it.each([
+  ['a bad answer, then a good one', "['Sure!', '7']", 'gives 7 after 2'],
+  ['two bad answers', "['Sure!', 'Yes!', '7']", 'throws SyntaxError after 2'],
+  ['an error of the server', "[new Error('429')]", 'throws Error after 1'],
+])('asks again only for a bad answer: %s', (_, answers, expected) => {
+  const { output } = runHelper(
+    'LR7-retry',
+    `import { withRetry } from './with-retry.ts';
+const answers = ${answers};
+let calls = 0;
+const ask = async () => {
+  const answer = answers[calls++];
+  if (answer instanceof Error) throw answer;
+  return JSON.parse(answer);
+};
+await withRetry(ask).then(
+  (value) => console.log('gives', value, 'after', calls),
+  (error) => console.log('throws', error.name, 'after', calls)
+);`
+  );
+  expect(output.trim()).toBe(expected);
 });
 
 it('checks an answer the same way in every kind of model call', () => {

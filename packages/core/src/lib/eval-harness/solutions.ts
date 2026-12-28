@@ -181,6 +181,69 @@ ${made}`,
     };
   };
 
+const WITH_RETRY = `/** By name, so this file needs no library: the AI SDK's errors for a bad answer
+ * and a bad tool call, zod's error, and the one of JSON.parse. */
+const BAD_ANSWER = [
+  'AI_NoObjectGeneratedError',
+  'AI_NoOutputGeneratedError',
+  'AI_InvalidToolInputError',
+  'AI_NoSuchToolError',
+  'ZodError',
+  'SyntaxError',
+];
+
+/** Asks once more, only when the answer had the wrong shape. */
+export async function withRetry<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    const isBadAnswer = error instanceof Error && BAD_ANSWER.includes(error.name);
+    if (!isBadAnswer) throw error;
+    return call();
+  }
+}
+`;
+
+const retry =
+  (code: string) =>
+  ({ file, line }: Place): Solution => {
+    const helper = helperFor({ file, name: 'with-retry', code: WITH_RETRY });
+    return {
+      need: 'harness',
+      title: 'Ask again once when the answer does not fit',
+      files: [
+        helper.file,
+        {
+          path: `${file}:${line}`,
+          code: `// Needs: import { withRetry } from '${helper.from}';\n${code}`,
+        },
+      ],
+      doneWhen:
+        'A fake model that answers badly once, then well, gives the good answer.',
+    };
+  };
+
+const RETRY_ANSWER = `const output = await withRetry(async () => {
+  const result = await generateText({ model, output: Output.object({ schema }), prompt });
+  return result.output; // read or parse the answer in here: this is where a bad one throws
+});`;
+
+const RETRY_TOOL_CALL = `// The second try runs the tools again: use it only when that does no harm.
+const result = await withRetry(async () => {
+  const answer = await generateText({ model, tools, prompt });
+  const bad = answer.toolCalls.find((c) => c.invalid);
+  if (bad) throw bad.error; // the AI SDK reports a bad tool call, it does not throw
+  return answer;
+});`;
+
+const TWO_CALLS = `// Needs: import { generateText, Output, stepCountIs } from 'ai';
+const found = await generateText({ model, tools, prompt, stopWhen: stepCountIs(5) });
+const { output } = await generateText({
+  model,
+  output: Output.object({ schema }),
+  prompt: \`Put this in the schema:\\n\\n\${found.text}\`,
+});`;
+
 /** A recipe that is one piece of code for the place itself. */
 const atPlace =
   (recipe: { title: string; code: string; doneWhen: string }) =>
@@ -243,6 +306,13 @@ const RECIPES: Readonly<Record<string, (place: Place) => Solution>> = {
     'value',
     'const { embedding } = await embed({ model, ...input });'
   ),
+  'LR7-retry': retry(RETRY_ANSWER),
+  'tool-use LR7-retry': retry(RETRY_TOOL_CALL),
+  'LR7-schema-tools': atPlace({
+    title: 'Use tools in one call and ask for the shape in a second',
+    code: TWO_CALLS,
+    doneWhen: 'No call has both tools and a schema.',
+  }),
   'text-generation CL-TYPE': checkAnswer,
   'structured-output CL-TYPE': checkAnswer,
   'tool-use CL-TYPE': atPlace({

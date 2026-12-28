@@ -638,6 +638,8 @@ the recipe says that there is no code yet.
 | `CL-GATE`            | Prompt file    | Run the prompt check on every pull request                                  |
 | `CL-GATE`            | Code           | Test this file on every pull request                                        |
 | `LR7-context-budget` | Model call     | Refuse an input the model cannot read whole                                 |
+| `LR7-retry`          | Model call     | Ask again once when the answer does not fit                                 |
+| `LR7-schema-tools`   | Model call     | Use tools in one call and ask for the shape in a second                     |
 
 ## The report and the caps
 
