@@ -183,6 +183,7 @@ export async function runHarness({
       ),
     ],
     manifests: meta.manifests,
+    records: meta.calibration,
   });
   const verdicts = languageVerdicts({
     ...meta,

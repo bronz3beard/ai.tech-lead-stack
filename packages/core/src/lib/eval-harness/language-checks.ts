@@ -11,6 +11,7 @@ import { EVAL_KEY } from './eval-runs';
 import type { Workflow } from './detect-gates';
 import { DOTNET_MARK } from './dotnet-marks';
 import type { Touchpoint } from './inventory-schema';
+import type { CalibrationRecord } from './judge-calibration';
 import { lex } from './lex';
 import type { Note } from './note';
 import { isUnwritten } from './not-written';
@@ -61,6 +62,46 @@ export const openFiles = (texts: readonly Text[]): ReadonlySet<string> =>
       .map((t) => t.file)
   );
 
+/** The scripts of a package that are named an eval or name a tool for it. */
+const evalScripts = ({ scripts }: Manifest) =>
+  Object.entries(scripts)
+    .filter(([key, text]) => EVAL_KEY.test(key) || EVAL_TOOLS.test(text))
+    .map(([, text]) => text);
+const packageFile = (m: Manifest) => path.posix.join(m.dir, 'package.json');
+
+/** `node evals/judge.mts`, with nothing else that it runs or loads. */
+const ONE_PROGRAM = /^(?:[@\w-]+ )*([\w./-]+)$/;
+
+/** What is there for a judge with a record: its program, its labels, the files
+ * that it names, and a package whose only script for evals runs it. It says
+ * how good the answers are, not that an eval runs the call. A judge that starts
+ * or asks the program is found by `evalDoubts`, and only one in TypeScript is
+ * followed there. */
+function ofJudges({
+  records,
+  texts,
+  manifests,
+}: {
+  records: readonly CalibrationRecord[];
+  texts: readonly Text[];
+  manifests: readonly Manifest[];
+}): (file: string) => boolean {
+  const own = records.filter((r) => isParsed(r.judgeFile));
+  const judges = new Set(own.map((r) => r.judgeFile));
+  const said = texts.filter((t) => judges.has(t.file)).map((t) => t.text);
+  const runsJudge = (m: Manifest) =>
+    evalScripts(m).every((text) => {
+      const program = ONE_PROGRAM.exec(text.trim())?.[1];
+      return !!program && judges.has(path.posix.join(m.dir, program));
+    });
+  const theirs = new Set([
+    ...judges,
+    ...own.map((r) => r.labelsFile),
+    ...manifests.filter(runsJudge).map(packageFile),
+  ]);
+  return (file) => theirs.has(file) || said.some((text) => text.includes(file));
+}
+
 /** What may be an eval, sorted: files by name, package scripts by their key,
  * and files that name an eval tool outside a comment. */
 export function evalEvidence({
@@ -68,6 +109,7 @@ export function evalEvidence({
   texts,
   settings = [],
   manifests = [],
+  records = [],
 }: {
   /** Every file of the repository. */
   files: readonly string[];
@@ -76,6 +118,8 @@ export function evalEvidence({
   /** What is no code, such as the commands of a workflow. */
   settings?: readonly Text[];
   manifests?: readonly Manifest[];
+  /** How the judges were measured. */
+  records?: readonly CalibrationRecord[];
 }): string[] {
   const found = [
     ...files.filter((f) => isNamedEval(f) && !isAgentText(f)),
@@ -84,16 +128,13 @@ export function evalEvidence({
       .filter((t) => EVAL_TOOLS.test(lex(t).uncommented))
       .map((t) => t.file),
     ...settings.filter((t) => EVAL_TOOLS.test(t.text)).map((t) => t.file),
-    ...manifests
-      .filter(({ scripts }) =>
-        Object.entries(scripts).some(
-          ([key, text]) => EVAL_KEY.test(key) || EVAL_TOOLS.test(text)
-        )
-      )
-      .map((m) => path.posix.join(m.dir, 'package.json')),
+    ...manifests.filter((m) => evalScripts(m).length > 0).map(packageFile),
   ];
   const open = openFiles(texts);
-  return [...new Set(found)].filter((f) => !open.has(f)).sort();
+  const isOfJudge = ofJudges({ records, texts, manifests });
+  return [...new Set(found)]
+    .filter((f) => !open.has(f) && !isOfJudge(f))
+    .sort();
 }
 
 /** The commands that run a language's tests, by its id in `stack.ts`. */
