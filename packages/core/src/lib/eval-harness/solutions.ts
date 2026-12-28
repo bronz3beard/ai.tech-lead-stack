@@ -89,6 +89,27 @@ jobs:
 ${steps.map((step) => `      - ${step}`).join('\n')}`,
 });
 
+/** The name a file in `dir` imports `file` by: TypeScript leaves the ending out,
+ * JavaScript run by Node needs it. */
+function importName(dir: string, file: string) {
+  const to = path.posix
+    .relative(dir, file)
+    .replace(/\.tsx?$/, '')
+    .replace(/\.([cm])ts$/, '.$1js');
+  return to.startsWith('.') ? to : `./${to}`;
+}
+
+/** The import is a comment, so the pasted file alone tests nothing and closes
+ * no gap. */
+const startingTest = (from: string) => `// 1. Import the function to test:
+// import { ask } from '${from}';
+// With vitest, also: import { it } from 'vitest'; with node --test: from 'node:test'.
+
+it('gives the right result with a fake model', async () => {
+  // 2. Call it with a model that always gives the same answer, and check the result.
+  throw new Error('Not written yet');
+});`;
+
 /** A recipe that is one piece of code for the place itself. */
 const atPlace =
   (recipe: { title: string; code: string; doneWhen: string }) =>
@@ -105,7 +126,7 @@ const checkAnswer = atPlace({
   doneWhen: 'An answer of the wrong shape throws before anything uses it.',
 });
 
-/** By `<class> <requirement>`. */
+/** By `<class> <requirement>`, or by `<requirement>` for any code. */
 const RECIPES: Readonly<Record<string, (place: Place) => Solution>> = {
   'prompt CL-TYPE': ({ file }) => ({
     need: 'harness',
@@ -128,6 +149,21 @@ const RECIPES: Readonly<Record<string, (place: Place) => Solution>> = {
     ],
     doneWhen: 'A broken prompt turns a pull request red.',
   }),
+  'CL-GATE': ({ file }) => {
+    const { dir, name, ext } = path.posix.parse(file);
+    return {
+      need: 'harness',
+      title: 'Test this file on every pull request',
+      files: [
+        {
+          path: path.posix.join(dir, `${name}.test${ext}`),
+          code: startingTest(importName(dir, file)),
+        },
+        workflow('run: npm ci', 'run: npm test'),
+      ],
+      doneWhen: `Breaking ${file} turns a pull request red.`,
+    };
+  },
   'text-generation CL-TYPE': checkAnswer,
   'structured-output CL-TYPE': checkAnswer,
   'tool-use CL-TYPE': atPlace({
@@ -164,13 +200,16 @@ export function solutionFor({
   place: Place;
   requirement: string;
 }): Solution {
-  const recipe = RECIPES[`${place.class} ${requirement}`];
+  const isPrompt = place.class === 'prompt';
+  const recipe =
+    RECIPES[`${place.class} ${requirement}`] ??
+    (isPrompt ? undefined : RECIPES[requirement]);
   if (!recipe) throw new Error(`no solution for ${place.class} ${requirement}`);
   const solution = recipe(place);
-  if (place.class === 'prompt' || isParsed(place.file)) return solution;
-  const path = `${place.file}:${place.line}`;
+  if (isPrompt || isParsed(place.file)) return solution;
+  const at = `${place.file}:${place.line}`;
   return {
     ...solution,
-    files: [{ path, code: 'There is no code for this language yet.' }],
+    files: [{ path: at, code: 'There is no code for this language yet.' }],
   };
 }

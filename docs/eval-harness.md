@@ -624,9 +624,10 @@ a reviewed code change.
 `solutions.ts` has a recipe for a missing check: the files to add or change with
 their code, the file and line of the place itself, and when it is done.
 `solutions.test.ts` puts each recipe into a small repository with that gap and
-scans it again: the gap has to be closed. The code is for TypeScript and
-JavaScript; for a place in another language the recipe says that there is no
-code yet.
+scans it again: the gap has to be closed. Where the developer has to write a
+part, such as the check in a new test, the pasted files alone leave the gap
+open. The code is for TypeScript and JavaScript; for a place in another language
+the recipe says that there is no code yet.
 
 | Missing   | Place          | What to build                                                               |
 | --------- | -------------- | --------------------------------------------------------------------------- |
@@ -635,6 +636,7 @@ code yet.
 | `CL-TYPE` | Agent command  | Check what the command printed                                              |
 | `CL-TYPE` | Prompt file    | Check the prompt files with a script                                        |
 | `CL-GATE` | Prompt file    | Run the prompt check on every pull request                                  |
+| `CL-GATE` | Code           | Test this file on every pull request                                        |
 
 ## The report and the caps
 

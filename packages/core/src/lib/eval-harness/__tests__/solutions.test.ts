@@ -17,6 +17,8 @@ interface Row {
   repo: Files;
   /** The place's file with the recipe's code put in at its line. */
   body?: (code: string) => string;
+  /** The part only the developer can write. The gap stays until it is there. */
+  written?: (built: Files) => Files;
 }
 
 const F = 'src/f.ts';
@@ -34,12 +36,36 @@ const TOOLS =
   'const result = await generateText({ model, tools: {}, system, prompt });';
 const VECTOR = 'const { embedding } = await embed({ model, value: prompt });';
 
+/** Sends the text on, so a wrong answer can do harm. */
+const POSTED = call(
+  `${TEXT}\nawait fetch('https://x.example', { method: 'POST', body: text });`
+);
+const JS = 'src/g.js';
+/** Takes the comment off the import a recipe leaves to the developer. */
+const withImport = (file: string) => (built: Files) => ({
+  ...built,
+  [file]: built[file].replace('// import { ask }', 'import { ask }'),
+});
 const PROMPT = '---\nname: a\ndescription: b\nmodes: [mcp]\n---\nDo it.\n';
 const P = '.ai/skills/a.md';
 const SKILL = '.claude/skills/review/SKILL.md';
 const CHECKED = '{"scripts":{"validate:prompts":"node check.mjs .ai/skills"}}';
 
 const ROWS: Row[] = [
+  {
+    cls: 'text-generation',
+    requirement: 'CL-GATE',
+    file: F,
+    repo: { [F]: POSTED, 'package.json': PKG },
+    written: withImport('src/f.test.ts'),
+  },
+  {
+    cls: 'text-generation',
+    requirement: 'CL-GATE',
+    file: JS,
+    repo: { [JS]: POSTED.replaceAll(': string', ''), 'package.json': PKG },
+    written: withImport('src/g.test.js'),
+  },
   {
     cls: 'prompt',
     requirement: 'CL-TYPE',
@@ -166,13 +192,17 @@ const gapsIn = async (files: Files) =>
 it.each(ROWS)(
   'the recipe for $cls $requirement in $file closes its gap',
   async (row) => {
-    const { cls, requirement, file, repo } = row;
+    const { cls, requirement, file, repo, written } = row;
     expect(await gapsIn(repo)).toContain(`${file} ${requirement}`);
     const place = (await graphOf(repo)).touchpoints.find(
       (t) => t.file === file
     )!;
     expect(place.class).toBe(cls);
-    const built = paste(row, solutionFor({ place, requirement }));
+    const pasted = paste(row, solutionFor({ place, requirement }));
+    if (written)
+      expect(await gapsIn(pasted)).toContain(`${file} ${requirement}`);
+    const built = written ? written(pasted) : pasted;
+    expect(syntaxErrors(pasted)).toEqual([]);
     expect(syntaxErrors(built)).toEqual([]);
     expect(await gapsIn(built)).not.toContain(`${file} ${requirement}`);
   }
@@ -212,6 +242,32 @@ describe('the prompt check', () => {
   it('reads only SKILL.md in a skill folder', () => {
     const files = { [SKILL]: PROMPT, '.claude/skills/review/more.md': 'x' };
     expect(verdict(files, '.claude/skills/review').status).toBe(0);
+  });
+});
+
+describe('the starting test', () => {
+  const filesFor = (file: string) => {
+    const place = { class: 'agent-cli', file, line: 1 } as const;
+    return solutionFor({ place, requirement: 'CL-GATE' }).files;
+  };
+
+  it('fails on its own line until someone writes the check', () => {
+    const it = 'globalThis.it = (_, test) => test();\n';
+    const run = runNode({ 't.mjs': it + filesFor(F)[0].code }, 't.mjs');
+    expect(run.status).toBe(1);
+    expect(run.output).toContain('Error: Not written yet');
+  });
+
+  it.each([
+    ['src/f.ts', 'src/f.test.ts', './f'],
+    ['app/chat/View.tsx', 'app/chat/View.test.tsx', './View'],
+    ['lib/a.mts', 'lib/a.test.mts', './a.mjs'],
+    ['lib/a.js', 'lib/a.test.js', './a.js'],
+    ['main.ts', 'main.test.ts', './main'],
+  ])('sits next to %s and imports it', (file, test, from) => {
+    const [first] = filesFor(file);
+    expect(first.path).toBe(test);
+    expect(first.code).toContain(`from '${from}';`);
   });
 });
 
