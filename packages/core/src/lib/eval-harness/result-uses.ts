@@ -272,6 +272,7 @@ function follow({
           : undefined;
       const part = partOf(v, key);
       if (part) add({ ...part, at: p });
+      else if (key === 'length' && asksSize(outerOf(p))) use(v, 'guarded');
     } else if (ts.isCallExpression(p)) {
       give(v, p, e);
     } else if (ts.isNewExpression(p)) {
@@ -330,6 +331,15 @@ function follow({
     }
   }
   return out;
+}
+
+/** `v.length !== 1536`: which size it has, not whether there is any. */
+function asksSize({ parent: p }: ts.Node): boolean {
+  return (
+    ts.isBinaryExpression(p) &&
+    /^[!=]==?$/.test(p.operatorToken.getText()) &&
+    ![p.left, p.right].some((e) => /^[01]$/.test(e.getText()))
+  );
 }
 
 /** `e` is only asked about: `if (e)`, `!e`, `e === x`, `e && …`. */

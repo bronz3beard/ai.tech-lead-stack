@@ -56,8 +56,8 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Answer checks',
-    'a check inside a function whose name does not say so (`save(data)`); `?` for a check that is not a schema’s `parse` (`isValid(data)`), for a function of the project between the answer and its check, for a raw answer that is also saved, returned or given to a function, for a failed check that is only logged, for a raw answer used after a check that runs only when there is one (`if (data) S.parse(data)`), and for an answer kept in a property',
-    'a `.parse` of another library that checks no shape; a schema that takes anything (`z.any()`)',
+    'a check inside a function whose name does not say so (`save(data)`); `?` for a check that is not a schema’s `parse` (`isValid(data)`, `vector.length !== 1536`), for a function of the project between the answer and its check, for a raw answer that is also saved, returned or given to a function, for a failed check that is only logged, for a raw answer used after a check that runs only when there is one (`if (data) S.parse(data)`), and for an answer kept in a property',
+    'a `.parse` of another library that checks no shape; a schema that takes anything (`z.any()`); a field that the schema does not name, read from the raw answer after the check',
   ],
   [
     'Context size',

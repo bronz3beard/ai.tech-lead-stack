@@ -1461,3 +1461,100 @@ if (Array.isArray(data)) S.parse(data); return data;
 if (q === 'a') S.parse(data); return data;
 >>> gap: h6 checked for one item of the page
 if (res.items[0]) S.parse(data); return data;
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { embed, embedMany } from 'ai';
+import OpenAI from 'openai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+const DIM = 1536;
+const Vec = z.array(z.number()).length(DIM);
+const client = new OpenAI();
+const emb = openai.embedding('text-embedding-3-small');
+export async function go(q: string, texts: string[], db: any, assertDims: any) {
+@@
+}
+>>> met|unknown: e1 size asked, else throws
+const { embedding } = await embed({ model: emb, value: q }); if (embedding.length !== DIM) throw new Error('size'); await db.insert(embedding);
+>>> met|unknown: e2 number of vectors asked
+const { embeddings } = await embedMany({ model: emb, values: texts }); if (embeddings.length !== texts.length) throw new Error('count'); await db.insert(embeddings);
+>>> met|unknown: e3 size asked for each
+const { embeddings } = await embedMany({ model: emb, values: texts }); for (const e of embeddings) if (e.length !== DIM) throw new Error('size'); await db.insert(embeddings);
+>>> met|unknown: e4 assert
+const { embedding } = await embed({ model: emb, value: q }); console.assert(embedding.length === DIM); await db.insert(embedding);
+>>> met|unknown: e5 own assertion function
+const { embedding } = await embed({ model: emb, value: q }); assertDims(embedding, DIM); await db.insert(embedding);
+>>> met|unknown: e6 openai, size asked
+const r = await client.embeddings.create({ model: 'text-embedding-3-small', input: q }); const v = r.data[0].embedding; if (v.length !== DIM) throw new Error('size'); return v;
+>>> gap: e7 openai raw
+const r = await client.embeddings.create({ model: 'text-embedding-3-small', input: q }); return r.data[0].embedding;
+>>> gap: e8 only asked whether there is one
+const { embedding } = await embed({ model: emb, value: q }); if (!embedding.length) throw new Error('none'); await db.insert(embedding);
+>>> gap: e9 the same with === 0
+const { embedding } = await embed({ model: emb, value: q }); if (embedding.length === 0) throw new Error('none'); await db.insert(embedding);
+>>> met: e10 openai list parsed
+const r = await client.embeddings.create({ model: 'text-embedding-3-small', input: texts }); return z.array(Vec).parse(r.data.map((d) => d.embedding));
+>>> met: e11 openai each parsed
+const r = await client.embeddings.create({ model: 'text-embedding-3-small', input: texts }); return r.data.map((d) => Vec.parse(d.embedding));
+>>> gap: e12 openai list raw
+const r = await client.embeddings.create({ model: 'text-embedding-3-small', input: texts }); return r.data.map((d) => d.embedding);
+>>> gap: e13 normalised
+const { embedding } = await embed({ model: emb, value: q }); const n = Math.hypot(...embedding); return embedding.map((x) => x / n);
+>>> gap: e14 size kept beside it
+const { embedding } = await embed({ model: emb, value: q }); await db.insert({ embedding, size: embedding.length });
+>>> gap: e15 SQL text
+const { embedding } = await embed({ model: emb, value: q }); await db.query(`select * from t order by v <-> '[${embedding.join(',')}]'`);
+>>> gap: e16 JSON text
+const { embedding } = await embed({ model: emb, value: q }); await db.query('select 1', [JSON.stringify(embedding)]);
+>>> met: e17 returned after the check
+const { embedding } = await embed({ model: emb, value: q }); return Vec.parse(embedding);
+>>> met: e18 safeParse
+const { embedding } = await embed({ model: emb, value: q }); const r = Vec.safeParse(embedding); if (!r.success) throw new Error('bad'); return r.data;
+>>> gap: e19 safeParse lost
+const { embedding } = await embed({ model: emb, value: q }); Vec.safeParse(embedding); return embedding;
+>>> met: e20 with usage
+const { embedding, usage } = await embed({ model: emb, value: q }); await db.log(usage.tokens); return Vec.parse(embedding);
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { execFile, execFileSync, spawnSync, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import { z } from 'zod';
+const S = z.object({ result: z.string() });
+const run = promisify(execFile);
+export async function go(q: string, db: any) {
+@@
+}
+>>> met: a1 sync, checked
+const out = execFileSync('claude', ['-p', q, '--output-format', 'json'], { encoding: 'utf8' }); return S.parse(JSON.parse(out));
+>>> gap: a2 sync, raw
+const out = execFileSync('claude', ['-p', q, '--output-format', 'json'], { encoding: 'utf8' }); return JSON.parse(out).result;
+>>> met: a3 async, checked
+const { stdout } = await run('claude', ['-p', q, '--output-format', 'json']); return S.parse(JSON.parse(stdout));
+>>> gap: a4 async, raw
+const { stdout } = await run('claude', ['-p', q, '--output-format', 'json']); const d = JSON.parse(stdout); await db.save(d.result);
+>>> unknown: a5 plain text shown
+const { stdout } = await run('claude', ['-p', q]); return stdout.trim();
+>>> met: a6 spawnSync with status
+const r = spawnSync('claude', ['-p', q, '--output-format', 'json'], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); return S.parse(JSON.parse(r.stdout));
+>>> gap: a7 spawnSync raw
+const r = spawnSync('claude', ['-p', q, '--output-format', 'json'], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); return JSON.parse(r.stdout).result;
+>>> unknown: a8 events
+const p = spawn('claude', ['-p', q]); let out = ''; p.stdout.on('data', (d) => (out += d)); p.on('close', () => db.save(JSON.parse(out)));
+>>> met: a9 lines of json
+const { stdout } = await run('claude', ['-p', q, '--output-format', 'stream-json']); return stdout.split('\n').filter(Boolean).map((l) => S.parse(JSON.parse(l)));
+>>> gap: a10 lines of json raw
+const { stdout } = await run('claude', ['-p', q, '--output-format', 'stream-json']); return stdout.split('\n').filter(Boolean).map((l) => JSON.parse(l));
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export async function go(q: string, wanted: number, db: any) {
+const { text, toolCalls } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: {} });
+@@
+}
+>>> gap: i1 exactly one call
+if (toolCalls.length === 1) await db.remove((toolCalls[0].input as any).id);
+>>> gap: i2 any call
+if (toolCalls.length !== 0) await db.remove((toolCalls[0].input as any).id);
+>>> gap|unknown: i3 as many calls as asked for
+if (toolCalls.length !== wanted) throw new Error('count'); await db.remove((toolCalls[0].input as any).id);
