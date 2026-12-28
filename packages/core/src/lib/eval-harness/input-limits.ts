@@ -194,6 +194,19 @@ function partsOf(given: ts.Expression): Parts {
   return held ? heldParts(held) : readParts({ e });
 }
 
+const isSystem = (key: string) => /^(?:system|instructions)/.test(key);
+/** The options a limiting function gets: `f({ prompt })`, or one level down in
+ * a named argument, `f({ input: { prompt }, model })`. */
+const limitedKeys = (arg: ts.Expression | undefined): string[] =>
+  !arg || !ts.isObjectLiteralExpression(arg)
+    ? []
+    : [
+        ...objectKeys(arg),
+        ...arg.properties.flatMap((p) =>
+          ts.isPropertyAssignment(p) ? objectKeys(p.initializer) : []
+        ),
+      ];
+
 /** What the call gives for one of its `inputs`. The last one wins, also one
  * from a spread; any input after a spread takes the place of what it cut. */
 function givenFor({
@@ -216,8 +229,9 @@ function givenFor({
       if (value) return partsOf(value);
       if (isReplaced) continue;
       if (isLimit(from)) {
-        const keys = objectKeys(from.arguments[0]);
-        if (keys.length === 0 || keys.includes(key))
+        const keys = limitedKeys(from.arguments[0]);
+        const isInput = (k: string) => inputs.includes(k) || isSystem(k);
+        if (keys.includes(key) || !keys.some(isInput))
           return { limit: from, isOpen: false };
       } else if (!ts.isObjectLiteralExpression(from)) {
         const limit = listedIn(from);
@@ -249,7 +263,7 @@ export function contextBudget({
   if (contextSize && optionAt(arg, contextSize))
     return { safeguard, form: 'num_ctx', line: lineOf(sf, call) };
   if (!arg || !limitsInput(sf)) return null;
-  const inputs = input.filter((key) => !/^(?:system|instructions)/.test(key));
+  const inputs = input.filter((key) => !isSystem(key));
   const given = inputs.flatMap((key) => givenFor({ arg, key, inputs }) ?? []);
   const limit = given.find((g) => g.limit)?.limit;
   if (!limit) return null;

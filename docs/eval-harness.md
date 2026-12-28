@@ -287,18 +287,18 @@ wraps the call in its own `try` or parses the call's own result, or a
 `providerOptions.ollama.num_ctx` (`options.num_ctx` for `ollama`), or
 `truncate`, `truncateToTokens`, `trimToBudget`, `fitToContext` or `capJson` in
 what the call sends (`prompt`, `messages`, `input`, `contents`, …) or spread
-into the call (`...input`), when no later property sets that input again. The
-function may be called right there or in a `const`, which may belong to a
-function around the call, so a call in a `withRetry` callback counts too. Texts
-written in the code may stand beside the cut one. With any other value beside it
-(a template, `+`, the other branch of a condition, one more message), the budget
-is unknown (`?`). A limit on the system text says nothing about the rest, and
-`countTokens` and `estimateTokens` count only in a condition that chooses the
-input. A limit in a callback (`messages.map((m) => truncate(m))`) cuts each
-part, not the whole, and does not count. When a file that imports the call
-directly uses one of these functions, the budget is unknown too: it may limit
-this input or another. `maxOutputTokens` caps output, not context, so it never
-counts.
+into the call (`...input`, also as in `...fitToContext({ input, modelId })`),
+when no later property sets that input again. The function may be called right
+there or in a `const`, which may belong to a function around the call, so a call
+in a `withRetry` callback counts too. Texts written in the code may stand beside
+the cut one. With any other value beside it (a template, `+`, the other branch
+of a condition, one more message), the budget is unknown (`?`). A limit on the
+system text says nothing about the rest, and `countTokens` and `estimateTokens`
+count only in a condition that chooses the input. A limit in a callback
+(`messages.map((m) => truncate(m))`) cuts each part, not the whole, and does not
+count. When a file that imports the call directly uses one of these functions,
+the budget is unknown too: it may limit this input or another. `maxOutputTokens`
+caps output, not context, so it never counts.
 
 **Blast radius**, from the touchpoint's own file and the files that import it,
 tests left out (for the MCP surface, also the files it imports): `0` none, `1`

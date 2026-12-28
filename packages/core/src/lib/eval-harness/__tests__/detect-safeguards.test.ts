@@ -298,6 +298,12 @@ describe('detectSafeguards: context budget', () => {
     ['a function of a package', '', 'messages: convert(capJson(x))'],
     ['each branch limited', '', "prompt: z ? capJson(x) : capJson(y, 'z')"],
     ['a limit that is skipped', '', 'prompt: z && capJson(x)'],
+    ['the name of its argument', '', '...capJson({ input: read(x), modelId })'],
+    [
+      'the name of its argument, written out',
+      '',
+      '...capJson({ input: { system: y, prompt: x }, modelId })',
+    ],
     ['a raw system text', '', 'system: y, prompt: capJson(x)'],
     [
       'a system message',
@@ -361,6 +367,12 @@ describe('detectSafeguards: context budget', () => {
         '  const p = capJson(o);',
         '  return generateText({ ...o });',
         '}',
+      ],
+    ],
+    [
+      'a named argument that holds only a system text',
+      [
+        'generateText({ prompt, ...capJson({ input: { system: x }, modelId }) });',
       ],
     ],
     [
