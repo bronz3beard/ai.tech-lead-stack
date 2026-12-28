@@ -92,46 +92,235 @@ const PYTHON_TESTS = /^(?:python[\d.]* -m )?(?:pytest|unittest)\b/;
 /** They test a running program, in whatever language it is written. */
 const FROM_OUTSIDE = /^(?:playwright|cypress)\b/;
 
-/** What a command does for the tests of `language`. */
-const commandReader = (language: string) => (command: string) => {
-  const c = bareCommand(command);
-  if (c === '') return 'other';
-  if (c === null) return 'unknown';
-  if (TEST_COMMANDS[language].test(c)) return 'tests';
-  return !FROM_OUTSIDE.test(c) &&
-    (isHarmless(c) ||
-      NO_TESTS.test(c) ||
-      [PYTHON_TESTS, ...Object.values(TEST_COMMANDS)].some((t) => t.test(c)))
-    ? 'other'
-    : 'unknown';
+/** A command that runs all tests of a folder, unless something in it may leave
+ * some out: only the options and words listed here surely do not. */
+interface Tool {
+  is: RegExp;
+  /** Without a value, or with one after `=`. */
+  flags: ReadonlySet<string>;
+  /** Followed by a value, which may be the next word. */
+  values: ReadonlySet<string>;
+  /** A word without which it is not a run of all tests. */
+  needs?: RegExp;
+  /** The files it takes tests from, seen from its folder. */
+  takes: RegExp;
+}
+const tool = ({
+  flags,
+  values = '',
+  ...rest
+}: Pick<Tool, 'is' | 'needs' | 'takes'> & {
+  flags: string;
+  values?: string;
+}): Tool => ({
+  ...rest,
+  flags: new Set(flags.split(' ')),
+  values: new Set(values.split(' ')),
+});
+const TOOLS: Readonly<Record<string, readonly Tool[]>> = {
+  go: [
+    tool({
+      is: /^go test(?= |$)/,
+      needs: /^\.\/\.\.\.$/,
+      flags: '-v -race -cover -failfast -json -short -trimpath',
+      values:
+        '-timeout -count -coverprofile -covermode -coverpkg -p -parallel -shuffle -tags -vet -mod -cpu',
+      takes: /^(?!(?:.*\/)?(?:testdata|vendor|[._][^/]*)\/).*_test\.go$/,
+    }),
+  ],
+  rust: [
+    tool({
+      is: /^cargo (?:test|nextest run)(?= |$)/,
+      flags:
+        '--all-features --workspace --all --locked --frozen --offline --release -v --verbose -q --quiet --no-fail-fast --all-targets --tests -- --nocapture --show-output --include-ignored',
+      values:
+        '--features -F -j --jobs --profile --target --color --test-threads',
+      takes: /^(?:.*\/)?(?:src\/.+|tests\/[^/]+)\.rs$/,
+    }),
+  ],
+  jvm: [
+    tool({
+      is: /^(?:mvn|\.\/mvnw)(?= |$)/,
+      needs: /^(?:test|package|verify|install)$/,
+      flags:
+        'clean -B --batch-mode -ntp --no-transfer-progress -q --quiet -e --errors -U --update-snapshots -V --show-version -fae --fail-at-end',
+      values: '-T --threads',
+      takes:
+        /^(?:.*\/)?src\/test\/(?:.*\/)?(?:Test[^/]*|[^/]*(?:Test|Tests|TestCase))\.\w+$/,
+    }),
+    tool({
+      is: /^(?:gradle|\.\/gradlew)(?= |$)/,
+      needs: /^(?:test|check|build)$/,
+      flags:
+        'clean --no-daemon --stacktrace --info --debug --quiet --parallel --build-cache --configuration-cache --scan --continue',
+      values: '--warning-mode --console --max-workers',
+      takes: /^(?:.*\/)?src\/test\/.+$/,
+    }),
+    tool({
+      is: /^sbt(?= |$)/,
+      needs: /^test$/,
+      flags: 'clean compile',
+      takes: /^(?:.*\/)?src\/test\/.+$/,
+    }),
+  ],
+  dotnet: [
+    tool({
+      is: /^dotnet test(?= |$)/,
+      flags: '--no-restore --no-build --nologo --blame',
+      values:
+        '-c --configuration -v --verbosity --logger -l --collect --results-directory',
+      takes: /\.(?:cs|fs|vb)$/,
+    }),
+  ],
+  ruby: [
+    tool({
+      is: /^(?:bundle exec |bin\/)?rspec(?= |$)/,
+      flags: '--color --fail-fast --backtrace --profile',
+      values: '--format -f --order --seed --require -r --out -o',
+      takes: /^spec\/(?:.*\/)?[^/]+_spec\.rb$/,
+    }),
+    tool({
+      is: /^(?:bundle exec |bin\/)?rails test(?= |$)/,
+      flags: '-v --verbose -b --backtrace -f --fail-fast',
+      values: '--seed -s',
+      takes: /^test\/(?!(?:system|dummy|fixtures)\/)(?:.*\/)?[^/]+_test\.rb$/,
+    }),
+  ],
+  php: [
+    tool({
+      is: /^(?:(?:php )?(?:\.?\/?vendor\/bin\/)?(?:phpunit|pest)|php artisan test)(?= |$)/,
+      flags:
+        '--colors --testdox --no-coverage --coverage --coverage-text --stop-on-failure --no-progress --no-interaction --parallel --compact --fail-on-warning --fail-on-risky --display-warnings --display-deprecations',
+      values:
+        '--coverage-clover --coverage-html --coverage-xml --log-junit --min',
+      takes: /^tests?\/(?:.*\/)?[^/]+Test\.php$/,
+    }),
+  ],
+  swift: [
+    tool({
+      is: /^swift test(?= |$)/,
+      flags: '--parallel -v --verbose --enable-code-coverage',
+      values: '-c --configuration',
+      takes: /^Tests\/.+\.swift$/,
+    }),
+  ],
+  dart: [
+    tool({
+      is: /^(?:dart|flutter) test(?= |$)/,
+      flags: '--coverage --no-pub --chain-stack-traces',
+      values: '--reporter -r --concurrency -j',
+      takes: /^test\/(?:.*\/)?[^/]+_test\.dart$/,
+    }),
+  ],
+  elixir: [
+    tool({
+      is: /^mix test(?= |$)/,
+      flags:
+        '--cover --trace --color --warnings-as-errors --raise --force --no-start',
+      values: '--max-failures --slowest --seed --formatter --include',
+      takes: /^test\/(?:.*\/)?[^/]+_test\.exs$/,
+    }),
+  ],
 };
+/** Settings before a command that leave no test out; `GOFLAGS` may. */
+const KNOWN_ENV =
+  /^\s*(?:(?:CI|CGO_ENABLED|RAILS_ENV|RACK_ENV|APP_ENV|MIX_ENV|RUST_BACKTRACE|CARGO_TERM_COLOR)=\S*\s+)*(?!\s|\w+=)/;
+/** `dotnet test --filter "kind!=eval"`: all tests but the slow evals. */
+const NO_EVALS = / --filter (["']?)kind!=eval\1(?=\s|$)/g;
 
-/** The CI files that may run the tests of `language` on a pull request; when
- * there is none, it is certain that no pull request runs them. */
-export function mayRunTests({
+/** The tool of a bare command that runs all tests. */
+function wholeRun(command: string, tools: readonly Tool[]): Tool | undefined {
+  const found = tools.find((t) => t.is.test(command));
+  if (!found) return undefined;
+  const { is, flags, values, needs } = found;
+  const args = command.replace(is, '').split(' ').slice(1);
+  let isWhole = needs === undefined;
+  for (let i = 0; i < args.length; i++) {
+    const [name] = args[i].split('=', 1);
+    if (values.has(args[i])) i++;
+    else if (needs?.test(args[i])) isWhole = true;
+    else if (!flags.has(name) && !values.has(name)) return undefined;
+  }
+  return isWhole ? found : undefined;
+}
+
+/** What a command does for the tests of `language`: run them all (the tool),
+ * maybe run some, nothing, or it cannot be told. */
+const commandReader =
+  (language: string) =>
+  (command: string, moved: boolean): Tool | 'some' | 'other' | 'unknown' => {
+    const c = bareCommand(command);
+    if (c === '') return 'other';
+    if (c === null || !TEST_COMMANDS[language]) return 'unknown';
+    if (TEST_COMMANDS[language].test(c))
+      return (
+        (!moved &&
+          KNOWN_ENV.test(command) &&
+          wholeRun(c, TOOLS[language] ?? [])) ||
+        'some'
+      );
+    return !FROM_OUTSIDE.test(c) &&
+      (isHarmless(c) ||
+        NO_TESTS.test(c) ||
+        [PYTHON_TESTS, ...Object.values(TEST_COMMANDS)].some((t) => t.test(c)))
+      ? 'other'
+      : 'unknown';
+  };
+
+/** What CI does for the tests of a language on a pull request. */
+export interface Ci {
+  /** Files that hold a step nobody can read here. */
+  unclear: string[];
+  /** Workflows that may run some of the tests, or may ignore a failure. */
+  some: string[];
+  /** Steps that surely run all tests of a folder, and fail with them. */
+  whole: { workflow: Workflow; dir: string; takes: RegExp }[];
+}
+
+export function ciFor({
   language,
-  hasTests,
   workflows,
   otherCi,
 }: {
   language: string;
-  /** With no test, the language's own test command has nothing to run. */
-  hasTests: boolean;
   workflows: readonly Workflow[];
   /** CI files that are not read. */
   otherCi: readonly string[];
-}): string[] {
+}): Ci {
   const read = commandReader(language);
-  const mayRun = (wf: Workflow) => {
-    if ('error' in wf || wf.unread.length > 0) return true;
-    return (
-      wf.pullRequest &&
-      wf.steps
-        .flatMap(({ run }) => commandsOf({ text: run, read }))
-        .some((c) => c.kind === 'unknown' || (c.kind === 'tests' && hasTests))
-    );
-  };
-  return [...otherCi, ...workflows.filter(mayRun).map((wf) => wf.file)];
+  const unclear = new Set(otherCi);
+  const some = new Set<string>();
+  const whole: Ci['whole'] = [];
+  for (const workflow of workflows) {
+    const { file } = workflow;
+    if ('error' in workflow || workflow.unread.length > 0) unclear.add(file);
+    if ('error' in workflow || !workflow.pullRequest) continue;
+    for (const { run, dir, sure } of workflow.steps)
+      for (const { kind, counts } of commandsOf({
+        // `exec` alone ends the shell, so it would not count.
+        text: run.replace(NO_EVALS, '').replace(/\bbundle exec /g, ''),
+        read,
+      }))
+        if (kind === 'unknown') unclear.add(file);
+        else if (typeof kind === 'object' && counts && sure)
+          whole.push({ workflow, dir, takes: kind.takes });
+        else if (kind !== 'other') some.add(file);
+  }
+  return { unclear: [...unclear], some: [...some], whole };
+}
+
+/** The CI files that may run the tests of `language` on a pull request; when
+ * there is none, it is certain that no pull request runs them. */
+export function mayRunTests({
+  hasTests,
+  ...input
+}: Parameters<typeof ciFor>[0] & {
+  /** With no test, the language's own test command has nothing to run. */
+  hasTests: boolean;
+}): string[] {
+  const { unclear, some, whole } = ciFor(input);
+  const running = [...some, ...whole.map((w) => w.workflow.file)];
+  return [...new Set([...unclear, ...(hasTests ? running : [])])];
 }
 
 /** What marks a test in the code, for files whose name does not say it. */

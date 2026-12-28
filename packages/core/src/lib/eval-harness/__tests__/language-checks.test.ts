@@ -1,5 +1,5 @@
 import { parseWorkflow } from '../detect-gates';
-import { evalEvidence, mayRunTests } from '../language-checks';
+import { ciFor, evalEvidence, mayRunTests } from '../language-checks';
 import { CALLS } from './fixtures/language-calls';
 import { type Files, graphOf } from './fixtures/graph-of';
 
@@ -154,6 +154,134 @@ describe('mayRunTests', () => {
         reads(part.repeat(1_000_000 / part.length), { language });
         reads(`mvn ${part.repeat(1_000_000 / part.length)}`, { language });
         expect(Date.now() - started).toBeLessThan(4_000);
+      }
+  }, 60_000);
+});
+
+describe('ciFor', () => {
+  /** `all`, `some` or `none` of the tests, or `unclear`. */
+  const reads = (language: string, run: string, more = '') => {
+    const text = `on: pull_request\njobs:\n  t:\n    steps:\n      - run: ${JSON.stringify(run)}\n${more}`;
+    const workflows = [parseWorkflow({ file: WF, text })];
+    const ci = ciFor({ language, workflows, otherCi: [] });
+    if (ci.unclear.length > 0) return 'unclear';
+    if (ci.whole.length > 0) return 'all';
+    return ci.some.length > 0 ? 'some' : 'none';
+  };
+
+  it.each([
+    ['go', 'go test ./...'],
+    ['go', 'CGO_ENABLED=1 go test -race -count=1 -timeout 10m ./...'],
+    ['go', 'go vet ./... && go test -coverprofile c.out ./...'],
+    ['jvm', './gradlew test'],
+    ['jvm', './gradlew --no-daemon clean build --stacktrace'],
+    ['jvm', 'mvn -B verify'],
+    ['jvm', './mvnw -ntp clean test'],
+    ['jvm', 'sbt test'],
+    ['dotnet', 'dotnet test'],
+    ['dotnet', 'dotnet test -c Release --no-build --logger "trx"'],
+    // The way to leave slow evals out of a pull request.
+    ['dotnet', 'dotnet test --filter "kind!=eval"'],
+    ['ruby', 'bundle exec rspec'],
+    ['ruby', 'bin/rspec --format progress'],
+    ['ruby', 'bin/rails test'],
+    ['php', 'vendor/bin/phpunit'],
+    ['php', './vendor/bin/phpunit --colors=always --testdox'],
+    ['php', 'php artisan test --parallel'],
+    ['rust', 'cargo test'],
+    ['rust', 'cargo test --workspace --all-features -- --nocapture'],
+    ['rust', 'cargo nextest run --locked'],
+    ['swift', 'swift test --parallel'],
+    ['dart', 'dart test'],
+    ['dart', 'flutter test --coverage'],
+    ['elixir', 'mix test --cover'],
+    ['elixir', 'mix deps.get\nmix test'],
+  ])('%s: %s runs all tests', (language, run) => {
+    expect(reads(language, run)).toBe('all');
+  });
+
+  it.each([
+    // Only some of them.
+    ['go', 'go test'],
+    ['go', 'go test ./ask'],
+    ['go', 'go test -coverpkg ./... ./ask'],
+    ['go', 'go test -run TestTotal ./...'],
+    ['go', 'go test -skip Ask ./...'],
+    ['go', 'go test $FLAGS ./...'],
+    ['go', 'GOFLAGS=-run=TestTotal go test ./...'],
+    ['go', 'CI=1  GOFLAGS=-run=TestTotal go test ./...'],
+    ['jvm', './gradlew build -x test'],
+    ['jvm', './gradlew test --tests TotalTest'],
+    ['jvm', './gradlew test -PskipAi'],
+    ['jvm', 'mvn package -DskipTests'],
+    ['jvm', 'mvn test -pl core'],
+    ['jvm', 'mvn -fn verify'],
+    ['dotnet', 'dotnet test tests/Total.Tests'],
+    ['dotnet', 'dotnet test --filter Total'],
+    ['ruby', 'bundle exec rspec spec/total_spec.rb'],
+    ['ruby', 'bundle exec rspec --tag ~ai'],
+    ['php', 'vendor/bin/phpunit --exclude-group=ai'],
+    ['php', 'vendor/bin/phpunit --testsuite unit'],
+    ['rust', 'cargo test --doc'],
+    ['rust', 'cargo test --lib'],
+    ['rust', 'cargo test total'],
+    ['rust', 'cargo test --workspace --exclude=app'],
+    ['swift', 'swift test --skip=AskTests'],
+    ['swift', 'swift test --filter Total'],
+    ['dart', 'dart test --exclude-tags=ai'],
+    ['dart', 'dart test --name=total'],
+    ['dart', 'dart test test/total_test.dart'],
+    ['elixir', 'mix test --exclude=ai'],
+    ['elixir', 'mix test --stale'],
+    // None of them.
+    ['go', 'go test -list=. ./...'],
+    ['go', 'go test -c ./...'],
+    ['dotnet', 'dotnet test --list-tests'],
+    ['ruby', 'bundle exec rspec --dry-run'],
+    ['rust', 'cargo test --no-run'],
+    ['rust', 'cargo nextest list'],
+    // What they run is written elsewhere.
+    ['ruby', 'bundle exec rake test'],
+    ['php', 'composer test'],
+    ['swift', 'xcodebuild -scheme App test'],
+    // The step may pass when they fail, or does not run where it seems to.
+    ['go', 'go test ./... || true'],
+    ['go', 'go test ./... | tee log'],
+    ['go', 'set +e\ngo test ./...\necho done'],
+    ['go', 'cd svc && go test ./...'],
+  ])('%s: %s is no proof', (language, run) => {
+    expect(reads(language, run)).toBe('some');
+  });
+
+  it('does not count a step that may not run', () => {
+    const run = 'go test ./...';
+    for (const line of ['if: false', 'continue-on-error: true', 'shell: cmd'])
+      expect(reads('go', run, `        ${line}\n`)).not.toBe('all');
+  });
+  it('tells a command nobody knows from one that runs no test', () => {
+    expect(reads('go', 'make all')).toBe('unclear');
+    const inCondition = 'if [ "$E" = push ]; then\n  go test ./...\nfi';
+    expect(reads('go', inCondition)).toBe('unclear');
+    expect(reads('go', 'cargo test')).toBe('none');
+    expect(reads('lua', 'go test ./...')).toBe('unclear');
+  });
+  it('keeps the folder of the step, and which files the tool takes', () => {
+    const text =
+      'on: pull_request\njobs:\n  t:\n    defaults:\n      run:\n        working-directory: ./svc\n    steps:\n      - run: bundle exec rspec\n';
+    const workflows = [parseWorkflow({ file: WF, text })];
+    const [run] = ciFor({ language: 'ruby', workflows, otherCi: [] }).whole;
+    expect([run.workflow.file, run.dir]).toEqual([WF, 'svc']);
+    expect(run.takes.test('spec/a/ask_spec.rb')).toBe(true);
+    // Rails' own test tool runs this one, RSpec does not.
+    expect(run.takes.test('test/ask_test.rb')).toBe(false);
+  });
+  it('stays fast on a hostile 1 MB step', () => {
+    for (const part of ['-v ', '-count ', './... ', 'a=b ', '--', '-='])
+      for (const start of ['', 'go test ', 'mvn ', 'vendor/bin/phpunit ']) {
+        const run = start + part.repeat(1_000_000 / part.length);
+        const started = Date.now();
+        reads(start === 'mvn ' ? 'jvm' : 'go', run);
+        expect(Date.now() - started).toBeLessThan(2_000);
       }
   }, 60_000);
 });

@@ -91,7 +91,7 @@ const CONDITION = /^\s*(?:\[|!|test\s)/;
  * in the `&&` list that ends the step. Text over several lines (a heredoc, an
  * open quote) cannot be told. `stops` is false for a package script, which goes
  * on after a failed command. */
-export function commandsOf<K extends string>({
+export function commandsOf<K>({
   text,
   read,
   stops = true,
