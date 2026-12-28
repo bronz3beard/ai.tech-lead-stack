@@ -257,6 +257,19 @@ describe('the handlers in other files', () => {
     });
   });
 
+  it('follows a long chain of functions, and of names for one', () => {
+    const chain = (step: (i: number) => string) =>
+      Array.from({ length: 5_000 }, (_, i) => step(i)).join('\n');
+    const end = 'function f5000(x) { return S.parse(x); }';
+    const found = { checked: ['f5000 h.ts:5001'], read: [], lost: [] };
+    const calls = chain((i) => `function f${i}(x) { return f${i + 1}(x); }`);
+    const names = chain((i) => `const f${i} = f${i + 1};`);
+    for (const text of [calls, names])
+      expect(
+        trace('(r) => f0(r.params.arguments)', { 'h.ts': `${text}\n${end}` })
+      ).toEqual(found);
+  });
+
   // The file also has functions called `handler` and `save` that do check.
   // prettier-ignore
   it.each<[string, string, string, string]>([

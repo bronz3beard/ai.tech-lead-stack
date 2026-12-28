@@ -76,6 +76,37 @@ describe('runHarness', () => {
     }
   });
 
+  it('names a file that is nested too deep and keeps going', async () => {
+    const deep: Record<string, string> = {
+      // The parser itself gives up on the first, a walk over the tree on the rest.
+      'src/deep-list.ts': `export const a = ${'['.repeat(9000)}${']'.repeat(9000)};\n`,
+      'src/deep-sum.ts': `export const b = 1${' + 1'.repeat(9000)};\n`,
+      'src/deep-sum.test.ts': `it('adds', () => 1${' + 1'.repeat(9000)});\n`,
+    };
+    for (const [file, text] of Object.entries(deep)) await put(file, text);
+    try {
+      const graph = await runHarness({
+        root,
+        mode: 'script-only',
+        ladder: ladderV1,
+        now,
+      });
+      expect(
+        graph.couldNotSee.filter((s) => s.includes('deep')).sort()
+      ).toEqual(
+        Object.keys(deep)
+          .map((file) => `${file}: not read (nested too deep)`)
+          .sort()
+      );
+      expect(graph.touchpoints.map((t) => [t.id, t.present])).toEqual([
+        ['src/chat.ts#generateText:1', ['CL-TEST']],
+      ]);
+    } finally {
+      for (const file of Object.keys(deep))
+        await rm(path.join(root, file), { force: true });
+    }
+  });
+
   it('refuses a ladder missing a required-controls rung', async () => {
     const ladder = {
       ...ladderV1,

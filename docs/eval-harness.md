@@ -172,8 +172,10 @@ there; otherwise `null`.
   prompts they may check and, in Python, the files they import. In TypeScript
   and JavaScript the same names hide provider hosts only. Markdown and config
   files are never read as code.
-- A file over 1 MB, a binary file, and files past 50 MB in one run are not read;
-  each is named under "What I could not see".
+- In other languages a file over 1 MB, a binary file, and files past 50 MB in
+  one run are not read. In TypeScript and JavaScript a file whose code is nested
+  more than 1,500 levels deep (generated code, as a rule) is not read. Each is
+  named under "What I could not see", and the rest of the report is made.
 
 ### Direct SDK calls
 

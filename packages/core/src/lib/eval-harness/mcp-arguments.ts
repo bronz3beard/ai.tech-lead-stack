@@ -253,6 +253,19 @@ const placeOf = (n: ts.Node) => {
   return `${sf.fileName}:${lineOf(sf, n)}`;
 };
 
+/** A name on the way to a function, and the name that led to it. */
+interface Step {
+  key: unknown;
+  by: Step | null;
+}
+
+/** A name that leads back to itself stands for something outside these files. */
+function isStepOf(last: Step | null, key: unknown): boolean {
+  let step = last;
+  while (step && step.key !== key) step = step.by;
+  return step !== null;
+}
+
 /** The functions the arguments of a tool call end in, each as `name file:line`,
  * and in the same form the calls whose function was not found (`lost`). Calls
  * are followed into every function they may run in the files the server
@@ -274,12 +287,42 @@ export function traceArguments({
   const read = new Set<string>();
   const lost = new Set<string>();
   const done = new Set<string>();
+  /** The functions still to read. Lists, here and below, for a chain of calls
+   * can be longer than the stack allows. */
+  const handlers: Handler[] = [];
 
-  const follow = (handler: Handler): void => {
+  const followCall = (p: Passed): void => {
+    const seen = new Set<unknown>();
+    const steps: { to: Callee; by: Step | null }[] = [{ to: p.to, by: null }];
+    for (let step = steps.pop(); step; step = steps.pop()) {
+      const { to, by } = step;
+      const e = isFunction(to) ? to : unwrap(to);
+      if (isFunction(e)) {
+        handlers.push({ fn: e, at: p.at, rest: p.rest });
+        continue;
+      }
+      const key = ts.isPropertyAccessExpression(e) ? e.name.text : e;
+      const next = (seen.has(key) ? [] : calleesOf(e)).filter(
+        (c) => !isFunction(c) || c.parameters[p.at]
+      );
+      if (seen.has(key) ? isStepOf(by, key) : next.length === 0)
+        lost.add(`${p.callee ?? 'handler'} ${placeOf(p.to)}`);
+      seen.add(key);
+      for (const c of next) steps.push({ to: c, by: { key, by } });
+    }
+  };
+
+  const own = handlerOf(call);
+  const given = call.arguments[1];
+  if (own) handlers.push(own);
+  else if (given)
+    followCall({ callee: calleeName(given), to: given, at: 0, rest: REQUEST });
+  else lost.add(`handler ${placeOf(call)}`);
+  // The list grows while it is read.
+  for (const handler of handlers) {
     const { fn, at, rest } = handler;
-    const sf = fn.getSourceFile();
-    const key = [sf.fileName, fn.pos, at, ...rest].join(' ');
-    if (done.has(key)) return;
+    const key = [fn.getSourceFile().fileName, fn.pos, at, ...rest].join(' ');
+    if (done.has(key)) continue;
     done.add(key);
     const r = readArguments(handler);
     const label = `${nameOf(fn)} ${placeOf(fn)}`;
@@ -287,32 +330,7 @@ export function traceArguments({
     if (r.read) read.add(label);
     if (r.lost) lost.add(label);
     r.passed.forEach(followCall);
-  };
-  const followCall = (p: Passed): void => {
-    const seen = new Set<unknown>();
-    /** `path` are the names that led here: a name that leads back to itself
-     * stands for something outside these files. */
-    const followTo = (to: Callee, path: readonly unknown[]): void => {
-      const e = isFunction(to) ? to : unwrap(to);
-      if (isFunction(e)) return follow({ fn: e, at: p.at, rest: p.rest });
-      const key = ts.isPropertyAccessExpression(e) ? e.name.text : e;
-      const next = (seen.has(key) ? [] : calleesOf(e)).filter(
-        (c) => !isFunction(c) || c.parameters[p.at]
-      );
-      if (path.includes(key) || (!seen.has(key) && next.length === 0))
-        lost.add(`${p.callee ?? 'handler'} ${placeOf(p.to)}`);
-      seen.add(key);
-      for (const c of next) followTo(c, [...path, key]);
-    };
-    followTo(p.to, []);
-  };
-
-  const own = handlerOf(call);
-  const given = call.arguments[1];
-  if (own) follow(own);
-  else if (given)
-    followCall({ callee: calleeName(given), to: given, at: 0, rest: REQUEST });
-  else lost.add(`handler ${placeOf(call)}`);
+  }
   const sorted = (names: ReadonlySet<string>) => [...names].sort();
   return { checked: sorted(checked), read: sorted(read), lost: sorted(lost) };
 }

@@ -7,7 +7,6 @@ import path from 'node:path';
 
 import type ts from 'typescript';
 
-import { parseSource } from './ast';
 import { blastOf, pathSignals, signalsIn } from './blast';
 import {
   classifyProvider,
@@ -38,6 +37,7 @@ import {
 import { lex } from './lex';
 import { pythonSignals } from './python-blast';
 import { readUnparsed } from './read-capped';
+import { readSources } from './read-sources';
 import { isTestPath, walk } from './walk';
 
 /** Fields only SDK calls can set; other touchpoints get these values. */
@@ -111,19 +111,21 @@ export async function buildInventory({
   mode,
   walked,
   others,
+  parsed,
 }: {
   root: string;
   mode: InventoryFile['mode'];
-  /** What `walk` and `readUnparsed` gave, when the caller has them. */
+  /** What `walk`, `readUnparsed` and `readSources` (of the code) gave, when the
+   * caller has them. */
   walked?: Awaited<ReturnType<typeof walk>>;
   others?: Awaited<ReturnType<typeof readUnparsed>>;
+  parsed?: Awaited<ReturnType<typeof readSources>>;
 }): Promise<InventoryFile> {
   const listed = walked ?? (await walk(root));
   const { code, prompts, stack } = listed;
   const read = (f: string) => readFile(path.join(root, f), 'utf8');
-  const sources = await Promise.all(
-    code.map(async (f) => parseSource({ path: f, text: await read(f) }))
-  );
+  const { sources, skipped: unread } =
+    parsed ?? (await readSources({ root, files: code }));
   const files = new Set(code);
   const byFile = new Map(sources.map((sf) => [sf.fileName, sf]));
   const candidates = sortCandidates(sources.flatMap(factoriesIn));
@@ -207,7 +209,7 @@ export async function buildInventory({
   }
   const { code: texts, skipped } =
     others ?? (await readUnparsed({ root, ...listed }));
-  const limits = [...skipped, ...unseenSdks({ sources, direct })];
+  const limits = [...unread, ...skipped, ...unseenSdks({ sources, direct })];
   for (const { file, text } of texts) {
     const lexed = lex({ file, text });
     const found = detectUnparsed({ file, text, lexed });

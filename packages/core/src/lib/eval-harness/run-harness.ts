@@ -4,14 +4,13 @@
  * `<root>/.tls/output/eval-harness/<date>/graph.json` through the safe `.tls`
  * writer. Async reads and writes only; no model, network or child process.
  */
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { z } from 'zod';
 
 import { assertTlsFolder, readTlsFile, writeTlsFile } from '../tls-files';
 import { TLS_OUTPUT } from '../tls-output';
-import { parseSource } from './ast';
 import { collectControls } from './collect-controls';
 import { unreadOptions } from './detect-direct-calls';
 import { buildGraph } from './graph';
@@ -27,6 +26,7 @@ import { pythonCi } from './detect-gates';
 import { mayCheckPrompt } from './prompt-evidence';
 import { pythonTests } from './python-tests';
 import { readCapped, readUnparsed } from './read-capped';
+import { readSources } from './read-sources';
 import { readRepoMeta } from './repo-meta';
 import { assertTableIdsInLadder, type LadderRungs } from './required-controls';
 import { ENTRIES_DIR, readRetroEntries } from './retro-entries';
@@ -61,21 +61,15 @@ export async function runHarness({
   const walked = await walk(root);
   const { code, tests, manifests } = walked;
   const others = await readUnparsed({ root, ...walked });
-  const inventory = await buildInventory({ root, mode, walked, others });
-  const unread: string[] = [];
-  const parsed = await Promise.all(
-    [...code, ...tests].map(async (f) => {
-      try {
-        const text = await readFile(path.join(root, f), 'utf8');
-        return [[f, parseSource({ path: f, text })] as const];
-      } catch (error) {
-        unread.push(
-          `${f}: not read (${(error as NodeJS.ErrnoException).code})`
-        );
-        return [];
-      }
-    })
-  );
+  const parsed = await readSources({ root, files: code });
+  const parsedTests = await readSources({ root, files: tests });
+  const inventory = await buildInventory({
+    root,
+    mode,
+    walked,
+    others,
+    parsed,
+  });
   const meta = await readRepoMeta({ root, manifestFiles: manifests });
   const texts = [...others.code, ...others.tests];
   const python = pythonTests({
@@ -84,7 +78,9 @@ export async function runHarness({
     configs: await readCapped({ root, files: walked.pythonConfigs }),
     projects: pythonProjects(inventory.stack),
   });
-  const sources = new Map(parsed.flat());
+  const sources = new Map(
+    [...parsed.sources, ...parsedTests.sources].map((sf) => [sf.fileName, sf])
+  );
   const found = collectControls({
     touchpoints: inventory.touchpoints,
     sources,
@@ -147,7 +143,11 @@ export async function runHarness({
       walked.prompts.filter((p) => meta.manifests.length === 0 || mayCheck(p))
     ),
     seenGates,
-    problems: [...unread.sort(), ...inventory.limits, ...meta.problems],
+    problems: [
+      ...parsedTests.skipped.sort(),
+      ...inventory.limits,
+      ...meta.problems,
+    ],
   });
 }
 
