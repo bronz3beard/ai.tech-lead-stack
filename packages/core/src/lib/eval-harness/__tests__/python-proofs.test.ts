@@ -450,6 +450,25 @@ describe('a Python test that surely runs', () => {
     ]).toEqual([want(isOut), want(isSlowOut)]);
   });
 
+  it('stays fast on many addresses of Django in one line', () => {
+    const routes = Array.from(
+      { length: 16_000 },
+      (_, i) => `path("a${i}/", ask), `
+    );
+    const texts = Object.entries({
+      [FILE]: REPO[FILE],
+      'app/settings.py': 'ROOT_URLCONF = "app.urls"\n',
+      'app/urls.py': `from app.ask import ask\nurlpatterns = [${routes.join('')}]\n`,
+      [TEST]: 'def test_ask(client):\n    client.post("/a1/", {"q": "a"})\n',
+    }).map(([file, text]) => ({ file, text }));
+    const call = { file: FILE, line: 18 };
+    const proves = () =>
+      pythonTests({ texts, unread: [], projects: [''], calls: [call] }).proves(
+        TEST
+      )(call);
+    expect(timeOf(proves)).toBeLessThan(4_000);
+  });
+
   it('stays fast on a hook that asks for many marks', () => {
     const ask = '    if "slow" in item.keywords:\n        pytest.skip("")\n';
     const hook = `def pytest_runtest_setup(item):\n${big(ask)}`;
