@@ -63,6 +63,15 @@ function membersOf(type: ts.TypeNode): readonly ts.TypeElement[] {
   const { type: is } = own as ts.TypeAliasDeclaration;
   return ts.isTypeLiteralNode(is) ? is.members : [];
 }
+/** The type of each part, by its name. */
+export const memberTypes = oncePer(
+  (type: ts.TypeNode): ReadonlyMap<string | undefined, ts.TypeNode> =>
+    new Map(
+      membersOf(type).flatMap((m) =>
+        ts.isPropertySignature(m) && m.type ? [[m.name.getText(), m.type]] : []
+      )
+    )
+);
 
 /** The type that a name is written with: of a variable or a parameter, or its
  * part of `{ schema }: { schema: ZodType }`. */
@@ -77,8 +86,7 @@ export function typeOf(id: ts.Identifier): ts.TypeNode | undefined {
     (e) => ts.isBindingElement(e) && namesIn(e.name).includes(id.text)
   ) as ts.BindingElement | undefined;
   const key = (part?.propertyName ?? part?.name)?.getText();
-  const member = membersOf(owner.type).find((m) => m.name?.getText() === key);
-  return member && ts.isPropertySignature(member) ? member.type : undefined;
+  return memberTypes(owner.type).get(key);
 }
 
 /** `z.ZodType<T>`, `ZodSchema`, and `S` of `<S extends z.ZodTypeAny>`. */

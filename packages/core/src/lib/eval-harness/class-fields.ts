@@ -48,17 +48,33 @@ export function fieldValue(
   return values?.length === 1 ? values[0] : null;
 }
 
+type Field = ts.PropertyDeclaration | ts.ParameterDeclaration;
+/** Where a class says that it has a field: in a line of its own, or as
+ * `constructor(private name: string)`. */
+const fieldsOf = oncePer((owner: ts.ClassLikeDeclaration) => {
+  const out = new Map<string, Field>();
+  for (const m of owner.members)
+    if (ts.isPropertyDeclaration(m)) out.set(m.name.getText(), m);
+    else if (ts.isConstructorDeclaration(m))
+      for (const p of m.parameters)
+        if (p.modifiers?.length) out.set(p.name.getText(), p);
+  return out;
+});
+
+/** Where the class around `this.name` says that it has it. */
+export function fieldOf(e: ts.PropertyAccessExpression): Field | undefined {
+  const owner = classAround(e);
+  return owner && fieldsOf(owner).get(e.name.text);
+}
+
 /** Every value that `this.name` may have, also the default of
  * `constructor(private name = 'x')`. */
 export function fieldValuesOf(e: ts.PropertyAccessExpression): ts.Expression[] {
   const owner = classAround(e);
-  if (!owner) return [];
-  const made = owner.members
-    .filter(ts.isConstructorDeclaration)
-    .flatMap((m) => m.parameters)
-    .filter((p) => p.modifiers?.length && p.name.getText() === e.name.text);
-  return [
-    ...(fieldValues(owner).get(e.name.text) ?? []),
-    ...made.flatMap((p) => p.initializer ?? []),
-  ];
+  const values = (owner && fieldValues(owner).get(e.name.text)) ?? [];
+  const field = fieldOf(e);
+  // The start of a field with a line of its own is among the values.
+  return field && ts.isParameter(field) && field.initializer
+    ? [...values, field.initializer]
+    : values;
 }

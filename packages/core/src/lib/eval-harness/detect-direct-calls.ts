@@ -15,6 +15,7 @@ import { callsByLine, callsOf, importsOf, oncePer, unwrap } from './ast';
 import { bindingOf, literalText, written } from './classify-provider';
 import type { SdkCall } from './detect-sdk-calls';
 import { resolveImport } from './import-graph';
+import { givenClient } from './given-clients';
 import type { Provider, Touchpoint } from './inventory-schema';
 import { findOption, optionAt, valueOf } from './options';
 import { modelIdText } from './source-text';
@@ -314,7 +315,9 @@ function match({
 }): Match | 'other' | null {
   const origin = originOf({ node: base, sf, sources, hops: 1 });
   if (!session) {
-    const client = clientOf({ origin, file: sf.fileName, sources });
+    const client =
+      clientOf({ origin, file: sf.fileName, sources }) ??
+      givenClient(base, sources);
     if (!client || client === 'other') return client;
     return client.sdk === sdk ? { client } : 'other';
   }

@@ -24,8 +24,10 @@ export type Origin =
 
 export interface Client {
   sdk: ParsedSdk;
-  /** Null for a package's ready-made client. */
+  /** Null for a package's ready-made client, and for one that comes in. */
   created: ts.NewExpression | null;
+  /** It comes in from outside: the code does not tell where it points to. */
+  isGiven?: true;
   /** The file that builds it. */
   file: string;
 }
@@ -330,7 +332,8 @@ export function clientOf({
 export function clientProvider({
   sdk,
   created,
-}: Pick<Client, 'sdk' | 'created'>): Made {
+  isGiven,
+}: Pick<Client, 'sdk' | 'created' | 'isGiven'>): Made {
   const options = created?.arguments?.[0];
   const other = sdk.provider === 'openai' ? 'openai-compatible' : sdk.provider;
   const found = sdk.address.map((path) => findOption(options, path));
@@ -342,7 +345,7 @@ export function clientProvider({
     locality: 'unknown',
     ...(!isAzure && { isUnread: true }),
   };
-  if (found.some((f) => !f.seen)) return unread;
+  if (isGiven || found.some((f) => !f.seen)) return unread;
   if (!address) return { name: sdk.provider, locality: sdk.locality };
   const url = valueOf(address);
   if (isLocalUrl(url)) return { name: other, locality: 'local' };

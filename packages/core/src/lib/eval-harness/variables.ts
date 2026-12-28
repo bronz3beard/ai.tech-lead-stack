@@ -66,6 +66,18 @@ export const writtenAt = oncePer(
   }
 );
 
+/** What a parameter is when nothing is given: `x` of `(a = x)` and of
+ * `({ a = x })`. */
+export function defaultOf(id: ts.Identifier): ts.Expression | undefined {
+  const at = writtenAt(id);
+  if (!at || !ts.isParameter(at.parent)) return undefined;
+  if (ts.isIdentifier(at)) return at.parent.initializer;
+  const part = at.elements.find(
+    (e) => ts.isBindingElement(e) && e.name.getText() === id.text
+  ) as ts.BindingElement | undefined;
+  return part?.initializer;
+}
+
 /** Where each variable of a file is read, and where it is set again. */
 const usesIn = oncePer((sf: ts.SourceFile) => {
   const out = new Map<ts.BindingName, Map<string, Uses>>();

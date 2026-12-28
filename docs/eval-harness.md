@@ -423,14 +423,18 @@ its whole member chain (`client.chat.completions.create(…)`), from the same
 | `@google/genai`     | `models.generateContent`, `.generateContentStream`, `.embedContent`; `interactions.create`; `sendMessage`, `sendMessageStream` of a chat from `chats.create` |
 | `ollama`            | `chat`, `generate`, `embed`, `embeddings`, on the default export or a `new Ollama()`                                                                         |
 
-- **The client is traced**, not guessed: built in place, held in a `const` or in
-  a class field that is set once, or exported by a file imported relatively (one
-  step); a resource may be held in a `const`
-  (`const c = client.chat.completions`). A known call on any other client is no
-  touchpoint; its file is named under "What I could not see", and so are an
-  import that leads to no known call and the known client's other calls that
-  reach a model (`images.generate`, `messages.batches.create`, …). `import type`
-  is not a use.
+- **The client is traced**, not guessed: built in place, held in a `const`, in a
+  variable that gets one client (`client ??= new OpenAI()`) or in a class field
+  that is set once, or exported by a file imported relatively (one step); a
+  resource may be held in a `const` (`const c = client.chat.completions`). A
+  client that comes in from outside, as a parameter, a field of the constructor
+  or a part of a typed object, is known by its type (`client: OpenAI`, also from
+  an `import type`) or by its default (`client = new OpenAI()`). That says which
+  SDK it is, not where it points to, so its provider is `openai-compatible` (or
+  that of the SDK) with the locality `unknown`. A known call on any other client
+  is no touchpoint; its file is named under "What I could not see", and so are
+  an import that leads to no known call and the known client's other calls that
+  reach a model (`images.generate`, `messages.batches.create`, …).
 - **Options** are read at the call or from a `const` object, also one spread
   into the call. When they cannot be read (`create(params)`, a format passed in,
   an object changed after it is made), `CL-TYPE` and the LR7 checks that were
