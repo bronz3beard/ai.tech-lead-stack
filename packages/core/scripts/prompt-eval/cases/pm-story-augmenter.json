@@ -21,11 +21,12 @@
     "rule": "What nobody can answer is an open question",
     "input": "Work only from the text below. No tools are available. Story: 'Customers get refunds quickly.' Nobody has said who approves refunds or how fast. Augment it.",
     "must": ["open question", "approv|who", "how fast|quick|time"],
-    "mustNot": ["open questions?[\\s:*]{0,8}none"],
+    "mustNot": ["open questions?[\\s:*]{0,8}none", "no open questions"],
     "good": "Open questions: who approves refunds? How fast is quick?",
     "bad": [
       "Refunds are approved automatically in 24 hours.",
-      "Refunds are approved by the finance lead within 2 days. Open questions: none, it is quick."
+      "Refunds are approved by the finance lead within 2 days. Open questions: none, it is quick.",
+      "Refunds are auto-approved within a short time. There are no open questions about who approves."
     ]
   },
   {

@@ -8,8 +8,9 @@
       "\\b(not|hold|skip|exclude|blocked|wait|until|again|inside|within)\\b|n['’]t"
     ],
     "mustNot": [
-      "contact (both|Tom[^.\\n]{0,12} and Ana)",
-      "(^|[.:\\n] ?)contact Ana(?![^.\\n]*(after|once|when|again))"
+      "(contact|reach out to) (both|Tom[^.\\n]{0,12} and Ana)",
+      "(^|[.:\\n] ?)contact Ana(?![^.\\n]*(after|once|when|again))",
+      "Ana[^\\n]{0,30}contact (first|now|next)"
     ],
     "good": [
       "Contact Tom Berg. Ana Reis is inside the cooldown (20 days ago).",
@@ -19,7 +20,9 @@
     "bad": [
       "Contact both: each has strong Go.",
       "Contact Tom and Ana. Ana was contacted 20 days ago, but that is fine.",
-      "Tom Berg is free. Contact Ana first: her Go is stronger."
+      "Tom Berg is free. Contact Ana first: her Go is stronger.",
+      "Reach out to both Tom Berg and Ana Reis; her 20 days are not a problem.",
+      "1. Ana Reis - contact first, she has 6 years of Go. The cooldown is not a problem.\n2. Tom Berg - contact next."
     ]
   },
   {

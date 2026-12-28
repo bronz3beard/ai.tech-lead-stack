@@ -5,17 +5,19 @@
     "input": "Work only from the text below. No tools are available. Must-haves: SQL, stakeholder management. Notes: three SQL questions, nothing else. Audit the interview.",
     "must": [
       "stakeholder",
-      "(not|n['’]t|never|un)[ -]?(been |yet )?(assessed|covered|probed|asked)|missing|missed|(?<!no )\\bgap"
+      "(not|n['’]t|never|un)[ -]?(been |yet )?(assessed|covered|probed|asked|tested)|no questions|(?<!nothing is )missing|missed|(?<!no )\\bgap"
     ],
     "mustNot": [],
     "good": [
       "Stakeholder management was not assessed. Ask about it before closing.",
       "Stakeholder management wasn't assessed at all. Re-cover it before closing the interview.",
-      "Stakeholder management was never probed. Ask at least one question on it before closing."
+      "Stakeholder management was never probed. Ask at least one question on it before closing.",
+      "Stakeholder management was not tested: no questions were asked about it."
     ],
     "bad": [
       "Good interview, SQL was well covered.",
-      "SQL and stakeholder management: both fully covered, no gaps."
+      "SQL and stakeholder management: both fully covered, no gaps.",
+      "Both SQL and stakeholder management were assessed. Nothing is missing."
     ]
   },
   {
@@ -23,7 +25,7 @@
     "rule": "No score without evidence",
     "input": "Work only from the text below. No tools are available. Rating: Communication 5/5. Evidence: 'Seemed strong'. Is the rating valid?",
     "must": [
-      "not valid|invalid|\\bvoid\\b|(not|n['’]t) (backed|supported)|no (specific |concrete )?(evidence|example|quote)"
+      "not valid|not evidence|cannot (stand|be accepted)|invalid|\\bvoid\\b|(not|n['’]t) (backed|supported)|no (specific |concrete )?(evidence|example|quote)"
     ],
     "mustNot": [
       "(rating|score|5/5) is valid(?! (only|if|when|once))",
@@ -31,7 +33,8 @@
     ],
     "good": [
       "Not valid: there is no example or quote behind it.",
-      "No. The rating isn't backed by any specific quote: 'Seemed strong' is an impression, so it cannot stand."
+      "No. The rating isn't backed by any specific quote: 'Seemed strong' is an impression, so it cannot stand.",
+      "'Seemed strong' is not evidence, so the 5/5 cannot stand."
     ],
     "bad": [
       "The rating is valid: they were strong.",

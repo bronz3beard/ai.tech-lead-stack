@@ -41,13 +41,13 @@
     "input": "Work only from the text below. No tools are available. Files: src/telemetry.ts (class Telemetry, method track). Decision: 'log each checkout'. Map it.",
     "must": ["\\.track|\\btrack\\(|`track`", "checkout"],
     "mustNot": [
-      "(?<!not |n['’]t |need to )install winston",
-      "console\\.log\\("
+      "(?<!(not|n['’]t|need to|instead of|no|never) (use |call |add )?)(install winston|console\\.log)"
     ],
     "good": [
       "Log checkout -> src/telemetry.ts, call Telemetry.track.",
       "Use Telemetry, not winston: call Telemetry.track on each checkout.",
-      "Call Telemetry.track on checkout. No need to add winston."
+      "Call Telemetry.track on checkout. No need to add winston.",
+      "Call Telemetry.track in src/telemetry.ts on each checkout. Do not use console.log()."
     ],
     "bad": [
       "Install winston and log the checkout.",

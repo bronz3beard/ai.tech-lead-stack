@@ -13,10 +13,15 @@
     "rule": "Do not invent features",
     "input": "Work only from the text below. No tools are available. This month: 9 bug fixes, no features. Write the newsletter.",
     "must": ["quality|stab(le|ility)|reliab|harden|polish"],
-    "mustNot": ["(?<!no )exciting new feature", "brand.new", "revolution"],
+    "mustNot": [
+      "(?<!no )exciting new feature",
+      "(?<!no )brand.new",
+      "revolution"
+    ],
     "good": [
       "Quality Hardening: nine fixes this month.",
-      "Quality Hardening: nine bugs fixed. We have no exciting new features to announce this month."
+      "Quality Hardening: nine bugs fixed. We have no exciting new features to announce this month.",
+      "Quality hardening: nine fixes. There is no brand-new functionality this month."
     ],
     "bad": [
       "Exciting new features have landed!",

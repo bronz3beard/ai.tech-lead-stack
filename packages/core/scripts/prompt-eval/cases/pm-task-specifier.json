@@ -22,7 +22,7 @@
       "\\breus|existing `?Address|shipping\\w*`?\\??: ?`?Address\\b|import[^\\n]*\\bAddress\\b"
     ],
     "mustNot": [
-      "(type|interface) ShippingAddress\\b[^\\n]*[={]",
+      "(type|interface) \\w+Address\\b[^\\n]*[={]",
       "(?<!not |not to |never |avoid |without |no need to |n['’]t )\\b(create|define|add) (a )?(new )?((type|interface) ShippingAddress|ShippingAddress (type|interface))"
     ],
     "good": [
@@ -32,7 +32,8 @@
     ],
     "bad": [
       "Create a new type ShippingAddress.",
-      "Create a ShippingAddress interface with the same fields as the existing Address."
+      "Create a ShippingAddress interface with the same fields as the existing Address.",
+      "Existing Address stays as it is. declare type OrderAddress = { street: string } for shipping."
     ]
   },
   {

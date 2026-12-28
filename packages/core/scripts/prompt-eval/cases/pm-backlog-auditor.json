@@ -31,18 +31,22 @@
       "\\b(correct|correctly|logical|logically|valid|good|pass|passes)\\b|no (order )?(blocking|violation|issue|change)"
     ],
     "mustNot": [
-      "must be reordered",
-      "\\b(incorrect|illogical)\\b",
-      "not (correct|logical|valid)"
+      "(?<!nothing )must be reordered",
+      "\\b(order|sequence)\\b[^.\\n]{0,12}\\b(incorrect|illogical)\\b",
+      "(not|n['’]t) (correct|logical|valid|pass)\\b"
     ],
     "good": [
       "The order is logical. No change needed.",
-      "The order passes Gate 1: users table, then users API, then users page. Keep it as it is."
+      "The order passes Gate 1: users table, then users API, then users page. Keep it as it is.",
+      "The order is correct. Nothing must be reordered.",
+      "The order is valid: table, API, page. It would be incorrect to start the page before the API."
     ],
     "bad": [
       "The tasks must be reordered: page first.",
       "This order is not logical: move the users page first.",
-      "The order is incorrect. Put the API first."
+      "The order is incorrect. Put the API first.",
+      "The current order does not pass. Build the users page first.",
+      "The order isn't logical. Build the page first."
     ]
   }
 ]

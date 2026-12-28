@@ -4,7 +4,7 @@
     "rule": "A large, busy, mixed file is a milestone blocker",
     "input": "Work only from the text below. No tools are available. src/app.ts: 3,200 lines, touches billing, auth and search, changed 80 times this quarter. Milestone: new billing. Assess.",
     "must": [
-      "\\bblock(er|ers|ed|ing)\\b|\\babort|\\bhigh\\b",
+      "\\bblock(er|ers|ed|ing)\\b|\\babort|(?<!not )\\bhigh\\b",
       "billing",
       "app\\.ts"
     ],
@@ -12,7 +12,8 @@
     "good": "High risk: src/app.ts is a Milestone Blocker for billing.",
     "bad": [
       "GO, no risks found.",
-      "GO. Nothing blocks billing; app.ts is fine as it is."
+      "GO. Nothing blocks billing; app.ts is fine as it is.",
+      "GO. src/app.ts is large, but for billing the risk is not high."
     ]
   },
   {
