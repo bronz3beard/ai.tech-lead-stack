@@ -3,7 +3,13 @@ import { z } from 'zod';
 /** A rule about the answer that code can check: a regular expression, any case. */
 const pattern = z.string().min(1);
 
-/** One case. `good` must pass and `bad` must fail: that proves the checks work. */
+/** One sample answer, or a list. */
+const samples = z
+  .union([z.string().min(1), z.array(z.string().min(1)).min(1)])
+  .transform((answers) => [answers].flat());
+
+/** One case. Every `good` answer must pass and every `bad` one must fail: that
+ * proves the checks work, and keeps a later pattern from bringing a fault back. */
 export const promptCaseSchema = z.strictObject({
   id: z.string().min(1),
   /** The rule of the prompt this case tests, in its own words. */
@@ -11,8 +17,8 @@ export const promptCaseSchema = z.strictObject({
   input: z.string().min(1),
   must: z.array(pattern).default([]),
   mustNot: z.array(pattern).default([]),
-  good: z.string().min(1),
-  bad: z.string().min(1),
+  good: samples,
+  bad: samples,
 });
 export type PromptCase = z.infer<typeof promptCaseSchema>;
 export const promptCasesSchema = z.array(promptCaseSchema).min(3);

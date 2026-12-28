@@ -60,7 +60,7 @@ afterEach(() => {
 const one = (model: string) => ['--prompt', 'hr-jd-drafter', '--model', model];
 
 it('--model sends every case to the local model only, even with every key set', async () => {
-  answerWith((c) => c.good);
+  answerWith((c) => c.good[0]);
   expect(await evalPrompts(one('small:4b'), run)).toBe(0);
   expect(calls.map((c) => new URL(c.url).host)).toEqual(
     cases.map(() => 'localhost:11434')
@@ -68,13 +68,13 @@ it('--model sends every case to the local model only, even with every key set', 
 });
 
 it('--model with an unknown name stops, and never takes a cloud model instead', async () => {
-  answerWith((c) => c.good);
+  answerWith((c) => c.good[0]);
   await expect(evalPrompts(one('nope'), run)).rejects.toThrow('small:4b');
   expect(calls).toEqual([]);
 });
 
 it('sends the prompt without its frontmatter, with thinking off', async () => {
-  answerWith((c) => c.good);
+  answerWith((c) => c.good[0]);
   await evalPrompts(one('small:4b'), run);
   const { input, reasoning } = JSON.parse(calls[0].body);
   expect(input[0]).toMatchObject({ role: 'system' });
@@ -83,7 +83,7 @@ it('sends the prompt without its frontmatter, with thinking off', async () => {
 });
 
 it('counts the cases that fail and shows the answer', async () => {
-  answerWith((c) => (c.id === 'years' ? c.bad : c.good));
+  answerWith((c) => (c.id === 'years' ? c.bad[0] : c.good[0]));
   expect(await evalPrompts(one('small:4b'), run)).toBe(1);
   const said = jest.mocked(console.log).mock.calls.join('\n');
   expect(said).toMatch(/PASS hr-jd-drafter\/all-musts/);
@@ -92,7 +92,7 @@ it('counts the cases that fail and shows the answer', async () => {
 });
 
 it('stops at a prompt that has no cases: nothing measured is not a pass', async () => {
-  answerWith((c) => c.good);
+  answerWith((c) => c.good[0]);
   await expect(
     evalPrompts(['--prompt', 'hr-jd', '--model', 'small:4b'], run)
   ).rejects.toThrow('hr-jd-drafter');

@@ -77,9 +77,15 @@ hand-written launchers that no skill holds; it skips the stubs named under
 `pnpm test` also checks the cases in
 [`packages/core/scripts/prompt-eval/cases/`](../packages/core/scripts/prompt-eval/cases).
 Each case tests one rule of an HR or PM prompt: an input, what an answer must
-say and must not say, one good answer and one bad one. The test shows that the
-good answer passes and the bad one fails, so it needs no model and no key. It
-does not show how a model answers: `pnpm run prompt:eval` does.
+say and must not say, and sample answers, good and bad. The test shows that
+every good answer passes and every bad one fails, so it needs no model and no
+key. It does not show how a model answers: `pnpm run prompt:eval` does.
+
+The checks are patterns over words. They can tell whether an answer names the
+right facts and avoids banned ones, but not whether a sentence as a whole makes
+sense, so read the answer before you trust a surprising result. When a pattern
+judges an answer wrongly, add that answer to the case's `good` or `bad` list
+first, then change the pattern.
 
 ## Run the evals with a key, with Ollama, or not at all
 
