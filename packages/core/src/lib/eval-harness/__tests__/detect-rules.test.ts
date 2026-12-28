@@ -424,6 +424,139 @@ anthropic.Anthropic().beta.messages.batches.create(requests=r)
     expect(found(file, text)).toEqual(expected);
   });
 
+  it.each<[string, string, string, string, string[]]>([
+    [
+      'openai-kotlin',
+      'Ask.kt',
+      'import com.aallam.openai.client.OpenAI\n',
+      'openAI.chatCompletion(request)\nopenAI.chatCompletions(request)\nopenAI.embeddings(\n  request = r)\n',
+      ['chatCompletion 2', 'chatCompletions 3', 'embeddings 4'],
+    ],
+    [
+      'OpenAI of MacPaw',
+      'Ask.swift',
+      'import Foundation\nimport OpenAI\n',
+      'try await openAI.chats(query: query)\nopenAI.chatsStream(query: query)\nclient.responses.createResponse(query: query)\nopenAI.embeddings(query: query)\n',
+      [
+        'chats 3',
+        'chatsStream 4',
+        'responses.createResponse 5',
+        'embeddings 6',
+      ],
+    ],
+    [
+      'dart_openai',
+      'ask.dart',
+      "import 'package:dart_openai/dart_openai.dart';\n",
+      'await OpenAI.instance.chat.create(model: m);\nclient.chat.createStream(model: m);\nclient.responses.createStream(model: m);\nclient.embedding.create(model: m);\n',
+      [
+        'chat.create 2',
+        'chat.create 3',
+        'responses.create 4',
+        'embedding.create 5',
+      ],
+    ],
+    [
+      'openai of Elixir',
+      'ask.ex',
+      'defmodule Shop.Ask do\n',
+      'OpenAI.chat_completion(model: m)\nparams |> OpenAI.embeddings()\n',
+      ['OpenAI.chat_completion 2', 'OpenAI.embeddings 3'],
+    ],
+    [
+      'openai_ex',
+      'ask.ex',
+      'alias OpenaiEx.Chat\nalias OpenaiEx.{Embeddings, Responses}\n',
+      'openai |> Chat.Completions.create(req)\nOpenaiEx.Chat.Completions.create(openai, req)\nResponses.create!(openai, req, stream: true)\nEmbeddings.create(openai, req)\n',
+      [
+        'Chat.Completions.create 3',
+        'OpenaiEx.Chat.Completions.create 4',
+        'Responses.create! 5',
+        'Embeddings.create 6',
+      ],
+    ],
+  ])(
+    'reads the calls of %s, and none without it',
+    (_, file, top, calls, expected) => {
+      const { touchpoints } = detectUnparsed({ file, text: top + calls });
+      expect(touchpoints.map((t) => `${t.callee} ${t.line}`)).toEqual(expected);
+      expect(touchpoints.map((t) => [t.provider.name, t.class])).toEqual(
+        expected.map((call) => [
+          'openai',
+          /embed/i.test(call) ? 'embedding' : 'text-generation',
+        ])
+      );
+      // The same words of code that has nothing to do with the SDK.
+      const own = calls
+        .replace(/\bOpenAI\./g, 'Shop.OpenAI.')
+        .replaceAll('OpenaiEx.', 'Shop.');
+      expect(found(file, `// import OpenAI\n${own}`)).toEqual([]);
+    }
+  );
+  it.each([
+    'alias Shop.OpenAI\n',
+    'alias Shop.{Asker,\n  OpenAI}\n',
+    'alias Shop.Client, as: OpenAI\n',
+    'defmodule OpenAI do\n',
+  ])('takes no module of the project for the one of the SDK: %j', (top) => {
+    const call = 'OpenAI.chat_completion(model: m)\n';
+    expect(found('ask.ex', top + call)).toEqual([]);
+    expect(found('ask.ex', `alias Shop.OpenAIUser\n${call}`)).toEqual([
+      'OpenAI.chat_completion openai/cloud 2',
+    ]);
+  });
+  it('takes no `Responses` of the project for the one of openai_ex', () => {
+    const text =
+      'client = OpenaiEx.new(key)\nShop.Responses.create(client)\nMyResponses.create(x)\n';
+    expect(detectUnparsed({ file: 'a.ex', text })).toEqual({
+      touchpoints: [],
+      unmatched: ['openai_ex'],
+    });
+  });
+
+  it.each<[string, string, string, string[]]>([
+    [
+      'a `Responses` of the project, next to a string with the name',
+      'alias Shop.Surveys.Responses\n@provider "OpenaiEx"\n',
+      'Responses.create(a)\n',
+      [],
+    ],
+    [
+      'a `Responses` of the project, next to another module of openai_ex',
+      'alias OpenaiEx.Chat\nalias Shop.Surveys.Responses\n',
+      'Responses.create(a)\n',
+      ['openai_ex'],
+    ],
+    [
+      'a method of something else, next to a message of openai-kotlin',
+      'import com.aallam.openai.api.chat.ChatMessage\n',
+      'store.embeddings(q)\n',
+      ['com.aallam.openai:openai-client'],
+    ],
+  ])('takes for no call: %s', (_, top, call, unmatched) => {
+    const file = top.startsWith('import') ? 'A.kt' : 'a.ex';
+    expect(detectUnparsed({ file, text: top + call })).toEqual({
+      touchpoints: [],
+      unmatched,
+    });
+  });
+  it.each([
+    [
+      'A.kt',
+      'import com.aallam.openai.api.embedding.EmbeddingRequest\nai.embeddings(EmbeddingRequest(m, q))\n',
+      'embeddings',
+    ],
+    [
+      'a.ex',
+      'alias OpenaiEx.{\n  Chat,\n  Responses\n}\nResponses.create(ai, r)\n',
+      'Responses.create',
+    ],
+  ])('names a package once that has a call in %s', (file, text, callee) => {
+    const { touchpoints, unmatched } = detectUnparsed({ file, text });
+    expect(touchpoints.map((t) => t.callee)).toEqual([callee]);
+    expect(unmatched).toEqual([]);
+  });
+
   it('gives one call claimed by two SDKs both providers as candidates', () => {
     const text = `import dev.langchain4j.model.ollama.OllamaChatModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
@@ -449,6 +582,11 @@ describe('known limits', () => {
       'a call without parentheses',
       'a.rb',
       'require "openai"\nclient.chat parameters: p\n',
+    ],
+    [
+      'a call of Elixir without parentheses',
+      'a.ex',
+      'OpenAI.chat_completion model: m\n',
     ],
     [
       'code inside an interpolated string',
@@ -483,6 +621,12 @@ describe('known limits', () => {
       'A.cs',
       'using OllamaSharp;\nawait http.SendAsync(request);\n',
       'SendAsync ollama/local 2',
+    ],
+    [
+      'a module of the project that another file defines',
+      'a.ex',
+      'defmodule Shop do\n  def go, do: OpenAI.embeddings(1)\nend\n',
+      'OpenAI.embeddings openai/cloud 2',
     ],
     [
       'a test inside a source file',

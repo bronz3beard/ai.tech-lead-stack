@@ -47,7 +47,12 @@ async function gate(files: Record<string, string>) {
   }
 }
 
-const TEST = { 'tests/test_app.py': 'from svc.mid import run\n' };
+const TEST = {
+  'tests/test_app.py':
+    'from svc.mid import run\ndef test_run():\n    run("q")\n',
+};
+const TEST_CASE =
+  'from svc.mid import run\nclass T(unittest.TestCase):\n    def test_run(self):\n        run("q")\n';
 const MID = { 'svc/mid.py': 'from .app import ask\nrun = ask\n' };
 const OTHER = { 'tests/test_x.py': 'import json\ndef test_x(): pass\n' };
 
@@ -105,8 +110,9 @@ describe('CL-GATE of a Python call', () => {
     [
       'a conftest beside the test',
       {
-        'tests/unit/test_x.py': 'def test_x(app): pass\n',
-        'tests/conftest.py': 'from svc import app\n',
+        'tests/unit/test_x.py': 'def test_x(answer): assert answer\n',
+        'tests/conftest.py':
+          'import pytest\nfrom svc import app\n@pytest.fixture\ndef answer():\n    return app.ask("q")\n',
         [WF]: CI('uv run pytest'),
       },
       '✓',
@@ -194,8 +200,7 @@ describe('CL-GATE of a Python call', () => {
       'unittest, and a TestCase it finds',
       {
         ...MID,
-        'tests/test_app.py':
-          'from svc.mid import run\nclass T(unittest.TestCase): pass\n',
+        'tests/test_app.py': TEST_CASE,
         'tests/__init__.py': '',
         [WF]: CI('python -m unittest'),
       },
@@ -205,8 +210,7 @@ describe('CL-GATE of a Python call', () => {
       'unittest, and a test folder that is no package',
       {
         ...MID,
-        'tests/test_app.py':
-          'from svc.mid import run\nclass T(unittest.TestCase): pass\n',
+        'tests/test_app.py': TEST_CASE,
         [WF]: CI('python -m unittest'),
       },
       '?',
@@ -259,8 +263,7 @@ describe('CL-GATE of a Python call', () => {
       'unittest, and a test only pytest finds',
       {
         ...MID,
-        'tests/app_test.py':
-          'from svc.mid import run\nclass T(unittest.TestCase): pass\n',
+        'tests/app_test.py': TEST_CASE,
         [WF]: CI('python -m unittest'),
       },
       '?',
@@ -270,6 +273,10 @@ describe('CL-GATE of a Python call', () => {
         ['a failure that is ignored', '        continue-on-error: true\n'],
         ['a step that never runs', '        if: false\n'],
         ['a step in another folder', '        working-directory: other\n'],
+        [
+          'options from a variable',
+          '        env: { PYTEST_ADDOPTS: -k fast }\n',
+        ],
       ] as const
     ).map(([label, line]): [string, Record<string, string>, string] => [
       label,
@@ -279,7 +286,8 @@ describe('CL-GATE of a Python call', () => {
     [
       'a step in the folder of the call',
       {
-        'svc/tests/test_app.py': 'from svc import app\n',
+        'svc/tests/test_app.py':
+          'from svc import app\ndef test_ask():\n    app.ask("q")\n',
         [WF]: `${CI('pytest')}        working-directory: ./svc/\n`,
       },
       '✓',
@@ -311,14 +319,11 @@ describe('CL-GATE of a Python call', () => {
   it('ranks the gap above 0, as a lower bound', async () => {
     const { gap, t } = await gate({ ...OTHER, [WF]: CI('pytest') });
     expect(t.blast).toBe(2);
-    // (1 + blast 2) × 1 × 1 × ¼: one of four requirements is known not to be met.
-    expect(gap!.priority).toBe(0.75);
+    // (1 + blast 2) × 1 × 1 × ¾: three of four requirements are known not to be
+    // met, the gate and, with neither in the repository, the eval and the judge.
+    expect(gap!.priority).toBe(2.25);
     expect(gap!.lowerBound).toBe(true);
-    expect(t.unknown).toEqual([
-      'control:CL-TYPE',
-      'control:CL-EVAL',
-      'control:CL-JUDGE',
-    ]);
+    expect(t.unknown).toEqual(['control:CL-TYPE']);
   });
 
   it('stays fast on jobs that need each other many times', async () => {

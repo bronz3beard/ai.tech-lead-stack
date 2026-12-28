@@ -774,8 +774,8 @@ judge the same answers with one question: is the answer right and complete? Writ
 for each, {"id": "1", "human": true, "judge": true}, to a .jsonl file, and count how often
 the two agree: trust the judge no more than that. Note the judge, its model, that file and
 the day in .ai/judge-calibration.json. The report reads only judges in TypeScript or
-JavaScript that a script in package.json runs, so for another one it goes on saying that
-it could not tell.`;
+JavaScript that a script in package.json runs. For another one
+it names a gap until that file is there, and then says that it could not tell.`;
 
 /** A recipe that is a check with zod at the place itself. */
 const checkAtPlace = ({

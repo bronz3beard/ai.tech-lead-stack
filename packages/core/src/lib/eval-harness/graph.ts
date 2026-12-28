@@ -53,9 +53,10 @@ export function scoreTouchpoints({
 }) {
   return touchpoints.map((touchpoint) => {
     const optionsSeen = !unreadOptions?.has(touchpoint.id);
-    const maybe = notes
-      .filter((n) => n.touchpointId === touchpoint.id && n.state === 'unknown')
-      .map((n) => n.rung);
+    const own = notes.filter((n) => n.touchpointId === touchpoint.id);
+    const inState = (state: Note['state']) =>
+      own.filter((n) => n.state === state).map((n) => n.rung);
+    const maybe = inState('unknown');
     const requirements = requiredFor({
       touchpoint,
       ladder,
@@ -80,6 +81,7 @@ export function scoreTouchpoints({
       optionsSeen,
       gateSeen: seenGates?.has(touchpoint.file),
       maybe,
+      absent: inState('absent'),
     });
     const score = scoreTouchpoint({
       // A prompt's blast is only the modes it lists, not something it does.
@@ -129,6 +131,8 @@ function unknownNotes({
 }): Note[] {
   const unknown = new Map(touchpoints.map((t) => [t.id, t.unknown]));
   const key = (n: Note) => [n.touchpointId, n.rung, ...n.evidence].join('\n');
+  /** Two detectors may name the same file for one check. */
+  const named = new Set<string>();
   return notes
     .filter((n) => {
       const id = n.rung.startsWith('LR7-')
@@ -136,7 +140,14 @@ function unknownNotes({
         : `control:${n.rung}`;
       return n.state === 'unknown' && unknown.get(n.touchpointId)?.includes(id);
     })
-    .sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+    .sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
+    .flatMap((n) => {
+      const evidence = n.evidence.filter((e) => {
+        const item = [n.touchpointId, n.rung, e].join('\n');
+        return !named.has(item) && named.add(item);
+      });
+      return evidence.length > 0 ? [{ ...n, evidence }] : [];
+    });
 }
 
 export function buildGraph(input: {

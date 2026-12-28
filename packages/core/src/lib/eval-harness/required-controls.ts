@@ -40,7 +40,8 @@ const CALL_CLASSES: ReadonlySet<TouchpointClass> = new Set([
  * gate of its own, also when it writes its labels. */
 const NOT_FOR_JUDGES: readonly string[] = ['CL-EVAL', 'CL-JUDGE', 'CL-GATE'];
 
-/** Added for any class with blast radius 1 or more. */
+/** Added for any class with blast radius 1 or more, and where the script cannot
+ * see what a call can damage. */
 export const BLAST_REQUIRED: readonly string[] = ACT;
 
 /** One fixed sentence per non-deterministic rung the table names. */
@@ -139,6 +140,7 @@ export function unknownFor({
   gateSeen = false,
   optionsSeen = true,
   maybe = [],
+  absent = [],
 }: {
   touchpoint: Touchpoint;
   requirements: Requirements;
@@ -153,6 +155,9 @@ export function unknownFor({
   optionsSeen?: boolean;
   /** Rungs a detector could not tell (its `unknown` notes). */
   maybe?: readonly string[];
+  /** Rungs a detector looked for and did not find (its `absent` notes). In a
+   * file that is not parsed, only these are known to be missing. */
+  absent?: readonly string[];
 }): string[] {
   if (t.class === 'prompt' && !promptChecksSeen)
     return requirements.required
@@ -164,7 +169,9 @@ export function unknownFor({
     ...requirements.required
       .filter((id) => !present.includes(id))
       .filter(
-        (id) => !parsed || maybe.includes(id) || (id === 'CL-TYPE' && !read)
+        (id) =>
+          maybe.includes(id) ||
+          (parsed ? id === 'CL-TYPE' && !read : !absent.includes(id))
       )
       .filter((id) => id !== 'CL-GATE' || !gateSeen)
       .map((id) => `control:${id}`),
@@ -242,8 +249,11 @@ export function requiredFor({
   maybe?: readonly string[];
 }): Requirements {
   const lr7 = lr7Applies(touchpoint) || touchpoint.smallModelIn !== undefined;
+  const isBlastKnown =
+    touchpoint.class === 'prompt' || blastSeen(touchpoint.file);
   const wanted = new Set([
     ...baseRungs(touchpoint),
+    ...(isBlastKnown ? [] : BLAST_REQUIRED),
     ...(lr7 ? ['CL-TYPE'] : []),
   ]);
   const rungs = ladder.rungs

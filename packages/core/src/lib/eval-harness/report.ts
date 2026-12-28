@@ -97,8 +97,8 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'SDK rules',
-    'SDKs outside the fixed rules; an SDK imported only in another file (a client passed in, a C# global `using`); a Ruby call without parentheses',
-    'another object’s method with the same name in a file that imports the SDK',
+    'SDKs outside the fixed rules; an SDK imported only in another file (a client passed in, a C# global `using`); a Ruby or Elixir call without parentheses',
+    'another object’s method with the same name in a file that imports the SDK; in Elixir, a module `OpenAI` of the project that is in another file',
   ],
   [
     'Comment and string skipping',
@@ -109,6 +109,16 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
     'Tests in other languages',
     'application code under a `test`, `tests` or `spec` folder',
     'tests inside a source file (Rust `#[cfg(test)]`) or named another way',
+  ],
+  [
+    'Checks in other languages',
+    'a test that reaches the running program only through a file whose name and code do not show that it is for tests (the missing gate shows as absent); `make`, `rake` and other test tools, a container, a mark or a setting that may leave the test out, a condition or a way out before the call, and a nested project that the outer one does not list give `?`',
+    'a test that uses the file of the call, but not the call; a setting that leaves tests out from outside the repository (a Maven parent or a Gradle plugin from a registry); a function of a library that ends a test before the call without a failure; a mark in the code that lets only one other test run (`fit`, `solo: true`) or asks for a newer system (`@available`)',
+  ],
+  [
+    'Evals in other languages',
+    'an eval without an eval word or a known eval tool in its path, code or settings (the missing eval shows as absent); one that only `evaluation`, `evaluate` or `evaluator` in its path, or the name of a tool in its code, shows to be one gives `?`',
+    'an eval that uses the file of the call, but not the call; a program of the product with `eval` or `evals` in its path that waits for no requests; an eval that a mark such as `@Disabled` or `t.Skip` switches off',
   ],
   [
     'Keys and model ids',
@@ -127,13 +137,13 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'CI gate',
-    'CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a step that may run the test but need not (a condition, a lost failure, another path or flag, `make test`, `nx test`) gives `?` for that file; a runner outside the fixed list whose command and script say nothing of tests (`npm run ci` with `uvu`), and a test that starts the code through a package script, a bundle with another name (`dist/index.js`) or an alias import outside the test show as absent',
+    'CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a step that may run the test but need not (a condition, a lost failure, another path or flag, `make test`, `nx test`) gives `?` for that file; a runner outside the fixed list whose command and script say nothing of tests (`npm run ci` with `uvu`), and a test that starts the code through a package script, a bundle with another name (`dist/index.js`) or an alias import outside the test show as absent; a trigger only for a base branch other than `main`, `master`, `develop`, `dev` or `trunk` gives `?`',
     'the config of a runner is not read: it may leave the test out; `**` without quotes, which many shells read as one folder; a `branches` filter with `main`, `master`, `develop`, `dev` or `trunk` counts for every pull request; another file with the name of a bundle or of an alias import gives `?`',
   ],
   [
     'Python tests and CI',
-    'a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step outside the fixed list, an import by name or a module found in two places gives `?`',
-    'the step need not run that test (`pytest other/`); a `conftest.py` that is loaded but not used; an import only for types',
+    'a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step or an option outside the fixed lists (`pytest --lf`, `tox`), `PYTEST_ADDOPTS` in a workflow, an import by name or a module found in two places gives `?`',
+    'a call in a loop that runs over nothing; a method of the same name on an object whose class is not written; `python_functions` or `python_classes` in the settings, which may leave a test out; a fake that a test hands over as an argument, and a setting that switches the AI code off',
   ],
   [
     'Blast radius',

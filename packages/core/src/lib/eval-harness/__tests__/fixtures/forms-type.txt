@@ -1,0 +1,488 @@
+=== ANSWER a.py
+import json
+from openai import OpenAI
+class Answer(BaseModel):
+    status: str
+def ask(q):
+    res = OpenAI().responses.create(model="m", input=q)
+    a = json.loads(res.output_text)
+    CHECK
+    return a["status"]
+
+=== ANSWER a.rb
+require "openai"
+def ask(q)
+  res = client.chat(parameters: { model: "m", messages: [{ role: "user", content: q }] })
+  a = JSON.parse(res.dig("choices", 0, "message", "content"))
+  CHECK
+  a["status"]
+end
+
+=== ANSWER a.ex
+defmodule Ask do
+  def ask(q) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: q})
+    a = Jason.decode!(res.body["output_text"])
+    CHECK
+    a["status"]
+  end
+end
+
+=== ANSWER a.go
+package ask
+import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
+type Answer struct { Status string `validate:"required"` }
+type Plain struct { Status string }
+func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil { return Answer{}, err }
+	var a Answer
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil { return a, err }
+	CHECK
+	return a, nil
+}
+
+=== ANSWER A.java
+import com.openai.client.OpenAIClient;
+import jakarta.validation.Validator;
+class Asker {
+  String ask(OpenAIClient client, String q) throws Exception {
+    var res = client.responses().create(Params.builder().model("m").input(q).build());
+    JsonNode a = mapper.readTree(res.outputText());
+    CHECK
+    return a.get("status").asText();
+  }
+}
+
+=== ANSWER a.kt
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): String {
+  val res = client.responses().create(Params.builder().model("m").input(q).build())
+  val a = mapper.readTree(res.outputText())
+  CHECK
+  return a.get("status").asText()
+}
+
+=== ANSWER A.cs
+using OpenAI.Chat;
+record Answer(string Status);
+class Asker {
+  async Task<string> Ask(ChatClient client, string q) {
+    var res = await client.CompleteChatAsync(q);
+    var a = JsonSerializer.Deserialize<Answer>(res.Value.Content[0].Text);
+    CHECK
+    return a.Status;
+  }
+}
+
+=== ANSWER a.php
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q) {
+  $res = $client->chat()->create(['model' => 'm', 'messages' => [['role' => 'user', 'content' => $q]]]);
+  $a = json_decode($res->choices[0]->message->content, true);
+  CHECK
+  return $a['status'];
+}
+
+=== ANSWER a.rs
+use async_openai::Client;
+#[derive(Deserialize)]
+struct Strict { status: String }
+async fn ask(client: &Client, q: &str) -> Result<Value, Error> {
+    let res = client.responses().create(Args::default().model("m").input(q).build()?).await?;
+    let a: Value = serde_json::from_str(&res.output_text())?;
+    CHECK
+    Ok(a["status"].clone())
+}
+
+=== ANSWER a.swift
+func ask(_ q: String) async throws -> Any {
+  var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+  request.httpBody = try JSONSerialization.data(withJSONObject: ["model": "m", "input": q])
+  let (data, _) = try await URLSession.shared.data(for: request)
+  let reply = try JSONSerialization.jsonObject(with: data)
+  let a = try JSONSerialization.jsonObject(with: Data(reply.output_text.utf8))
+  CHECK
+  return a["status"]
+}
+
+=== ANSWER a.dart
+Future<String> ask(String q) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': q}));
+  final a = jsonDecode(jsonDecode(res.body)['output_text']);
+  CHECK
+  return a['status'];
+}
+
+=== READ a.py
+import json
+from openai import OpenAI
+class Answer(BaseModel):
+    status: str
+def ask(q):
+    res = OpenAI().responses.create(model="m", input=q)
+    CHECK
+    return a["status"]
+
+=== READ a.rb
+require "openai"
+def ask(q)
+  res = client.chat(parameters: { model: "m", messages: [{ role: "user", content: q }] })
+  CHECK
+  a["status"]
+end
+
+=== READ a.ex
+defmodule Ask do
+  def ask(q) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: q})
+    CHECK
+    a["status"]
+  end
+end
+
+=== READ A.java
+import com.openai.client.OpenAIClient;
+class Asker {
+  String ask(OpenAIClient client, String q) throws Exception {
+    var res = client.responses().create(Params.builder().model("m").input(q).build());
+    CHECK
+    return a.get("status").asText();
+  }
+}
+
+=== READ a.kt
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): String {
+  val res = client.responses().create(Params.builder().model("m").input(q).build())
+  CHECK
+  return a.get("status").asText()
+}
+
+=== READ A.cs
+using OpenAI.Chat;
+record Answer(string Status);
+class Asker {
+  async Task<string> Ask(ChatClient client, string q) {
+    var res = await client.CompleteChatAsync(q);
+    CHECK
+    return a.Status;
+  }
+}
+
+=== READ a.php
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q) {
+  $res = $client->chat()->create(['model' => 'm', 'messages' => [['role' => 'user', 'content' => $q]]]);
+  CHECK
+  return $a['status'];
+}
+
+=== READ a.go
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string `validate:"required"` }
+type Plain struct { Status string }
+func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil { return Answer{}, err }
+	CHECK
+	return a, nil
+}
+
+=== READ a.rs
+use async_openai::Client;
+#[derive(Deserialize)]
+struct Strict { status: String }
+async fn ask(client: &Client, q: &str) -> Result<Value, Error> {
+    let res = client.responses().create(Args::default().model("m").input(q).build()?).await?;
+    CHECK
+    Ok(a["status"].clone())
+}
+
+=== READ a.swift
+func ask(_ q: String) async throws -> Any {
+  var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+  request.httpBody = try JSONSerialization.data(withJSONObject: ["model": "m", "input": q])
+  let (data, _) = try await URLSession.shared.data(for: request)
+  let reply = try JSONSerialization.jsonObject(with: data)
+  CHECK
+  return a["status"]
+}
+
+=== READ a.dart
+Future<String> ask(String q) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': q}));
+  CHECK
+  return a['status'];
+}
+
+=== FIELD A.java
+import com.openai.client.OpenAIClient;
+class Asker {
+  record Answer(String status) {}
+  static final ObjectMapper mapper = new ObjectMapper().CHECK;
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    var res = client.responses().create(Params.builder().model("m").input(q).build());
+    return mapper.readValue(res.outputText(), Answer.class);
+  }
+}
+
+=== FIELD a.kt
+import com.openai.client.OpenAIClient
+CHECK
+fun ask(client: OpenAIClient, q: String): Answer {
+  val res = client.responses().create(Params.builder().model("m").input(q).build())
+  return mapper.readValue<Answer>(res.outputText())
+}
+
+=== FIELD a.swift
+struct Reply: Decodable { let output_text: String }
+CHECK
+func ask(_ q: String) async throws -> Answer {
+  var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+  request.httpBody = try JSONSerialization.data(withJSONObject: ["model": "m", "input": q])
+  let (data, _) = try await URLSession.shared.data(for: request)
+  let reply = try JSONDecoder().decode(Reply.self, from: data)
+  return try JSONDecoder().decode(Answer.self, from: Data(reply.output_text.utf8))
+}
+
+## ANSWER type=present
+py: if "status" not in a: raise ValueError("shape")
+py: if not "status" in a: raise ValueError("shape")
+py: if not isinstance(a["status"], str): raise ValueError("shape")
+py: if not isinstance(a, dict) or "status" not in a: raise ValueError("shape")
+py: if a.get("status") is None: raise ValueError("shape")
+py: if a.get("status") not in ("open", "done"): raise ValueError("shape")
+py: a = Answer.model_validate(a)
+py: jsonschema.validate(a, SCHEMA)
+py: a = Answer.parse_obj(a)
+py: for key in ("status", "id"):\n        if key not in a: raise ValueError("shape")
+rb: raise "shape" unless a.key?("status")
+rb: raise "shape" if a["status"].nil?
+rb: raise "shape" unless a["status"].is_a?(String)
+rb: JSON::Validator.validate!(SCHEMA, a)
+ex: unless is_binary(a["status"]), do: raise("shape")
+ex: if is_nil(a["status"]), do: raise("shape")
+ex: %{"status" => _} = a
+ex: unless Map.has_key?(a, "status"), do: raise("shape")
+go: if a.Status == "" { return a, errShape }
+go: if err := validate.Struct(a); err != nil { return a, err }
+go: err = validate.Struct(a)\n\tif err != nil { return a, err }
+java: if (!a.hasNonNull("status")) throw new BadShape();
+java: if (!a.has("status")) throw new BadShape();
+java: if (a.get("status") == null) throw new BadShape();
+java: if (!a.path("status").isTextual()) throw new BadShape();
+java: if (a.path("status").isMissingNode()) throw new BadShape();
+java: Objects.requireNonNull(a.get("status"));
+java: if (!validator.validate(a).isEmpty()) throw new BadShape();
+java: var errors = schema.validate(a);\n    if (!errors.isEmpty()) throw new BadShape();
+kt: if (a.get("status") == null) throw BadShape()
+kt: requireNotNull(a.get("status"))
+kt: checkNotNull(a.get("status"))
+kt: val s = a.get("status") ?: throw BadShape()
+kt: if (a.get("status") !is TextNode) throw BadShape()
+cs: if (a.Status == null) throw new BadShape();
+cs: if (a.Status is null) throw new BadShape();
+cs: if (string.IsNullOrEmpty(a.Status)) throw new BadShape();
+cs: var s = a.Status ?? throw new BadShape();
+cs: validator.ValidateAndThrow(a);
+php: if (!isset($a['status'])) { throw new BadShape(); }
+php: if (!array_key_exists('status', $a)) { throw new BadShape(); }
+php: if (!is_string($a['status'])) { throw new BadShape(); }
+php: if (empty($a['status'])) { throw new BadShape(); }
+php: $s = $a['status'] ?? throw new BadShape();
+php: $a = Validator::make($a, ["status" => "required"])->validate();
+php: $check = Validator::make($a, ["status" => "required"]);\n  if ($check->fails()) { throw new BadShape(); }
+rs: let status = a.get("status").ok_or(Error::Shape)?;
+swift: guard let status = a["status"] as? String else { throw Bad.shape }
+swift: guard a["status"] is String else { throw Bad.shape }
+dart: if (a['status'] is! String) throw FormatException('shape');
+dart: if (!a.containsKey('status')) throw FormatException('shape');
+dart: if (a['status'] == null) throw FormatException('shape');
+rs: if a["status"].is_null() { return Err(Error::Shape); }
+rs: if !a["status"].is_string() { return Err(Error::Shape); }
+py: if a["status"] WORD: raise ValueError("shape")   << == None | is None | not in ("open",)
+rb: raise "shape" if a["status"].WORD   << nil? | blank? | empty?
+rb: raise "shape" if a["status"] == nil
+rb: raise "shape" unless a.has_key?("status")
+java: if (a.get("status").WORD()) throw new BadShape();   << isNull | isEmpty
+java: if (a.get("status").asText().isBlank()) throw new BadShape();
+py: logger.info(a)\n    if "status" not in a: raise ValueError("shape")
+java: if (!a.path("status").WORD()) throw new BadShape();   << isTextual | isNumber | isArray | isBoolean | isInt
+kt: if (!a.containsKey("status")) throw BadShape()
+cs: if (!a.WORD("status")) throw new BadShape();   << ContainsKey
+cs: if (!a.WORD("status", out var s)) throw new BadShape();   << TryGetProperty | TryGetValue
+cs: if (a.Status is not string) throw new BadShape();
+php: if (is_null($a['status'])) { throw new BadShape(); }
+php: if (!WORD($a['status'])) { throw new BadShape(); }   << is_string | is_int | is_integer | is_float | is_bool | is_numeric | is_array
+ex: unless WORD(a["status"]), do: raise("shape")   << is_binary | is_integer | is_float | is_number | is_list | is_map
+rs: if a["status"].WORD() { return Err(Error::Shape); }   << is_none | is_empty
+rs: if !a.get("status").is_some() { return Err(Error::Shape); }
+swift: guard a["status"] != nil else { throw Bad.shape }
+dart: if (a['status'] is! WORD) throw FormatException('shape');   << String | int | List
+
+## ANSWER type=absent
+py: print(a)
+py: if not a: raise ValueError("empty")
+py: save(q)
+java: if (a == null) throw new Empty();
+php: $a['seen'] = true;
+rb: logger.info(a)
+py: WORD(a)   << print | log.info | log.debug | log.warning | db.describe
+py: db.WORD(a)   << save | store | persist | insert | put | send | emit | publish | append | push | add | update | upsert | cache | set | render | show | display | create | post | write
+py: print(json.dumps(a))
+py: if a WORD: raise ValueError("empty")   << is None | == None | == ""
+rb: raise "empty" if a.WORD   << nil? | empty? | blank?
+rb: raise "empty" unless a.present?
+rb: puts a
+java: if (a.WORD()) throw new Empty();   << isEmpty | isNull
+cs: db.WORD(a);   << Save | Store | Add | Write | Insert | Send
+cs: Console.WriteLine(JsonSerializer.Serialize(a));
+php: if ($a === null) { throw new Empty(); }
+swift: guard a != nil else { throw Bad.empty }
+
+## ANSWER type=unknown
+py: a = cattrs.structure(a, Answer)
+py: if a["status"] == "": raise ValueError("shape")
+py: if a.get("status", None) not in ("open", None): raise ValueError("shape")
+php: if ($a['status'] === '') { throw new BadShape(); }
+py: jsonschema.validate(a, WORD)   << {"type": "object"} | {"type": "object", "required": []}
+py: jsonschema.validate(a, {"type": "object", "properties": {"status": {"type": "string"}}})
+php: $a = Validator::make($a, ["status" => "string"])->validate();
+php: $check = Validator::make($a, RULES);\n  if ($check->fails()) { throw new BadShape(); }
+py: if "status" not in a: print("shape")
+py: if "status" not in a: a = {}
+py: if "status" not in a and strict: raise ValueError("shape")
+py: if "status" in a: return a
+py: if a["score"] < 0.5: raise ValueError("low")
+py: if a["stop"]: raise ValueError("stop")
+py: check(a)
+py: a = cast(Answer, a)
+py: assert "status" in a
+py: if a["status"] is not None: raise ValueError("old")
+py: if not a["stop"] is WORD: raise ValueError("stop")   << True | False
+cs: if (a.Status is not null) throw new Old();
+java: if (!(a.has("status") || lax)) throw new BadShape();
+swift: guard a["status"] != nil || lax else { throw Bad.shape }
+py: if strict:\n        with lock:\n            if "status" not in a: raise ValueError("shape")
+cs: try { print(a.Status.Trim()); } catch (NullReferenceException) { print("shape"); }
+py: n = save(a)\n    if "status" not in a: raise ValueError("shape")
+py: with WORD(ValueError):\n        if "status" not in a: raise ValueError("shape")   << suppress | contextlib.suppress | ignored | swallow | silence | safe | catch | handler | guard
+py: try:\n        s = a["status"]\n    except WORD:\n        print("shape")   << KeyError | TypeError
+java: try { save(a.get("status").asText()); } catch (NullPointerException e) { log.warn("shape"); }
+java: if (!a.has("status") && strict) throw new BadShape();
+rb: raise "shape" unless a.key?("status") or strict
+py: for item in items:\n        if "status" not in a: raise ValueError("shape")
+py: if strict:\n        if "status" not in a: raise ValueError("shape")
+py: save(a)\n    if "status" not in a: raise ValueError("shape")
+py: try:\n        Answer.model_validate(a)\n    except ValidationError:\n        pass
+py: match a:\n        case {"status": s}: return s
+rb: a.fetch("status")
+rb: a = AnswerContract.new.call(a)
+go: _ = validate.Struct(a)
+go: if a.Score < 0.5 { return a, errLow }
+java: validator.validate(a);
+java: switch (a.get("status").asText()) { case "open": break; default: throw new BadShape(); }
+kt: val s = a.get("status")!!
+cs: Debug.Assert(a.Status != null);
+php: if (!isset($a['status'])) { $a['status'] = 'none'; }
+rs: let status = a["status"].as_str().unwrap();
+swift: let status = a["status"] as! String
+dart: final s = a['status'] as String;
+py: if not all(k in a for k in FIELDS): raise ValueError("shape")
+py: ok = WORD   << a.is_valid() | a.verify() | isinstance(a, dict) | check(a) | "status" not in a | a.validate() | a.check() | a.ensure_fits() | a.assert_fits() | a.expect_fields() | a.verified()
+java: boolean ok = WORD;   << a.hasNonNull("status") | a instanceof ObjectNode | a.containsKey("status")
+php: $ok = isset($a['status']);
+rb: ok = a.key?("status")
+rb: ok = a["status"].is_a?(String)
+kt: val ok = a.containsKey("status")
+kt: val b = a as? Map<String, String>
+kt: when (a) { is ObjectNode -> print(a) }
+cs: var ok = a.TryGetProperty("status", out var s);
+cs: if (a.ValueKind != JsonValueKind.Object) throw new BadShape();
+dart: final s = a['n'] as WORD;   << int | num | String
+rs: let s = a["status"].as_str().WORD;   << unwrap() | expect("status")
+rs: match a { Value::Object(_) => {}, _ => return Err(Error::Shape) }
+ex: case a do\n      %{"status" => s} -> s\n    end
+ex: with %{"status" => s} <- a do\n      s\n    end
+swift: switch a { case is String: break\n  default: throw Bad.shape }
+java: if (a.size() == 0) throw new Empty();
+
+## READ type=absent
+rb: a = JSON.parse(res.dig("choices", 0, "message", "content")) rescue {}
+cs: var a = JsonSerializer.Deserialize<Answer>(res.Value.Content[0].Text) ?? new Answer("");
+py: a = WORD(res.output_text)   << json.loads | orjson.loads | ujson.loads
+py: a = json.loads(res.output_text.WORD())   << strip | encode
+py: a = json.loads(WORD(res.output_text))   << str | clean
+py: a = json.loads(res.choices[0].message.content)
+rb: a = WORD(res.dig("choices", 0, "message", "content"))   << JSON.parse | JSON.parse! | Oj.load
+rb: a = JSON.parse(res.dig("choices", 0, "message", "content").strip)
+rb: a = JSON.parse(res["choices"].first["message"]["content"])
+ex: a = WORD(res.body["output_text"])   << Jason.decode! | JSON.decode! | Poison.decode!
+ex: a = Jason.decode!(String.trim(res.body["output_text"]))
+ex: a = Jason.decode!(hd(res.body["choices"])["message"]["content"])
+java: JsonNode a = mapper.readTree(res.outputText().trim());
+java: JsonNode a = mapper.readTree(res.choices().getFirst().message().content().WORD);   << orElseThrow() | get()
+java: JSONObject a = new JSONObject(res.outputText());
+java: JsonNode a = mapper.treeToValue(res.outputText(), JsonNode.class);
+java: Map<String, Object> a = mapper.readValue(res.outputText(), new TypeReference<Map<String, Object>>() {});
+java: JsonObject a = JsonParser.parseString(res.outputText()).getAsJsonObject();
+kt: val a = Json.parseToJsonElement(res.outputText()).jsonObject
+kt: val a = mapper.readValue<Map<String, Any>>(res.outputText())
+cs: var a = JsonDocument.Parse(res.Value.Content[0].Text).RootElement;
+cs: var a = JsonNode.Parse(res.Value.Content[0].Text);
+cs: var a = WORD.Parse(res.Value.Content[0].Text);   << JObject | JToken
+cs: var a = JsonConvert.DeserializeObject<WORD>(res.Value.Content.First().Text.Trim());   << dynamic | Dictionary<string,string> | JObject
+cs: var a = await JsonSerializer.DeserializeAsync<Answer>(res.Value.Content[0].Text);
+php: $a = json_decode(trim($res->choices[0]->message->content), true);
+go: var a Plain\n\tif err := json.Unmarshal([]byte(strings.TrimSpace(res.OutputText())), &a); err != nil { return a, err }
+go: a := Plain{}\n\tif err := json.NewDecoder(strings.NewReader(res.OutputText())).Decode(&a); err != nil { return a, err }
+rs: let a: Value = serde_json::from_str(res.output_text().WORD())?;   << trim | as_str
+rs: let a: serde_json::Value = serde_json::from_slice(res.output_text().as_bytes())?;
+rs: let a: HashMap<String, Value> = serde_json::from_str(&res.output_text())?;
+swift: let a = try JSONSerialization.jsonObject(with: Data(reply.WORD.utf8))   << output_text | choices[0].message.content
+dart: final a = WORD(jsonDecode(res.body)['output_text']);   << jsonDecode | json.decode
+dart: final a = jsonDecode(jsonDecode(res.body)['WORD'][0]['text']);   << output | choices | candidates | content
+
+## READ type=present
+rs: let a: Strict = serde_json::from_str(&res.output_text()).WORD;   << unwrap() | expect("json")
+
+## READ type=unknown
+rs: let a: Strict = match serde_json::from_str(&res.output_text()) { Ok(a) => a, _ => Strict::empty() };
+py: a = read(res.output_text)
+rs: let a: Answer = serde_json::from_str(&res.output_text()).WORD();   << unwrap_or_default | ok
+kt: val a = runCatching { mapper.readValue<Answer>(res.outputText()) }.WORD   << getOrNull() | getOrDefault(Answer("")) | getOrElse { Answer("") }
+swift: let a = try? JSONSerialization.jsonObject(with: Data(reply.output_text.utf8))
+go: var a Other\n\tif err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil { return a, err }
+
+## READ type=absent
+java: WORD a = mapper.readValue(res.outputText(), WORD.class);   << JsonNode | JsonObject
+java: Map<String, String> a = mapper.readValue(res.outputText(), new TypeReference<HashMap<String, String>>() {});
+cs: var a = JsonSerializer.Deserialize<WORD>(res.Value.Content[0].Text);   << JsonElement | IDictionary<string, string>
+
+## READ type=present
+py: a = WORD(res.output_text)   << Answer.model_validate_json | Answer.parse_raw | TypeAdapter(Answer).validate_json | TypeAdapter(list[Answer]).validate_json
+py: a = TypeAdapter(Answer).validate_python(json.loads(res.output_text))
+
+## FIELD type=present
+java: configure(DeserializationFeature.WORD, true)   << FAIL_ON_NULL_CREATOR_PROPERTIES | FAIL_ON_MISSING_CREATOR_PROPERTIES
+kt: data class Answer(val status: String)
+kt: val mapper = jacksonObjectMapper().enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)\ndata class Answer(val n: Int)
+swift: struct Answer: Decodable { let status: String }
+
+## FIELD type=absent
+java: configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+kt: data class Answer(val n: WORD)   << Int | Long | Double | Float | Boolean
+
+## FIELD type=unknown
+java: configure(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES, false)
+kt: data class Answer(val status: String, val n: WORD)   << String? | String = "" | Int
+kt: val mapper = jacksonObjectMapper().enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)\ndata class Answer(val s: String, val n: WORD)   << Int? | Int = 0
+kt: @Serializable class Reply(val status: String)
+kt: data class Answer(val status: String?) { init { require(status != null) } }
+swift: struct Answer: Decodable { let status: String\n  init(from d: Decoder) throws { status = "none" } }
+swift: struct Answer: Decodable { let status: String\n  let n: Int? }

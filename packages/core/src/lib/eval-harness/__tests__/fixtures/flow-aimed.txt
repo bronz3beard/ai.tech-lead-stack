@@ -1,0 +1,5065 @@
+### C01.cs | limit=present type=unknown tools=present | cs1 C01.cs
+using OpenAI.Chat;
+
+public class Summariser
+{
+    private readonly ChatClient _client;
+
+    public async Task<string> Summarise(string doc)
+    {
+        if (doc.Length > 8000) doc = doc[..8000];
+        ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+        return completion.Content[0].Text;
+    }
+}
+
+### C02.cs | limit=unknown type=unknown tools=unknown | cs1 C02.cs
+using OpenAI.Chat;
+
+public class Summariser
+{
+    private readonly ChatClient _client;
+
+    public async Task<string> Summarise(string doc)
+    {
+        if (doc.Length > 8000) _logger.LogWarning("long");
+        doc = doc.Trim();
+        ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+        return completion.Content[0].Text;
+    }
+}
+
+### C03.cs | limit=unknown type=unknown tools=present | cs1 C03.cs
+using OpenAI.Chat;
+
+public class Summariser
+{
+    private readonly ChatClient _client;
+    private const int Max = 8000;
+
+    public async Task<string> Summarise(string doc)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(doc.Length, Max);
+        ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+        return completion.Content[0].Text;
+    }
+}
+
+### C04.cs | limit=unknown type=unknown tools=present | cs1 C04.cs
+using OpenAI.Chat;
+
+public class Summariser
+{
+    private readonly ChatClient _client;
+
+    public async Task<string> Summarise(string doc)
+    {
+        if (doc.Length <= 8000)
+        {
+            _metrics.Short();
+        }
+        ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+        return completion.Content[0].Text;
+    }
+}
+
+### C05.cs | limit=unknown type=unknown tools=present | cs1 C05.cs
+using OpenAI.Chat;
+
+public class Summariser
+{
+    private readonly ChatClient _client;
+
+    public async Task<string> Summarise(string doc)
+    {
+        if (doc.Length <= 8000)
+        {
+            ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+            return completion.Content[0].Text;
+        }
+        return "";
+    }
+}
+
+### C06.cs | limit=unknown type=unknown tools=present | cs1 C06.cs
+using OpenAI.Chat;
+
+public class Summariser
+{
+    private readonly ChatClient _client;
+
+    public async Task<string> Summarise(string doc)
+    {
+        if (doc.Length <= 8000)
+        {
+            _metrics.Short();
+            return await Run(doc);
+        }
+        ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+        return completion.Content[0].Text;
+    }
+}
+
+### C07.cs | limit=absent type=absent retry=absent tools=present | cs1 C07.cs
+using OpenAI.Chat;
+using System.Text.Json;
+
+public class Extractor
+{
+    private readonly ChatClient _client;
+
+    public record Invoice(double Total, string Vendor);
+
+    public async Task<Invoice?> Extract(string doc)
+    {
+        ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+        return JsonSerializer.Deserialize<Invoice>(completion.Content[0].Text);
+    }
+}
+
+### C08.cs | limit=absent type=present retry=absent tools=present | cs1 C08.cs
+using OpenAI.Chat;
+using System.Text.Json;
+
+public class Extractor
+{
+    private readonly ChatClient _client;
+
+    public record Invoice(double? Total, string? Vendor);
+
+    public async Task<Invoice> Extract(string doc)
+    {
+        ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+        var invoice = JsonSerializer.Deserialize<Invoice>(completion.Content[0].Text);
+        if (invoice?.Total is null || invoice.Vendor is null)
+        {
+            throw new InvalidOperationException("incomplete");
+        }
+        return invoice;
+    }
+}
+
+### C09.cs | limit=absent type=absent retry=absent tools=present | cs1 C09.cs
+using OpenAI.Chat;
+using System.Text.Json;
+
+public class Extractor
+{
+    private readonly ChatClient _client;
+
+    public record Invoice(double? Total, string? Vendor);
+
+    public async Task<Invoice> Extract(string doc)
+    {
+        ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+        var invoice = JsonSerializer.Deserialize<Invoice>(completion.Content[0].Text);
+        if (completion.FinishReason != ChatFinishReason.Stop)
+        {
+            throw new InvalidOperationException("cut off");
+        }
+        return invoice!;
+    }
+}
+
+### C10.cs | limit=absent type=unknown retry=absent tools=present | cs1 C10.cs
+using OpenAI.Chat;
+using System.Text.Json;
+
+public class Extractor
+{
+    private readonly ChatClient _client;
+
+    public async Task<JsonElement> Extract(string doc)
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            try
+            {
+                ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+                return JsonSerializer.Deserialize<JsonElement>(completion.Content[0].Text);
+            }
+            catch (ClientResultException)
+            {
+                await Task.Delay(1000);
+            }
+        }
+        throw new Exception("fail");
+    }
+}
+
+### C11.cs | limit=absent type=unknown retry=present tools=present | cs1 C11.cs
+using OpenAI.Chat;
+using System.Text.Json;
+
+public class Extractor
+{
+    private readonly ChatClient _client;
+
+    public async Task<JsonElement> Extract(string doc)
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+            try
+            {
+                return JsonSerializer.Deserialize<JsonElement>(completion.Content[0].Text);
+            }
+            catch (JsonException)
+            {
+                _logger.LogWarning("retrying");
+            }
+        }
+        throw new Exception("fail");
+    }
+}
+
+### C12.cs | limit=absent type=unknown retry=unknown tools=present | cs1 C12.cs
+using OpenAI.Chat;
+using System.Text.Json;
+
+public class Extractor
+{
+    private readonly ChatClient _client;
+
+    public async Task<JsonElement> Extract(string doc)
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+            try
+            {
+                return JsonSerializer.Deserialize<JsonElement>(completion.Content[0].Text);
+            }
+            catch (JsonException)
+            {
+                _logger.LogWarning("bad");
+                throw;
+            }
+        }
+        throw new Exception("fail");
+    }
+}
+
+### C15.cs | limit=unknown type=unknown tools=present | cs1 C15.cs
+using OpenAI.Chat;
+
+public class Summariser
+{
+    private readonly ChatClient _client;
+
+    public async Task<string> Summarise(string doc, string system)
+    {
+        system = system.Length > 500 ? system[..500] : system;
+        ChatCompletion completion = await _client.CompleteChatAsync(new ChatMessage[] { new SystemChatMessage(system), new UserChatMessage(doc) });
+        return completion.Content[0].Text;
+    }
+}
+
+### C16.cs | limit=absent type=present retry=absent tools=present | cs1 C16.cs
+using OpenAI.Chat;
+using System.Text.Json;
+
+public class Extractor
+{
+    private readonly ChatClient _client;
+
+    public async Task<double> Extract(string doc)
+    {
+        ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+        using var json = JsonDocument.Parse(completion.Content[0].Text);
+        if (!json.RootElement.TryGetProperty("total", out var total))
+        {
+            throw new InvalidOperationException("no total");
+        }
+        return total.GetDouble();
+    }
+}
+
+### C17.cs | limit=absent type=unknown retry=absent tools=present | cs1 C17.cs
+using OpenAI.Chat;
+using System.Text.Json;
+
+public class Extractor
+{
+    private readonly ChatClient _client;
+
+    public async Task<double> Extract(string doc)
+    {
+        ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+        using var json = JsonDocument.Parse(completion.Content[0].Text);
+        Func<bool> valid = () => json.RootElement.TryGetProperty("total", out _);
+        return 0;
+    }
+}
+
+### C18.cs | limit=absent type=unknown retry=absent tools=present | cs1 C18.cs
+using OpenAI.Chat;
+using System.Text.Json;
+
+public class Extractor
+{
+    private readonly ChatClient _client;
+
+    public async Task<JsonElement> Extract(string doc, JsonElement expected)
+    {
+        ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+        var result = JsonSerializer.Deserialize<JsonElement>(completion.Content[0].Text);
+        if (!expected.TryGetProperty("total", out _)) throw new Exception("no total");
+        return result;
+    }
+}
+
+### dt01.dart | limit=unknown type=unknown tools=present | dt1 dt01.dart
+import 'package:dart_openai/dart_openai.dart';
+
+Future<String> summarise(String doc) async {
+  final body = doc.length > 8000 ? doc.substring(0, 8000) : doc;
+  final r = await OpenAI.instance.chat.create(model: 'gpt-4o', messages: [userMessage(body)]);
+  return r.choices.first.message.content!.first.text!;
+}
+
+### dt02.dart | limit=unknown type=unknown tools=present | dt1 dt02.dart
+import 'package:dart_openai/dart_openai.dart';
+
+Future<String> summarise(String doc) async {
+  if (doc.length > 8000) {
+    doc.substring(0, 8000);
+  }
+  final r = await OpenAI.instance.chat.create(model: 'gpt-4o', messages: [userMessage(doc)]);
+  return r.choices.first.message.content!.first.text!;
+}
+
+### dt03.dart | limit=unknown type=unknown tools=present | dt1 dt03.dart
+import 'package:dart_openai/dart_openai.dart';
+
+Future<String> summarise(String doc) async {
+  if (doc.length > 8000) throw ArgumentError('too long');
+  final r = await OpenAI.instance.chat.create(model: 'gpt-4o', messages: [userMessage(doc)]);
+  return r.choices.first.message.content!.first.text!;
+}
+
+### dt04.dart | limit=unknown type=unknown tools=present | dt1 dt04.dart
+import 'package:dart_openai/dart_openai.dart';
+
+Future<String> summarise(String doc) async {
+  assert(doc.length <= 8000);
+  final r = await OpenAI.instance.chat.create(model: 'gpt-4o', messages: [userMessage(doc)]);
+  return r.choices.first.message.content!.first.text!;
+}
+
+### dt01.dart | limit=present type=unknown tools=present | dt2 dt01.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<String> run(String doc) async {
+  final input = doc.length > 8000 ? doc.substring(0, 8000) : doc;
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': input}]}));
+  return res.body;
+}
+
+### dt02.dart | limit=unknown type=unknown tools=present | dt2 dt02.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<String> run(String doc) async {
+  if (doc.length > 8000) {
+    doc.substring(0, 8000);
+  }
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': doc}]}));
+  return res.body;
+}
+
+### dt03.dart | limit=present type=unknown tools=present | dt2 dt03.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<String> run(String doc) async {
+  if (doc.length > 8000) throw ArgumentError('too long');
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': doc}]}));
+  return res.body;
+}
+
+### dt04.dart | limit=unknown type=unknown tools=present | dt2 dt04.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<String> run(String doc) async {
+  assert(doc.length <= 8000);
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': doc}]}));
+  return res.body;
+}
+
+### dt05.dart | limit=absent type=unknown retry=absent tools=present | dt2 dt05.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<Map<String, dynamic>> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': doc}]}));
+  final text = contentOf(res.body);
+  return jsonDecode(text) as Map<String, dynamic>;
+}
+
+### dt06.dart | limit=absent type=present retry=absent tools=present | dt2 dt06.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<Map<String, dynamic>> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': doc}]}));
+  final text = contentOf(res.body);
+  final data = jsonDecode(text) as Map<String, dynamic>;
+  if (data['total'] is! num) {
+    throw const FormatException('no total');
+  }
+  return data;
+}
+
+### dt07.dart | limit=absent type=unknown retry=absent tools=present | dt2 dt07.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<Map<String, dynamic>> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': doc}]}));
+  final text = contentOf(res.body);
+  final data = jsonDecode(text) as Map<String, dynamic>;
+  if (!data.containsKey('total')) {
+    debugPrint('missing total');
+  }
+  return data;
+}
+
+### dt08.dart | limit=absent type=unknown retry=present tools=present | dt2 dt08.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<Map<String, dynamic>> run(String doc) async {
+  for (var i = 0; i < 3; i++) {
+    try {
+      final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+          body: jsonEncode({'messages': [{'role': 'user', 'content': doc}]}));
+      final data = jsonDecode(contentOf(res.body)) as Map<String, dynamic>;
+      if (data.containsKey('total')) return data;
+    } on FormatException {
+      continue;
+    }
+  }
+  throw StateError('no valid answer');
+}
+
+### dt09.dart | limit=absent type=unknown retry=absent tools=present | dt2 dt09.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<Map<String, dynamic>> run(String doc) async {
+  for (var i = 0; i < 3; i++) {
+    try {
+      final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+          body: jsonEncode({'messages': [{'role': 'user', 'content': doc}]}));
+      final data = jsonDecode(contentOf(res.body)) as Map<String, dynamic>;
+      return data;
+    } on SocketException {
+      continue;
+    }
+  }
+  throw StateError('no valid answer');
+}
+
+### dt10.dart | limit=absent type=unknown retry=absent tools=present | dt2 dt10.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+class Invoice {
+  Invoice.fromJson(Map<String, dynamic> j) : total = j['total'] as double? ?? 0, vendor = j['vendor'] as String? ?? '';
+  final double total;
+  final String vendor;
+}
+
+Future<Invoice> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': doc}]}));
+  final text = contentOf(res.body);
+  final data = jsonDecode(text) as Map<String, dynamic>;
+  return Invoice.fromJson(data);
+}
+
+### dt11.dart | limit=absent type=unknown retry=absent tools=present | dt2 dt11.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+class Invoice {
+  Invoice.fromJson(Map<String, dynamic> j) : total = j['total'] as double, vendor = j['vendor'] as String;
+  final double total;
+  final String vendor;
+}
+
+Future<Invoice> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': doc}]}));
+  final text = contentOf(res.body);
+  final data = jsonDecode(text) as Map<String, dynamic>;
+  return Invoice.fromJson(data);
+}
+
+### dt12.dart | limit=unknown type=unknown tools=present | dt2 dt12.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<String> run(String doc, List<String> notes) async {
+  final head = notes.take(3).join();
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': '$head $doc'}]}));
+  return res.body;
+}
+
+### dt13.dart | limit=present type=unknown tools=present | dt2 dt13.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'dart:math';
+
+Future<String> run(String doc) async {
+  final prompt = doc.substring(0, min(doc.length, 8000));
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': prompt}]}));
+  return res.body;
+}
+
+### dt14.dart | limit=unknown type=unknown tools=present | dt2 dt14.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'dart:math';
+
+Future<String> run(String doc) async {
+  final prompt = doc.substring(0, max(doc.length, 8000));
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': prompt}]}));
+  return res.body;
+}
+
+### dt15.dart | limit=absent type=unknown retry=absent tools=present | dt2 dt15.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<Map<String, dynamic>> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': doc}]}));
+  final text = contentOf(res.body);
+  final data = jsonDecode(text) as Map<String, dynamic>;
+  void check() {
+    if (!data.containsKey('total')) throw StateError('bad');
+  }
+  return data;
+}
+
+### dt16.dart | limit=unknown type=unknown tools=present | dt2 dt16.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<String> run(String doc) async {
+  var input = doc;
+  if (input.length < 8000) {
+    input = input.substring(0, 8000);
+  }
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': input}]}));
+  return res.body;
+}
+
+### dt17.dart | limit=unknown type=unknown tools=present | dt2 dt17.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<String> run(String doc) async {
+  if (doc.length > 8000) print('long');
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': doc}]}));
+  return res.body;
+}
+
+### dt18.dart | limit=absent type=unknown retry=absent tools=present | dt2 dt18.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<Map<String, dynamic>> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      headers: headers,
+      body: jsonEncode({'model': 'gpt-4o', 'messages': [{'role': 'user', 'content': doc}]}));
+  final text = contentOf(res.body);
+  final data = jsonDecode(text) as Map<String, dynamic>;
+  final ok = data['total'] is num;
+  return data;
+}
+
+### ex01.ex | limit=present type=unknown retry=unknown tools=present | ex1 ex01.ex
+defmodule S do
+  def summarise(doc) do
+    doc = String.slice(doc, 0, 8000)
+    {:ok, res} = OpenAI.chat_completion(model: "gpt-4o", messages: [%{role: "user", content: doc}])
+    hd(res.choices)["message"]["content"]
+  end
+end
+
+### ex02.ex | limit=unknown type=unknown retry=unknown tools=present | ex1 ex02.ex
+defmodule S do
+  def summarise(doc) do
+    String.slice(doc, 0, 8000)
+    {:ok, res} = OpenAI.chat_completion(model: "gpt-4o", messages: [%{role: "user", content: doc}])
+    hd(res.choices)["message"]["content"]
+  end
+end
+
+### ex03.ex | limit=unknown type=unknown retry=unknown tools=present | ex1 ex03.ex
+defmodule S do
+  def summarise(doc) when byte_size(doc) <= 8000 do
+    {:ok, res} = OpenAI.chat_completion(model: "gpt-4o", messages: [%{role: "user", content: doc}])
+    hd(res.choices)["message"]["content"]
+  end
+end
+
+### ex04.ex | limit=unknown type=unknown retry=unknown tools=present | ex1 ex04.ex
+defmodule S do
+  def summarise(doc) when byte_size(doc) <= 8000 do
+    call(doc)
+  end
+
+  def summarise(doc), do: call(doc)
+
+  defp call(doc) do
+    {:ok, res} = OpenAI.chat_completion(model: "gpt-4o", messages: [%{role: "user", content: doc}])
+    hd(res.choices)["message"]["content"]
+  end
+end
+
+### ex05.ex | limit=unknown type=unknown retry=unknown tools=present | ex1 ex05.ex
+defmodule S do
+  def summarise(doc) do
+    if String.length(doc) > 8000 do
+      Logger.warning("long")
+    end
+
+    {:ok, res} = OpenAI.chat_completion(model: "gpt-4o", messages: [%{role: "user", content: doc}])
+    hd(res.choices)["message"]["content"]
+  end
+end
+
+### ex06.ex | limit=unknown type=unknown retry=unknown tools=present | ex1 ex06.ex
+defmodule S do
+  def summarise(doc) do
+    if String.length(doc) > 8000 do
+      doc = String.slice(doc, 0, 8000)
+    end
+
+    {:ok, res} = OpenAI.chat_completion(model: "gpt-4o", messages: [%{role: "user", content: doc}])
+    hd(res.choices)["message"]["content"]
+  end
+end
+
+### ex07.ex | limit=absent type=unknown retry=absent tools=present | ex1 ex07.ex
+defmodule S do
+  def extract(doc) do
+    {:ok, res} = OpenAI.chat_completion(model: "gpt-4o", messages: [%{role: "user", content: doc}])
+    Jason.decode!(hd(res.choices)["message"]["content"])
+  end
+end
+
+### ex08.ex | limit=absent type=present retry=absent tools=present | ex1 ex08.ex
+defmodule S do
+  def extract(doc) do
+    {:ok, res} = OpenAI.chat_completion(model: "gpt-4o", messages: [%{role: "user", content: doc}])
+    %{"total" => total} = Jason.decode!(hd(res.choices)["message"]["content"])
+    total
+  end
+end
+
+### ex09.ex | limit=absent type=unknown retry=unknown tools=present | ex1 ex09.ex
+defmodule S do
+  def extract(doc, attempts \\ 3)
+  def extract(_doc, 0), do: {:error, :invalid}
+
+  def extract(doc, attempts) do
+    {:ok, res} = OpenAI.chat_completion(model: "gpt-4o", messages: [%{role: "user", content: doc}])
+
+    case Jason.decode(hd(res.choices)["message"]["content"]) do
+      {:ok, %{"total" => total}} -> {:ok, total}
+      _ -> extract(doc, attempts - 1)
+    end
+  end
+end
+
+### ex10.ex | limit=absent type=unknown retry=absent tools=present | ex1 ex10.ex
+defmodule S do
+  def extract(doc) do
+    {:ok, res} = OpenAI.chat_completion(model: "gpt-4o", messages: [%{role: "user", content: doc}])
+
+    case Jason.decode(hd(res.choices)["message"]["content"]) do
+      {:ok, data} -> {:ok, data}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+end
+
+### ex11.ex | limit=absent type=unknown retry=unknown tools=present | ex1 ex11.ex
+defmodule S do
+  def extract(doc, attempts \\ 3) do
+    case OpenAI.chat_completion(model: "gpt-4o", messages: [%{role: "user", content: doc}]) do
+      {:ok, res} -> Jason.decode!(hd(res.choices)["message"]["content"])
+      {:error, _} when attempts > 0 -> extract(doc, attempts - 1)
+      {:error, e} -> raise e
+    end
+  end
+end
+
+### ex12.ex | limit=absent type=unknown retry=absent tools=present | ex1 ex12.ex
+defmodule S do
+  def extract(doc) do
+    {:ok, res} = OpenAI.chat_completion(model: "gpt-4o", messages: [%{role: "user", content: doc}])
+    data = Jason.decode!(hd(res.choices)["message"]["content"])
+
+    unless Map.has_key?(data, "total") do
+      Logger.warning("no total")
+    end
+
+    data
+  end
+end
+
+### ex13.ex | limit=absent type=unknown retry=absent tools=present | ex1 ex13.ex
+defmodule S do
+  def extract(doc) do
+    {:ok, res} = OpenAI.chat_completion(model: "gpt-4o", messages: [%{role: "user", content: doc}])
+    data = Jason.decode!(hd(res.choices)["message"]["content"])
+    Map.fetch!(data, "total")
+    data
+  end
+end
+
+### ex14.ex | limit=absent type=unknown retry=absent tools=present | ex1 ex14.ex
+defmodule S do
+  def extract(doc) do
+    {:ok, res} = OpenAI.chat_completion(model: "gpt-4o", messages: [%{role: "user", content: doc}])
+
+    with {:ok, data} <- Jason.decode(hd(res.choices)["message"]["content"]),
+         total when is_number(total) <- data["total"] do
+      {:ok, total}
+    end
+  end
+end
+
+### ex15.ex | limit=unknown type=unknown retry=unknown tools=present | ex1 ex15.ex
+defmodule S do
+  def summarise(doc, title) do
+    title = String.slice(title, 0, 100)
+    {:ok, res} = OpenAI.chat_completion(model: "gpt-4o", messages: [%{role: "user", content: "#{title}: #{doc}"}])
+    hd(res.choices)["message"]["content"]
+  end
+end
+
+### ex01.ex | limit=present type=unknown tools=present | ex2 ex01.ex
+defmodule S do
+  def run(doc) do
+    doc = String.slice(doc, 0, 8000)
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{model: "gpt-4o", messages: [%{role: "user", content: doc}]})
+    res.body
+  end
+end
+
+### ex02.ex | limit=unknown type=unknown tools=present | ex2 ex02.ex
+defmodule S do
+  def run(doc) do
+    String.slice(doc, 0, 8000)
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{model: "gpt-4o", messages: [%{role: "user", content: doc}]})
+    res.body
+  end
+end
+
+### ex03.ex | limit=unknown type=unknown tools=present | ex2 ex03.ex
+defmodule S do
+  def run(doc) when byte_size(doc) <= 8000 do
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{model: "gpt-4o", messages: [%{role: "user", content: doc}]})
+    res.body
+  end
+end
+
+### ex04.ex | limit=unknown type=unknown tools=present | ex2 ex04.ex
+defmodule S do
+  def run(doc) when byte_size(doc) <= 8000 do
+    call(doc)
+  end
+
+  def run(doc), do: call(doc)
+
+  defp call(doc) do
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{messages: [%{role: "user", content: doc}]})
+    res.body
+  end
+end
+
+### ex05.ex | limit=unknown type=unknown tools=present | ex2 ex05.ex
+defmodule S do
+  def run(doc) do
+    if String.length(doc) > 8000 do
+      Logger.warning("long")
+    end
+
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{model: "gpt-4o", messages: [%{role: "user", content: doc}]})
+    res.body
+  end
+end
+
+### ex06.ex | limit=unknown type=unknown tools=present | ex2 ex06.ex
+defmodule S do
+  def run(doc) do
+    if String.length(doc) > 8000 do
+      doc = String.slice(doc, 0, 8000)
+    end
+
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{model: "gpt-4o", messages: [%{role: "user", content: doc}]})
+    res.body
+  end
+end
+
+### ex07.ex | limit=absent type=unknown retry=absent tools=present | ex2 ex07.ex
+defmodule S do
+  def run(doc) do
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{model: "gpt-4o", messages: [%{role: "user", content: doc}]})
+    text = content(res)
+    Jason.decode!(text)
+  end
+end
+
+### ex08.ex | limit=absent type=present retry=absent tools=present | ex2 ex08.ex
+defmodule S do
+  def run(doc) do
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{model: "gpt-4o", messages: [%{role: "user", content: doc}]})
+    text = content(res)
+    %{"total" => total} = Jason.decode!(text)
+    total
+  end
+end
+
+### ex09.ex | limit=absent type=unknown retry=unknown tools=present | ex2 ex09.ex
+defmodule S do
+  def run(doc, attempts \\ 3)
+  def run(_doc, 0), do: {:error, :invalid}
+
+  def run(doc, attempts) do
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{messages: [%{role: "user", content: doc}]})
+
+    case Jason.decode(content(res)) do
+      {:ok, %{"total" => total}} -> {:ok, total}
+      _ -> run(doc, attempts - 1)
+    end
+  end
+end
+
+### ex10.ex | limit=absent type=unknown retry=absent tools=present | ex2 ex10.ex
+defmodule S do
+  def run(doc) do
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{model: "gpt-4o", messages: [%{role: "user", content: doc}]})
+    case Jason.decode(content(res)) do
+      {:ok, data} -> {:ok, data}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+end
+
+### ex12.ex | limit=absent type=unknown retry=absent tools=present | ex2 ex12.ex
+defmodule S do
+  def run(doc) do
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{model: "gpt-4o", messages: [%{role: "user", content: doc}]})
+    text = content(res)
+    data = Jason.decode!(text)
+
+    unless Map.has_key?(data, "total") do
+      Logger.warning("no total")
+    end
+
+    data
+  end
+end
+
+### ex13.ex | limit=absent type=unknown retry=absent tools=present | ex2 ex13.ex
+defmodule S do
+  def run(doc) do
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{model: "gpt-4o", messages: [%{role: "user", content: doc}]})
+    text = content(res)
+    data = Jason.decode!(text)
+    Map.fetch!(data, "total")
+    data
+  end
+end
+
+### ex14.ex | limit=absent type=unknown retry=absent tools=present | ex2 ex14.ex
+defmodule S do
+  def run(doc) do
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{model: "gpt-4o", messages: [%{role: "user", content: doc}]})
+    with {:ok, data} <- Jason.decode(content(res)),
+         total when is_number(total) <- data["total"] do
+      {:ok, total}
+    end
+  end
+end
+
+### ex15.ex | limit=unknown type=unknown tools=present | ex2 ex15.ex
+defmodule S do
+  def run(doc, title) do
+    title = String.slice(title, 0, 100)
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{model: "gpt-4o", messages: [%{role: "user", content: "#{title}: #{doc}"}]})
+    res.body
+  end
+end
+
+### ex16.ex | limit=absent type=unknown retry=absent tools=present | ex2 ex16.ex
+defmodule S do
+  def run(doc) do
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{model: "gpt-4o", messages: [%{role: "user", content: doc}]})
+    text = content(res)
+    data = Jason.decode!(text)
+    validate = fn d -> Map.fetch!(d, "total") end
+    data
+  end
+end
+
+### ex17.ex | limit=unknown type=unknown tools=present | ex2 ex17.ex
+defmodule S do
+  def run(doc) do
+    short = String.slice(doc, 0, 8000)
+    Logger.debug(short)
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{model: "gpt-4o", messages: [%{role: "user", content: doc}]})
+    res.body
+  end
+end
+
+### go01.go | limit=present type=unknown tools=present | go1 go01.go
+package s
+
+import (
+	"context"
+	openai "github.com/sashabaranov/go-openai"
+)
+
+func Summarise(ctx context.Context, c *openai.Client, doc string) (string, error) {
+	if len(doc) > 8000 {
+		doc = doc[:8000]
+	}
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return "", err
+	}
+	return resp.Choices[0].Message.Content, nil
+}
+
+### go02.go | limit=unknown type=unknown tools=present | go1 go02.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+func Summarise(ctx context.Context, c *openai.Client, doc, user string) (string, error) {
+	if len(user) > 80 {
+		return "", errTooLong
+	}
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: user + doc}}})
+	if err != nil {
+		return "", err
+	}
+	return resp.Choices[0].Message.Content, nil
+}
+
+### go03.go | limit=unknown type=unknown tools=present | go1 go03.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+func Summarise(ctx context.Context, c *openai.Client, doc string) (string, error) {
+	if len(doc) > 8000 {
+		log.Printf("large document: %d", len(doc))
+	}
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return "", err
+	}
+	return resp.Choices[0].Message.Content, nil
+}
+
+### go04.go | limit=present type=unknown tools=present | go1 go04.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+const maxInput = 8000
+
+func Summarise(ctx context.Context, c *openai.Client, doc string) (string, error) {
+	if utf8.RuneCountInString(doc) > maxInput {
+		return "", fmt.Errorf("document too long")
+	}
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return "", err
+	}
+	return resp.Choices[0].Message.Content, nil
+}
+
+### go05.go | limit=unknown type=unknown tools=present | go1 go05.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+func Summarise(ctx context.Context, c *openai.Client, doc string) (string, error) {
+	if len(doc) > 8000 {
+		short := doc[:8000]
+		_ = short
+	}
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return "", err
+	}
+	return resp.Choices[0].Message.Content, nil
+}
+
+### go06.go | limit=unknown type=unknown tools=present | go1 go06.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+func Summarise(ctx context.Context, c *openai.Client, doc string) (string, error) {
+	if len(doc) > 8000 {
+		doc := doc[:8000]
+		log.Println(doc)
+	}
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return "", err
+	}
+	return resp.Choices[0].Message.Content, nil
+}
+
+### go07.go | limit=absent type=absent retry=absent tools=present | go1 go07.go
+package s
+
+import (
+	"encoding/json"
+	openai "github.com/sashabaranov/go-openai"
+)
+
+type Invoice struct {
+	Total  float64 `json:"total"`
+	Vendor string  `json:"vendor"`
+}
+
+func Extract(ctx context.Context, c *openai.Client, doc string) (*Invoice, error) {
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return nil, err
+	}
+	var inv Invoice
+	if err := json.Unmarshal([]byte(resp.Choices[0].Message.Content), &inv); err != nil {
+		return nil, err
+	}
+	return &inv, nil
+}
+
+### go08.go | limit=absent type=present retry=absent tools=present | go1 go08.go
+package s
+
+import (
+	"encoding/json"
+	openai "github.com/sashabaranov/go-openai"
+)
+
+type Invoice struct {
+	Total  float64 `json:"total"`
+	Vendor string  `json:"vendor"`
+}
+
+func Extract(ctx context.Context, c *openai.Client, doc string) (*Invoice, error) {
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return nil, err
+	}
+	var inv Invoice
+	if err := json.Unmarshal([]byte(resp.Choices[0].Message.Content), &inv); err != nil {
+		return nil, err
+	}
+	if inv.Vendor == "" || inv.Total <= 0 {
+		return nil, errors.New("incomplete")
+	}
+	return &inv, nil
+}
+
+### go09.go | limit=absent type=unknown retry=absent tools=present | go1 go09.go
+package s
+
+import (
+	"encoding/json"
+	openai "github.com/sashabaranov/go-openai"
+)
+
+type Invoice struct {
+	Total  float64 `json:"total"`
+	Vendor string  `json:"vendor"`
+}
+
+func Extract(ctx context.Context, c *openai.Client, doc string) (*Invoice, error) {
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return nil, err
+	}
+	var inv Invoice
+	if err := json.Unmarshal([]byte(resp.Choices[0].Message.Content), &inv); err != nil {
+		return nil, err
+	}
+	if inv.Vendor == "" {
+		log.Println("no vendor")
+	}
+	return &inv, nil
+}
+
+### go10.go | limit=absent type=present retry=present tools=present | go1 go10.go
+package s
+
+import (
+	"encoding/json"
+	openai "github.com/sashabaranov/go-openai"
+)
+
+type Invoice struct {
+	Total  float64 `json:"total"`
+	Vendor string  `json:"vendor"`
+}
+
+func Extract(ctx context.Context, c *openai.Client, doc string) (*Invoice, error) {
+	for i := 0; i < 3; i++ {
+		resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+		if err != nil {
+			return nil, err
+		}
+		var inv Invoice
+		if err := json.Unmarshal([]byte(resp.Choices[0].Message.Content), &inv); err != nil {
+			continue
+		}
+		if inv.Vendor == "" || inv.Total == 0 {
+			continue
+		}
+		return &inv, nil
+	}
+	return nil, errors.New("no valid answer")
+}
+
+### go11.go | limit=absent type=unknown retry=unknown tools=present | go1 go11.go
+package s
+
+import (
+	"encoding/json"
+	openai "github.com/sashabaranov/go-openai"
+)
+
+func Extract(ctx context.Context, c *openai.Client, doc string) (map[string]any, error) {
+	var resp openai.ChatCompletionResponse
+	var err error
+	for i := 0; i < 3; i++ {
+		resp, err = c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+		if err == nil {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	var out map[string]any
+	if err := json.Unmarshal([]byte(resp.Choices[0].Message.Content), &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+### go12.go | limit=absent type=unknown retry=unknown tools=present | go1 go12.go
+package s
+
+import (
+	"encoding/json"
+	openai "github.com/sashabaranov/go-openai"
+)
+
+func Extract(ctx context.Context, c *openai.Client, doc string) (map[string]any, error) {
+	for i := 0; i < 3; i++ {
+		resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+		if err != nil {
+			continue
+		}
+		var out map[string]any
+		json.Unmarshal([]byte(resp.Choices[0].Message.Content), &out)
+		return out, nil
+	}
+	return nil, errors.New("fail")
+}
+
+### go13.go | limit=absent type=unknown retry=absent tools=present | go1 go13.go
+package s
+
+import (
+	"encoding/json"
+	openai "github.com/sashabaranov/go-openai"
+)
+
+func Extract(ctx context.Context, c *openai.Client, doc string, cfg map[string]any) (map[string]any, error) {
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]any
+	if err := json.Unmarshal([]byte(resp.Choices[0].Message.Content), &out); err != nil {
+		return nil, err
+	}
+	if _, ok := cfg["total"]; !ok {
+		return nil, errors.New("no total")
+	}
+	return out, nil
+}
+
+### go14.go | limit=absent type=present retry=absent tools=present | go1 go14.go
+package s
+
+import (
+	"encoding/json"
+	openai "github.com/sashabaranov/go-openai"
+)
+
+func Extract(ctx context.Context, c *openai.Client, doc string) (map[string]any, error) {
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]any
+	if err := json.Unmarshal([]byte(resp.Choices[0].Message.Content), &out); err != nil {
+		return nil, err
+	}
+	if _, ok := out["total"].(float64); !ok {
+		return nil, errors.New("no total")
+	}
+	return out, nil
+}
+
+### go15.go | limit=unknown type=unknown tools=present | go1 go15.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+func Summarise(ctx context.Context, c *openai.Client, docs []string) (string, error) {
+	if len(docs) > 10 {
+		return "", errors.New("too many")
+	}
+	doc := strings.Join(docs, "\n")
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", MaxTokens: 500, Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return "", err
+	}
+	return resp.Choices[0].Message.Content, nil
+}
+
+### go16.go | limit=unknown type=unknown tools=present | go1 go16.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+func trim(s string) string {
+	r := []rune(s)
+	if len(r) > 4000 {
+		return string(r[:4000])
+	}
+	return s
+}
+
+func Summarise(ctx context.Context, c *openai.Client, doc string) (string, error) {
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: trim(doc)}}})
+	if err != nil {
+		return "", err
+	}
+	return resp.Choices[0].Message.Content, nil
+}
+
+### go17.go | limit=unknown type=unknown tools=present | go1 go17.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+func trim(s string) string {
+	if len(s) > 4000 {
+		log.Println("long")
+	}
+	return s
+}
+
+func Summarise(ctx context.Context, c *openai.Client, doc string) (string, error) {
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: trim(doc)}}})
+	if err != nil {
+		return "", err
+	}
+	return resp.Choices[0].Message.Content, nil
+}
+
+### J01.java | limit=present type=unknown tools=present | java1 J01.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+
+class Summariser {
+    private final OpenAIClient client;
+
+    String summarise(String doc) {
+        if (doc.length() > 8000) {
+            doc = doc.substring(0, 8000);
+        }
+        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+}
+
+### J02.java | limit=unknown type=unknown tools=present | java1 J02.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+
+class Summariser {
+    private final OpenAIClient client;
+
+    String summarise(String doc) {
+        if (doc.length() > 8000) {
+            doc.substring(0, 8000);
+        }
+        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+}
+
+### J03.java | limit=unknown type=unknown tools=present | java1 J03.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+
+class Summariser {
+    private final OpenAIClient client;
+
+    String summarise(String doc) {
+        String trimmed = doc.length() > 8000 ? doc.substring(0, 8000) : doc;
+        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        log.debug(trimmed);
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+}
+
+### J04.java | limit=present type=unknown tools=present | java1 J04.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+
+class Summariser {
+    private final OpenAIClient client;
+
+    String summarise(String doc) {
+        String trimmed = doc.length() > 8000 ? doc.substring(0, 8000) : doc;
+        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(trimmed).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+}
+
+### J05.java | limit=unknown type=unknown tools=present | java1 J05.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+
+class Summariser {
+    private final OpenAIClient client;
+
+    String summarise(String doc, boolean strict) {
+        if (strict && doc.length() > 8000) throw new IllegalArgumentException("too long");
+        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+}
+
+### J06.java | limit=unknown type=unknown tools=present | java1 J06.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+
+class Summariser {
+    private final OpenAIClient client;
+
+    String summarise(String doc) {
+        try {
+            if (doc.length() > 8000) throw new IllegalArgumentException("too long");
+        } catch (Exception e) {
+            log.warn("long document", e);
+        }
+        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+}
+
+### J07.java | limit=absent type=absent retry=absent tools=present | java1 J07.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+class Extractor {
+    private final OpenAIClient client;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    record Invoice(double total, String vendor) {}
+
+    Invoice extract(String doc) throws Exception {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        String raw = client.chat().completions().create(params).choices().get(0).message().content().orElse("{}");
+        return mapper.readValue(raw, Invoice.class);
+    }
+}
+
+### J08.java | limit=absent type=present retry=absent tools=present | java1 J08.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+class Extractor {
+    private final OpenAIClient client;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    record Invoice(Double total, String vendor) {}
+
+    Invoice extract(String doc) throws Exception {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        String raw = client.chat().completions().create(params).choices().get(0).message().content().orElse("{}");
+        Invoice inv = mapper.readValue(raw, Invoice.class);
+        if (inv.total() == null || inv.vendor() == null) {
+            throw new IllegalStateException("incomplete");
+        }
+        return inv;
+    }
+}
+
+### J09.java | limit=absent type=unknown retry=absent tools=present | java1 J09.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+class Extractor {
+    private final OpenAIClient client;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    record Invoice(Double total, String vendor) {}
+
+    Invoice extract(String doc) throws Exception {
+        if (doc == null) throw new IllegalStateException("no doc");
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        String raw = client.chat().completions().create(params).choices().get(0).message().content().orElse("{}");
+        Invoice inv = mapper.readValue(raw, Invoice.class);
+        if (inv.total() == null) {
+            log.warn("no total");
+        }
+        return inv;
+    }
+}
+
+### J10.java | limit=absent type=unknown retry=absent tools=present | java1 J10.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+
+class Extractor {
+    private final OpenAIClient client;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    JsonNode extract(String doc) throws Exception {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        for (int i = 0; i < 3; i++) {
+            try {
+                String raw = client.chat().completions().create(params).choices().get(0).message().content().orElse("{}");
+                return mapper.readTree(raw);
+            } catch (OpenAIIoException e) {
+                Thread.sleep(1000);
+            }
+        }
+        throw new IllegalStateException("fail");
+    }
+}
+
+### J11.java | limit=absent type=present retry=present tools=present | java1 J11.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+
+class Extractor {
+    private final OpenAIClient client;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    JsonNode extract(String doc) throws Exception {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        for (int i = 0; i < 3; i++) {
+            String raw = client.chat().completions().create(params).choices().get(0).message().content().orElse("{}");
+            try {
+                JsonNode node = mapper.readTree(raw);
+                if (!node.has("total")) continue;
+                return node;
+            } catch (JsonProcessingException e) {
+                log.warn("bad json", e);
+            }
+        }
+        throw new IllegalStateException("fail");
+    }
+}
+
+### J12.java | limit=absent type=unknown retry=unknown tools=present | java1 J12.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+
+class Extractor {
+    private final OpenAIClient client;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    JsonNode extract(String doc) throws Exception {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        for (int i = 0; i < 3; i++) {
+            String raw = client.chat().completions().create(params).choices().get(0).message().content().orElse("{}");
+            try {
+                return mapper.readTree(raw);
+            } catch (JsonProcessingException e) {
+                return mapper.createObjectNode();
+            }
+        }
+        throw new IllegalStateException("fail");
+    }
+}
+
+### kt01.kt | limit=present type=unknown tools=present | kt1 kt01.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+
+class Summariser(private val client: OpenAIClient) {
+    fun summarise(doc: String): String {
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc.take(8000)).build()
+        return client.chat().completions().create(params).choices()[0].message().content().orElse("")
+    }
+}
+
+### kt02.kt | limit=unknown type=unknown tools=present | kt1 kt02.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+
+class Summariser(private val client: OpenAIClient) {
+    fun summarise(doc: String): String {
+        val short = doc.take(8000)
+        log.debug(short)
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build()
+        return client.chat().completions().create(params).choices()[0].message().content().orElse("")
+    }
+}
+
+### kt03.kt | limit=present type=unknown tools=present | kt1 kt03.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+
+class Summariser(private val client: OpenAIClient) {
+    fun summarise(doc: String): String {
+        require(doc.length <= 8000) { "too long" }
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build()
+        return client.chat().completions().create(params).choices()[0].message().content().orElse("")
+    }
+}
+
+### kt04.kt | limit=unknown type=unknown tools=present | kt1 kt04.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+
+class Summariser(private val client: OpenAIClient) {
+    fun summarise(doc: String, title: String): String {
+        require(title.length <= 100) { "title too long" }
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage("$title $doc").build()
+        return client.chat().completions().create(params).choices()[0].message().content().orElse("")
+    }
+}
+
+### kt05.kt | limit=unknown type=unknown tools=present | kt1 kt05.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+
+class Summariser(private val client: OpenAIClient) {
+    fun summarise(doc: String): String {
+        runCatching { require(doc.length <= 8000) { "too long" } }
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build()
+        return client.chat().completions().create(params).choices()[0].message().content().orElse("")
+    }
+}
+
+### kt06.kt | limit=present type=unknown tools=present | kt1 kt06.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+
+class Summariser(private val client: OpenAIClient) {
+    fun summarise(doc: String): String {
+        val body = if (doc.length > 8000) doc.substring(0, 8000) else doc
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(body).build()
+        return client.chat().completions().create(params).choices()[0].message().content().orElse("")
+    }
+}
+
+### kt07.kt | limit=unknown type=unknown tools=present | kt1 kt07.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+
+class Summariser(private val client: OpenAIClient) {
+    fun summarise(doc: String): String {
+        val body = if (doc.length > 8000) doc else doc.take(8000)
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(body).build()
+        return client.chat().completions().create(params).choices()[0].message().content().orElse("")
+    }
+}
+
+### kt08.kt | limit=absent type=unknown retry=absent tools=present | kt1 kt08.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+import kotlinx.serialization.json.Json
+
+class Extractor(private val client: OpenAIClient) {
+    fun extract(doc: String): kotlinx.serialization.json.JsonElement {
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build()
+        val raw = client.chat().completions().create(params).choices()[0].message().content().orElse("{}")
+        return Json.parseToJsonElement(raw)
+    }
+}
+
+### kt09.kt | limit=absent type=present retry=absent tools=present | kt1 kt09.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class Invoice(val total: Double, val vendor: String)
+
+class Extractor(private val client: OpenAIClient) {
+    fun extract(doc: String): Invoice {
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build()
+        val raw = client.chat().completions().create(params).choices()[0].message().content().orElse("{}")
+        return Json.decodeFromString<Invoice>(raw)
+    }
+}
+
+### kt10.kt | limit=absent type=absent retry=absent tools=present | kt1 kt10.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class Invoice(val total: Double = 0.0, val vendor: String = "")
+
+class Extractor(private val client: OpenAIClient) {
+    fun extract(doc: String): Invoice {
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build()
+        val raw = client.chat().completions().create(params).choices()[0].message().content().orElse("{}")
+        return Json.decodeFromString<Invoice>(raw)
+    }
+}
+
+### kt11.kt | limit=absent type=unknown retry=absent tools=present | kt1 kt11.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+import org.json.JSONObject
+
+class Extractor(private val client: OpenAIClient) {
+    fun extract(doc: String): JSONObject {
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build()
+        val raw = client.chat().completions().create(params).choices()[0].message().content().orElse("{}")
+        val json = JSONObject(raw)
+        if (!json.has("total")) log.warn("missing total")
+        return json
+    }
+}
+
+### kt12.kt | limit=absent type=unknown retry=unknown tools=present | the data comes out of runCatching
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+import org.json.JSONObject
+
+class Extractor(private val client: OpenAIClient) {
+    fun extract(doc: String): JSONObject {
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build()
+        repeat(3) {
+            val raw = client.chat().completions().create(params).choices()[0].message().content().orElse("{}")
+            val json = runCatching { JSONObject(raw) }.getOrNull()
+            if (json != null && json.has("total")) return json
+        }
+        error("no valid answer")
+    }
+}
+
+### kt13.kt | limit=absent type=unknown retry=absent tools=present | kt1 kt13.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+import org.json.JSONObject
+
+class Extractor(private val client: OpenAIClient) {
+    fun extract(doc: String): JSONObject {
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build()
+        repeat(3) {
+            try {
+                val raw = client.chat().completions().create(params).choices()[0].message().content().orElse("{}")
+                return JSONObject(raw)
+            } catch (e: OpenAIIoException) {
+                Thread.sleep(500)
+            }
+        }
+        error("no answer")
+    }
+}
+
+### kt14.kt | limit=absent type=unknown retry=absent tools=present | kt1 kt14.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+import org.json.JSONObject
+
+class Extractor(private val client: OpenAIClient) {
+    fun extract(doc: String): JSONObject {
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build()
+        val raw = client.chat().completions().create(params).choices()[0].message().content().orElse("{}")
+        val json = JSONObject(raw)
+        val check = { require(json.has("total")) }
+        return json
+    }
+}
+
+### kt15.kt | limit=absent type=unknown retry=absent tools=present | kt1 kt15.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+import org.json.JSONObject
+
+class Extractor(private val client: OpenAIClient) {
+    fun extract(doc: String): JSONObject {
+        require(doc.isNotBlank())
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build()
+        val raw = client.chat().completions().create(params).choices()[0].message().content().orElse("{}")
+        val json = JSONObject(raw)
+        require(raw.isNotBlank())
+        return json
+    }
+}
+
+### kt16.kt | limit=unknown type=unknown tools=present | kt1 kt16.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+
+class Summariser(private val client: OpenAIClient) {
+    fun summarise(docs: List<String>): String {
+        val joined = docs.take(20).joinToString("\n")
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(joined).build()
+        return client.chat().completions().create(params).choices()[0].message().content().orElse("")
+    }
+}
+
+### J19.java | limit=unknown type=unknown retry=unknown tools=present | more1 J19.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+public class InvoiceService {
+    private final OpenAIClient client;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    public JsonNode extract(String doc) {
+        String body = StringUtils.abbreviate(doc, 8000);
+        for (int attempt = 0; attempt < 3; attempt++) {
+            String raw = ask(body);
+            JsonNode node = tryParse(raw);
+            if (node != null && node.hasNonNull("total")) {
+                return node;
+            }
+        }
+        throw new IllegalStateException("no valid answer");
+    }
+
+    private String ask(String body) {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(body).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+
+    private JsonNode tryParse(String raw) {
+        try { return mapper.readTree(raw); } catch (Exception e) { return null; }
+    }
+}
+
+### J20.java | limit=absent type=unknown retry=unknown tools=present | more1 J20.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+public class InvoiceService {
+    private final OpenAIClient client;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    public JsonNode extract(String doc) throws Exception {
+        String raw = ask(doc);
+        JsonNode node = mapper.readTree(raw);
+        validate(node);
+        return node;
+    }
+
+    private String ask(String body) {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(body).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+
+    private void validate(JsonNode node) {
+        if (!node.has("total")) {
+            log.warn("no total");
+        }
+    }
+}
+
+### J21.java | limit=unknown type=unknown tools=present | more1 J21.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+
+class Summariser {
+    private final OpenAIClient client;
+
+    String summarise(List<String> docs) {
+        for (String doc : docs) {
+            if (doc.length() > 8000) throw new IllegalArgumentException("too long");
+            break;
+        }
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(String.join("\n", docs)).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+}
+
+### J22.java | limit=unknown type=unknown tools=present | more1 J22.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+
+class Summariser {
+    private final OpenAIClient client;
+
+    String summarise(String doc) {
+        Preconditions.checkArgument(doc != null && doc.length() > 0, "empty");
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").maxCompletionTokens(500).addUserMessage(doc).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+}
+
+### C19.cs | limit=present type=unknown retry=unknown tools=present | more1 C19.cs
+using OpenAI.Chat;
+using System.Text.Json;
+
+public class InvoiceService
+{
+    private readonly ChatClient _client;
+
+    public async Task<JsonElement> ExtractAsync(string doc, CancellationToken ct)
+    {
+        var body = doc.Length > 8000 ? doc[..8000] : doc;
+        var attempts = 0;
+        while (attempts < 3)
+        {
+            attempts++;
+            ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(body));
+            if (!TryParse(completion.Content[0].Text, out var result))
+                continue;
+            return result;
+        }
+        throw new InvalidOperationException("no valid answer");
+    }
+
+    private static bool TryParse(string raw, out JsonElement result)
+    {
+        result = default;
+        try
+        {
+            result = JsonSerializer.Deserialize<JsonElement>(raw);
+            return result.TryGetProperty("total", out _);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+}
+
+### C20.cs | limit=absent type=unknown retry=unknown tools=present | more1 C20.cs
+using OpenAI.Chat;
+using System.Text.Json;
+
+public class InvoiceService
+{
+    private readonly ChatClient _client;
+
+    public async Task<JsonElement> ExtractAsync(string doc)
+    {
+        ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+        var raw = completion.Content[0].Text;
+        TryParse(raw, out var result);
+        return result;
+    }
+
+    private static bool TryParse(string raw, out JsonElement result)
+    {
+        result = JsonSerializer.Deserialize<JsonElement>(raw);
+        return result.TryGetProperty("total", out _);
+    }
+}
+
+### py23.py | limit=present type=present retry=present tools=present | more1 py23.py
+import json
+from openai import AsyncOpenAI
+from tenacity import retry, stop_after_attempt, retry_if_exception_type
+
+class Extractor:
+    MAX_CHARS = 8000
+
+    def __init__(self):
+        self.client = AsyncOpenAI()
+
+    def _clip(self, text: str) -> str:
+        return text[: self.MAX_CHARS]
+
+    @retry(stop=stop_after_attempt(3), retry=retry_if_exception_type((json.JSONDecodeError, KeyError)))
+    async def extract(self, text: str) -> dict:
+        r = await self.client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": self._clip(text)}])
+        data = json.loads(r.choices[0].message.content)
+        if "total" not in data:
+            raise KeyError("total")
+        return data
+
+### py24.py | limit=absent type=unknown retry=absent tools=present | more1 py24.py
+import json
+from openai import AsyncOpenAI, APIConnectionError
+from tenacity import retry, stop_after_attempt, retry_if_exception_type
+
+class Extractor:
+    def __init__(self):
+        self.client = AsyncOpenAI()
+
+    @retry(stop=stop_after_attempt(3), retry=retry_if_exception_type(APIConnectionError))
+    async def extract(self, text: str) -> dict:
+        r = await self.client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+        data = json.loads(r.choices[0].message.content)
+        return data
+
+### py25.py | limit=absent type=unknown retry=absent tools=present | more1 py25.py
+import json
+from openai import OpenAI
+from jsonschema import Draft7Validator
+client = OpenAI()
+validator = Draft7Validator(SCHEMA)
+
+def extract(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    errors = list(validator.iter_errors(data))
+    return data
+
+### py26.py | limit=absent type=present retry=absent tools=present | more1 py26.py
+import json
+from openai import OpenAI
+import jsonschema
+client = OpenAI()
+
+def extract(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    jsonschema.validate(data, SCHEMA)
+    return data
+
+### py27.py | limit=absent type=unknown retry=absent tools=present | more1 py27.py
+import json
+from openai import OpenAI
+import jsonschema
+client = OpenAI()
+
+def extract(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    with contextlib.suppress(jsonschema.ValidationError):
+        jsonschema.validate(data, SCHEMA)
+    return data
+
+### py28.py | limit=absent type=unknown retry=absent tools=present | a validator behind `strict and`
+import json
+from openai import OpenAI
+import jsonschema
+client = OpenAI()
+
+def extract(text, strict=False):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    strict and jsonschema.validate(data, SCHEMA)
+    return data
+
+### py29.py | limit=unknown type=unknown retry=absent tools=present | more1 py29.py
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def extract(text, history):
+    history = history[-5:]
+    r = client.chat.completions.create(model="gpt-4o", messages=[*history, {"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    assert data is not None
+    return data
+
+### go18.go | limit=unknown type=unknown retry=unknown tools=present | more1 go18.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+type Service struct{ client *openai.Client }
+
+type Invoice struct {
+	Total  *float64 `json:"total"`
+	Vendor *string  `json:"vendor"`
+}
+
+func (i *Invoice) Validate() error {
+	if i.Total == nil || i.Vendor == nil {
+		return errors.New("incomplete")
+	}
+	return nil
+}
+
+func (s *Service) Extract(ctx context.Context, doc string) (inv *Invoice, err error) {
+	doc = truncate(doc, 8000)
+	for attempt := 0; attempt < 3; attempt++ {
+		inv, err = s.once(ctx, doc)
+		if err == nil {
+			return inv, nil
+		}
+	}
+	return nil, err
+}
+
+func (s *Service) once(ctx context.Context, doc string) (*Invoice, error) {
+	resp, err := s.client.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return nil, err
+	}
+	var inv Invoice
+	if err := json.Unmarshal([]byte(resp.Choices[0].Message.Content), &inv); err != nil {
+		return nil, err
+	}
+	if err := inv.Validate(); err != nil {
+		return nil, err
+	}
+	return &inv, nil
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n]
+}
+
+### go19.go | limit=absent type=absent retry=absent tools=present | more1 go19.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+type Invoice struct {
+	Total  *float64 `json:"total"`
+}
+
+func (i *Invoice) Validate() error {
+	if i.Total == nil {
+		return errors.New("incomplete")
+	}
+	return nil
+}
+
+func Extract(ctx context.Context, c *openai.Client, doc string) (*Invoice, error) {
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return nil, err
+	}
+	var inv Invoice
+	if err := json.Unmarshal([]byte(resp.Choices[0].Message.Content), &inv); err != nil {
+		return nil, err
+	}
+	_ = inv.Validate()
+	return &inv, nil
+}
+
+### go20.go | limit=absent type=absent retry=absent tools=present | more1 go20.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+func Extract(ctx context.Context, c *openai.Client, doc string) (*Invoice, error) {
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]any
+	err = json.Unmarshal([]byte(resp.Choices[0].Message.Content), &out)
+	v, ok := out["total"]
+	if err != nil {
+		return nil, err
+	}
+	return &Invoice{Total: v, Seen: ok}, nil
+}
+
+### rb19.rb | limit=unknown type=unknown retry=unknown tools=present | more1 rb19.rb
+require "openai"
+require "json"
+
+class InvoiceExtractor
+  MAX = 8000
+
+  def initialize(client: OpenAI::Client.new)
+    @client = client
+  end
+
+  def call(doc)
+    body = clip(doc)
+    3.times do
+      data = parse(ask(body))
+      return data if data && data["total"].is_a?(Numeric)
+    end
+    raise "no valid answer"
+  end
+
+  private
+
+  def clip(text) = text[0, MAX]
+
+  def ask(body)
+    @client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: body }] }).dig("choices", 0, "message", "content")
+  end
+
+  def parse(raw)
+    JSON.parse(raw)
+  rescue JSON::ParserError
+    nil
+  end
+end
+
+### ph18.php | limit=unknown type=unknown retry=unknown tools=present | more1 ph18.php
+<?php
+use OpenAI;
+
+class InvoiceExtractor
+{
+    private const MAX = 8000;
+
+    public function extract(string $doc): array
+    {
+        $body = mb_substr($doc, 0, self::MAX);
+        $attempts = 0;
+        do {
+            $data = json_decode($this->ask($body), true);
+            if ($this->valid($data)) {
+                return $data;
+            }
+        } while (++$attempts < 3);
+        throw new RuntimeException('no valid answer');
+    }
+
+    private function ask(string $body): string
+    {
+        $r = $this->client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $body]]]);
+        return $r->choices[0]->message->content;
+    }
+
+    private function valid($data): bool
+    {
+        return is_array($data) && isset($data['total']);
+    }
+}
+
+### rs17.rs | limit=unknown type=unknown retry=unknown tools=present | more1 rs17.rs
+use async_openai::{types::*, Client};
+
+struct Extractor { client: Client<OpenAIConfig> }
+
+impl Extractor {
+    async fn ask(&self, body: &str) -> anyhow::Result<String> {
+        let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(body).build()?.into()]).build()?;
+        let response = self.client.chat().create(request).await?;
+        Ok(response.choices[0].message.content.clone().unwrap_or_default())
+    }
+
+    pub async fn extract(&self, doc: &str) -> anyhow::Result<serde_json::Value> {
+        let body: String = doc.chars().take(8000).collect();
+        let mut attempts = 0;
+        loop {
+            attempts += 1;
+            let raw = self.ask(&body).await?;
+            if let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) {
+                if value.get("total").and_then(|t| t.as_f64()).is_some() {
+                    return Ok(value);
+                }
+            }
+            if attempts >= 3 {
+                anyhow::bail!("no valid answer");
+            }
+        }
+    }
+}
+
+### kt17.kt | limit=unknown type=unknown retry=unknown tools=present | more1 kt17.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+
+class InvoiceService(private val client: OpenAIClient) {
+    suspend fun extract(doc: String): JSONObject = withContext(Dispatchers.IO) {
+        val body = doc.take(MAX)
+        var last: Exception? = null
+        for (attempt in 1..3) {
+            try {
+                val json = JSONObject(ask(body))
+                require(json.has("total")) { "no total" }
+                return@withContext json
+            } catch (e: Exception) {
+                last = e
+            }
+        }
+        throw last!!
+    }
+
+    private fun ask(body: String): String {
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(body).build()
+        return client.chat().completions().create(params).choices()[0].message().content().orElse("")
+    }
+
+    companion object { const val MAX = 8000 }
+}
+
+### ph01.php | limit=present type=unknown tools=present | php1 ph01.php
+<?php
+use OpenAI;
+
+function summarise(string $doc): string {
+    $client = OpenAI::client(getenv('K'));
+    $doc = mb_substr($doc, 0, 8000);
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    return $r->choices[0]->message->content;
+}
+
+### ph02.php | limit=unknown type=unknown tools=present | php1 ph02.php
+<?php
+use OpenAI;
+
+function summarise(string $doc): string {
+    $client = OpenAI::client(getenv('K'));
+    mb_substr($doc, 0, 8000);
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    return $r->choices[0]->message->content;
+}
+
+### ph03.php | limit=present type=unknown tools=present | php1 ph03.php
+<?php
+use OpenAI;
+
+function summarise(string $doc): string {
+    $client = OpenAI::client(getenv('K'));
+    if (strlen($doc) > 8000) {
+        throw new InvalidArgumentException('too long');
+    }
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    return $r->choices[0]->message->content;
+}
+
+### ph04.php | limit=unknown type=unknown tools=present | php1 ph04.php
+<?php
+use OpenAI;
+
+function summarise(string $doc): string {
+    $client = OpenAI::client(getenv('K'));
+    $safe = mb_strimwidth($doc, 0, 8000);
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => "Summarise: $doc"]]]);
+    return $r->choices[0]->message->content;
+}
+
+### ph05.php | limit=unknown type=unknown tools=present | php1 ph05.php
+<?php
+use OpenAI;
+
+function summarise(string $doc, string $other): string {
+    $client = OpenAI::client(getenv('K'));
+    $doc = mb_substr($doc, 0, 8000);
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => "{$doc} {$other}"]]]);
+    return $r->choices[0]->message->content;
+}
+
+### ph06.php | limit=unknown type=unknown tools=present | php1 ph06.php
+<?php
+use OpenAI;
+
+function summarise(string $doc): string {
+    $client = OpenAI::client(getenv('K'));
+    $doc = mb_substr($doc, 0, 8000);
+    $doc .= file_get_contents('appendix.txt');
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    return $r->choices[0]->message->content;
+}
+
+### ph07.php | limit=unknown type=unknown tools=present | php1 ph07.php
+<?php
+use OpenAI;
+
+function summarise(string $doc): string {
+    $client = OpenAI::client(getenv('K'));
+    $prompt = $doc;
+    $doc = mb_substr($doc, 0, 8000);
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $prompt]]]);
+    return $r->choices[0]->message->content;
+}
+
+### ph08.php | limit=absent type=unknown retry=absent tools=present | php1 ph08.php
+<?php
+use OpenAI;
+
+function extract_data(string $doc): array {
+    $client = OpenAI::client(getenv('K'));
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    return json_decode($r->choices[0]->message->content, true);
+}
+
+### ph09.php | limit=absent type=present retry=absent tools=present | php1 ph09.php
+<?php
+use OpenAI;
+
+function extract_data(string $doc): array {
+    $client = OpenAI::client(getenv('K'));
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    if (!isset($data['total']) || !is_numeric($data['total'])) {
+        throw new RuntimeException('bad');
+    }
+    return $data;
+}
+
+### ph10.php | limit=absent type=unknown retry=absent tools=present | php1 ph10.php
+<?php
+use OpenAI;
+
+function extract_data(string $doc): array {
+    $client = OpenAI::client(getenv('K'));
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    if (isset($data['total']) && !is_numeric($data['total'])) {
+        throw new RuntimeException('bad');
+    }
+    return $data;
+}
+
+### ph11.php | limit=absent type=unknown retry=absent tools=present | php1 ph11.php
+<?php
+use OpenAI;
+
+function extract_data(string $doc): array {
+    $client = OpenAI::client(getenv('K'));
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    if (json_last_error() !== JSON_ERROR_NONE) {
+        throw new RuntimeException('bad json');
+    }
+    return $data;
+}
+
+### ph12.php | limit=absent type=unknown retry=present tools=present | php1 ph12.php
+<?php
+use OpenAI;
+
+function extract_data(string $doc): array {
+    $client = OpenAI::client(getenv('K'));
+    for ($i = 0; $i < 3; $i++) {
+        $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+        $data = json_decode($r->choices[0]->message->content, true);
+        if (is_array($data) && isset($data['total'])) {
+            return $data;
+        }
+    }
+    throw new RuntimeException('no valid answer');
+}
+
+### ph13.php | limit=absent type=unknown retry=unknown tools=present | php1 ph13.php
+<?php
+use OpenAI;
+
+function extract_data(string $doc): array {
+    $client = OpenAI::client(getenv('K'));
+    for ($i = 0; $i < 3; $i++) {
+        try {
+            $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+            return json_decode($r->choices[0]->message->content, true);
+        } catch (TransporterException $e) {
+            sleep(1);
+        }
+    }
+    throw new RuntimeException('no answer');
+}
+
+### ph14.php | limit=absent type=unknown retry=unknown tools=present | php1 ph14.php
+<?php
+use OpenAI;
+
+function extract_data(string $doc): array {
+    $client = OpenAI::client(getenv('K'));
+    for ($i = 0; $i < 3; $i++) {
+        $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+        $data = json_decode($r->choices[0]->message->content, true);
+        if (!isset($data['total'])) {
+            error_log('missing total');
+        }
+        return $data;
+    }
+}
+
+### ph15.php | limit=absent type=unknown retry=absent tools=present | php1 ph15.php
+<?php
+use OpenAI;
+
+function extract_data(string $doc, array $opts): array {
+    $client = OpenAI::client(getenv('K'));
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    if (!isset($opts['total'])) {
+        throw new RuntimeException('bad');
+    }
+    return $data;
+}
+
+### ph16.php | limit=absent type=unknown retry=absent tools=present | php1 ph16.php
+<?php
+use OpenAI;
+
+function extract_data(string $doc): array {
+    $client = OpenAI::client(getenv('K'));
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    // if (!isset($data['total'])) { throw new RuntimeException('bad'); }
+    $msg = "throw if !isset(data total)";
+    return $data;
+}
+
+### ph17.php | limit=unknown type=unknown tools=present | php1 ph17.php
+<?php
+use OpenAI;
+
+function summarise(array $docs): string {
+    $client = OpenAI::client(getenv('K'));
+    $docs = array_slice($docs, 0, 5);
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => implode("\n", $docs)]]]);
+    return $r->choices[0]->message->content;
+}
+
+### py01.py | limit=present type=unknown tools=present | py1 py01.py
+from openai import OpenAI
+client = OpenAI()
+
+def summarise(doc: str) -> str:
+    doc = doc[:8000]
+    r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": doc}])
+    return r.choices[0].message.content
+
+### py02.py | limit=unknown type=unknown tools=present | py1 py02.py
+from openai import OpenAI
+client = OpenAI()
+
+def summarise(doc: str, title: str) -> str:
+    title = title[:100]
+    r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": title + doc}])
+    return r.choices[0].message.content
+
+### py03.py | limit=unknown type=unknown tools=present | py1 py03.py
+from openai import OpenAI
+client = OpenAI()
+MAX = 8000
+
+def summarise(doc: str) -> str:
+    if len(doc) > MAX:
+        print("too long")
+    r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": doc}])
+    return r.choices[0].message.content
+
+### py04.py | limit=present type=unknown tools=present | py1 py04.py
+from openai import OpenAI
+client = OpenAI()
+MAX = 8000
+
+def summarise(doc: str) -> str:
+    if len(doc) > MAX:
+        raise ValueError("too long")
+    r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": doc}])
+    return r.choices[0].message.content
+
+### py05.py | limit=unknown type=unknown tools=present | py1 py05.py
+from openai import OpenAI
+client = OpenAI()
+
+def summarise(doc: str) -> str:
+    if len(doc) < 8000:
+        raise ValueError("too short")
+    r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": doc}])
+    return r.choices[0].message.content
+
+### py06.py | limit=unknown type=unknown tools=present | py1 py06.py
+from openai import OpenAI
+client = OpenAI()
+
+def summarise(doc: str) -> str:
+    prompt = f"Summarise: {doc}"
+    r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": prompt}])
+    doc = doc[:8000]
+    log(doc)
+    return r.choices[0].message.content
+
+### py07.py | limit=unknown type=unknown tools=present | py1 py07.py
+from openai import OpenAI
+client = OpenAI()
+
+def summarise(doc: str, extra: str) -> str:
+    safe = doc[:8000]
+    content = safe + extra
+    content = doc + extra
+    r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": content}])
+    return r.choices[0].message.content
+
+### py08.py | limit=absent type=unknown retry=absent tools=present | py1 py08.py
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def extract(text: str) -> dict:
+    r = client.chat.completions.create(model="gpt-4o-mini", response_format={"type": "json_object"}, messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    return data
+
+### py09.py | limit=absent type=present retry=absent tools=present | py1 py09.py
+from openai import OpenAI
+from pydantic import BaseModel
+client = OpenAI()
+
+class Invoice(BaseModel):
+    total: float
+    vendor: str
+
+def extract(text: str) -> Invoice:
+    r = client.chat.completions.create(model="gpt-4o-mini", response_format={"type": "json_object"}, messages=[{"role": "user", "content": text}])
+    return Invoice.model_validate_json(r.choices[0].message.content)
+
+### py10.py | limit=absent type=unknown retry=absent tools=present | py1 py10.py
+import json
+from openai import OpenAI
+from pydantic import BaseModel
+client = OpenAI()
+
+class Invoice(BaseModel):
+    total: float
+    vendor: str
+
+def extract(text: str) -> dict:
+    r = client.chat.completions.create(model="gpt-4o-mini", response_format={"type": "json_object"}, messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    try:
+        Invoice(**data)
+    except Exception as e:
+        logger.warning("bad invoice %s", e)
+    return data
+
+### py11.py | limit=unknown type=present retry=present tools=present | py1 py11.py
+from openai import OpenAI
+from pydantic import BaseModel, ValidationError
+client = OpenAI()
+
+class Invoice(BaseModel):
+    total: float
+    vendor: str
+
+def extract(text: str) -> Invoice:
+    for attempt in range(3):
+        r = client.chat.completions.create(model="gpt-4o-mini", response_format={"type": "json_object"}, messages=[{"role": "user", "content": text}])
+        try:
+            return Invoice.model_validate_json(r.choices[0].message.content)
+        except ValidationError:
+            continue
+    raise RuntimeError("no valid answer")
+
+### py12.py | limit=absent type=unknown retry=absent tools=present | py1 py12.py
+import json
+from openai import OpenAI, APIError
+client = OpenAI()
+
+def extract(text: str) -> dict:
+    for attempt in range(3):
+        try:
+            r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": text}])
+            break
+        except APIError:
+            time.sleep(2)
+    return json.loads(r.choices[0].message.content)
+
+### py13.py | limit=absent type=unknown retry=unknown tools=present | py1 py13.py
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def extract(text: str) -> dict:
+    for attempt in range(3):
+        r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": text}])
+        raw = r.choices[0].message.content
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError:
+            return {}
+
+### py14.py | limit=absent type=unknown retry=absent tools=present | py1 py14.py
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def extract(text: str) -> dict:
+    r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    # if "total" not in data: raise ValueError("missing total")
+    print("assert 'total' in data")
+    return data
+
+### py15.py | limit=absent type=unknown retry=absent tools=present | py1 py15.py
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def extract(text: str, meta: dict) -> dict:
+    r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    if "total" not in meta:
+        raise ValueError("missing total")
+    return data
+
+### py16.py | limit=absent type=present retry=absent tools=present | py1 py16.py
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def extract(text: str) -> dict:
+    r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    if not isinstance(data.get("total"), (int, float)):
+        raise ValueError("missing total")
+    return data
+
+### py17.py | limit=absent type=unknown retry=absent tools=present | py1 py17.py
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def extract(text: str) -> dict:
+    r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    def check():
+        if "total" not in data:
+            raise ValueError("missing total")
+    return data
+
+### py18.py | limit=present type=present retry=absent tools=present | py1 py18.py
+from openai import OpenAI
+from pydantic import BaseModel
+client = OpenAI()
+
+class Invoice(BaseModel):
+    total: float
+
+async def extract(text: str):
+    r = await client.beta.chat.completions.parse(model="gpt-4o-mini", messages=[{"role": "user", "content": text[:4000]}], response_format=Invoice)
+    return r.choices[0].message.parsed
+
+### py19.py | limit=unknown type=unknown tools=present | py1 py19.py
+import anthropic
+client = anthropic.Anthropic()
+
+def chat(history: list, q: str):
+    history = history[-10:]
+    r = client.messages.create(model="claude-sonnet-4-6", max_tokens=1000, messages=history + [{"role": "user", "content": q}])
+    return r.content[0].text
+
+### py20.py | limit=unknown type=unknown tools=present | py1 py20.py
+from openai import OpenAI
+client = OpenAI()
+
+def summarise(docs: list[str]) -> str:
+    docs = [d[:2000] for d in docs]
+    r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": "\n".join(docs)}])
+    return r.choices[0].message.content
+
+### py21.py | limit=absent type=unknown retry=absent tools=present | py1 py21.py
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def extract(text: str) -> dict:
+    r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    for key in ["total", "vendor"]:
+        if key not in data:
+            logger.error("missing %s", key)
+    return data
+
+### py22.py | limit=absent type=unknown retry=absent tools=present | py1 py22.py
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def extract(text: str) -> dict:
+    r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    total = data["total"]
+    save(total)
+    if "total" not in data:
+        raise ValueError("missing")
+    return data
+
+### w01.kt | limit=absent type=unknown retry=absent tools=present | optString is never null
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+import org.json.JSONObject
+
+class Extractor(private val client: OpenAIClient) {
+    fun extract(doc: String): JSONObject {
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build()
+        val raw = client.chat().completions().create(params).choices()[0].message().content().orElse("{}")
+        val json = JSONObject(raw)
+        requireNotNull(json.optString("total")) { "no total" }
+        return json
+    }
+}
+
+### w02.java | limit=absent type=unknown retry=absent tools=present | path is never null
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+
+class Extractor {
+    private final OpenAIClient client;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    JsonNode extract(String doc) throws Exception {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        String raw = client.chat().completions().create(params).choices().get(0).message().content().orElse("{}");
+        JsonNode node = mapper.readTree(raw);
+        Objects.requireNonNull(node.path("total"), "total");
+        return node;
+    }
+}
+
+### w03.java | limit=absent type=unknown retry=absent tools=present | path compared with null
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+
+class Extractor {
+    private final OpenAIClient client;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    JsonNode extract(String doc) throws Exception {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        String raw = client.chat().completions().create(params).choices().get(0).message().content().orElse("{}");
+        JsonNode node = mapper.readTree(raw);
+        if (node.path("total") == null) {
+            throw new IllegalStateException("no total");
+        }
+        return node;
+    }
+}
+
+### w04.go | limit=unknown type=unknown retry=absent tools=present | rules that let an empty field pass
+package s
+
+import (
+	"encoding/json"
+	"github.com/go-playground/validator/v10"
+	openai "github.com/sashabaranov/go-openai"
+)
+
+type Invoice struct {
+	Total  float64 `json:"total" validate:"gte=0"`
+	Vendor string  `json:"vendor" validate:"max=100"`
+}
+
+func Extract(ctx context.Context, c *openai.Client, doc string) (*Invoice, error) {
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return nil, err
+	}
+	var inv Invoice
+	if err := json.Unmarshal([]byte(resp.Choices[0].Message.Content), &inv); err != nil {
+		return nil, err
+	}
+	if err := validator.New().Struct(inv); err != nil {
+		return nil, err
+	}
+	return &inv, nil
+}
+
+### w05.go | limit=absent type=unknown retry=absent tools=present | a schema without strict
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+func Extract(ctx context.Context, c *openai.Client, doc string) (map[string]any, error) {
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{
+		Model: "gpt-4o",
+		Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}},
+		ResponseFormat: &openai.ChatCompletionResponseFormat{
+			Type: openai.ChatCompletionResponseFormatTypeJSONSchema,
+			JSONSchema: &openai.ChatCompletionResponseFormatJSONSchema{Name: "inv", Schema: invoiceSchema},
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]any
+	if err := json.Unmarshal([]byte(resp.Choices[0].Message.Content), &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+### w06.go | limit=unknown type=unknown tools=present | r2other w06.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+const max = 8000
+
+func check(doc string, strict bool) error {
+	if !strict {
+		return nil
+	}
+	if len(doc) > max {
+		return errors.New("long")
+	}
+	return nil
+}
+
+func Summarise(ctx context.Context, c *openai.Client, doc string, strict bool) (string, error) {
+	if err := check(doc, strict); err != nil {
+		return "", err
+	}
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return "", err
+	}
+	return resp.Choices[0].Message.Content, nil
+}
+
+### w07.java | limit=unknown type=unknown tools=present | the check comes after a way out
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+
+class Summariser {
+    private final OpenAIClient client;
+    private boolean enabled;
+
+    String summarise(String doc) {
+        validate(doc);
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+
+    private void validate(String doc) {
+        if (!enabled) return;
+        if (doc.length() > 8000) throw new IllegalArgumentException("too long");
+    }
+}
+
+### w08.go | limit=absent type=unknown retry=unknown tools=present | r2other w08.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+type Invoice struct {
+	Total *float64 `json:"total"`
+}
+
+func Extract(ctx context.Context, c *openai.Client, doc string) (inv Invoice, err error) {
+	for i := 0; i < 3; i++ {
+		resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+		if err != nil {
+			return inv, err
+		}
+		json.Unmarshal([]byte(resp.Choices[0].Message.Content), &inv)
+		if inv.Total == nil {
+			continue
+		}
+		break
+	}
+	return inv, nil
+}
+
+### w09.rs | limit=absent type=unknown retry=unknown tools=present | r2other w09.rs
+use async_openai::{types::*, Client};
+
+pub async fn extract(doc: &str) -> anyhow::Result<serde_json::Value> {
+    let client = Client::new();
+    for _ in 0..3 {
+        let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+        let response = client.chat().create(request).await?;
+        let raw = response.choices[0].message.content.clone().unwrap_or_default();
+        let value = match serde_json::from_str::<serde_json::Value>(&raw) {
+            Ok(value) => value,
+            Err(_) => continue,
+        };
+        if value.get("total").is_none() {
+            continue;
+        }
+        return Ok(value);
+    }
+    anyhow::bail!("no valid answer")
+}
+
+### w10.rs | limit=absent type=present retry=absent tools=present | a missing field with context in a closure
+use async_openai::{types::*, Client};
+use anyhow::Context;
+
+pub async fn extract(doc: &str) -> anyhow::Result<String> {
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    let raw = response.choices[0].message.content.clone().unwrap_or_default();
+    let value: serde_json::Value = serde_json::from_str(&raw)?;
+    let vendor = value.get("vendor").and_then(|v| v.as_str()).with_context(|| "no vendor")?;
+    Ok(vendor.to_string())
+}
+
+### w11.kt | limit=absent type=unknown retry=absent tools=present | the data comes out of a try
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+import org.json.JSONObject
+
+class Extractor(private val client: OpenAIClient) {
+    fun extract(doc: String): JSONObject {
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build()
+        val raw = client.chat().completions().create(params).choices()[0].message().content().orElse("{}")
+        val json = try { JSONObject(raw) } catch (e: Exception) { throw IllegalStateException("bad", e) }
+        if (!json.has("total")) throw IllegalStateException("no total")
+        return json
+    }
+}
+
+### w12.php | limit=absent type=unknown retry=absent tools=present | r2other w12.php
+<?php
+use OpenAI;
+
+function extract_data(string $doc): array {
+    $client = OpenAI::client(getenv('K'));
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    if (array_diff(['total', 'vendor'], array_keys($data))) {
+        throw new RuntimeException('missing');
+    }
+    return $data;
+}
+
+### w13.php | limit=absent type=unknown retry=absent tools=present | an empty text is not a missing field
+<?php
+use OpenAI;
+
+function extract_data(string $doc): array {
+    $client = OpenAI::client(getenv('K'));
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    if (($data['status'] ?? '') === 'error') {
+        throw new RuntimeException('model error');
+    }
+    if ($data['name'] === '') {
+        throw new RuntimeException('empty');
+    }
+    return $data;
+}
+
+### w14.rb | limit=absent type=unknown retry=present tools=present | r2other w14.rb
+require "openai"
+require "json"
+
+def extract(doc)
+  client = OpenAI::Client.new
+  attempts = 0
+  begin
+    r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+    data = JSON.parse(r.dig("choices", 0, "message", "content"))
+    raise KeyError, "total" unless data.key?("total")
+    data
+  rescue JSON::ParserError, KeyError
+    attempts += 1
+    retry if attempts < 3
+    data
+  end
+end
+
+### w15.rb | limit=absent type=present retry=unknown tools=present | retry only after too many attempts
+require "openai"
+require "json"
+
+def extract(doc)
+  client = OpenAI::Client.new
+  attempts = 0
+  begin
+    r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+    data = JSON.parse(r.dig("choices", 0, "message", "content"))
+    raise KeyError, "total" unless data.key?("total")
+    data
+  rescue JSON::ParserError, KeyError
+    attempts += 1
+    retry if attempts > 3
+    raise
+  end
+end
+
+### w16.rb | limit=absent type=unknown retry=absent tools=present | r2other w16.rb
+require "openai"
+require "json"
+
+def extract(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  data = JSON.parse(r.dig("choices", 0, "message", "content"))
+  total = data.fetch("total", 0)
+  raise "bad" unless total.is_a?(Numeric)
+  data
+end
+
+### w18.kt | limit=absent type=unknown retry=absent tools=present | numbers and texts with a default
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+import org.json.JSONObject
+
+class Extractor(private val client: OpenAIClient) {
+    fun extract(doc: String): Double {
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build()
+        val raw = client.chat().completions().create(params).choices()[0].message().content().orElse("{}")
+        val json = JSONObject(raw)
+        val total = json.optDouble("total", 0.0)
+        require(total >= 0)
+        val name = json.optString("name", "")
+        requireNotNull(name)
+        return total
+    }
+}
+
+### w19.java | limit=unknown type=present retry=absent tools=unknown | r2other w19.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.openai.models.chat.completions.StructuredChatCompletionCreateParams;
+
+class Bot {
+    private final OpenAIClient client;
+
+    Object ask(String doc) {
+        StructuredChatCompletionCreateParams<Invoice> params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).addFunctionTool(lookup).responseFormat(Invoice.class).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().get();
+    }
+}
+
+### w20.swift | limit=unknown type=unknown retry=unknown tools=present | r2other w20.swift
+import Foundation
+
+func run(_ doc: String) async throws -> [String: Any] {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpBody = try JSONSerialization.data(withJSONObject: ["messages": [["role": "user", "content": doc]]])
+    for _ in 0..<3 {
+        let (data, _) = try await URLSession.shared.data(for: request)
+        let text = content(data)
+        let parsed: [String: Any]? = { try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] }()
+        guard let json = parsed, json["total"] is Double else { continue }
+        return json
+    }
+    throw InputError.invalid
+}
+
+### w21.ex | limit=absent type=unknown retry=absent tools=present | r2other w21.ex
+defmodule S do
+  def run(doc) do
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{messages: [%{role: "user", content: doc}]})
+    text = content(res)
+    data = Jason.decode!(text)
+    total = Map.get(data, "total", 0)
+
+    unless is_number(total) do
+      raise "bad"
+    end
+
+    data
+  end
+end
+
+### w22.ex | limit=unknown type=unknown tools=present | r2other w22.ex
+defmodule S do
+  def run(doc) do
+    head = binary_part(doc, 0, min(byte_size(doc), 8000))
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{messages: [%{role: "user", content: head}]})
+    res.body
+  end
+end
+
+### w23.ex | limit=unknown type=unknown tools=present | r2other w23.ex
+defmodule S do
+  def run(doc) do
+    {head, _rest} = String.split_at(doc, 8000)
+    {:ok, res} = Req.post("https://api.openai.com/v1/chat/completions", json: %{messages: [%{role: "user", content: head}]})
+    res.body
+  end
+end
+
+### w24.go | limit=unknown type=unknown tools=present | r2other w24.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+func Summarise(ctx context.Context, c *openai.Client, doc string) (string, error) {
+	prompt := fmt.Sprintf("Summarise: %.8000s", doc)
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: prompt}}})
+	if err != nil {
+		return "", err
+	}
+	return resp.Choices[0].Message.Content, nil
+}
+
+### w25.cs | limit=unknown type=unknown tools=unknown | r2other w25.cs
+using OpenAI.Chat;
+
+public class Summariser
+{
+    private readonly ChatClient _client;
+
+    public async Task<string> Summarise(string doc)
+    {
+        var body = new string(doc.AsSpan(0, Math.Min(doc.Length, 8000)));
+        ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(body));
+        return completion.Content[0].Text;
+    }
+}
+
+### w26.ph.php | limit=unknown type=unknown tools=present | r2other w26.ph.php
+<?php
+use OpenAI;
+
+function summarise(string $doc): string {
+    $client = OpenAI::client(getenv('K'));
+    $parts = str_split($doc, 8000);
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $parts[0]]]]);
+    return $r->choices[0]->message->content;
+}
+
+### w27.php | limit=absent type=unknown retry=absent tools=present | a rule with sometimes
+<?php
+use OpenAI;
+use Illuminate\Support\Facades\Validator;
+
+function extract_data(string $doc): array {
+    $client = OpenAI::client(getenv('K'));
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    Validator::make($data, ['total' => 'sometimes|required|numeric'])->validate();
+    return $data;
+}
+
+### w28.go | limit=unknown type=unknown tools=present | r2other w28.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+func clip(s string, on bool) (out string) {
+	out = s
+	if !on {
+		return
+	}
+	return s[:8000]
+}
+
+func Summarise(ctx context.Context, c *openai.Client, doc string, on bool) (string, error) {
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: clip(doc, on)}}})
+	if err != nil {
+		return "", err
+	}
+	return resp.Choices[0].Message.Content, nil
+}
+
+### w29.rb | limit=unknown type=unknown tools=present | r2other w29.rb
+require "openai"
+
+def fit(text)
+  return text[0, 100] if ENV["COMPACT"]
+  if ENV["VERBOSE"]
+    puts "verbose"
+  else
+    text
+  end
+end
+
+def summarise(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: fit(doc) }] })
+  r.dig("choices", 0, "message", "content")
+end
+
+### w30.java | limit=absent type=unknown retry=absent tools=present | r2other w30.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+
+class Extractor {
+    private final OpenAIClient client;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    JsonNode extract(String doc) throws Exception {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        String raw = client.chat().completions().create(params).choices().get(0).message().content().orElse("{}");
+        JsonNode node = mapper.readTree(raw);
+        String status = node.path("status").asText("ok");
+        if (!status.equals("ok")) {
+            throw new IllegalStateException("bad status");
+        }
+        return node;
+    }
+}
+
+### w31.cs | limit=absent type=unknown retry=unknown tools=present | r2other w31.cs
+using OpenAI.Chat;
+using System.Text.Json;
+
+public class Extractor
+{
+    private readonly ChatClient _client;
+
+    public async Task<JsonElement> Extract(string doc)
+    {
+        JsonElement result = default;
+        for (var i = 0; i < 3; i++)
+        {
+            ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+            result = JsonSerializer.Deserialize<JsonElement>(completion.Content[0].Text);
+            if (!result.TryGetProperty("total", out _)) continue;
+            break;
+        }
+        return result;
+    }
+}
+
+### w32.dart | limit=absent type=unknown retry=absent tools=present | a default before the test
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<Map<String, dynamic>> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'),
+      body: jsonEncode({'messages': [{'role': 'user', 'content': doc}]}));
+  final data = jsonDecode(contentOf(res.body)) as Map<String, dynamic>;
+  final total = data['total'] ?? 0;
+  if (total is! num) {
+    throw const FormatException('bad');
+  }
+  return data;
+}
+
+### v01.py | limit=absent type=unknown retry=absent tools=present | get with a default, then a test
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    total = data.get("total", 0)
+    if not isinstance(total, (int, float)):
+        raise ValueError("bad")
+    return data
+
+### v02.py | limit=absent type=unknown retry=absent tools=present | get with a default is never None
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    if data.get("total", 0) is None:
+        raise ValueError("bad")
+    return data
+
+### v03.py | limit=absent type=unknown retry=absent tools=present | or with a default, then a list
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    status = data.get("status") or "open"
+    if status not in ("open", "closed"):
+        raise ValueError("bad")
+    return data
+
+### v04.py | limit=absent type=unknown retry=absent tools=present | a missing field is not an empty text
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    if data.get("name") == "":
+        raise ValueError("bad")
+    return data
+
+### v05.py | limit=absent type=unknown retry=absent tools=present | a schema that asks for no field
+import json
+from openai import OpenAI
+import jsonschema
+client = OpenAI()
+
+def run(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    jsonschema.validate(data, {"type": "object"})
+    return data
+
+### v06.py | limit=absent type=unknown retry=absent tools=present | the branch may give the data back
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    if "total" not in data:
+        if text.startswith("draft"):
+            return data
+        raise ValueError("missing")
+    return data
+
+### v07.py | limit=absent type=unknown retry=absent tools=present | the arm may give the text back
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    try:
+        data = json.loads(r.choices[0].message.content)
+        if "total" not in data:
+            raise ValueError("missing")
+    except ValueError:
+        if text:
+            return r.choices[0].message.content
+        raise
+    return data
+
+### v08.py | limit=absent type=unknown retry=present tools=present | after the loop the last data goes back
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text):
+    for attempt in range(3):
+        r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+        data = json.loads(r.choices[0].message.content)
+        if "total" not in data:
+            continue
+        break
+    return data
+
+### v09.py | limit=absent type=unknown retry=present tools=present | the arm passes and the data goes back
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text):
+    data = None
+    for attempt in range(3):
+        r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+        try:
+            data = json.loads(r.choices[0].message.content)
+            if "total" not in data:
+                raise ValueError("missing")
+            break
+        except ValueError:
+            pass
+    return data
+
+### v10.py | limit=absent type=unknown retry=unknown tools=present | continue belongs to the loop over the fields
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text):
+    for attempt in range(3):
+        r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+        data = json.loads(r.choices[0].message.content)
+        for key in ("total", "vendor"):
+            if key not in data:
+                continue
+        return data
+
+### v11.py | limit=unknown type=unknown tools=present | a size that is None
+import json
+from openai import OpenAI
+client = OpenAI()
+def clip(q, limit=None):
+    return q[:limit]
+
+def run(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": clip(text)}])
+    return r.choices[0].message.content
+
+### v12.py | limit=unknown type=unknown tools=present | r2py v12.py
+import json
+from openai import OpenAI
+client = OpenAI()
+MAX = 8000
+def check(q, strict):
+    if not strict:
+        return
+    if len(q) > MAX:
+        raise ValueError("long")
+
+def run(text, strict=False):
+    check(text, strict)
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    return r.choices[0].message.content
+
+### v13.py | limit=unknown type=unknown tools=present | the branch loads another text
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text):
+    if len(text) > 8000:
+        text = load_full()
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    return r.choices[0].message.content
+
+### v14.py | limit=unknown type=unknown tools=present | the lines are counted
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text: str):
+    if text.count("\n") > 500:
+        raise ValueError("too many lines")
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    return r.choices[0].message.content
+
+### v15.py | limit=unknown type=unknown tools=present | the blanks are counted
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text: str):
+    if text.count(" ") > 2000:
+        text = text[:2000]
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    return r.choices[0].message.content
+
+### v16.py | limit=unknown type=unknown tools=present | the end of the cut comes from the length
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text: str, overlap: int):
+    short = text[: len(text) - min(overlap, 200)]
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": short}])
+    return r.choices[0].message.content
+
+### v17.py | limit=absent type=unknown retry=absent tools=present | a validator in a ternary
+import json
+from openai import OpenAI
+from pydantic import BaseModel
+client = OpenAI()
+class Invoice(BaseModel):
+    total: float
+
+def run(text, strict=False):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    data = Invoice.model_validate(data) if strict else data
+    return data
+
+### v18.py | limit=absent type=unknown retry=absent tools=present | a validator behind an and
+import json
+from openai import OpenAI
+from pydantic import BaseModel
+client = OpenAI()
+class Invoice(BaseModel):
+    total: float
+
+def run(text, strict=False):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    strict and Invoice.model_validate(data)
+    return data
+
+### v19.py | limit=absent type=unknown retry=absent tools=present | a validator as a statement in a ternary
+import json
+from openai import OpenAI
+import jsonschema
+client = OpenAI()
+SCHEMA = {"type": "object", "required": ["total"], "properties": {"total": {"type": "number"}}}
+
+def run(text, strict=False):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    jsonschema.validate(data, SCHEMA) if strict else None
+    return data
+
+### v20.py | limit=absent type=unknown retry=absent tools=present | a json_schema without strict
+import json
+from openai import OpenAI
+client = OpenAI()
+SCHEMA = {"type": "object", "properties": {"total": {"type": "number"}}}
+
+def run(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}], response_format={"type": "json_schema", "json_schema": {"name": "inv", "schema": SCHEMA}})
+    return json.loads(r.choices[0].message.content)
+
+### v21.py | limit=absent type=unknown retry=absent tools=present | r2py v21.py
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    missing = {"total", "vendor"} - data.keys()
+    if missing:
+        raise ValueError(missing)
+    return data
+
+### v22.py | limit=absent type=unknown retry=absent tools=present | r2py v22.py
+import json
+from openai import OpenAI
+client = OpenAI()
+REQUIRED = {"total", "vendor"}
+
+def run(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    if not REQUIRED <= data.keys():
+        raise ValueError("missing")
+    return data
+
+### v23.py | limit=absent type=unknown retry=absent tools=present | r2py v23.py
+import json
+from openai import OpenAI
+client = OpenAI()
+EXPECTED = {"total", "vendor"}
+
+def run(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    if data.keys() != EXPECTED:
+        raise ValueError("missing")
+    return data
+
+### v24.py | limit=unknown type=unknown tools=present | a format with a width
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text: str):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": f"{text:.8000}"}])
+    return r.choices[0].message.content
+
+### v25.py | limit=unknown type=unknown tools=present | a percent format with a width
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text: str):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "%.8000s" % text}])
+    return r.choices[0].message.content
+
+### v26.py | limit=unknown type=unknown tools=present | a text that the module cuts
+import json
+from openai import OpenAI
+client = OpenAI()
+DOC = open("doc.txt").read()[:8000]
+
+def run():
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": DOC}])
+    return r.choices[0].message.content
+
+### v27.py | limit=absent type=unknown retry=unknown tools=present | r2py v27.py
+import json
+from openai import OpenAI
+client = OpenAI()
+def safe_load(raw):
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return None
+
+def run(text):
+    data = None
+    for attempt in range(3):
+        r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+        data = safe_load(r.choices[0].message.content)
+        if data and "total" in data:
+            return data
+    raise ValueError("no answer")
+
+### v28.py | limit=absent type=present retry=absent tools=present | r2py v28.py
+import json
+from openai import OpenAI
+client = OpenAI()
+
+def run(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    raw = r.choices[0].message.content
+    with timer("parse"):
+        data = json.loads(raw)
+    if "total" not in data:
+        raise ValueError("missing")
+    return data
+
+### x01.rb | limit=unknown type=unknown tools=present | a size that is nil
+require "openai"
+
+def fit(text, max = nil)
+  return text[0..max]
+end
+
+def summarise(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: fit(doc) }] })
+  r.dig("choices", 0, "message", "content")
+end
+
+### x02.go | limit=absent type=unknown retry=present tools=present | after the loop the last struct goes back
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+type Invoice struct {
+	Total *float64 `json:"total"`
+}
+
+func Extract(ctx context.Context, c *openai.Client, doc string) (*Invoice, error) {
+	var inv Invoice
+	for i := 0; i < 3; i++ {
+		resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+		if err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(resp.Choices[0].Message.Content), &inv); err != nil {
+			continue
+		}
+		if inv.Total == nil {
+			continue
+		}
+		break
+	}
+	return &inv, nil
+}
+
+### x03.java | limit=absent type=unknown retry=unknown tools=present | r3 x03.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+
+class Extractor {
+    private final OpenAIClient client;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    JsonNode extract(String doc) throws Exception {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        JsonNode node = null;
+        for (int i = 0; i < 3; i++) {
+            String raw = client.chat().completions().create(params).choices().get(0).message().content().orElse("{}");
+            node = mapper.readTree(raw);
+            if (!node.has("total")) continue;
+            break;
+        }
+        return node;
+    }
+}
+
+### x04.php | limit=absent type=unknown retry=present tools=present | after the loop the last array goes back
+<?php
+use OpenAI;
+
+function extract_data(string $doc): array {
+    $client = OpenAI::client(getenv('K'));
+    $data = [];
+    for ($i = 0; $i < 3; $i++) {
+        $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+        $data = json_decode($r->choices[0]->message->content, true);
+        if (!isset($data['total'])) {
+            continue;
+        }
+        break;
+    }
+    return $data;
+}
+
+### x05.rb | limit=absent type=unknown retry=present tools=present | next, and after the loop the last hash
+require "openai"
+require "json"
+
+def extract(doc)
+  client = OpenAI::Client.new
+  data = nil
+  3.times do
+    r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+    data = JSON.parse(r.dig("choices", 0, "message", "content"))
+    next unless data.key?("total")
+    break
+  end
+  data
+end
+
+### x06.java | limit=absent type=unknown retry=absent tools=present | r3 x06.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+
+class Extractor {
+    private final OpenAIClient client;
+    private final ObjectMapper mapper = new ObjectMapper();
+    private boolean lenient;
+
+    JsonNode extract(String doc) throws Exception {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        String raw = client.chat().completions().create(params).choices().get(0).message().content().orElse("{}");
+        JsonNode node = mapper.readTree(raw);
+        if (!node.has("total")) {
+            if (lenient) return node;
+            throw new IllegalStateException("no total");
+        }
+        return node;
+    }
+}
+
+### x07.go | limit=absent type=unknown retry=absent tools=present | the branch may give the map back
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+func Extract(ctx context.Context, c *openai.Client, doc string, lenient bool) (map[string]any, error) {
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]any
+	if err := json.Unmarshal([]byte(resp.Choices[0].Message.Content), &out); err != nil {
+		return nil, err
+	}
+	if _, ok := out["total"]; !ok {
+		if lenient {
+			return out, nil
+		}
+		return nil, errors.New("no total")
+	}
+	return out, nil
+}
+
+### x08.rb | limit=absent type=unknown retry=absent tools=present | r3 x08.rb
+require "openai"
+require "json"
+
+def extract(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  data = JSON.parse(r.dig("choices", 0, "message", "content"))
+  status = data.fetch("status", "open")
+  raise "bad" unless ["open", "closed"].include?(status)
+  data
+end
+
+### x09.php | limit=absent type=unknown retry=absent tools=present | a default before is_numeric
+<?php
+use OpenAI;
+
+function extract_data(string $doc): array {
+    $client = OpenAI::client(getenv('K'));
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    $total = $data['total'] ?? 0;
+    if (!is_numeric($total)) {
+        throw new RuntimeException('bad');
+    }
+    return $data;
+}
+
+### x10.cs | limit=absent type=unknown retry=absent tools=present | r3 x10.cs
+using OpenAI.Chat;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+public class Extractor
+{
+    private readonly ChatClient _client;
+
+    public async Task<JsonNode> Extract(string doc)
+    {
+        ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+        var node = JsonNode.Parse(completion.Content[0].Text)!;
+        var total = node["total"]?.GetValue<double>() ?? 0;
+        if (double.IsNaN(total)) throw new Exception("bad");
+        ArgumentNullException.ThrowIfNull(total);
+        return node;
+    }
+}
+
+### x11.rs | limit=absent type=unknown retry=absent tools=present | r3 x11.rs
+use async_openai::{types::*, Client};
+
+pub async fn extract(doc: &str) -> anyhow::Result<f64> {
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    let raw = response.choices[0].message.content.clone().unwrap_or_default();
+    let value: serde_json::Value = serde_json::from_str(&raw)?;
+    let total = value["total"].as_f64().unwrap_or(0.0);
+    anyhow::ensure!(total >= 0.0, "negative");
+    Ok(total)
+}
+
+### x12.go | limit=unknown type=unknown tools=present | r3 x12.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+func Summarise(ctx context.Context, c *openai.Client, doc string) (string, error) {
+	if strings.Count(doc, "\n") > 500 {
+		return "", errors.New("too many lines")
+	}
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+	if err != nil {
+		return "", err
+	}
+	return resp.Choices[0].Message.Content, nil
+}
+
+### x13.java | limit=unknown type=unknown tools=present | the branch loads the whole text
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+
+class Summariser {
+    private final OpenAIClient client;
+
+    String summarise(String doc) {
+        if (doc.length() > 8000) {
+            doc = loadFullDocument();
+        }
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+}
+
+### x14.rb | limit=unknown type=unknown tools=present | the lines are counted
+require "openai"
+
+def summarise(doc)
+  client = OpenAI::Client.new
+  raise ArgumentError, "too many lines" if doc.count("\n") > 500
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  r.dig("choices", 0, "message", "content")
+end
+
+### x15.py | limit=unknown type=unknown tools=present | r3 x15.py
+from openai import OpenAI
+client = OpenAI()
+
+def check(doc: str, lenient: bool):
+    if lenient:
+        return
+    if len(doc) > 8000:
+        raise ValueError("long")
+
+def summarise(doc: str, lenient: bool) -> str:
+    check(doc, lenient)
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": doc}])
+    return r.choices[0].message.content
+
+### x16.cs | limit=unknown type=unknown tools=present | the check comes after a way out
+using OpenAI.Chat;
+
+public class Summariser
+{
+    private readonly ChatClient _client;
+    private bool _enabled;
+
+    public async Task<string> Summarise(string doc)
+    {
+        Validate(doc);
+        ChatCompletion completion = await _client.CompleteChatAsync(new UserChatMessage(doc));
+        return completion.Content[0].Text;
+    }
+
+    private void Validate(string doc)
+    {
+        if (!_enabled) return;
+        if (doc.Length > 8000) throw new ArgumentException("too long");
+    }
+}
+
+### x17.java | limit=unknown type=unknown tools=present | r3 x17.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+
+class Summariser {
+    private final OpenAIClient client;
+
+    String summarise(String doc) {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(String.format("%.8000s", doc)).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+}
+
+### x18.rs | limit=unknown type=unknown tools=present | r3 x18.rs
+use async_openai::{types::*, Client};
+
+pub async fn summarise(doc: &str) -> anyhow::Result<String> {
+    let client = Client::new();
+    let prompt = format!("Summarise: {:.8000}", doc);
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(prompt).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    Ok(response.choices[0].message.content.clone().unwrap_or_default())
+}
+
+### x19.rs | limit=unknown type=unknown tools=present | r3 x19.rs
+use async_openai::{types::*, Client};
+
+pub async fn summarise(doc: &str) -> anyhow::Result<String> {
+    if doc.chars().nth(8000).is_some() {
+        anyhow::bail!("too long");
+    }
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    Ok(response.choices[0].message.content.clone().unwrap_or_default())
+}
+
+### x20.go | limit=unknown type=unknown tools=present | r3 x20.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+var system = loadSystem()[:2000]
+
+func Summarise(ctx context.Context, c *openai.Client) (string, error) {
+	resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: system}}})
+	if err != nil {
+		return "", err
+	}
+	return resp.Choices[0].Message.Content, nil
+}
+
+### x21.kt | limit=absent type=unknown retry=absent tools=present | r3 x21.kt
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+import org.json.JSONObject
+
+class Extractor(private val client: OpenAIClient) {
+    fun extract(doc: String): JSONObject {
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build()
+        val raw = client.chat().completions().create(params).choices()[0].message().content().orElse("{}")
+        return JSONObject(raw).also { require(it.has("total")) { "no total" } }
+    }
+}
+
+### x22.rb | limit=absent type=unknown retry=absent tools=present | the data comes out of a begin
+require "openai"
+require "json"
+
+def extract(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  data = begin
+    JSON.parse(r.dig("choices", 0, "message", "content"))
+  rescue JSON::ParserError
+    raise "bad json"
+  end
+  raise "missing" unless data.key?("total")
+  data
+end
+
+### x23.swift | limit=absent type=unknown retry=absent tools=present | r3 x23.swift
+import Foundation
+
+func run(_ doc: String) async throws -> [String: Any] {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpBody = try JSONSerialization.data(withJSONObject: ["messages": [["role": "user", "content": doc]]])
+    let (data, _) = try await URLSession.shared.data(for: request)
+    let text = content(data)
+    let json: [String: Any]
+    do {
+        json = try JSONSerialization.jsonObject(with: Data(text.utf8)) as! [String: Any]
+    } catch {
+        throw InputError.invalid
+    }
+    if json["total"] == nil { throw InputError.invalid }
+    return json
+}
+
+### x24.py | limit=absent type=unknown retry=absent tools=present | a union with dict
+import json
+from openai import OpenAI
+from pydantic import BaseModel, TypeAdapter
+from typing import Union
+client = OpenAI()
+
+class Invoice(BaseModel):
+    total: float
+
+def run(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    TypeAdapter(Union[dict, Invoice]).validate_python(data)
+    return data
+
+### x25.py | limit=absent type=unknown retry=absent tools=present | only the items of a list ask for a field
+import json
+from openai import OpenAI
+import jsonschema
+client = OpenAI()
+SCHEMA = {"type": "object", "properties": {"total": {"type": "number"}, "items": {"type": "array", "items": {"type": "object", "required": ["sku"]}}}}
+
+def run(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    jsonschema.validate(data, SCHEMA)
+    return data
+
+### x26.py | limit=unknown type=unknown tools=present | the check comes after a way out
+from openai import OpenAI
+client = OpenAI()
+LENIENT = True
+
+def check(doc: str):
+    if LENIENT:
+        return
+    if len(doc) > 8000:
+        raise ValueError("long")
+
+def summarise(doc: str) -> str:
+    check(doc)
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": doc}])
+    return r.choices[0].message.content
+
+### x27.py | limit=unknown type=present retry=unknown tools=present | the retry names an error that nothing raises
+import json
+from openai import OpenAI
+from pydantic import ValidationError
+from tenacity import retry, stop_after_attempt, retry_if_exception_type
+client = OpenAI()
+
+@retry(stop=stop_after_attempt(3), retry=retry_if_exception_type(ValidationError))
+def extract(text):
+    r = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": text}])
+    data = json.loads(r.choices[0].message.content)
+    if "total" not in data:
+        raise KeyError("total")
+    return data
+
+### x28.go | limit=absent type=unknown retry=unknown tools=present | r4 x28.go
+package s
+
+import openai "github.com/sashabaranov/go-openai"
+
+func Extract(ctx context.Context, c *openai.Client, doc string) (map[string]any, error) {
+	for i := 0; i < 3; i++ {
+		resp, err := c.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: doc}}})
+		if err != nil {
+			return nil, err
+		}
+		var out map[string]any
+		if err := json.Unmarshal([]byte(resp.Choices[0].Message.Content), &out); err != nil {
+			return nil, err
+		}
+		for _, key := range []string{"total", "vendor"} {
+			if _, ok := out[key]; !ok {
+				continue
+			}
+		}
+		return out, nil
+	}
+	return nil, errors.New("fail")
+}
+
+### x29.java | limit=absent type=unknown retry=unknown tools=present | r4 x29.java
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+
+class Extractor {
+    private final OpenAIClient client;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    JsonNode extract(String doc) throws Exception {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(doc).build();
+        for (int i = 0; i < 3; i++) {
+            String raw = client.chat().completions().create(params).choices().get(0).message().content().orElse("{}");
+            JsonNode node = mapper.readTree(raw);
+            for (String key : List.of("total", "vendor")) {
+                if (!node.has(key)) continue;
+            }
+            return node;
+        }
+        throw new IllegalStateException("fail");
+    }
+}
+
+### x30.php | limit=absent type=unknown retry=unknown tools=present | r4 x30.php
+<?php
+use OpenAI;
+
+function extract_data(string $doc): array {
+    $client = OpenAI::client(getenv('K'));
+    for ($i = 0; $i < 3; $i++) {
+        $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+        $data = json_decode($r->choices[0]->message->content, true);
+        foreach (['total', 'vendor'] as $key) {
+            if (!isset($data[$key])) {
+                continue;
+            }
+        }
+        return $data;
+    }
+    throw new RuntimeException('fail');
+}
+
+### x31.rb | limit=absent type=unknown retry=unknown tools=present | r4 x31.rb
+require "openai"
+require "json"
+
+def extract(doc)
+  client = OpenAI::Client.new
+  3.times do
+    r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+    data = JSON.parse(r.dig("choices", 0, "message", "content"))
+    %w[total vendor].each do |key|
+      next unless data.key?(key)
+    end
+    return data
+  end
+  raise "fail"
+end
+
+### y01.rb | limit=absent type=unknown retry=unknown tools=present | r5 y01.rb
+require "openai"
+require "json"
+
+class Extractor
+  def call(doc)
+    3.times do
+      data = parse(ask(doc))
+      return data if data && data["total"].is_a?(Numeric)
+    end
+    raise "no valid answer"
+  end
+
+  def ask(body)
+    @client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: body }] }).dig("choices", 0, "message", "content")
+  end
+
+  def parse(raw)
+    JSON.parse(raw)
+  rescue JSON::ParserError
+    nil
+  end
+end
+
+### rb01.rb | limit=present type=unknown tools=present | rb1 rb01.rb
+require "openai"
+
+def summarise(doc)
+  client = OpenAI::Client.new
+  doc = doc[0, 8000]
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  r.dig("choices", 0, "message", "content")
+end
+
+### rb02.rb | limit=unknown type=unknown tools=present | rb1 rb02.rb
+require "openai"
+
+def summarise(doc)
+  client = OpenAI::Client.new
+  short = doc.truncate(8000)
+  Rails.logger.info(short)
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  r.dig("choices", 0, "message", "content")
+end
+
+### rb03.rb | limit=unknown type=unknown tools=present | rb1 rb03.rb
+require "openai"
+
+def summarise(doc)
+  client = OpenAI::Client.new
+  doc.truncate(8000)
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  r.dig("choices", 0, "message", "content")
+end
+
+### rb04.rb | limit=present type=unknown tools=present | rb1 rb04.rb
+require "openai"
+
+def summarise(doc)
+  client = OpenAI::Client.new
+  raise ArgumentError, "too long" if doc.length > 8000
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  r.dig("choices", 0, "message", "content")
+end
+
+### rb05.rb | limit=unknown type=unknown tools=present | rb1 rb05.rb
+require "openai"
+
+def summarise(doc, verbose)
+  client = OpenAI::Client.new
+  raise ArgumentError, "too long" unless doc.length > 8000
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  r.dig("choices", 0, "message", "content")
+end
+
+### rb06.rb | limit=unknown type=unknown tools=present | rb1 rb06.rb
+require "openai"
+
+def summarise(doc, strict: false)
+  client = OpenAI::Client.new
+  raise ArgumentError, "too long" if doc.length > 8000 && strict
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  r.dig("choices", 0, "message", "content")
+end
+
+### rb07.rb | limit=unknown type=unknown tools=present | rb1 rb07.rb
+require "openai"
+
+def summarise(doc, strict: false)
+  client = OpenAI::Client.new
+  doc = doc[0, 8000] if strict
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  r.dig("choices", 0, "message", "content")
+end
+
+### rb08.rb | limit=unknown type=unknown tools=present | rb1 rb08.rb
+require "openai"
+
+def summarise(doc, short)
+  client = OpenAI::Client.new
+  if short
+    doc = doc[0, 8000]
+  end
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  r.dig("choices", 0, "message", "content")
+end
+
+### rb09.rb | limit=absent type=unknown retry=absent tools=present | rb1 rb09.rb
+require "openai"
+require "json"
+
+def extract(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", response_format: { type: "json_object" }, messages: [{ role: "user", content: doc }] })
+  JSON.parse(r.dig("choices", 0, "message", "content"))
+end
+
+### rb10.rb | limit=absent type=unknown retry=absent tools=present | rb1 rb10.rb
+require "openai"
+require "json"
+
+def extract(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  data = JSON.parse(r.dig("choices", 0, "message", "content"))
+  total = data.fetch("total")
+  raise "bad total" unless total.is_a?(Numeric)
+  data
+end
+
+### rb11.rb | limit=absent type=unknown retry=absent tools=present | rb1 rb11.rb
+require "openai"
+require "json"
+
+def extract(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  data = JSON.parse(r.dig("choices", 0, "message", "content"))
+  raise "bad" if data.nil? && data["total"].nil?
+  data
+end
+
+### rb12.rb | limit=absent type=present retry=present tools=present | rb1 rb12.rb
+require "openai"
+require "json"
+
+def extract(doc)
+  client = OpenAI::Client.new
+  attempts = 0
+  begin
+    r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+    data = JSON.parse(r.dig("choices", 0, "message", "content"))
+    raise KeyError, "total" unless data.key?("total")
+    data
+  rescue JSON::ParserError, KeyError
+    attempts += 1
+    retry if attempts < 3
+    raise
+  end
+end
+
+### rb13.rb | limit=absent type=unknown retry=absent tools=present | rb1 rb13.rb
+require "openai"
+require "json"
+
+def extract(doc)
+  client = OpenAI::Client.new
+  attempts = 0
+  begin
+    r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+    JSON.parse(r.dig("choices", 0, "message", "content"))
+  rescue Faraday::Error
+    attempts += 1
+    retry if attempts < 3
+    raise
+  end
+end
+
+### rb14.rb | limit=absent type=unknown retry=absent tools=present | rb1 rb14.rb
+require "openai"
+require "json"
+
+def extract(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  data = JSON.parse(r.dig("choices", 0, "message", "content"))
+  if !data.key?("total")
+    Rails.logger.warn("missing total")
+  end
+  data
+end
+
+### rb15.rb | limit=absent type=unknown retry=absent tools=present | rb1 rb15.rb
+require "openai"
+require "json"
+
+def extract(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  data = JSON.parse(r.dig("choices", 0, "message", "content"))
+  validator = -> { raise "bad" unless data.key?("total") }
+  data
+end
+
+### rb16.rb | limit=absent type=unknown retry=absent tools=present | rb1 rb16.rb
+require "openai"
+require "json"
+
+def extract(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  data = JSON.parse(r.dig("choices", 0, "message", "content"))
+  begin
+    raise "bad" unless data.key?("total")
+  rescue => e
+    Rails.logger.warn(e.message)
+  end
+  data
+end
+
+### rb17.rb | limit=unknown type=unknown tools=present | rb1 rb17.rb
+require "anthropic"
+
+class Bot
+  MAX = 4000
+  def ask(question, history)
+    client = Anthropic::Client.new
+    question = question.slice(0, MAX)
+    msg = client.messages.create(model: "claude-sonnet-4-6", max_tokens: 500, messages: history + [{ role: "user", content: question }])
+    msg.content.first.text
+  end
+end
+
+### rb18.rb | limit=unknown type=unknown tools=present | rb1 rb18.rb
+require "openai"
+
+def summarise(docs)
+  client = OpenAI::Client.new
+  docs.each do |doc|
+    doc = doc[0, 1000]
+  end
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: docs.join }] })
+  r.dig("choices", 0, "message", "content")
+end
+
+### rs01.rs | limit=present type=unknown tools=present | rs1 rs01.rs
+use async_openai::{types::*, Client};
+
+pub async fn summarise(doc: &str) -> anyhow::Result<String> {
+    let client = Client::new();
+    let doc: String = doc.chars().take(8000).collect();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    Ok(response.choices[0].message.content.clone().unwrap_or_default())
+}
+
+### rs02.rs | limit=unknown type=unknown tools=present | rs1 rs02.rs
+use async_openai::{types::*, Client};
+
+pub async fn summarise(doc: &str) -> anyhow::Result<String> {
+    let client = Client::new();
+    let short: String = doc.chars().take(8000).collect();
+    tracing::debug!("{short}");
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    Ok(response.choices[0].message.content.clone().unwrap_or_default())
+}
+
+### rs03.rs | limit=present type=unknown tools=present | rs1 rs03.rs
+use async_openai::{types::*, Client};
+
+pub async fn summarise(doc: &str) -> anyhow::Result<String> {
+    anyhow::ensure!(doc.len() <= 8000, "too long");
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    Ok(response.choices[0].message.content.clone().unwrap_or_default())
+}
+
+### rs04.rs | limit=unknown type=unknown tools=present | rs1 rs04.rs
+use async_openai::{types::*, Client};
+
+pub async fn summarise(doc: &str) -> anyhow::Result<String> {
+    debug_assert!(doc.len() <= 8000, "too long");
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    Ok(response.choices[0].message.content.clone().unwrap_or_default())
+}
+
+### rs05.rs | limit=unknown type=unknown tools=present | rs1 rs05.rs
+use async_openai::{types::*, Client};
+
+pub async fn summarise(mut doc: String, extra: &str) -> anyhow::Result<String> {
+    doc.truncate(8000);
+    doc.push_str(extra);
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    Ok(response.choices[0].message.content.clone().unwrap_or_default())
+}
+
+### rs06.rs | limit=unknown type=unknown tools=present | rs1 rs06.rs
+use async_openai::{types::*, Client};
+
+pub async fn summarise(mut doc: String) -> anyhow::Result<String> {
+    doc.truncate(8000);
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    Ok(response.choices[0].message.content.clone().unwrap_or_default())
+}
+
+### rs07.rs | limit=absent type=present retry=absent tools=present | rs1 rs07.rs
+use async_openai::{types::*, Client};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct Invoice { total: f64, vendor: String }
+
+pub async fn extract(doc: &str) -> anyhow::Result<Invoice> {
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    let raw = response.choices[0].message.content.clone().unwrap_or_default();
+    let invoice: Invoice = serde_json::from_str(&raw)?;
+    Ok(invoice)
+}
+
+### rs08.rs | limit=absent type=absent retry=absent tools=present | rs1 rs08.rs
+use async_openai::{types::*, Client};
+use serde::Deserialize;
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Invoice { total: f64, vendor: String }
+
+pub async fn extract(doc: &str) -> anyhow::Result<Invoice> {
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    let raw = response.choices[0].message.content.clone().unwrap_or_default();
+    let invoice: Invoice = serde_json::from_str(&raw)?;
+    Ok(invoice)
+}
+
+### rs09.rs | limit=absent type=absent retry=absent tools=present | rs1 rs09.rs
+use async_openai::{types::*, Client};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct Invoice { total: Option<f64>, vendor: Option<String> }
+
+pub async fn extract(doc: &str) -> anyhow::Result<Invoice> {
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    let raw = response.choices[0].message.content.clone().unwrap_or_default();
+    let invoice: Invoice = serde_json::from_str(&raw)?;
+    Ok(invoice)
+}
+
+### rs10.rs | limit=absent type=unknown retry=absent tools=present | rs1 rs10.rs
+use async_openai::{types::*, Client};
+
+pub async fn extract(doc: &str) -> anyhow::Result<serde_json::Value> {
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    let raw = response.choices[0].message.content.clone().unwrap_or_default();
+    let value: serde_json::Value = serde_json::from_str(&raw)?;
+    Ok(value)
+}
+
+### rs11.rs | limit=absent type=present retry=present tools=present | rs1 rs11.rs
+use async_openai::{types::*, Client};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct Invoice { total: f64, vendor: String }
+
+pub async fn extract(doc: &str) -> anyhow::Result<Invoice> {
+    let client = Client::new();
+    for _ in 0..3 {
+        let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+        let response = client.chat().create(request).await?;
+        let raw = response.choices[0].message.content.clone().unwrap_or_default();
+        match serde_json::from_str::<Invoice>(&raw) {
+            Ok(invoice) => return Ok(invoice),
+            Err(e) => tracing::warn!("{e}"),
+        }
+    }
+    anyhow::bail!("no valid answer")
+}
+
+### rs12.rs | limit=absent type=present retry=unknown tools=present | rs1 rs12.rs
+use async_openai::{types::*, Client};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct Invoice { total: f64, vendor: String }
+
+pub async fn extract(doc: &str) -> anyhow::Result<Invoice> {
+    let client = Client::new();
+    for _ in 0..3 {
+        let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+        let response = client.chat().create(request).await?;
+        let raw = response.choices[0].message.content.clone().unwrap_or_default();
+        let invoice = serde_json::from_str::<Invoice>(&raw)?;
+        return Ok(invoice);
+    }
+    anyhow::bail!("no valid answer")
+}
+
+### rs13.rs | limit=absent type=unknown retry=absent tools=present | rs1 rs13.rs
+use async_openai::{types::*, Client};
+
+pub async fn extract(doc: &str) -> anyhow::Result<serde_json::Value> {
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    let raw = response.choices[0].message.content.clone().unwrap_or_default();
+    let value: serde_json::Value = serde_json::from_str(&raw)?;
+    if value.get("total").is_none() {
+        tracing::warn!("missing total");
+    }
+    Ok(value)
+}
+
+### rs14.rs | limit=absent type=present retry=absent tools=present | a missing field with context
+use async_openai::{types::*, Client};
+
+pub async fn extract(doc: &str) -> anyhow::Result<f64> {
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    let raw = response.choices[0].message.content.clone().unwrap_or_default();
+    let value: serde_json::Value = serde_json::from_str(&raw)?;
+    let total = value["total"].as_f64().context("no total")?;
+    Ok(total)
+}
+
+### rs15.rs | limit=absent type=absent retry=absent tools=present | rs1 rs15.rs
+use async_openai::{types::*, Client};
+
+pub async fn extract(doc: &str) -> anyhow::Result<f64> {
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(doc).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    let raw = response.choices[0].message.content.clone().unwrap_or_default();
+    let value: serde_json::Value = serde_json::from_str(&raw)?;
+    let total = value["total"].as_f64().unwrap_or(0.0);
+    Ok(total)
+}
+
+### rs16.rs | limit=unknown type=unknown tools=present | rs1 rs16.rs
+use async_openai::{types::*, Client};
+
+pub async fn summarise(doc: &str, title: &str) -> anyhow::Result<String> {
+    let title = &title[..title.len().min(100)];
+    let prompt = format!("{title}\n{doc}");
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages([ChatCompletionRequestUserMessageArgs::default().content(prompt).build()?.into()]).build()?;
+    let response = client.chat().create(request).await?;
+    Ok(response.choices[0].message.content.clone().unwrap_or_default())
+}
+
+### sw01.swift | limit=present type=unknown tools=present | sw1 sw01.swift
+import OpenAI
+
+func summarise(_ doc: String) async throws -> String {
+    let openAI = OpenAI(apiToken: token)
+    let query = ChatQuery(messages: [.user(.init(content: .string(String(doc.prefix(8000)))))], model: .gpt4_o)
+    let result = try await openAI.chats(query: query)
+    return result.choices.first?.message.content ?? ""
+}
+
+### sw02.swift | limit=unknown type=unknown tools=present | sw1 sw02.swift
+import OpenAI
+
+func summarise(_ doc: String) async throws -> String {
+    let short = String(doc.prefix(8000))
+    print(short)
+    let openAI = OpenAI(apiToken: token)
+    let query = ChatQuery(messages: [.user(.init(content: .string(doc)))], model: .gpt4_o)
+    let result = try await openAI.chats(query: query)
+    return result.choices.first?.message.content ?? ""
+}
+
+### sw03.swift | limit=present type=unknown tools=present | sw1 sw03.swift
+import OpenAI
+
+func summarise(_ doc: String) async throws -> String {
+    guard doc.count <= 8000 else { throw InputError.tooLong }
+    let openAI = OpenAI(apiToken: token)
+    let query = ChatQuery(messages: [.user(.init(content: .string(doc)))], model: .gpt4_o)
+    let result = try await openAI.chats(query: query)
+    return result.choices.first?.message.content ?? ""
+}
+
+### sw04.swift | limit=unknown type=unknown tools=present | sw1 sw04.swift
+import OpenAI
+
+func summarise(_ doc: String) async throws -> String {
+    guard !doc.isEmpty else { throw InputError.empty }
+    let openAI = OpenAI(apiToken: token)
+    let query = ChatQuery(messages: [.user(.init(content: .string(doc)))], model: .gpt4_o)
+    let result = try await openAI.chats(query: query)
+    return result.choices.first?.message.content ?? ""
+}
+
+### sw05.swift | limit=unknown type=unknown tools=present | sw1 sw05.swift
+import OpenAI
+
+func summarise(_ doc: String) async throws -> String {
+    assert(doc.count <= 8000)
+    let openAI = OpenAI(apiToken: token)
+    let query = ChatQuery(messages: [.user(.init(content: .string(doc)))], model: .gpt4_o)
+    let result = try await openAI.chats(query: query)
+    return result.choices.first?.message.content ?? ""
+}
+
+### sw06.swift | limit=absent type=unknown retry=absent tools=present | sw1 sw06.swift
+import OpenAI
+
+func extract(_ doc: String) async throws -> [String: Any] {
+    let openAI = OpenAI(apiToken: token)
+    let query = ChatQuery(messages: [.user(.init(content: .string(doc)))], model: .gpt4_o)
+    let result = try await openAI.chats(query: query)
+    let text = result.choices.first?.message.content ?? "{}"
+    let json = try JSONSerialization.jsonObject(with: Data(text.utf8)) as! [String: Any]
+    return json
+}
+
+### sw07.swift | limit=absent type=present retry=absent tools=present | sw1 sw07.swift
+import OpenAI
+
+struct Invoice: Decodable { let total: Double; let vendor: String }
+
+func extract(_ doc: String) async throws -> Invoice {
+    let openAI = OpenAI(apiToken: token)
+    let query = ChatQuery(messages: [.user(.init(content: .string(doc)))], model: .gpt4_o)
+    let result = try await openAI.chats(query: query)
+    let text = result.choices.first?.message.content ?? "{}"
+    return try JSONDecoder().decode(Invoice.self, from: Data(text.utf8))
+}
+
+### sw08.swift | limit=absent type=absent retry=absent tools=present | sw1 sw08.swift
+import OpenAI
+
+struct Invoice: Decodable { let total: Double?; let vendor: String? }
+
+func extract(_ doc: String) async throws -> Invoice {
+    let openAI = OpenAI(apiToken: token)
+    let query = ChatQuery(messages: [.user(.init(content: .string(doc)))], model: .gpt4_o)
+    let result = try await openAI.chats(query: query)
+    let text = result.choices.first?.message.content ?? "{}"
+    return try JSONDecoder().decode(Invoice.self, from: Data(text.utf8))
+}
+
+### sw09.swift | limit=absent type=unknown retry=present tools=present | sw1 sw09.swift
+import OpenAI
+
+struct Invoice: Decodable { let total: Double; let vendor: String }
+
+func extract(_ doc: String) async throws -> Invoice {
+    let openAI = OpenAI(apiToken: token)
+    let query = ChatQuery(messages: [.user(.init(content: .string(doc)))], model: .gpt4_o)
+    for _ in 0..<3 {
+        let result = try await openAI.chats(query: query)
+        let text = result.choices.first?.message.content ?? "{}"
+        if let invoice = try? JSONDecoder().decode(Invoice.self, from: Data(text.utf8)) {
+            return invoice
+        }
+    }
+    throw InputError.invalid
+}
+
+### sw10.swift | limit=absent type=unknown retry=absent tools=present | sw1 sw10.swift
+import OpenAI
+
+func extract(_ doc: String) async throws -> [String: Any] {
+    let openAI = OpenAI(apiToken: token)
+    let query = ChatQuery(messages: [.user(.init(content: .string(doc)))], model: .gpt4_o)
+    let result = try await openAI.chats(query: query)
+    let text = result.choices.first?.message.content ?? "{}"
+    let json = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]
+    if json?["total"] == nil {
+        print("missing total")
+    }
+    return json ?? [:]
+}
+
+### sw11.swift | limit=absent type=present retry=absent tools=present | sw1 sw11.swift
+import OpenAI
+
+func extract(_ doc: String) async throws -> [String: Any] {
+    let openAI = OpenAI(apiToken: token)
+    let query = ChatQuery(messages: [.user(.init(content: .string(doc)))], model: .gpt4_o)
+    let result = try await openAI.chats(query: query)
+    let text = result.choices.first?.message.content ?? "{}"
+    guard let json = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+          let total = json["total"] as? Double else { throw InputError.invalid }
+    return json
+}
+
+### sw12.swift | limit=unknown type=unknown tools=present | sw1 sw12.swift
+import OpenAI
+
+func summarise(_ doc: String, _ system: String) async throws -> String {
+    guard system.count <= 500 else { throw InputError.tooLong }
+    let openAI = OpenAI(apiToken: token)
+    let query = ChatQuery(messages: [.system(.init(content: system)), .user(.init(content: .string(doc)))], model: .gpt4_o)
+    let result = try await openAI.chats(query: query)
+    return result.choices.first?.message.content ?? ""
+}
+
+### sw13.swift | limit=unknown type=unknown tools=present | sw1 sw13.swift
+import Foundation
+
+func summarise(_ doc: String) async throws -> Data {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let body: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": doc]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: body)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### sw14.swift | limit=present type=unknown tools=present | sw1 sw14.swift
+import Foundation
+
+func summarise(_ doc: String) async throws -> Data {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let body: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": String(doc.prefix(4000))]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: body)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### sw15.swift | limit=unknown type=unknown tools=present | sw1 sw15.swift
+import OpenAI
+
+func summarise(_ doc: String) async throws -> String {
+    if doc.count > 8000 {
+        print("too long")
+    }
+    let openAI = OpenAI(apiToken: token)
+    let query = ChatQuery(messages: [.user(.init(content: .string(doc)))], model: .gpt4_o)
+    let result = try await openAI.chats(query: query)
+    return result.choices.first?.message.content ?? ""
+}
+
+### sw01.swift | limit=present type=unknown tools=present | sw2 sw01.swift
+import Foundation
+
+func run(_ doc: String) async throws -> Data {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": String(doc.prefix(8000))]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### sw02.swift | limit=unknown type=unknown tools=present | sw2 sw02.swift
+import Foundation
+
+func run(_ doc: String) async throws -> Data {
+    let short = String(doc.prefix(8000))
+    print(short)
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": doc]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### sw03.swift | limit=present type=unknown tools=present | sw2 sw03.swift
+import Foundation
+
+func run(_ doc: String) async throws -> Data {
+    guard doc.count <= 8000 else { throw InputError.tooLong }
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": doc]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### sw04.swift | limit=absent type=unknown tools=present | sw2 sw04.swift
+import Foundation
+
+func run(_ doc: String) async throws -> Data {
+    guard !doc.isEmpty else { throw InputError.empty }
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": doc]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### sw05.swift | limit=unknown type=unknown tools=present | sw2 sw05.swift
+import Foundation
+
+func run(_ doc: String) async throws -> Data {
+    assert(doc.count <= 8000)
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": doc]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### sw06.swift | limit=absent type=unknown retry=absent tools=present | sw2 sw06.swift
+import Foundation
+
+func run(_ doc: String) async throws -> [String: Any] {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": doc]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    let text = content(data)
+    return try JSONSerialization.jsonObject(with: Data(text.utf8)) as! [String: Any]
+}
+
+### sw07.swift | limit=absent type=present retry=absent tools=present | sw2 sw07.swift
+import Foundation
+struct Invoice: Decodable { let total: Double; let vendor: String }
+
+func run(_ doc: String) async throws -> Invoice {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": doc]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    let text = content(data)
+    return try JSONDecoder().decode(Invoice.self, from: Data(text.utf8))
+}
+
+### sw08.swift | limit=absent type=absent retry=absent tools=present | sw2 sw08.swift
+import Foundation
+struct Invoice: Decodable { let total: Double?; let vendor: String? }
+
+func run(_ doc: String) async throws -> Invoice {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": doc]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    let text = content(data)
+    return try JSONDecoder().decode(Invoice.self, from: Data(text.utf8))
+}
+
+### sw09.swift | limit=absent type=unknown retry=present tools=present | sw2 sw09.swift
+import Foundation
+struct Invoice: Decodable { let total: Double; let vendor: String }
+
+func run(_ doc: String) async throws -> Invoice {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpBody = try JSONSerialization.data(withJSONObject: ["messages": [["role": "user", "content": doc]]])
+    for _ in 0..<3 {
+        let (data, _) = try await URLSession.shared.data(for: request)
+        let text = content(data)
+        if let invoice = try? JSONDecoder().decode(Invoice.self, from: Data(text.utf8)) {
+            return invoice
+        }
+    }
+    throw InputError.invalid
+}
+
+### sw10.swift | limit=absent type=unknown retry=absent tools=present | sw2 sw10.swift
+import Foundation
+
+func run(_ doc: String) async throws -> [String: Any] {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": doc]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    let text = content(data)
+    let json = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]
+    if json?["total"] == nil {
+        print("missing total")
+    }
+    return json ?? [:]
+}
+
+### sw11.swift | limit=absent type=present retry=absent tools=present | sw2 sw11.swift
+import Foundation
+
+func run(_ doc: String) async throws -> [String: Any] {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": doc]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    let text = content(data)
+    guard let json = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+          let total = json["total"] as? Double else { throw InputError.invalid }
+    return json
+}
+
+### sw12.swift | limit=unknown type=unknown tools=present | sw2 sw12.swift
+import Foundation
+
+func run(_ doc: String, _ system: String) async throws -> Data {
+    guard system.count <= 500 else { throw InputError.tooLong }
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": system + doc]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### sw13.swift | limit=unknown type=unknown tools=present | sw2 sw13.swift
+import Foundation
+
+func run(_ doc: String) async throws -> Data {
+    if doc.count > 8000 {
+        print("too long")
+    }
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": doc]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### sw14.swift | limit=unknown type=unknown tools=present | sw2 sw14.swift
+import Foundation
+
+func run(_ doc: String) async throws -> Data {
+    var input = doc
+    if input.count > 8000 {
+        input = String(input.prefix(8000))
+    }
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": doc]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### sw15.swift | limit=unknown type=unknown tools=present | sw2 sw15.swift
+import Foundation
+
+func run(_ doc: String) async throws -> Data {
+    var input = doc
+    if input.count > 8000 {
+        input = String(input.prefix(8000))
+    }
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": input]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### sw16.swift | limit=unknown type=unknown tools=present | sw2 sw16.swift
+import Foundation
+
+func run(_ doc: String, _ appendix: String) async throws -> Data {
+    var input = String(doc.prefix(8000))
+    input += appendix
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": input]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### sw17.swift | limit=absent type=unknown retry=absent tools=present | sw2 sw17.swift
+import Foundation
+
+func run(_ doc: String) async throws -> [String: Any] {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    let payload: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": doc]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    let text = content(data)
+    let json = try JSONSerialization.jsonObject(with: Data(text.utf8)) as! [String: Any]
+    let isValid = { json["total"] is Double }
+    return json
+}

@@ -30,6 +30,40 @@ describe('parseWorkflow', () => {
     });
   });
 
+  it('knows the setup actions of other languages, and no action that runs more', () => {
+    const unread = (...uses: string[]) => {
+      const steps = uses.map((u) => `      - uses: ${u}\n`).join('');
+      const text = `on: pull_request\njobs:\n  t:\n    steps:\n${steps}      - run: rubocop\n`;
+      const wf = parseWorkflow({ file: 'ci.yml', text });
+      return 'error' in wf ? wf.error : wf.unread;
+    };
+    expect(
+      unread(
+        'ruby/setup-ruby@v1',
+        'shivammathur/setup-php@v2',
+        'ramsey/composer-install@v3',
+        'dtolnay/rust-toolchain@stable',
+        'actions-rust-lang/setup-rust-toolchain@v1',
+        'Swatinem/rust-cache@v2',
+        'gradle/actions/setup-gradle@v4',
+        'gradle/actions/wrapper-validation@v4',
+        'erlef/setup-beam@v1',
+        'dart-lang/setup-dart@v1',
+        'subosito/flutter-action@v2',
+        'swift-actions/setup-swift@v2',
+        'golangci/golangci-lint-action@v8'
+      )
+    ).toEqual([]);
+    const others = [
+      'gradle/gradle-build-action@v3',
+      'docker/build-push-action@v6',
+      'ruby/setup-ruby-tests@v1',
+      // This one runs Gradle with the tasks it is given.
+      'gradle/actions/setup-gradle@v3\n        with:\n          arguments: test',
+    ];
+    expect(unread(...others)).toEqual(others.map((u) => u.split('\n')[0]));
+  });
+
   it('reports a file that is not a workflow', () => {
     expect(parseWorkflow({ file: 'w.yml', text: 'a: [' })).toMatchObject({
       file: 'w.yml',

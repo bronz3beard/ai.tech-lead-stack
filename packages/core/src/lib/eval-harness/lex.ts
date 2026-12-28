@@ -200,6 +200,38 @@ export function lex({ file, text }: { file: string; text: string }): Lexed {
   return { code, uncommented, lineAt, strings };
 }
 
+const TEXT_BLOCK: Record<string, RegExp> = {
+  '.php': /<<<[ \t]*["']?(\w+)/,
+  '.rb': /<<[~-]?["'`]?([A-Z]\w*)/,
+};
+/** Text blocks (`<<~EOT`, `<<<EOT`), which `lex` takes for code: from the end
+ * of the opening line to the end of the closing word. */
+export function textBlocks(file: string, { code, uncommented }: Lexed) {
+  const opening = TEXT_BLOCK[path.posix.extname(file).toLowerCase()];
+  const found: { at: number; end: number }[] = [];
+  if (!opening) return found;
+  const raw = uncommented.split('\n');
+  const words = raw.map((line) => /^\s*(\w*)/.exec(line)![1]);
+  const lastLine = new Map(words.map((word, i) => [word, i]));
+  let at = 0;
+  let open: { label: string; at: number } | null = null;
+  for (const [i, line] of code.split('\n').entries()) {
+    const end = at + line.length;
+    if (open && words[i] === open.label) {
+      const { label } = open;
+      const close = at + raw[i].indexOf(label) + label.length;
+      found.push({ at: open.at, end: close });
+      open = null;
+    } else if (!open && line.includes('<<')) {
+      const label = opening.exec(raw[i])?.[1];
+      // One that never ends was something else.
+      if (label && lastLine.get(label)! > i) open = { label, at: end };
+    }
+    at = end + 1;
+  }
+  return found;
+}
+
 /** The first index of a sorted list whose value is not below `at`. */
 export function lowerBound(sorted: readonly number[], at: number): number {
   let low = 0;

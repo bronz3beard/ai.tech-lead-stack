@@ -28,6 +28,7 @@ import {
 import { namedIn, namesIn } from './prompt-names';
 import { parseProblem } from './parse-problem';
 import { pythonStep } from './python-ci';
+import type { PythonTests } from './python-tests';
 import { runnersOf, runsOf, type Step, stepRuns } from './test-runs';
 import type { SettingsOf } from './test-settings';
 
@@ -90,6 +91,7 @@ const workflowSchema = z.looseObject({
             z.looseObject({
               run: z.string().optional(),
               uses: z.string().optional(),
+              with: z.unknown().optional(),
               shell: z.string().optional(),
               if: z.unknown().optional(),
               'continue-on-error': z.unknown().optional(),
@@ -125,8 +127,31 @@ const triggerSchema = z
 const message = (error: unknown) => parseProblem(error).join('\n');
 
 /** Actions that set up a job, upload files or scan code: they run no tests. */
-const KNOWN_ACTIONS =
-  /^(?:actions\/(?:checkout|cache|setup-[\w-]+|(?:upload|download)-artifact)|github\/codeql-action\/[\w-]+|astral-sh\/(?:setup-uv|ruff-action)|snok\/install-poetry|pnpm\/action-setup|codecov\/codecov-action)(?:\/[\w-]+)?@/;
+const KNOWN_ACTIONS = new RegExp(
+  `^(?:${[
+    'actions/(?:checkout|cache|setup-[\\w-]+|(?:upload|download)-artifact)',
+    'github/codeql-action/[\\w-]+',
+    'astral-sh/(?:setup-uv|ruff-action)',
+    'snok/install-poetry',
+    'pnpm/action-setup',
+    'codecov/codecov-action',
+    'ruby/setup-ruby',
+    'shivammathur/setup-php',
+    'ramsey/composer-install',
+    'dtolnay/rust-toolchain',
+    'actions-rust-lang/setup-rust-toolchain',
+    'Swatinem/rust-cache',
+    'gradle/actions/(?:setup-gradle|wrapper-validation)',
+    'erlef/setup-beam',
+    'dart-lang/setup-dart',
+    'subosito/flutter-action',
+    'swift-actions/setup-swift',
+    'golangci/golangci-lint-action',
+  ].join('|')})(?:/[\\w-]+)?@`
+);
+/** An older `setup-gradle` also runs the tasks in its `arguments`. */
+const hasArguments = ({ with: inputs }: { with?: unknown }) =>
+  typeof inputs === 'object' && inputs !== null && 'arguments' in inputs;
 /** They stop at the first failure; `bash {0}` does not. */
 const SHELLS = /^(?:bash|sh)(?:$| (?:.{0,99} )?-\w{0,9}e)/;
 /** Triggers that also check a pull request. */
@@ -211,6 +236,10 @@ export function runsOn(workflow: Workflow, file: string): When {
   );
 }
 
+/** Variables that change which tests a tool runs, however they are set. */
+const CHANGES_TESTS =
+  /\b(?:GOFLAGS|MAVEN_ARGS|SPEC_OPTS|PYTEST_ADDOPTS|NEXTEST_\w+|VSTest\w+)\b|\b(?:MAVEN|GRADLE)_OPTS\b.{0,300}(?:skip|test)/i;
+
 export function parseWorkflow({
   file,
   text,
@@ -220,6 +249,7 @@ export function parseWorkflow({
 }): Workflow {
   try {
     const { on, jobs, defaults } = workflowSchema.parse(parseYaml(text));
+    const runsAll = !CHANGES_TESTS.test(text);
     const triggers =
       typeof on === 'string' ? [on] : Array.isArray(on) ? on : Object.keys(on);
     const pullRequest = triggers.includes('pull_request');
@@ -251,6 +281,7 @@ export function parseWorkflow({
           shell,
           dir: path.posix.normalize(dir).replace(/^\.\/?$|\/$/, ''),
           sure:
+            runsAll &&
             isJobSure(job) &&
             isSure(step) &&
             !dir.includes('$') &&
@@ -264,7 +295,9 @@ export function parseWorkflow({
         ? [
             ...jobList.flatMap((job) => job.uses ?? []),
             ...steps.flatMap((s) =>
-              s.uses && !KNOWN_ACTIONS.test(s.uses) ? [s.uses] : []
+              s.uses && (!KNOWN_ACTIONS.test(s.uses) || hasArguments(s))
+                ? [s.uses]
+                : []
             ),
             ...steps.flatMap((s) =>
               !SHELLS.test(s.shell) ? [`shell ${s.shell}`] : []
@@ -365,6 +398,19 @@ export function pythonCi({
     runs: steps.some((s) => s.runs !== null),
   };
 }
+
+/** The commands with Python tests in all workflows, also under a condition: a
+ * test that one of them names by its path is a test that the project runs. */
+export const pythonRuns = ({
+  workflows,
+  manifests,
+}: {
+  workflows: readonly Workflow[];
+  manifests: readonly Manifest[];
+}) =>
+  workflows
+    .flatMap((wf) => ('error' in wf ? [] : wf.steps))
+    .flatMap((step) => pythonStep({ ...step, manifests }).commands);
 
 /** The steps that pull requests run. */
 const stepsOf = (wf: Workflow) =>
@@ -499,7 +545,8 @@ export function runsTest({
 const NO_SHELLS: ReadonlyMap<string, string> = new Map();
 
 interface GateInput {
-  touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
+  touchpoints: readonly (Pick<Touchpoint, 'id' | 'file' | 'class'> &
+    Partial<Pick<Touchpoint, 'line'>>)[];
   workflows: readonly Workflow[];
   manifests: readonly Manifest[];
   tested: ReadonlySet<string>;
@@ -510,6 +557,7 @@ interface GateInput {
   settings?: SettingsOf;
   /** See `PythonTests`. */
   unittestFits?: boolean;
+  proves?: PythonTests['proves'];
 }
 
 /** What the steps of each workflow do for the touchpoints: `yes` for a check
@@ -523,6 +571,7 @@ function gatesOf({
   shellTexts,
   settings,
   unittestFits = false,
+  proves = () => () => true,
 }: GateInput) {
   const repo = { manifests, shellTexts, settings };
   const allTested = touchpoints.filter((t) => tested.has(t.id));
@@ -557,19 +606,22 @@ function gatesOf({
         for (const p of named) add(p, script.isSure);
       }
       for (const runner of runnersOf(step, repo)) runners.add(runner);
-      const python = pythonStep({ ...step, manifests }).runs;
-      const isPythonRun =
-        step.sure && python && (python !== 'unittest' || unittestFits);
-      if (isPythonRun) runners.add(python);
+      const pythons = pythonStep({ ...step, manifests }).commands.filter(
+        (run) => step.sure && (!run.isUnittest || unittestFits)
+      );
+      for (const run of pythons)
+        runners.add(run.isUnittest ? 'unittest' : 'pytest');
       for (const t of allTested) {
+        const files = testsOf?.get(t.id) ?? [t.file];
         if (t.file.endsWith('.py')) {
-          const isBelow = step.dir === '' || t.file.startsWith(`${step.dir}/`);
-          if (isPythonRun && isBelow) add(t, true);
+          if (pythons.length > 0)
+            add(
+              t,
+              pythons.some((run) => files.some((f) => proves(f, { run })(t)))
+            );
           continue;
         }
-        const answers = (testsOf?.get(t.id) ?? [t.file]).map((file) =>
-          stepRuns(step, file, repo)
-        );
+        const answers = files.map((file) => stepRuns(step, file, repo));
         if (answers.some((a) => a !== 'no')) add(t, answers.includes('yes'));
       }
     }

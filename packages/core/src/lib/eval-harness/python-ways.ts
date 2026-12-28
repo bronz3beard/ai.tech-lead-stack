@@ -1,0 +1,510 @@
+/**
+ * Whether a Python test surely comes to a call. It is followed from the lines of
+ * the test that run in any case, through helpers and fixtures, to the functions,
+ * classes and values that these use, and on through the product. No condition is
+ * read there, but a method counts only when its class is used and its name is
+ * asked for, and a function that waits for a request only when the test asks for
+ * its address. What is not proven is a no. Pure.
+ */
+import path from 'node:path';
+
+import type { Block, Line } from './python-blocks';
+import { pythonImports } from './python-imports';
+import { IMPORT, setBy } from './python-names';
+import {
+  addTo,
+  oncePer,
+  type Part,
+  pythonParts,
+  type ReadFile,
+} from './python-parts';
+import { type Flow, flowOf, usesIn, withoutTypes } from './python-uses';
+
+/** An AI call: its file and 1-based line. */
+export interface Call {
+  file: string;
+  line: number;
+  /** `endpoint` for an address, which something else has to use. */
+  callee?: string;
+}
+/** A function that runs when something asks for its address or its name. */
+interface Waiting {
+  part: Part;
+  /** `post` of `@router.post("/ask")` */
+  how: string;
+  address: string;
+  /** All that wait at the same place. */
+  among: readonly Waiting[];
+}
+/** A member that something asks for: of any object, or only of those of a class,
+ * as in `self.ask()` and `Asker().ask()`. */
+interface Ask {
+  name: string;
+  of: Part | null;
+}
+const ofAny = (names: readonly string[]): Ask[] =>
+  names.map((name) => ({ name, of: null }));
+/** What a part uses when it runs. */
+interface Used {
+  parts: Part[];
+  /** The members that it calls or gives on, and all that it names. */
+  asked: Ask[];
+  read: Ask[];
+  fixtures: string[];
+  /** The texts in it: a test may ask for an address by one of them. */
+  said: string[];
+  waiting: Waiting[];
+}
+const noUse = (): Used => ({
+  parts: [],
+  asked: [],
+  read: [],
+  fixtures: [],
+  said: [],
+  waiting: [],
+});
+
+/** What ran. */
+interface Run {
+  seen: ReadonlySet<Part>;
+  classes: readonly Part[];
+  waiting: ReadonlySet<Waiting>;
+  read: ReadonlyMap<string, unknown>;
+}
+
+/** The tests of a file are followed no further. */
+const MAX_STEPS = 3_000_000;
+
+/** They run when an object is made. */
+const MAKES = ['__init__', '__new__', '__post_init__'];
+/** What a `with` and a `for` ask for, and the call of an object. */
+const WITH = ofAny(['__enter__', '__aenter__', '__exit__', '__aexit__']);
+const FOR = ofAny(['__iter__', '__aiter__', '__next__', '__anext__']);
+/** `forward` is what `torch` and `dspy` make of it. */
+const CALLS = ofAny(['__call__', 'forward', 'aforward']);
+/** Run before each test of a class. */
+const SET_UPS = [
+  'setUp',
+  'setUpClass',
+  'asyncSetUp',
+  'setup',
+  'setup_method',
+  'setup_class',
+];
+const AUTO = /^\s*@[\s\S]*\bautouse\b/;
+const FIXTURE = /^\s*@[^(]*\bfixture\b/;
+const PROPERTY = /^\s*@[\w.]*property\b/;
+const NAMES_FIXTURE = /\b(?:usefixtures|getfixturevalue)\b/;
+/** `@app.post("/ask")`, `@cli.command()` */
+const TIED = /^\s*@(\w+)\s*\.\s*(\w+)/;
+/** `Route("/ask", ask)` */
+const ROUTES =
+  /(?:^|\.)(?:add_(?:api_|websocket_|api_websocket_)?route|add_url_rule|(?:WebSocket)?Route|(?:re_)?path)$/;
+const VERB = /^(?:get|post|put|patch|delete|head|options)$/;
+const ANY_VERB = /^(?:route|api_route|websocket|websocket_route)$/;
+const PREFIX = /\b(?:url_)?prefix\s{0,9}=\s{0,9}[a-zA-Z]?(?=["'])/;
+
+const has = (part: Part, pattern: RegExp) =>
+  part.lines.some((l) => pattern.test(l.text));
+
+/** `http://test/v1/ask/?q=a` → `v1`, `ask` */
+const piecesOf = (address: string) =>
+  address
+    .replace(/^\w{1,9}:\/\/[^/]*/, '')
+    .replace(/[?#][\s\S]*$/, '')
+    .split('/')
+    .filter((piece) => piece !== '');
+/** Whether an address such as `/v1/items/7` ends in the route `/items/{id}`. */
+function endsIn(address: string, route: string): boolean {
+  const [own, wanted] = [piecesOf(address), piecesOf(route)];
+  const isAny = (piece: string) => /[{<%]/.test(piece);
+  if (wanted.length === 0) return address.startsWith('/') && own.length === 0;
+  const from = own.length - wanted.length;
+  return (
+    from >= 0 &&
+    wanted.every((piece, i) => {
+      const asked = own[from + i];
+      return piece === asked || isAny(piece) || isAny(asked);
+    })
+  );
+}
+
+export function pythonWays({
+  files,
+  loadedFor,
+  isTestSide,
+}: {
+  files: ReadonlyMap<string, ReadFile>;
+  /** The files whose names a file can use without naming them in an import. */
+  loadedFor: (file: string) => readonly string[];
+  /** Whether a file is there for the tests: only there are conditions read. */
+  isTestSide: (file: string) => boolean;
+}) {
+  const parts = pythonParts({ files, loadedFor });
+  const { partOf, partsFor, memberOf, textsIn, topOf, wholeOf } = parts;
+
+  /** `self.asker = …` anywhere: `self.asker("q")` calls what it holds, and
+   * `show(self.asker)` gives on no method of that name. */
+  const held = new Set<string>();
+  /** The functions that wait for what a value or a function gets. */
+  const waitingAt = new Map<Part, Waiting[]>();
+  const tie = (part: Part, line: Line) => {
+    const [, root, how] = TIED.exec(line.text) ?? [];
+    if (!root) return;
+    const around = part.block.parent!;
+    const named = parts.resolve({ ...part, block: around }, root);
+    const holders = named ? named.parts : [partOf(part.file, around)];
+    const address = textsIn(part, line)[0]?.text ?? '';
+    for (const holder of holders) {
+      if (!holder) continue;
+      let prefix = '';
+      for (const l of holder.lines) {
+        const at = PREFIX.exec(l.text);
+        const from = l.at + (at ? at.index + at[0].length : 0);
+        if (at)
+          prefix = textsIn(holder, l).find((s) => s.at >= from)?.text ?? '';
+      }
+      const among = waitingAt.get(holder) ?? [];
+      waitingAt.set(holder, among);
+      among.push({ part, how, address: prefix + address, among });
+    }
+  };
+  for (const file of files.keys())
+    for (const part of parts.partsIn(file)) {
+      for (const line of part.lines) {
+        for (const name of setBy(line, part.block)) held.add(name);
+        if (part.kind === 'def' && /^\s*@/.test(line.text)) tie(part, line);
+      }
+    }
+
+  /** What each use in some lines adds. With `isSure`, what a condition in a line
+   * may leave out does not count. */
+  const readLines = (part: Part, lines: readonly Line[], isSure: boolean) => {
+    const out: { key: string; use: Partial<Used> }[] = [];
+    const isOwn = (name: string) =>
+      !!parts.resolve(part, name.split('.')[0])?.parts.length;
+    for (const line of lines) {
+      if (IMPORT.test(line.text) || /^\s*class\b/.test(line.text)) continue;
+      const { text } = withoutTypes(parts.codeOf(part, line));
+      const texts = textsIn(part, line);
+      const always: Partial<Used> = {
+        asked: [
+          ...(/^\s*(?:async\s+)?with\b/.test(text) ? WITH : []),
+          ...(/\bfor\b/.test(text) ? FOR : []),
+        ],
+        fixtures: NAMES_FIXTURE.test(text) ? texts.map((s) => s.text) : [],
+      };
+      out.push({ key: '', use: always });
+      for (const use of usesIn({ text, isSure, isOwn })) {
+        const { parts: found, chain, isLocal } = partsFor(part, use);
+        const { root, owner, within, isCalled, isUsed } = use;
+        const named = owner ? parts.resolve(part, owner)?.parts : found;
+        const own = /^(?:self|cls|super)$/.test(root || (owner ?? ''))
+          ? parts.classAround(part)
+          : named?.length === 1 && named[0].kind === 'class'
+            ? named[0]
+            : null;
+        const read = chain.map((name, i) => ({
+          name,
+          of: i === 0 ? own : null,
+        }));
+        if (!isUsed) {
+          out.push({ key: '', use: { read } });
+          continue;
+        }
+        const last = read.at(-1);
+        const isHeld = last ? held.has(last.name) : isLocal;
+        const asked = last && (isCalled || !isHeld) ? [last] : [];
+        if (isCalled && isHeld) asked.push(...CALLS);
+        const route =
+          !isCalled && within && ROUTES.test(within.name)
+            ? texts.find((s) => s.at > line.at + within.at)
+            : undefined;
+        const address = route?.text ?? '';
+        const waiting = found.map((p) => ({
+          part: p,
+          how: 'route',
+          address,
+          among: [],
+        }));
+        out.push({
+          key: [root, ...use.chain].join('.'),
+          use: { read, asked, ...(route ? { waiting } : { parts: found }) },
+        });
+      }
+    }
+    return out;
+  };
+  /** The same for what surely runs: also what is used on each of the ways. */
+  const readFlow = (part: Part, flow: Flow): ReturnType<typeof readLines> => {
+    const out = readLines(part, flow.lines, true);
+    for (const ways of flow.ways) {
+      const [first = [], ...others] = ways.map((way) => readFlow(part, way));
+      const keys = others.map((way) => new Set(way.map((u) => u.key)));
+      for (const u of first)
+        if (keys.length === 0 || (u.key && keys.every((k) => k.has(u.key))))
+          out.push(u);
+    }
+    return out;
+  };
+  const linesIn = (flow: Flow): Line[] =>
+    flow.lines.concat(
+      ...flow.ways.map((ways) => (ways.length === 1 ? linesIn(ways[0]) : []))
+    );
+  /** What the statements at the top of a file surely run. */
+  const flows = oncePer((mayFail: boolean) => {
+    const topFlow = oncePer((file: string) =>
+      flowOf(files.get(file)!.blocks[0].lines, { mayFail })
+    );
+    const isSureAt = oncePer(
+      (file: string) => new Set(linesIn(topFlow(file)).map((l) => l.at))
+    );
+    return { topFlow, isSureAt };
+  });
+  const usesOf = oncePer((mayFail: boolean) => {
+    const { topFlow, isSureAt } = flows(mayFail);
+    return oncePer((part: Part): Used => {
+      const { file, kind, name, lines } = part;
+      const all = noUse();
+      const take = (use: Partial<Used>) => {
+        for (const part of use.parts ?? []) all.parts.push(part);
+        for (const ask of use.asked ?? []) all.asked.push(ask);
+        for (const ask of use.read ?? []) all.read.push(ask);
+        for (const name of use.fixtures ?? []) all.fixtures.push(name);
+        for (const one of use.waiting ?? []) all.waiting.push(one);
+      };
+      take({ waiting: waitingAt.get(part) });
+      if (!isTestSide(file)) {
+        for (const { use } of readLines(part, lines, false)) take(use);
+        return all;
+      }
+      const isTop = kind === 'value' || kind === 'file';
+      const flow =
+        part === wholeOf(file)
+          ? topFlow(file)
+          : isTop
+            ? { lines: lines.filter((l) => isSureAt(file).has(l.at)), ways: [] }
+            : flowOf(lines, { mayFail });
+      for (const { use } of readFlow(part, flow)) take(use);
+      for (const line of linesIn(flow))
+        for (const { text } of textsIn(part, line)) all.said.push(text);
+      if (
+        kind === 'def' &&
+        (/^(?:test|pytest_)/.test(name) || has(part, FIXTURE))
+      )
+        for (const { text } of lines)
+          for (const name of withoutTypes(text).parameters)
+            all.fixtures.push(name);
+      return all;
+    });
+  });
+
+  /** The fixtures that the tests of a file can take, the nearest first. */
+  const fixturesFor = oncePer((file: string) => {
+    const found = new Map<string, Part[]>();
+    for (const from of [file, ...loadedFor(file)]) {
+      const given = (files.get(from)?.bound ?? []).flatMap(
+        (b) => parts.lookUp(from, b.local).parts
+      );
+      for (const part of [
+        ...(files.has(from) ? parts.partsIn(from) : []),
+        ...given,
+      ]) {
+        const mark = part.lines.find((l) => FIXTURE.test(l.text));
+        if (part.kind !== 'def' || !mark) continue;
+        const name = /\bname\s{0,9}=/.test(mark.text)
+          ? textsIn(part, mark)[0]?.text
+          : part.name;
+        addTo(found, name ?? part.name, part);
+      }
+    }
+    return found;
+  });
+
+  /** The files that a file surely loads. */
+  const loads = oncePer((file: string): string[] =>
+    linesIn(flows(true).topFlow(file))
+      .filter((l) => IMPORT.test(l.text))
+      .flatMap((l) => pythonImports({ code: l.text }))
+      .flatMap((i) => i.locals)
+      .flatMap((name) => parts.boundIn(file).get(name)?.to ?? [])
+      .flatMap(({ file: to }) => {
+        const folders = path.posix.dirname(to).split('/');
+        const packages = folders.map((_, i) =>
+          path.posix.join(...folders.slice(0, i + 1), '__init__.py')
+        );
+        return [to, ...packages].filter((f) => files.has(f));
+      })
+  );
+  const loadedFrom = oncePer((file: string) => {
+    const seen = new Set(
+      [file, ...loadedFor(file)].filter((f) => files.has(f))
+    );
+    for (const f of seen) for (const next of loads(f)) seen.add(next);
+    return seen;
+  });
+  /** The statement on each line, with the block that it is in. */
+  const statementsIn = oncePer((file: string) => {
+    const { lexed, blocks } = files.get(file)!;
+    const byLine = new Map<number, { block: Block; line: Line }>();
+    for (const block of blocks)
+      for (const line of block.lines) {
+        const last = lexed.lineAt(line.at + line.text.length);
+        for (let n = lexed.lineAt(line.at); n <= last; n++)
+          byLine.set(n, { block, line });
+      }
+    return byLine;
+  });
+
+  /** What runs before each test of a class. */
+  const setUpsOf = (part: Part) => [
+    ...SET_UPS.flatMap((name) => memberOf(part, name)),
+    ...[...parts.familyOf(part)]
+      .flatMap(parts.allInside)
+      .filter((p) => p.kind === 'def' && has(p, AUTO)),
+  ];
+  const readIn = (part: Part, name: string) =>
+    memberOf(part, name).filter((p) => has(p, PROPERTY));
+
+  /** All that surely runs from some parts on. What ran before them made the
+   * objects that they ask, but asks nothing of theirs. */
+  const run = ({
+    start,
+    before,
+    useOf,
+    fixtures,
+    effort,
+  }: {
+    start: readonly Part[];
+    before?: Run;
+    useOf: (part: Part) => Used;
+    fixtures: ReadonlyMap<string, readonly Part[]>;
+    effort: { left: number };
+  }): Run => {
+    const seen = new Set(before?.seen);
+    const classes = [...(before?.classes ?? [])];
+    const waiting = new Set(before?.waiting);
+    const said = new Set<string>();
+    const [asked, read] = [0, 1].map(() => new Map<string, Set<Part | null>>());
+    const queue: Part[] = [];
+    const add = (more: readonly Part[]) => {
+      effort.left -= more.length;
+      for (const part of more)
+        if (!seen.has(part)) {
+          seen.add(part);
+          queue.push(part);
+        }
+    };
+    const isFor = (of: Part | null, c: Part) =>
+      of === null || parts.familyOf(c).has(of);
+    const askFor = (
+      { name, of }: Ask,
+      [before, membersOf]: [typeof asked, typeof memberOf]
+    ) => {
+      const all = before.get(name) ?? new Set();
+      if (all.has(null) || all.has(of)) return;
+      before.set(name, all.add(of));
+      for (const c of classes) if (isFor(of, c)) add(membersOf(c, name));
+    };
+    const follow = (part: Part) => {
+      const use = useOf(part);
+      add(use.parts);
+      if (part.kind === 'class') {
+        classes.push(part);
+        for (const name of MAKES) add(memberOf(part, name));
+        for (const [names, membersOf] of [
+          [asked, memberOf],
+          [read, readIn],
+        ] as const)
+          for (const [name, all] of names)
+            if ([...all].some((of) => isFor(of, part)))
+              add(membersOf(part, name));
+      }
+      for (const ask of use.asked) askFor(ask, [asked, memberOf]);
+      for (const ask of use.read) askFor(ask, [read, readIn]);
+      for (const name of use.fixtures) {
+        const own = fixtures.get(name) ?? [];
+        // One with the same name may take the one that it replaces.
+        add(part.name === name ? own : own.slice(0, 1));
+      }
+      for (const text of use.said) said.add(text);
+      for (const w of use.waiting) waiting.add(w);
+      effort.left -= use.asked.length + use.read.length + classes.length + 1;
+    };
+    const isAskedFor = ({ part, how, address, among }: Waiting) => {
+      effort.left -= said.size;
+      if (how === 'command') {
+        const name = address || part.name.replaceAll('_', '-');
+        const isOnly = among.filter((w) => w.how === how).length === 1;
+        return isOnly || said.has(name) || said.has(part.name);
+      }
+      const isVerb =
+        VERB.test(how) && [how, 'request', 'stream'].some((v) => asked.has(v));
+      if (!isVerb && !ANY_VERB.test(how)) return false;
+      return [...said].some((text) => endsIn(text, address));
+    };
+    effort.left -= seen.size;
+    add(start);
+    for (let i = 0; effort.left > 0; i++) {
+      if (i === queue.length)
+        add([...waiting].filter(isAskedFor).map((w) => w.part));
+      if (i === queue.length) break;
+      follow(queue[i]);
+    }
+    return { seen, classes, waiting, read };
+  };
+
+  /** Follows the tests of a file, or an eval. */
+  return ({
+    file,
+    before,
+    mayFail,
+  }: {
+    file: string;
+    /** What runs before each of them. */
+    before: readonly { file: string; block: Block }[];
+    /** Whether a person sees it when it ends with an error. */
+    mayFail: boolean;
+  }) => {
+    const at = {
+      useOf: usesOf(mayFail),
+      fixtures: fixturesFor(file),
+      effort: { left: MAX_STEPS },
+    };
+    const first = run({
+      ...at,
+      start: before.map((b) => partOf(b.file, b.block) ?? topOf(b.file)),
+    });
+    /** Which calls surely run with a test and the classes around it, or with
+     * the whole file. */
+    return (test: readonly Block[]): ((call: Call) => boolean) => {
+      const start = test.flatMap((block) => {
+        const part = partOf(file, block) ?? wholeOf(file);
+        return part.kind === 'class' ? [part, ...setUpsOf(part)] : [part];
+      });
+      const { seen, read } = run({ ...at, start, before: first });
+      if (at.effort.left <= 0) return () => false;
+      return (call) => {
+        const found = statementsIn(call.file).get(call.line);
+        if (!found) return false;
+        const { block, line } = found;
+        const part = partOf(call.file, block);
+        // An address does nothing before something reads it.
+        const names = call.callee === 'endpoint' ? setBy(line, block) : [];
+        if (part)
+          return (
+            seen.has(part) &&
+            (part.kind === 'def' ||
+              names.length === 0 ||
+              names.some((name) => read.has(name)))
+          );
+        return names.length > 0
+          ? names.some((name) =>
+              parts.lookUp(call.file, name).parts.some((p) => seen.has(p))
+            )
+          : loadedFrom(file).has(call.file) &&
+              flows(true).isSureAt(call.file).has(line.at);
+      };
+    };
+  };
+}

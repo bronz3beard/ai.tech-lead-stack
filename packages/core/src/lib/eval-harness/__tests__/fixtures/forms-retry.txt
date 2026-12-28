@@ -1,0 +1,259 @@
+=== AGAIN a.py
+import json
+from openai import OpenAI
+def ask(client, q):
+    CHECK
+    a = json.loads(client.responses.create(model="m", input=q).output_text)
+    if "status" not in a: raise ValueError("shape")
+    return a
+
+=== ARM a.py
+import json
+from openai import OpenAI
+def ask(client, q):
+    for attempt in range(3):
+        try:
+            return Answer.model_validate_json(client.responses.create(model="m", input=q).output_text)
+        except CHECK:
+            continue
+    raise Failed()
+
+=== ARM A.java
+import com.openai.client.OpenAIClient;
+class Asker {
+  JsonNode ask(OpenAIClient client, String q) {
+    for (int attempt = 0; attempt < 3; attempt++) {
+      try {
+        return mapper.readTree(client.responses().create(Params.builder().model("m").input(q).build()).outputText());
+      } catch (CHECK e) {
+        log.warn("again", e);
+      }
+    }
+    throw new Failed();
+  }
+}
+
+=== ARM a.kt
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): JsonNode {
+  repeat(3) {
+    try {
+      return mapper.readTree(client.responses().create(Params.builder().model("m").input(q).build()).outputText())
+    } catch (e: CHECK) {
+      log.warn("again", e)
+    }
+  }
+  throw Failed()
+}
+
+=== ARM A.cs
+using OpenAI.Chat;
+class Asker {
+  async Task<JsonDocument> Ask(ChatClient client, string q) {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        var res = await client.CompleteChatAsync(q);
+        return JsonDocument.Parse(res.Value.Content[0].Text);
+      } catch (CHECK) {
+        continue;
+      }
+    }
+    throw new Failed();
+  }
+}
+
+=== ARM a.dart
+Future<Object> ask(String q) async {
+  for (var attempt = 0; attempt < 3; attempt++) {
+    try {
+      final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': q}));
+      return jsonDecode(jsonDecode(res.body)['output_text']);
+    } on CHECK {
+      continue;
+    }
+  }
+  throw Failed();
+}
+
+=== ARM a.rb
+require "openai"
+def ask(client, q)
+  3.times do
+    begin
+      return JSON.parse(client.chat(parameters: { model: "m", messages: [{ role: "user", content: q }] }).dig("choices", 0, "message", "content"))
+    rescue CHECK
+      next
+    end
+  end
+  raise "failed"
+end
+
+=== RAISED a.py
+import json
+from openai import OpenAI
+def ask(client, q):
+    for attempt in range(3):
+        a = json.loads(client.responses.create(model="m", input=q).output_text)
+        try:
+            if "status" not in a: raise ValueError("shape")
+            return a
+        except CHECK:
+            continue
+    raise Failed()
+
+=== RAISED a.rb
+require "openai"
+def ask(client, q)
+  3.times do
+    begin
+      a = JSON.parse(client.chat(parameters: { model: "m", messages: [{ role: "user", content: q }] }).dig("choices", 0, "message", "content"))
+      raise "shape" unless a.key?("status")
+      return a
+    rescue CHECK
+      next
+    end
+  end
+  raise "failed"
+end
+
+=== RAISED A.java
+import com.openai.client.OpenAIClient;
+class Asker {
+  JsonNode ask(OpenAIClient client, String q) {
+    for (int attempt = 0; attempt < 3; attempt++) {
+      try {
+        var a = mapper.readTree(client.responses().create(Params.builder().model("m").input(q).build()).outputText());
+        if (!a.hasNonNull("status")) throw new BadShape();
+        return a;
+      } catch (CHECK e) {
+        log.warn("again", e);
+      }
+    }
+    throw new Failed();
+  }
+}
+
+=== LOOP a.py
+from openai import OpenAI
+limit = 3
+MAX_ATTEMPTS = 3
+def ask(client, q, docs):
+    CHECK
+        try:
+            return Answer.model_validate_json(client.responses.create(model="m", input=q).output_text)
+        except ValueError:
+            pass
+
+=== LOOP a.rb
+require "openai"
+def ask(client, q)
+  CHECK
+    begin
+      return JSON.parse(client.chat(parameters: { model: "m", messages: [{ role: "user", content: q }] }).dig("choices", 0, "message", "content"))
+    rescue JSON::ParserError
+      puts "again"
+    end
+  end
+end
+
+=== LOOP a.kt
+import com.openai.client.OpenAIClient
+const val MAX = 3
+fun ask(client: OpenAIClient, q: String): JsonNode {
+  CHECK
+    try {
+      return mapper.readTree(client.responses().create(Params.builder().model("m").input(q).build()).outputText())
+    } catch (e: Exception) {
+      log.warn("again", e)
+    }
+  }
+  throw Failed()
+}
+
+=== LOOP a.go
+package ask
+import "github.com/openai/openai-go"
+const maxTries = 3
+type Answer struct { Status string }
+func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
+	CHECK
+		res, err := c.Responses.New(ctx, openai.Params{Input: q})
+		if err != nil { return Answer{}, err }
+		var a Answer
+		if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil { continue }
+		if a.Status == "" { continue }
+		return a, nil
+	}
+	return Answer{}, errShape
+}
+
+=== LIBRARY a.py
+import json, backoff, tenacity
+from tenacity import retry, stop_after_attempt
+from openai import OpenAI
+CHECK
+def ask(client, q):
+    return Answer.model_validate_json(client.responses.create(model="m", input=q).output_text)
+
+## AGAIN retry=absent
+py: note(q)
+py: client = OpenAI(WORD=3)   << max_retries
+py: client = client.with_retries(3)
+py: client = OpenAI(num_retries=3)
+
+## AGAIN retry=unknown
+py: WORD = 3   << retry | retries | retryable | retrying | attempts | backoff | back_off | tries | again | resilience | polly | failsafe | policy | policies | pipeline | redo
+
+## ARM retry=present
+py: WORD   << Exception | BaseException | ValueError | ValidationError | (KeyError, ValueError)
+java: WORD   << Exception | Throwable | JsonProcessingException | JacksonException
+kt: WORD   << Exception | Throwable
+cs: WORD   << Exception | JsonException | JsonException) when (attempt < 2 | JsonException) when (tries < 2
+dart: WORD   << Exception | FormatException
+rb: WORD   << StandardError | JSON::ParserError
+
+## ARM retry=absent
+py: WORD   << APIError | OpenAIError | openai.APITimeoutError | RateLimitError | HTTPError | HttpError | ConnectionError | TimeoutError | ConnectTimeout | RequestException | ClientError | URLError | SocketError | AnthropicError | (RateLimitError, APIError)
+rb: WORD   << Faraday::Error | Net::ReadTimeout
+java: WORD   << SocketTimeoutException | OpenAIException
+
+## ARM retry=unknown
+py: WORD   << OSError | KeyError | PermissionError | json.JSONDecodeError
+java: WORD   << IOException | IllegalArgumentException | RuntimeException | JSONException | ConstraintViolationException | ValidationException
+kt: WORD   << SerializationException
+cs: WORD   << ValidationException
+cs: JsonException) when (strict
+
+## RAISED retry=present
+py: WORD   << Exception | BaseException | ValueError
+rb: WORD   << StandardError
+java: WORD   << Exception | Throwable | BadShape
+
+## RAISED retry=unknown
+py: WORD   << KeyError | JSONDecodeError | Busy
+java: WORD   << IllegalStateException | Busy
+
+## LOOP retry=present
+py: WORD:   << for attempt in range(3) | for _ in range(10) | while attempts < MAX_ATTEMPTS | while tries < limit | while num_tries < 3 | while n < MAX_ATTEMPTS
+rb: WORD   << 3.times do | 2.times do
+kt: WORD {   << repeat(3) | for (i in 1..3) | while (attempt < MAX)
+go: WORD {   << for i := 0; i < 3; i++ | for attempt := range 3 | for attempt := 0; attempt < maxTries; attempt++
+
+## LOOP retry=unknown
+py: WORD:   << for _ in range(1) | for doc in docs | for i in range(2, len(docs)) | for i in range(2, size) | for i in range(2, count) | for i in range(2, docs.length) | while tasks | for entries in range(n)
+kt: WORD {   << repeat(1) | repeat(docs.size)
+go: WORD {   << for i := 0; i < 1; i++ | for i := 0; i < len(docs); i++
+
+## LIBRARY retry=present
+py: @retry(WORD)   << stop=stop_after_attempt(3) | stop=stop_after_attempt(3), wait=wait_fixed(1), reraise=True | retry=retry_if_exception_type(ValueError)
+py: @tenacity.retry(stop=stop_after_attempt(3))
+py: @backoff.on_exception(backoff.expo, WORD, max_tries=3)   << ValueError | Exception | (ValueError, KeyError)
+
+## LIBRARY retry=absent
+py: @retry(retry=retry_if_exception_type(WORD))   << RateLimitError | openai.APITimeoutError | (APIError, TimeoutError)
+
+## LIBRARY retry=unknown
+py: @retry(stop=stop_after_attempt(3), WORD)   << retry=retry_if_result(is_bad) | retry_on_result=is_bad | retry=retry_if_not_exception_type(ValueError) | exclude=[ValueError] | ignore=ValueError | abort_on=ValueError | no_retry_on=ValueError | predicate=is_bad | condition=is_bad | giveup=is_bad | on=Busy | retry_on=Busy | when=!ready
+py: @retry(WORD)   << stop=stop_after_attempt(1) | times=1 | tries=0
+py: @backoff.on_predicate(backoff.expo)
+py: @again(3)

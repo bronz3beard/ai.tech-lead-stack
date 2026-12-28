@@ -42,7 +42,8 @@ export async function readCapped({
       total += size;
       const text = await readFile(full, 'utf8');
       if (text.includes('\0')) skipped.push(`${file}: not read (binary)`);
-      else texts.push({ file, text });
+      // Some editors put a byte order mark before the first letter.
+      else texts.push({ file, text: text.replace(/^\uFEFF/, '') });
     } catch (error) {
       skipped.push(
         `${file}: not read (${(error as NodeJS.ErrnoException).code})`

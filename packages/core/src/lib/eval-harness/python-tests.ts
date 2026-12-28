@@ -8,6 +8,10 @@ import path from 'node:path';
 import { reachedFrom } from './import-graph';
 import { lex } from './lex';
 import { type PythonFile, pythonGraph } from './python-imports';
+import { isAllOpen } from './python-open';
+import { type Proves, pythonProofs } from './python-proofs';
+import type { TestRun } from './python-settings';
+import type { Call } from './python-ways';
 import { isTestPath } from './walk';
 
 interface Text {
@@ -74,6 +78,9 @@ const PROJECT_NAME = /^\s{0,9}name\s{0,9}=\s{0,9}["']?([\w.-]{1,200})/gm;
 export interface PythonTests {
   graph: Map<string, string[]>;
   tests: string[];
+  /** Whether a test file, or an eval, proves something about an AI call: one of
+   * `runs` or the settings start it, or only the `run` that is given. */
+  proves: Proves;
   /** `unittest` runs every test found: it knows no `*_test.py`, no
    * `conftest.py`, no test outside a `TestCase` and no folder without an
    * `__init__.py`. */
@@ -87,6 +94,8 @@ export function pythonTests({
   unread,
   configs = { texts: [], skipped: [] },
   projects,
+  calls = [],
+  runs = [],
 }: {
   /** Code and tests in any language that is not parsed. */
   texts: readonly Text[];
@@ -94,10 +103,17 @@ export function pythonTests({
   /** `pyproject.toml`, `pytest.ini`, … */
   configs?: { texts: readonly Text[]; skipped: readonly string[] };
   projects: readonly string[];
+  /** The AI calls in Python. */
+  calls?: readonly Call[];
+  /** The commands with tests in the workflows. */
+  runs?: readonly TestRun[];
 }): PythonTests {
   const files = texts
     .filter((t) => isPython(t.file))
-    .map((t) => ({ file: t.file, lexed: lex(t) }));
+    .map((t) => ({ ...t, lexed: lex(t) }))
+    // With nothing but open tests it counts as not there.
+    .filter((t) => !(isCollected(t.file) && isAllOpen(t)))
+    .map(({ file, lexed }) => ({ file, lexed }));
   const missing = unread.filter(isPython);
   const settings = [
     ...configs.texts,
@@ -108,12 +124,8 @@ export function pythonTests({
       [...c.text.matchAll(PROJECT_NAME)].map((m) => m[1].replace(/[.-]/g, '_'))
     )
   );
-  const { graph, unresolved, fileOf } = pythonGraph({
-    files,
-    unread: missing,
-    projects,
-    names,
-  });
+  const imports = pythonGraph({ files, unread: missing, projects, names });
+  const { graph, unresolved, fileOf } = imports;
   const all = new Set(files.map((f) => f.file));
   const tests = [...all].filter(isCollected).sort();
   const others = files.filter((f) => !isCollected(f.file) && mayTest(f));
@@ -178,9 +190,34 @@ export function pythonTests({
           /\bTestCase\b/.test(lexed.code) &&
           foldersOf(file).every((d) => all.has(`${d}/__init__.py`))
       );
+  const provenBy = pythonProofs({
+    files,
+    imports,
+    calls,
+    // pytest loads them, a script does not.
+    conftestsOf: (file) => (isTestPath(file) ? conftests(file, all) : []),
+    settings: {
+      texts: configs.texts,
+      unread: configs.skipped,
+      known: new Set(
+        files
+          .filter((f) => path.posix.basename(f.file) === 'conftest.py')
+          .flatMap((f) => f.lexed.strings.map((s) => s.text))
+          .filter((text) => /^--\w/.test(text))
+      ),
+    },
+  });
+  // A path in a command goes before the folders that the settings name.
+  const proves: Proves = (file, by = {}) =>
+    by.isEval || by.run
+      ? provenBy(file, by)
+      : (call) =>
+          provenBy(file)(call) ||
+          runs.some((run) => provenBy(file, { run })(call));
   return {
     graph,
     tests,
+    proves,
     unittestFits,
     mayReach: (file) => lost || maybe.has(file),
   };

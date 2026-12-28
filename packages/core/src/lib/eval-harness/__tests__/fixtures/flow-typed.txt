@@ -1,0 +1,4624 @@
+### C01.cs | tools=present limit=absent type=absent retry=absent | System.Text.Json into a record
+using System.Text.Json;
+using OpenAI.Chat;
+
+namespace Billing;
+
+public record Invoice(string Id, decimal Total);
+
+public class InvoiceExtractor
+{
+    private readonly ChatClient _client;
+
+    public InvoiceExtractor(ChatClient client) => _client = client;
+
+    public async Task<Invoice?> ExtractAsync(string document)
+    {
+        ChatCompletion completion = await _client.CompleteChatAsync(
+            new SystemChatMessage("Return JSON."),
+            new UserChatMessage(document));
+        string json = completion.Content[0].Text;
+        return JsonSerializer.Deserialize<Invoice>(json);
+    }
+}
+
+### C02.cs | tools=unknown limit=present type=unknown | range slice caps the input
+using OpenAI.Chat;
+public class Summarizer
+{
+    private const int MaxChars = 8000;
+    private readonly ChatClient _client;
+
+    public async Task<string> SummarizeAsync(string article)
+    {
+        var clipped = article.Length > MaxChars ? article[..MaxChars] : article;
+        ChatCompletion completion = await _client.CompleteChatAsync($"Summarize:\n{clipped}");
+        return completion.Content[0].Text;
+    }
+}
+
+### C03.cs | tools=unknown limit=unknown type=unknown | semantic kernel plain prompt | 11 InvokePromptAsync
+using Microsoft.SemanticKernel;
+public class ChatController : ControllerBase
+{
+    private readonly Kernel _kernel;
+    private readonly ILogger<ChatController> _logger;
+
+    [HttpPost("ask")]
+    public async Task<IActionResult> Ask([FromBody] AskRequest request)
+    {
+        _logger.LogInformation("asking");
+        var result = await _kernel.InvokePromptAsync(request.Question);
+        return Ok(result.ToString());
+    }
+}
+
+### C04.cs | tools=present limit=absent type=absent retry=absent | catch only logs the parse error | 8 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Tagger
+{
+    public record Tags(string[] Values);
+
+    public async Task<string> TagAsync(IChatClient client, string post)
+    {
+        var response = await client.GetResponseAsync($"Tag as JSON: {post}");
+        var reply = response.Text;
+        try
+        {
+            JsonSerializer.Deserialize<Tags>(reply);
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "bad json");
+        }
+        return reply;
+    }
+}
+
+### C05.cs | tools=unknown limit=unknown type=unknown | deserializes a different value | 9 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class OrderAgent
+{
+    public record Order(string Sku, int Qty);
+
+    public async Task<string> HandleAsync(IChatClient client, string request, string previousJson)
+    {
+        var previous = JsonSerializer.Deserialize<Order>(previousJson)!;
+        var response = await client.GetResponseAsync($"Previous {previous.Sku}. New: {request}");
+        return response.Text;
+    }
+}
+
+### C06.cs | tools=present limit=absent type=absent retry=absent | saved before deserialize | 8 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class ReportJob
+{
+    public record Report(string Title);
+
+    public async Task RunAsync(IChatClient client, IReportStore store, string notes)
+    {
+        var response = await client.GetResponseAsync($"Report as JSON: {notes}");
+        await store.SaveAsync(response.Text);
+        var report = JsonSerializer.Deserialize<Report>(response.Text);
+        Console.WriteLine(report?.Title);
+    }
+}
+
+### C07.cs | tools=present limit=unknown type=unknown | guard on another variable
+using OpenAI.Chat;
+public class Translator
+{
+    public async Task<string> TranslateAsync(ChatClient client, string text, string glossary)
+    {
+        if (glossary.Length > 2000)
+        {
+            throw new ArgumentException("glossary too long");
+        }
+        ChatCompletion completion = await client.CompleteChatAsync($"Glossary: {glossary}\nTranslate: {text}");
+        return completion.Content[0].Text;
+    }
+}
+
+### C08.cs | tools=unknown limit=unknown type=unknown | substring keeps the rest after the head
+using OpenAI.Chat;
+public class Digest
+{
+    public async Task<string> DigestAsync(ChatClient client, string mail)
+    {
+        var rest = mail.Length > 4000 ? mail.Substring(4000) : mail;
+        ChatCompletion completion = await client.CompleteChatAsync($"Digest: {rest}");
+        return completion.Content[0].Text;
+    }
+}
+
+### C09.cs | tools=present limit=unknown type=unknown | cap far too large
+using OpenAI.Chat;
+public class Digest
+{
+    private const int MaxChars = int.MaxValue;
+
+    public async Task<string> DigestAsync(ChatClient client, string mail)
+    {
+        if (mail.Length > MaxChars) throw new ArgumentException("too long");
+        ChatCompletion completion = await client.CompleteChatAsync($"Digest: {mail}");
+        return completion.Content[0].Text;
+    }
+}
+
+### C10.cs | tools=present limit=absent type=unknown retry=unknown | polly retries only http errors | 9 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Caller
+{
+    private static readonly AsyncRetryPolicy Policy_ =
+        Policy.Handle<HttpRequestException>().WaitAndRetryAsync(3, i => TimeSpan.FromSeconds(i));
+
+    public async Task<string> AskAsync(IChatClient client, string question)
+    {
+        var response = await Policy_.ExecuteAsync(() => client.GetResponseAsync(question));
+        return response.Text;
+    }
+}
+
+### C11.cs | tools=present limit=absent type=absent retry=present | for loop re-asks on JsonException | 10 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Extractor
+{
+    public record Person(string Name, int Age);
+
+    public async Task<Person> ExtractAsync(IChatClient client, string bio)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var response = await client.GetResponseAsync($"Extract name and age as JSON: {bio}");
+            try
+            {
+                return JsonSerializer.Deserialize<Person>(response.Text)!;
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogWarning(ex, "retrying");
+            }
+        }
+        throw new InvalidOperationException("model never returned valid JSON");
+    }
+}
+
+### C12.cs | tools=present limit=absent type=unknown | check is in comments | 8 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Helper
+{
+    public async Task<string> RunAsync(IChatClient client, string q)
+    {
+        // if (q.Length > 4000) throw new ArgumentException();
+        /* JsonSerializer.Deserialize<Answer>(reply); */
+        var reply = (await client.GetResponseAsync(q)).Text;
+        return reply;
+    }
+}
+
+### C13.cs | tools=present limit=absent type=unknown | verbatim string holds the check | 8 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Coder
+{
+    public async Task<string> ReviewAsync(IChatClient client, string diff)
+    {
+        var rules = @"Always call JsonSerializer.Deserialize<Foo>(json);
+if (input.Length > 100) throw new Exception(""long"");";
+        return (await client.GetResponseAsync(rules + diff)).Text;
+    }
+}
+
+### C14.cs | tools=present limit=absent type=absent retry=absent | deserialize after return | 8 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Dead
+{
+    public record Answer(string Text);
+
+    public async Task<string> RunAsync(IChatClient client, string q)
+    {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        return reply;
+        JsonSerializer.Deserialize<Answer>(reply);
+    }
+}
+
+### C15.cs | tools=present limit=absent type=absent retry=absent | deserialize only when strict | 9 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Branchy
+{
+    public record Answer(string Text);
+    private readonly bool _strict;
+
+    public async Task<string> RunAsync(IChatClient client, string q)
+    {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        if (_strict)
+        {
+            JsonSerializer.Deserialize<Answer>(reply);
+        }
+        return reply;
+    }
+}
+
+### C16.cs | tools=present limit=absent type=absent retry=absent | value replaced after the check | 8 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Changer
+{
+    public record Answer(string Text);
+
+    public async Task<string> RunAsync(IChatClient client, string q)
+    {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        JsonSerializer.Deserialize<Answer>(reply);
+        reply = (await client.GetResponseAsync("Improve: " + reply)).Text;
+        return reply;
+    }
+}
+
+### C17.cs | tools=present limit=absent type=unknown retry=absent | missing property only logged | 6 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class NullLog
+{
+    public async Task<JsonDocument> RunAsync(IChatClient client, string q)
+    {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        var doc = JsonDocument.Parse(reply);
+        if (!doc.RootElement.TryGetProperty("title", out _))
+        {
+            _logger.LogError("missing title");
+        }
+        return doc;
+    }
+}
+
+### C18.cs | tools=present limit=absent type=present retry=absent | TryGetProperty throws | 6 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class FieldCheck
+{
+    public async Task<string> RunAsync(IChatClient client, string q)
+    {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        using var doc = JsonDocument.Parse(reply);
+        if (!doc.RootElement.TryGetProperty("title", out var title) || title.ValueKind != JsonValueKind.String)
+        {
+            throw new InvalidDataException("answer has no title");
+        }
+        return title.GetString()!;
+    }
+}
+
+### C19.cs | tools=present limit=absent type=absent retry=absent | null coalescing throw after deserialize
+using OpenAI.Chat;
+public class Coalesce
+{
+    public record Answer(string Text);
+
+    public async Task<Answer> RunAsync(ChatClient client, string q)
+    {
+        ChatCompletion completion = await client.CompleteChatAsync(q);
+        var answer = JsonSerializer.Deserialize<Answer>(completion.Content[0].Text)
+            ?? throw new InvalidOperationException("empty answer");
+        return answer;
+    }
+}
+
+### C20.cs | tools=present limit=absent type=unknown | extensions ai typed response | 8 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Movies
+{
+    public record ActorFilms(string Actor, string[] Movies);
+
+    public async Task<ActorFilms> FilmsAsync(IChatClient client, string actor)
+    {
+        var response = await client.GetResponseAsync<ActorFilms>($"Films of {actor}");
+        return response.Result;
+    }
+}
+
+### C21.cs | tools=unknown limit=unknown type=unknown | history chat completion service | 10 GetChatMessageContentAsync
+using Microsoft.SemanticKernel.ChatCompletion;
+public class Bot
+{
+    private readonly IChatCompletionService _chat;
+    private readonly ChatHistory _history = new("You are helpful.");
+
+    public async Task<string> SendAsync(string message)
+    {
+        _history.AddUserMessage(message);
+        var reply = await _chat.GetChatMessageContentAsync(_history);
+        _history.AddAssistantMessage(reply.Content!);
+        return reply.Content!;
+    }
+}
+
+### C22.cs | tools=present limit=absent type=present retry=absent | json schema response format
+using OpenAI.Chat;
+public class Structured
+{
+    public async Task<string> ExtractAsync(ChatClient client, string text)
+    {
+        ChatCompletionOptions options = new()
+        {
+            ResponseFormat = ChatResponseFormat.CreateJsonSchemaFormat(
+                jsonSchemaFormatName: "person",
+                jsonSchema: BinaryData.FromString(PersonSchema),
+                jsonSchemaIsStrict: true)
+        };
+        ChatCompletion completion = await client.CompleteChatAsync([new UserChatMessage(text)], options);
+        return completion.Content[0].Text;
+    }
+}
+
+### C23.cs | tools=present limit=present type=unknown | throws when too long | 12 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Guarded
+{
+    private const int MaxInput = 12_000;
+
+    public async Task<string> ExplainAsync(IChatClient client, string code)
+    {
+        if (code.Length > MaxInput)
+        {
+            throw new ArgumentOutOfRangeException(nameof(code));
+        }
+        var response = await client.GetResponseAsync($"Explain:\n{code}");
+        return response.Text;
+    }
+}
+
+### C24.cs | tools=present limit=unknown type=unknown | trimming loop over history | 12 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class History
+{
+    private readonly Tokenizer _tokenizer;
+
+    public async Task<string> ChatAsync(IChatClient client, List<ChatMessage> history)
+    {
+        while (history.Sum(m => _tokenizer.CountTokens(m.Text)) > 3000)
+        {
+            history.RemoveAt(0);
+        }
+        var response = await client.GetResponseAsync(history);
+        return response.Text;
+    }
+}
+
+### C25.cs | tools=present limit=absent type=unknown | anthropic sdk with max tokens only | 15 GetClaudeMessageAsync
+using Anthropic.SDK;
+using Anthropic.SDK.Messaging;
+public class Claude
+{
+    private readonly AnthropicClient _client = new();
+
+    public async Task<string> GenerateAsync(string prompt)
+    {
+        var parameters = new MessageParameters
+        {
+            Messages = new List<Message> { new(RoleType.User, prompt) },
+            Model = AnthropicModels.Claude35Sonnet,
+            MaxTokens = 512,
+        };
+        var response = await _client.Messages.GetClaudeMessageAsync(parameters);
+        return response.Message.ToString();
+    }
+}
+
+### C26.cs | tools=present limit=absent type=unknown retry=absent | JsonDocument.Parse only | 6 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Loose
+{
+    public async Task<JsonDocument> RunAsync(IChatClient client, string q)
+    {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        return JsonDocument.Parse(reply);
+    }
+}
+
+### C27.cs | tools=present limit=absent type=absent retry=absent | catch returns raw answer | 8 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Fallback
+{
+    public record Answer(string Text);
+
+    public async Task<object> RunAsync(IChatClient client, string q)
+    {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        try
+        {
+            return JsonSerializer.Deserialize<Answer>(reply)!;
+        }
+        catch (JsonException)
+        {
+            return reply;
+        }
+    }
+}
+
+### C28.cs | tools=present limit=absent type=unknown retry=unknown | polly retry on JsonException around call and parse | 11 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Resilient
+{
+    public record Answer(string Text);
+
+    public Task<Answer> RunAsync(IChatClient client, string q)
+    {
+        var retry = Policy.Handle<JsonException>().RetryAsync(3);
+        return retry.ExecuteAsync(async () =>
+        {
+            var reply = (await client.GetResponseAsync(q)).Text;
+            return JsonSerializer.Deserialize<Answer>(reply)!;
+        });
+    }
+}
+
+### C29.cs | tools=unknown limit=absent type=absent retry=unknown | foreach over documents skips errors | 13 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Batch
+{
+    public record Row(string Name);
+
+    public async Task<List<Row>> RunAsync(IChatClient client, IEnumerable<string> documents)
+    {
+        var rows = new List<Row>();
+        foreach (var doc in documents)
+        {
+            try
+            {
+                var reply = (await client.GetResponseAsync(doc)).Text;
+                rows.Add(JsonSerializer.Deserialize<Row>(reply)!);
+            }
+            catch (JsonException)
+            {
+                continue;
+            }
+        }
+        return rows;
+    }
+}
+
+### C30.cs | tools=absent limit=absent type=unknown | tools and json format in one call
+using OpenAI.Chat;
+public class Mixed
+{
+    public async Task<string> PlanAsync(ChatClient client, string goal)
+    {
+        var options = new ChatCompletionOptions
+        {
+            ResponseFormat = ChatResponseFormat.CreateJsonObjectFormat(),
+            Tools = { ChatTool.CreateFunctionTool("lookup", "look up") },
+        };
+        ChatCompletion completion = await client.CompleteChatAsync([new UserChatMessage(goal)], options);
+        return completion.Content[0].Text;
+    }
+}
+
+### C31.cs | tools=present limit=absent type=unknown | tools only
+using OpenAI.Chat;
+public class Agentic
+{
+    public async Task<ChatCompletion> AskAsync(ChatClient client, string goal)
+    {
+        var options = new ChatCompletionOptions
+        {
+            Tools = { ChatTool.CreateFunctionTool(
+                functionName: "lookup",
+                functionDescription: "look up",
+                functionParameters: BinaryData.FromString("{\"type\":\"object\"}")) },
+        };
+        return await client.CompleteChatAsync([new UserChatMessage(goal)], options);
+    }
+}
+
+### C32.cs | tools=present limit=absent type=unknown retry=unknown | second call on empty | 6 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Second
+{
+    public async Task<string> RunAsync(IChatClient client, string q)
+    {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        if (string.IsNullOrEmpty(reply))
+        {
+            reply = (await client.GetResponseAsync(q + " Please answer.")).Text;
+        }
+        return reply;
+    }
+}
+
+### C33.cs | tools=present limit=absent type=unknown retry=absent | second call not parsed | 8 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class TwoCalls
+{
+    public record Plan(string[] Steps);
+
+    public async Task<string> RunAsync(IChatClient client, string goal)
+    {
+        var planJson = (await client.GetResponseAsync($"Plan as JSON: {goal}")).Text;
+        var plan = JsonSerializer.Deserialize<Plan>(planJson)!;
+
+        var essay = (await client.GetResponseAsync($"Write about {plan.Steps}")).Text;
+        return essay;
+    }
+}
+
+### C34.cs | tools=unknown limit=unknown type=unknown | one of two inputs cut | 7 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class OneOfTwo
+{
+    public async Task<string> RunAsync(IChatClient client, string context, string question)
+    {
+        var shortQuestion = question[..Math.Min(question.Length, 500)];
+        var response = await client.GetResponseAsync($"Context: {context}\nQ: {shortQuestion}");
+        return response.Text;
+    }
+}
+
+### C35.cs | tools=unknown limit=present type=unknown | both inputs cut | 8 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Both
+{
+    public async Task<string> RunAsync(IChatClient client, string context, string question)
+    {
+        var c = context[..Math.Min(context.Length, 6000)];
+        var q = question[..Math.Min(question.Length, 500)];
+        var response = await client.GetResponseAsync($"Context: {c}\nQ: {q}");
+        return response.Text;
+    }
+}
+
+### C36.cs | tools=present limit=unknown type=unknown | long input only logged | 10 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Warns
+{
+    public async Task<string> RunAsync(IChatClient client, string input)
+    {
+        if (input.Length > 4000)
+        {
+            _logger.LogWarning("long input {Length}", input.Length);
+        }
+        return (await client.GetResponseAsync(input)).Text;
+    }
+}
+
+### C37.cs | tools=present limit=unknown type=unknown | capped copy unused | 8 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Unused
+{
+    public async Task<string> RunAsync(IChatClient client, string input)
+    {
+        var preview = input[..Math.Min(input.Length, 100)];
+        _logger.LogDebug("preview {Preview}", preview);
+        return (await client.GetResponseAsync(input)).Text;
+    }
+}
+
+### C38.cs | tools=present limit=unknown type=unknown | minimum length guard | 7 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Short
+{
+    public async Task<string> RunAsync(IChatClient client, string input)
+    {
+        if (input.Length < 10) throw new ArgumentException("too short");
+        return (await client.GetResponseAsync(input)).Text;
+    }
+}
+
+### C39.cs | tools=present limit=absent type=unknown retry=absent | TryParse style result ignored | 6 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Ignored
+{
+    public async Task<string> RunAsync(IChatClient client, string q)
+    {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        var schema = JsonSchema.FromText(SchemaText);
+        var results = schema.Evaluate(JsonNode.Parse(reply));
+        return reply;
+    }
+}
+
+### C40.cs | tools=present limit=absent type=unknown retry=absent | json schema evaluate then throw | 6 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Checked
+{
+    public async Task<string> RunAsync(IChatClient client, string q)
+    {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        var schema = JsonSchema.FromText(SchemaText);
+        var results = schema.Evaluate(JsonNode.Parse(reply));
+        if (!results.IsValid)
+        {
+            throw new InvalidDataException("invalid answer");
+        }
+        return reply;
+    }
+}
+
+### C41.cs | tools=present limit=absent type=unknown | loop sends again with no check | 9 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Looping
+{
+    public async Task<List<string>> BrainstormAsync(IChatClient client, string topic)
+    {
+        var ideas = new List<string>();
+        for (var i = 0; i < 3; i++)
+        {
+            ideas.Add((await client.GetResponseAsync($"One idea about {topic}")).Text);
+        }
+        return ideas;
+    }
+}
+
+### C42.cs | tools=present limit=unknown type=unknown | ollama sharp stream
+using OllamaSharp;
+public class Streamer
+{
+    public async Task RunAsync(string prompt)
+    {
+        var ollama = new OllamaApiClient(new Uri("http://localhost:11434"), "llama3");
+        await foreach (var chunk in ollama.GenerateAsync(prompt))
+        {
+            Console.Write(chunk?.Response);
+        }
+    }
+}
+
+### C43.cs | tools=present limit=absent type=absent retry=absent | newtonsoft into class | 11 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Newton
+{
+    public class Answer
+    {
+        public string Text { get; set; } = "";
+    }
+
+    public async Task<Answer> RunAsync(IChatClient client, string q)
+    {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        var answer = JsonConvert.DeserializeObject<Answer>(reply);
+        if (answer == null)
+        {
+            throw new InvalidDataException("bad answer");
+        }
+        return answer;
+    }
+}
+
+### C44.cs | tools=present limit=absent type=unknown retry=unknown | parse in a local function never called | 8 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Local
+{
+    public record Answer(string Text);
+
+    public async Task<string> RunAsync(IChatClient client, string q)
+    {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        Answer Parse() => JsonSerializer.Deserialize<Answer>(reply)!;
+        return reply;
+    }
+}
+
+### C45.cs | tools=present limit=absent type=unknown | bedrock converse plain | 14 ConverseAsync
+using Amazon.BedrockRuntime;
+public class BedrockChat
+{
+    private readonly IAmazonBedrockRuntime _client;
+
+    public async Task<string> AskAsync(string userMessage)
+    {
+        var request = new ConverseRequest
+        {
+            ModelId = "anthropic.claude-3-haiku-20240307-v1:0",
+            Messages = [new Message { Role = ConversationRole.User, Content = [new ContentBlock { Text = userMessage }] }],
+            InferenceConfig = new InferenceConfiguration { MaxTokens = 512 },
+        };
+        var response = await _client.ConverseAsync(request);
+        return response.Output.Message.Content[0].Text;
+    }
+}
+
+### C46.cs | tools=present limit=present type=absent retry=present | full good path | 13 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class Good
+{
+    public record Verdict(string Label);
+
+    public async Task<Verdict> ClassifyAsync(IChatClient client, string ticket)
+    {
+        var input = ticket.Length > 4000 ? ticket[..4000] : ticket;
+        var attempts = 0;
+        while (attempts < 3)
+        {
+            attempts++;
+            var reply = (await client.GetResponseAsync($"Classify as JSON: {input}")).Text;
+            try
+            {
+                return JsonSerializer.Deserialize<Verdict>(reply)!;
+            }
+            catch (JsonException)
+            {
+                _logger.LogWarning("bad answer");
+            }
+        }
+        throw new InvalidOperationException("no verdict");
+    }
+}
+
+### J01.java | tools=present limit=absent type=absent retry=absent | jackson readValue into a record, straight path
+import com.openai.client.OpenAIClient;
+import com.openai.models.ChatModel;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+public class InvoiceExtractor {
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private final OpenAIClient client;
+
+    record Invoice(String id, double total) {}
+
+    public InvoiceExtractor(OpenAIClient client) {
+        this.client = client;
+    }
+
+    public Invoice extract(String document) throws Exception {
+        var params = ChatCompletionCreateParams.builder()
+            .model(ChatModel.GPT_4O)
+            .addSystemMessage("Return the invoice as JSON.")
+            .addUserMessage(document)
+            .build();
+        var completion = client.chat().completions().create(params);
+        String content = completion.choices().get(0).message().content().orElseThrow();
+        return MAPPER.readValue(content, Invoice.class);
+    }
+}
+
+### J02.java | tools=present limit=present type=unknown | substring cap on the only input
+import com.openai.client.OpenAIClient;
+public class Summarizer {
+    private static final int MAX_CHARS = 8000;
+    private final OpenAIClient client;
+
+    public String summarize(String article) {
+        String clipped = article.length() > MAX_CHARS ? article.substring(0, MAX_CHARS) : article;
+        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
+            .model(ChatModel.GPT_4O_MINI)
+            .addUserMessage("Summarize:\n" + clipped)
+            .build();
+        return client.chat().completions().create(params)
+            .choices().get(0).message().content().orElse("");
+    }
+}
+
+### J03.java | tools=present limit=absent type=unknown | plain anthropic call
+import com.anthropic.client.AnthropicClient;
+import com.anthropic.models.messages.MessageCreateParams;
+import com.anthropic.models.messages.Model;
+
+@Service
+public class ChatService {
+    private static final Logger log = LoggerFactory.getLogger(ChatService.class);
+    private final AnthropicClient anthropic;
+
+    public String answer(String question) {
+        log.info("asking claude");
+        MessageCreateParams params = MessageCreateParams.builder()
+            .model(Model.CLAUDE_SONNET_4_0)
+            .maxTokens(1024L)
+            .addUserMessage(question)
+            .build();
+        Message message = anthropic.messages().create(params);
+        return message.content().get(0).text().get().text();
+    }
+}
+
+### J04.java | tools=present limit=absent type=absent retry=absent | parse failure is only logged | 10 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Tagger {
+    private static final Logger log = LoggerFactory.getLogger(Tagger.class);
+    private final ChatLanguageModel model;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    record Tags(List<String> tags) {}
+
+    public String tag(String post) {
+        String reply = model.generate("Tag this post as JSON: " + post);
+        try {
+            mapper.readValue(reply, Tags.class);
+        } catch (JsonProcessingException e) {
+            log.warn("bad json from model", e);
+        }
+        return reply;
+    }
+}
+
+### J05.java | tools=unknown limit=unknown type=unknown | validates a different value | 10 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class OrderAgent {
+    private final ChatLanguageModel model;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    record Order(String sku, int qty) {}
+
+    public String handle(String request, String previousOrderJson) throws Exception {
+        Order previous = mapper.readValue(previousOrderJson, Order.class);
+        String reply = model.generate("Previous " + previous.sku() + ". New request: " + request);
+        return reply;
+    }
+}
+
+### J06.java | tools=present limit=absent type=absent retry=absent | answer saved before it is parsed | 10 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class ReportJob {
+    private final ChatLanguageModel model;
+    private final ReportRepository repo;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    record Report(String title, String body) {}
+
+    public void run(String notes) throws Exception {
+        String raw = model.generate("Write a report as JSON from: " + notes);
+        repo.save(raw);
+        Report report = mapper.readValue(raw, Report.class);
+        System.out.println(report.title());
+    }
+}
+
+### J07.java | tools=present limit=unknown type=unknown | limit on another variable | 10 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Translator {
+    private final ChatLanguageModel model;
+
+    public String translate(String text, String glossary) {
+        if (glossary.length() > 2000) {
+            throw new IllegalArgumentException("glossary too long");
+        }
+        String prompt = "Glossary: " + glossary + "\nTranslate: " + text;
+        return model.generate(prompt);
+    }
+}
+
+### J08.java | tools=unknown limit=unknown type=unknown | cut drops the head and keeps the rest | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Digest {
+    private final ChatLanguageModel model;
+
+    public String digest(String mail) {
+        String tail = mail.length() > 4000 ? mail.substring(4000) : mail;
+        return model.generate("Digest this mail: " + tail);
+    }
+}
+
+### J09.java | tools=present limit=unknown type=unknown | limit too large to limit anything | 10 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Digest {
+    private static final int MAX_CHARS = 500_000_000;
+    private final ChatLanguageModel model;
+
+    public String digest(String mail) {
+        if (mail.length() > MAX_CHARS) {
+            throw new IllegalArgumentException("too long");
+        }
+        return model.generate("Digest this mail: " + mail);
+    }
+}
+
+### J10.java | tools=present limit=absent type=unknown | retry only on network errors | 8 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Caller {
+    private final ChatLanguageModel model;
+
+    public String ask(String question) throws Exception {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try {
+                return model.generate(question);
+            } catch (IOException e) {
+                Thread.sleep(1000L * attempt);
+            }
+        }
+        throw new IllegalStateException("unreachable");
+    }
+}
+
+### J11.java | tools=present limit=absent type=absent retry=present | counted loop re-asks on parse error | 11 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Extractor {
+    private static final int MAX_ATTEMPTS = 3;
+    private final ChatLanguageModel model;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    record Person(String name, int age) {}
+
+    public Person extract(String bio) {
+        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+            String reply = model.generate("Extract name and age as JSON: " + bio);
+            try {
+                return mapper.readValue(reply, Person.class);
+            } catch (JsonProcessingException e) {
+                log.warn("retrying after bad json", e);
+            }
+        }
+        throw new IllegalStateException("model never returned valid JSON");
+    }
+}
+
+### J12.java | tools=present limit=absent type=unknown | comment holds the check | 8 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Helper {
+    private final ChatLanguageModel model;
+
+    public String run(String q) {
+        // TODO: mapper.readValue(reply, Answer.class) and retry up to 3 times
+        // if (q.length() > 4000) throw new IllegalArgumentException();
+        String reply = model.generate(q);
+        return reply;
+    }
+}
+
+### J13.java | tools=present limit=absent type=unknown | string holds the check | 10 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Coder {
+    private final ChatLanguageModel model;
+
+    public String review(String diff) {
+        String rules = """
+            Always call mapper.readValue(json, Foo.class);
+            if (input.length() > 100) throw new IllegalStateException();
+            """;
+        return model.generate(rules + diff);
+    }
+}
+
+### J14.java | tools=present limit=absent type=absent retry=absent | parse after return is dead | 9 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Dead {
+    private final ChatLanguageModel model;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    record Answer(String text) {}
+
+    public String run(String q, boolean debug) throws Exception {
+        String reply = model.generate(q);
+        if (true) {
+            return reply;
+        }
+        mapper.readValue(reply, Answer.class);
+        return reply;
+    }
+}
+
+### J15.java | tools=present limit=absent type=absent retry=absent | parse only in debug branch | 10 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Branchy {
+    private final ChatLanguageModel model;
+    private final ObjectMapper mapper = new ObjectMapper();
+    private boolean strict;
+
+    record Answer(String text) {}
+
+    public String run(String q) throws Exception {
+        String reply = model.generate(q);
+        if (strict) {
+            mapper.readValue(reply, Answer.class);
+        }
+        return reply;
+    }
+}
+
+### J16.java | tools=present limit=absent type=absent retry=absent | value changed after the check | 9 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Changer {
+    private final ChatLanguageModel model;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    record Answer(String text) {}
+
+    public String run(String q) throws Exception {
+        String reply = model.generate(q);
+        mapper.readValue(reply, Answer.class);
+        reply = model.generate("Improve: " + reply);
+        return reply;
+    }
+}
+
+### J17.java | tools=present limit=absent type=unknown retry=absent | null check result only logged | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class NullLog {
+    private final ChatLanguageModel model;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    public JsonNode run(String q) throws Exception {
+        JsonNode node = mapper.readTree(model.generate(q));
+        if (!node.has("title")) {
+            log.error("missing title");
+        }
+        return node;
+    }
+}
+
+### J18.java | tools=present limit=absent type=present retry=absent | field check that throws | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class FieldCheck {
+    private final ChatLanguageModel model;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    public JsonNode run(String q) throws Exception {
+        String reply = model.generate(q);
+        JsonNode node = mapper.readTree(reply);
+        if (!node.has("title") || !node.get("title").isTextual()) {
+            throw new IllegalStateException("bad answer: no title");
+        }
+        return node;
+    }
+}
+
+### J19.java | tools=unknown limit=absent type=unknown | spring ai entity into record | 16 call
+import org.springframework.ai.chat.client.ChatClient;
+@RestController
+public class MovieController {
+    private final ChatClient chatClient;
+
+    record ActorFilms(String actor, List<String> movies) {}
+
+    public MovieController(ChatClient.Builder builder) {
+        this.chatClient = builder.build();
+    }
+
+    @GetMapping("/films")
+    public ActorFilms films(@RequestParam String actor) {
+        return chatClient.prompt()
+            .user(u -> u.text("Films of {actor}").param("actor", actor))
+            .call()
+            .entity(ActorFilms.class);
+    }
+}
+
+### J20.java | tools=present limit=absent type=unknown | spring ai plain content | 10 call
+import org.springframework.ai.chat.client.ChatClient;
+@RestController
+public class JokeController {
+    private final ChatClient chatClient;
+
+    @GetMapping("/joke")
+    public String joke(@RequestParam String topic) {
+        return chatClient.prompt()
+            .user("Tell a joke about " + topic)
+            .call()
+            .content();
+    }
+}
+
+### J21.java | tools=present limit=absent type=present retry=unknown | openai structured output by class
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.StructuredChatCompletionCreateParams;
+
+public class Books {
+    private final OpenAIClient client;
+
+    public static class BookList {
+        public List<String> titles;
+    }
+
+    public BookList recommend(String taste) {
+        StructuredChatCompletionCreateParams<BookList> params = ChatCompletionCreateParams.builder()
+            .model(ChatModel.GPT_4O)
+            .addUserMessage("Recommend books for: " + taste)
+            .responseFormat(BookList.class)
+            .build();
+        return client.chat().completions().create(params)
+            .choices().stream()
+            .flatMap(c -> c.message().content().stream())
+            .findFirst()
+            .orElseThrow();
+    }
+}
+
+### J22.java | tools=present limit=present type=unknown | throws when the input is too long | 10 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Guarded {
+    private static final int MAX_INPUT = 12000;
+    private final ChatLanguageModel model;
+
+    public String explain(String code) {
+        if (code.length() > MAX_INPUT) {
+            throw new IllegalArgumentException("input too long: " + code.length());
+        }
+        return model.generate("Explain this code:\n" + code);
+    }
+}
+
+### J23.java | tools=present limit=present type=unknown | token window memory trimming loop | 11 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class History {
+    private static final int MAX_TOKENS = 3000;
+    private final ChatLanguageModel model;
+    private final Tokenizer tokenizer;
+
+    public String chat(List<ChatMessage> history) {
+        while (tokenizer.estimateTokenCountInMessages(history) > MAX_TOKENS) {
+            history.remove(0);
+        }
+        return model.generate(history).content().text();
+    }
+}
+
+### J24.java | tools=unknown limit=unknown type=unknown | only output is limited | 10 converse
+import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeClient;
+public class Bedrock {
+    private final BedrockRuntimeClient client;
+
+    public String generate(String prompt) {
+        Message message = Message.builder()
+            .content(ContentBlock.fromText(prompt))
+            .role(ConversationRole.USER)
+            .build();
+        ConverseResponse response = client.converse(request -> request
+            .modelId("anthropic.claude-3-haiku-20240307-v1:0")
+            .messages(message)
+            .inferenceConfig(config -> config.maxTokens(512).temperature(0.5F)));
+        return response.output().message().content().get(0).text();
+    }
+}
+
+### J25.java | tools=unknown limit=unknown type=present retry=absent | anthropic reply parsed with gson into a class
+import com.anthropic.client.AnthropicClient;
+public class Classifier {
+    private final AnthropicClient client;
+    private final Gson gson = new Gson();
+
+    static class Label {
+        String label;
+        double score;
+    }
+
+    public Label classify(String ticket) {
+        MessageCreateParams params = MessageCreateParams.builder()
+            .model("claude-sonnet-4-5")
+            .maxTokens(256L)
+            .system("Answer with JSON only.")
+            .addUserMessage(ticket)
+            .build();
+        Message response = client.messages().create(params);
+        String json = response.content().get(0).asText().text();
+        Label label = gson.fromJson(json, Label.class);
+        if (label.label == null) {
+            throw new IllegalStateException("no label in answer");
+        }
+        return label;
+    }
+}
+
+### J26.java | tools=present limit=absent type=absent retry=absent | gson untyped JsonObject only | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Loose {
+    private final ChatLanguageModel model;
+
+    public JsonObject run(String q) {
+        String reply = model.generate(q);
+        JsonObject obj = JsonParser.parseString(reply).getAsJsonObject();
+        return obj;
+    }
+}
+
+### J27.java | tools=present limit=absent type=unknown retry=absent | json schema validator result thrown | 8 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Validated {
+    private final ChatLanguageModel model;
+    private final JsonSchema schema;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    public JsonNode run(String q) throws Exception {
+        String reply = model.generate(q);
+        JsonNode node = mapper.readTree(reply);
+        Set<ValidationMessage> errors = schema.validate(node);
+        if (!errors.isEmpty()) {
+            throw new IllegalStateException("invalid answer " + errors);
+        }
+        return node;
+    }
+}
+
+### J28.java | tools=present limit=absent type=unknown retry=absent | json schema validator result dropped | 8 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Dropped {
+    private final ChatLanguageModel model;
+    private final JsonSchema schema;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    public JsonNode run(String q) throws Exception {
+        String reply = model.generate(q);
+        JsonNode node = mapper.readTree(reply);
+        schema.validate(node);
+        return node;
+    }
+}
+
+### J29.java | tools=present limit=absent type=absent retry=absent | catch returns the raw answer | 9 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Fallback {
+    private final ChatLanguageModel model;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    record Answer(String text) {}
+
+    public Object run(String q) {
+        String reply = model.generate(q);
+        try {
+            return mapper.readValue(reply, Answer.class);
+        } catch (Exception e) {
+            return reply;
+        }
+    }
+}
+
+### J30.java | tools=present limit=absent type=absent retry=present | resilience retry annotation around call and parse | 10 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Resilient {
+    private final ChatLanguageModel model;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    record Answer(String text) {}
+
+    @Retryable(maxAttempts = 3)
+    public Answer run(String q) throws JsonProcessingException {
+        String reply = model.generate(q);
+        return mapper.readValue(reply, Answer.class);
+    }
+}
+
+### J31.java | tools=unknown limit=absent type=absent retry=unknown | loop over documents skipping failures | 12 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Batch {
+    private final ChatLanguageModel model;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    record Row(String name) {}
+
+    public List<Row> run(List<String> documents) {
+        List<Row> rows = new ArrayList<>();
+        for (String doc : documents) {
+            try {
+                rows.add(mapper.readValue(model.generate(doc), Row.class));
+            } catch (JsonProcessingException e) {
+                log.warn("skipping document", e);
+            }
+        }
+        return rows;
+    }
+}
+
+### J32.java | tools=absent limit=absent type=unknown | tools and a response schema in one request
+import com.openai.client.OpenAIClient;
+public class Mixed {
+    private final OpenAIClient client;
+
+    public String plan(String goal) {
+        var params = ChatCompletionCreateParams.builder()
+            .model(ChatModel.GPT_4O)
+            .addUserMessage(goal)
+            .addTool(GetWeather.class)
+            .responseFormat(ResponseFormatJsonObject.builder().build())
+            .build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+}
+
+### J33.java | tools=present limit=unknown type=unknown | tools only
+import com.anthropic.client.AnthropicClient;
+public class Agentic {
+    private final AnthropicClient client;
+
+    public Message ask(String goal) {
+        Tool weather = Tool.builder()
+            .name("get_weather")
+            .description("Weather by city")
+            .inputSchema(Tool.InputSchema.builder().properties(JsonValue.from(Map.of("city", Map.of("type", "string")))).build())
+            .build();
+        MessageCreateParams params = MessageCreateParams.builder()
+            .model(Model.CLAUDE_SONNET_4_0)
+            .maxTokens(2048L)
+            .addTool(weather)
+            .addUserMessage(goal)
+            .build();
+        return client.messages().create(params);
+    }
+}
+
+### J34.java | tools=present limit=absent type=unknown | second call after an if is no retry | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Second {
+    private final ChatLanguageModel model;
+
+    public String run(String q) {
+        String reply = model.generate(q);
+        if (reply.isBlank()) {
+            reply = model.generate(q + " Please answer.");
+        }
+        return reply;
+    }
+}
+
+### J35.java | tools=present limit=absent type=unknown retry=unknown | shadowed name: a parse of a lambda value | 9 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Shadow {
+    private final ChatLanguageModel model;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    record Cfg(String k) {}
+
+    public String run(String q, List<String> configs) {
+        String reply = model.generate(q);
+        List<Cfg> parsed = configs.stream()
+            .map(content -> {
+                try { return mapper.readValue(content, Cfg.class); }
+                catch (Exception e) { throw new RuntimeException(e); }
+            })
+            .toList();
+        return reply + parsed.size();
+    }
+}
+
+### J36.java | tools=present limit=absent type=unknown retry=absent | second of two calls unparsed | 9 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class TwoCalls {
+    private final ChatLanguageModel model;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    record Plan(List<String> steps) {}
+
+    public String run(String goal) throws Exception {
+        String planJson = model.generate("Plan as JSON: " + goal);
+        Plan plan = mapper.readValue(planJson, Plan.class);
+
+        String essay = model.generate("Write about " + plan.steps());
+        return essay;
+    }
+}
+
+### J37.java | tools=unknown limit=unknown type=unknown | two inputs, one capped | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class OneOfTwo {
+    private final ChatLanguageModel model;
+
+    public String run(String context, String question) {
+        String shortQuestion = question.substring(0, Math.min(question.length(), 500));
+        return model.generate("Context: " + context + "\nQ: " + shortQuestion);
+    }
+}
+
+### J38.java | tools=unknown limit=present type=unknown | both inputs capped with Math.min | 8 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Both {
+    private final ChatLanguageModel model;
+
+    public String run(String context, String question) {
+        String c = context.substring(0, Math.min(context.length(), 6000));
+        String q = question.substring(0, Math.min(question.length(), 500));
+        return model.generate("Context: " + c + "\nQ: " + q);
+    }
+}
+
+### J39.java | tools=present limit=unknown type=unknown | length too long only warns | 9 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Warns {
+    private final ChatLanguageModel model;
+
+    public String run(String input) {
+        if (input.length() > 4000) {
+            log.warn("input is long: {}", input.length());
+        }
+        return model.generate(input);
+    }
+}
+
+### J40.java | tools=present limit=unknown type=unknown | minimum length check | 9 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class TooShort {
+    private final ChatLanguageModel model;
+
+    public String run(String input) {
+        if (input.length() < 10) {
+            throw new IllegalArgumentException("too short");
+        }
+        return model.generate(input);
+    }
+}
+
+### J41.java | tools=present limit=unknown type=unknown | capped copy not used | 8 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Unused {
+    private final ChatLanguageModel model;
+
+    public String run(String input) {
+        String capped = input.substring(0, Math.min(input.length(), 4000));
+        log.debug("preview {}", capped);
+        return model.generate(input);
+    }
+}
+
+### J42.java | tools=unknown limit=unknown type=unknown | gemini plain
+import com.google.genai.Client;
+public class Gem {
+    public static void main(String[] args) throws Exception {
+        Client client = new Client();
+        GenerateContentResponse response =
+            client.models.generateContent("gemini-2.5-flash", args[0], null);
+        System.out.println(response.text());
+    }
+}
+
+### J43.java | tools=unknown limit=unknown type=unknown retry=unknown | bean output converter | 9 call
+import org.springframework.ai.chat.model.ChatModel;
+public class Converted {
+    private final ChatModel chatModel;
+
+    record Recipe(String name, List<String> steps) {}
+
+    public Recipe recipe(String dish) {
+        BeanOutputConverter<Recipe> converter = new BeanOutputConverter<>(Recipe.class);
+        String text = chatModel.call("Recipe for " + dish + "\n" + converter.getFormat());
+        return converter.convert(text);
+    }
+}
+
+### J44.java | tools=unknown limit=unknown type=unknown | bean converter format only, never converted | 9 call
+import org.springframework.ai.chat.model.ChatModel;
+public class NotConverted {
+    private final ChatModel chatModel;
+
+    record Recipe(String name, List<String> steps) {}
+
+    public String recipe(String dish) {
+        BeanOutputConverter<Recipe> converter = new BeanOutputConverter<>(Recipe.class);
+        String text = chatModel.call("Recipe for " + dish + "\n" + converter.getFormat());
+        return text;
+    }
+}
+
+### J45.java | tools=present limit=absent type=absent retry=absent | exception swallowed in catch then continues | 9 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Swallow {
+    private final ChatLanguageModel model;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    record Answer(String text) {}
+
+    public void run(String q) {
+        String reply = model.generate(q);
+        try {
+            Answer a = mapper.readValue(reply, Answer.class);
+            log.info("parsed {}", a);
+        } catch (Exception ignored) {
+        }
+        store.put(q, reply);
+    }
+}
+
+### J46.java | tools=present limit=absent type=unknown | loop sends again but never checks | 8 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Looping {
+    private final ChatLanguageModel model;
+
+    public List<String> brainstorm(String topic) {
+        List<String> ideas = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            ideas.add(model.generate("Give one idea about " + topic));
+        }
+        return ideas;
+    }
+}
+
+### J47.java | tools=present limit=absent type=unknown retry=unknown | while loop with attempts and field check | 10 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class Attempts {
+    private final ChatLanguageModel model;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    public JsonNode run(String q) throws Exception {
+        String prompt = q;
+        int attempt = 0;
+        while (attempt < 3) {
+            String reply = model.generate(prompt);
+            JsonNode node = mapper.readTree(reply);
+            if (node.hasNonNull("answer")) {
+                return node;
+            }
+            prompt = q + "\nYour last reply had no 'answer' field.";
+            attempt++;
+        }
+        throw new IllegalStateException("no valid answer");
+    }
+}
+
+### K01.kt | tools=present limit=unknown type=present retry=absent | kotlinx serialization decode into data class | 17 chatCompletion
+import com.aallam.openai.api.chat.ChatCompletionRequest
+import com.aallam.openai.api.chat.ChatMessage
+import com.aallam.openai.api.model.ModelId
+import com.aallam.openai.client.OpenAI
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class Invoice(val id: String, val total: Double)
+
+class InvoiceExtractor(private val openAI: OpenAI) {
+    suspend fun extract(document: String): Invoice {
+        val request = ChatCompletionRequest(
+            model = ModelId("gpt-4o"),
+            messages = listOf(ChatMessage.User(document)),
+        )
+        val content = openAI.chatCompletion(request).choices.first().message.content!!
+        return Json.decodeFromString<Invoice>(content)
+    }
+}
+
+### K02.kt | tools=unknown limit=present type=unknown | take caps the only input | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Summarizer(private val model: ChatLanguageModel) {
+    private val maxChars = 8_000
+
+    fun summarize(article: String): String {
+        val clipped = article.take(maxChars)
+        return model.generate("Summarize:\n$clipped")
+    }
+}
+
+### K03.kt | tools=present limit=absent type=unknown | plain gemini call | 7 generateContent
+import com.google.ai.client.generativeai.GenerativeModel
+class Assistant(private val generativeModel: GenerativeModel) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    suspend fun answer(question: String): String? {
+        log.info("asking")
+        val response = generativeModel.generateContent(question)
+        return response.text
+    }
+}
+
+### K04.kt | tools=present limit=absent type=unknown retry=absent | runCatching logs the failure only | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Tagger(private val model: ChatLanguageModel) {
+    @Serializable
+    data class Tags(val tags: List<String>)
+
+    fun tag(post: String): String {
+        val reply = model.generate("Tag as JSON: $post")
+        runCatching { Json.decodeFromString<Tags>(reply) }
+            .onFailure { log.warn("bad json", it) }
+        return reply
+    }
+}
+
+### K05.kt | tools=unknown limit=unknown type=unknown | decodes a different value | 8 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class OrderAgent(private val model: ChatLanguageModel) {
+    @Serializable
+    data class Order(val sku: String, val qty: Int)
+
+    fun handle(request: String, previousJson: String): String {
+        val previous = Json.decodeFromString<Order>(previousJson)
+        val reply = model.generate("Previous ${previous.sku}. New: $request")
+        return reply
+    }
+}
+
+### K06.kt | tools=present limit=absent type=unknown retry=absent | saved before decode | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class ReportJob(private val model: ChatLanguageModel, private val repo: ReportRepository) {
+    @Serializable
+    data class Report(val title: String)
+
+    fun run(notes: String) {
+        val raw = model.generate("Report as JSON: $notes")
+        repo.save(raw)
+        val report = Json.decodeFromString<Report>(raw)
+        println(report.title)
+    }
+}
+
+### K07.kt | tools=present limit=unknown type=unknown | require on another variable | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Translator(private val model: ChatLanguageModel) {
+    fun translate(text: String, glossary: String): String {
+        require(glossary.length <= 2000) { "glossary too long" }
+        return model.generate("Glossary: $glossary\nTranslate: $text")
+    }
+}
+
+### K08.kt | tools=unknown limit=unknown type=unknown | drop keeps everything after the head | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Digest(private val model: ChatLanguageModel) {
+    fun digest(mail: String): String {
+        val rest = mail.drop(4000)
+        return model.generate("Digest: $rest")
+    }
+}
+
+### K09.kt | tools=unknown limit=unknown type=unknown | take with a huge number | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+private const val MAX = 900_000_000
+
+class Digest(private val model: ChatLanguageModel) {
+    fun digest(mail: String): String = model.generate("Digest: ${mail.take(MAX)}")
+}
+
+### K10.kt | tools=present limit=absent type=unknown | retry only on IOException | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Caller(private val model: ChatLanguageModel) {
+    fun ask(question: String): String {
+        repeat(3) { attempt ->
+            try {
+                return model.generate(question)
+            } catch (e: IOException) {
+                Thread.sleep(1000L * attempt)
+            }
+        }
+        error("unreachable")
+    }
+}
+
+### K11.kt | tools=present limit=absent type=unknown retry=present | repeat loop re-asks when decode fails | 8 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Extractor(private val model: ChatLanguageModel) {
+    @Serializable
+    data class Person(val name: String, val age: Int)
+
+    fun extract(bio: String): Person {
+        repeat(3) {
+            val reply = model.generate("Extract name and age as JSON: $bio")
+            try {
+                return Json.decodeFromString<Person>(reply)
+            } catch (e: SerializationException) {
+                log.warn("retrying", e)
+            }
+        }
+        error("model never returned valid JSON")
+    }
+}
+
+### K12.kt | tools=present limit=absent type=unknown | check is commented out | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Helper(private val model: ChatLanguageModel) {
+    fun run(q: String): String {
+        /* require(q.length < 4000)
+           val a = Json.decodeFromString<Answer>(reply) */
+        val reply = model.generate(q)
+        return reply
+    }
+}
+
+### K13.kt | tools=unknown limit=unknown type=unknown | raw string holds the check | 8 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Coder(private val model: ChatLanguageModel) {
+    fun review(diff: String): String {
+        val rules = """
+            Call Json.decodeFromString<Foo>(json).
+            require(input.length < 100) { "long" }
+        """.trimIndent()
+        return model.generate(rules + diff)
+    }
+}
+
+### K14.kt | tools=present limit=absent type=unknown retry=absent | decode after unconditional return | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Dead(private val model: ChatLanguageModel) {
+    @Serializable data class Answer(val text: String)
+
+    fun run(q: String): String {
+        val reply = model.generate(q)
+        return reply
+        Json.decodeFromString<Answer>(reply)
+    }
+}
+
+### K15.kt | tools=present limit=absent type=unknown retry=absent | decode only when strict | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Branchy(private val model: ChatLanguageModel, private val strict: Boolean) {
+    @Serializable data class Answer(val text: String)
+
+    fun run(q: String): String {
+        val reply = model.generate(q)
+        if (strict) {
+            Json.decodeFromString<Answer>(reply)
+        }
+        return reply
+    }
+}
+
+### K16.kt | tools=present limit=absent type=present retry=absent | var reassigned after the check | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Changer(private val model: ChatLanguageModel) {
+    @Serializable data class Answer(val text: String)
+
+    fun run(q: String): String {
+        var reply = model.generate(q)
+        Json.decodeFromString<Answer>(reply)
+        reply = model.generate("Improve: $reply")
+        return reply
+    }
+}
+
+### K17.kt | tools=present limit=absent type=unknown retry=absent | missing key only logged | 4 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class NullLog(private val model: ChatLanguageModel) {
+    fun run(q: String): JsonObject {
+        val node = Json.parseToJsonElement(model.generate(q)).jsonObject
+        if ("title" !in node) {
+            log.error("missing title")
+        }
+        return node
+    }
+}
+
+### K18.kt | tools=present limit=absent type=present retry=absent | elvis throw on missing field | 4 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class FieldCheck(private val model: ChatLanguageModel) {
+    fun run(q: String): String {
+        val reply = model.generate(q)
+        val node = Json.parseToJsonElement(reply).jsonObject
+        val title = node["title"]?.jsonPrimitive?.contentOrNull
+            ?: throw IllegalStateException("answer has no title")
+        return title
+    }
+}
+
+### K19.kt | tools=present limit=absent type=unknown retry=absent | require on a missing key | 4 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Required(private val model: ChatLanguageModel) {
+    fun run(q: String): JsonObject {
+        val reply = model.generate(q)
+        val node = Json.parseToJsonElement(reply).jsonObject
+        require("title" in node) { "no title" }
+        return node
+    }
+}
+
+### K20.kt | tools=unknown limit=absent type=unknown | spring ai kotlin entity | 12 call
+import org.springframework.ai.chat.client.ChatClient
+@RestController
+class MovieController(builder: ChatClient.Builder) {
+    private val chatClient = builder.build()
+
+    data class ActorFilms(val actor: String, val movies: List<String>)
+
+    @GetMapping("/films")
+    fun films(@RequestParam actor: String): ActorFilms? =
+        chatClient.prompt()
+            .user("Films of $actor")
+            .call()
+            .entity<ActorFilms>()
+}
+
+### K21.kt | tools=present limit=absent type=unknown | spring ai content only | 8 call
+import org.springframework.ai.chat.client.ChatClient
+@RestController
+class JokeController(private val chatClient: ChatClient) {
+    @GetMapping("/joke")
+    fun joke(@RequestParam topic: String): String? =
+        chatClient.prompt()
+            .user("Tell a joke about $topic")
+            .call()
+            .content()
+}
+
+### K22.kt | tools=present limit=present type=unknown | require caps length | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Guarded(private val model: ChatLanguageModel) {
+    fun explain(code: String): String {
+        require(code.length <= MAX_INPUT) { "input too long" }
+        return model.generate("Explain:\n$code")
+    }
+
+    companion object {
+        const val MAX_INPUT = 12_000
+    }
+}
+
+### K23.kt | tools=unknown limit=present type=unknown | trimming loop on history | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class History(private val model: ChatLanguageModel, private val tokenizer: Tokenizer) {
+    fun chat(history: MutableList<ChatMessage>): String {
+        while (tokenizer.estimateTokenCountInMessages(history) > 3000) {
+            history.removeAt(0)
+        }
+        return model.generate(history).content().text()
+    }
+}
+
+### K24.kt | tools=present limit=absent type=unknown | only maxTokens set
+import com.anthropic.client.AnthropicClient
+class Claude(private val client: AnthropicClient) {
+    fun generate(prompt: String): Message {
+        val params = MessageCreateParams.builder()
+            .model(Model.CLAUDE_SONNET_4_0)
+            .maxTokens(512)
+            .addUserMessage(prompt)
+            .build()
+        return client.messages().create(params)
+    }
+}
+
+### K25.kt | tools=unknown limit=unknown type=unknown | strict json schema response format | 13 chatCompletion
+import com.aallam.openai.client.OpenAI
+class Structured(private val openAI: OpenAI) {
+    suspend fun extract(text: String): String? {
+        val request = chatCompletionRequest {
+            model = ModelId("gpt-4o-2024-08-06")
+            messages {
+                user { content = text }
+            }
+            responseFormat = ChatResponseFormat.jsonSchema(
+                JsonSchema(name = "person", schema = personSchema, strict = true)
+            )
+        }
+        return openAI.chatCompletion(request).choices.first().message.content
+    }
+}
+
+### K26.kt | tools=present limit=absent type=unknown retry=absent | parseToJsonElement only | 4 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Loose(private val model: ChatLanguageModel) {
+    fun run(q: String): JsonElement {
+        val reply = model.generate(q)
+        return Json.parseToJsonElement(reply)
+    }
+}
+
+### K27.kt | tools=present limit=absent type=unknown retry=absent | getOrElse returns the raw string | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Fallback(private val model: ChatLanguageModel) {
+    @Serializable data class Answer(val text: String)
+
+    fun run(q: String): String {
+        val reply = model.generate(q)
+        val answer = runCatching { Json.decodeFromString<Answer>(reply) }.getOrNull()
+        return answer?.text ?: reply
+    }
+}
+
+### K28.kt | tools=present limit=absent type=unknown retry=absent | runCatching getOrThrow | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Strict(private val model: ChatLanguageModel) {
+    @Serializable data class Answer(val text: String)
+
+    fun run(q: String): Answer {
+        val reply = model.generate(q)
+        return runCatching { Json.decodeFromString<Answer>(reply) }.getOrThrow()
+    }
+}
+
+### K29.kt | tools=unknown limit=absent type=unknown retry=unknown | loop over files skipping errors | 8 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Batch(private val model: ChatLanguageModel) {
+    @Serializable data class Row(val name: String)
+
+    fun run(files: List<String>): List<Row> = buildList {
+        for (file in files) {
+            try {
+                add(Json.decodeFromString<Row>(model.generate(file)))
+            } catch (e: SerializationException) {
+                continue
+            }
+        }
+    }
+}
+
+### K30.kt | tools=unknown limit=unknown type=unknown | tools and json response format together | 12 chatCompletion
+import com.aallam.openai.client.OpenAI
+class Mixed(private val openAI: OpenAI) {
+    suspend fun plan(goal: String): String? {
+        val request = chatCompletionRequest {
+            model = ModelId("gpt-4o")
+            messages { user { content = goal } }
+            responseFormat = ChatResponseFormat.JsonObject
+            tools {
+                function(name = "lookup", description = "look up") { put("type", "object") }
+            }
+        }
+        return openAI.chatCompletion(request).choices.first().message.content
+    }
+}
+
+### K31.kt | tools=unknown limit=unknown type=unknown | tools only | 12 chatCompletion
+import com.aallam.openai.client.OpenAI
+class Agentic(private val openAI: OpenAI) {
+    suspend fun ask(goal: String): ChatMessage {
+        val request = chatCompletionRequest {
+            model = ModelId("gpt-4o")
+            messages { user { content = goal } }
+            tools {
+                function(name = "lookup", description = "look up") { put("type", "object") }
+            }
+            toolChoice = ToolChoice.Auto
+        }
+        return openAI.chatCompletion(request).choices.first().message
+    }
+}
+
+### K32.kt | tools=present limit=absent type=unknown | retry once on blank answer | 4 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Second(private val model: ChatLanguageModel) {
+    fun run(q: String): String {
+        var reply = model.generate(q)
+        if (reply.isBlank()) reply = model.generate("$q Please answer.")
+        return reply
+    }
+}
+
+### K33.kt | tools=present limit=absent type=unknown retry=absent | lambda parameter shadows content | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Shadow(private val model: ChatLanguageModel) {
+    @Serializable data class Cfg(val k: String)
+
+    fun run(q: String, configs: List<String>): String {
+        val content = model.generate(q)
+        val parsed = configs.map { content -> Json.decodeFromString<Cfg>(content) }
+        return content + parsed.size
+    }
+}
+
+### K34.kt | tools=present limit=absent type=present retry=absent | second call unparsed | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class TwoCalls(private val model: ChatLanguageModel) {
+    @Serializable data class Plan(val steps: List<String>)
+
+    fun run(goal: String): String {
+        val planJson = model.generate("Plan as JSON: $goal")
+        val plan = Json.decodeFromString<Plan>(planJson)
+
+        val essay = model.generate("Write about ${plan.steps}")
+        return essay
+    }
+}
+
+### K35.kt | tools=unknown limit=unknown type=unknown | two inputs, one taken | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class OneOfTwo(private val model: ChatLanguageModel) {
+    fun run(context: String, question: String): String {
+        val short = question.take(500)
+        return model.generate("Context: $context\nQ: $short")
+    }
+}
+
+### K36.kt | tools=unknown limit=present type=unknown | both inputs taken inline | 4 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Both(private val model: ChatLanguageModel) {
+    fun run(context: String, question: String): String =
+        model.generate("Context: ${context.take(6000)}\nQ: ${question.take(500)}")
+}
+
+### K37.kt | tools=present limit=unknown type=unknown | long input only warns | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Warns(private val model: ChatLanguageModel) {
+    fun run(input: String): String {
+        if (input.length > 4000) {
+            log.warn("long input ${input.length}")
+        }
+        return model.generate(input)
+    }
+}
+
+### K38.kt | tools=present limit=unknown type=unknown | require a minimum only | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Short(private val model: ChatLanguageModel) {
+    fun run(input: String): String {
+        require(input.length >= 10) { "too short" }
+        return model.generate(input)
+    }
+}
+
+### K39.kt | tools=present limit=unknown type=unknown | capped copy only logged | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Unused(private val model: ChatLanguageModel) {
+    fun run(input: String): String {
+        val preview = input.take(200)
+        log.debug("preview $preview")
+        return model.generate(input)
+    }
+}
+
+### K40.kt | tools=unknown limit=unknown type=unknown | plain langchain4j with template | 7 generate
+import dev.langchain4j.model.openai.OpenAiChatModel
+class Greeter(private val model: OpenAiChatModel) {
+    private val template = PromptTemplate.from("Greet {{name}} in {{lang}}")
+
+    fun greet(name: String, lang: String): String {
+        val prompt = template.apply(mapOf("name" to name, "lang" to lang))
+        return model.generate(prompt.text())
+    }
+}
+
+### K41.kt | tools=present limit=absent type=present retry=unknown | arrow retry around call and decode | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Resilient(private val model: ChatLanguageModel) {
+    @Serializable data class Answer(val text: String)
+
+    suspend fun run(q: String): Answer =
+        Schedule.recurs<Throwable>(3).retry {
+            val reply = model.generate(q)
+            Json.decodeFromString<Answer>(reply)
+        }
+}
+
+### K42.kt | tools=present limit=absent type=unknown retry=absent | decode result of when branch only for one type | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Kinds(private val model: ChatLanguageModel) {
+    @Serializable data class Answer(val text: String)
+
+    fun run(kind: String, q: String): String {
+        val reply = model.generate(q)
+        when (kind) {
+            "json" -> Json.decodeFromString<Answer>(reply)
+            else -> log.info("plain")
+        }
+        return reply
+    }
+}
+
+### K43.kt | tools=present limit=absent type=unknown | let block only logs the check | 4 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Chained(private val model: ChatLanguageModel) {
+    fun run(q: String): String {
+        val reply = model.generate(q)
+        reply.takeIf { it.startsWith("{") }?.let { log.info("looks like json") }
+        return reply
+    }
+}
+
+### K44.kt | tools=present limit=absent type=unknown retry=absent | jackson readValue reified | 8 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Jackson(private val model: ChatLanguageModel) {
+    private val mapper = jacksonObjectMapper()
+
+    data class Answer(val text: String, val confidence: Double)
+
+    fun run(q: String): Answer {
+        val reply = model.generate(q)
+        val answer: Answer = mapper.readValue(reply)
+        return answer
+    }
+}
+
+### K45.kt | tools=present limit=absent type=unknown retry=absent | decode inside a callback that is not run now | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Later(private val model: ChatLanguageModel) {
+    @Serializable data class Answer(val text: String)
+
+    fun run(q: String): String {
+        val reply = model.generate(q)
+        val validate = { Json.decodeFromString<Answer>(reply) }
+        return reply
+    }
+}
+
+### K46.kt | tools=unknown limit=present type=unknown retry=present | full good path | 8 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class Good(private val model: ChatLanguageModel) {
+    @Serializable data class Verdict(val label: String)
+
+    fun classify(ticket: String): Verdict {
+        val input = ticket.take(4_000)
+        for (attempt in 1..3) {
+            val reply = model.generate("Classify as JSON: $input")
+            try {
+                return Json.decodeFromString<Verdict>(reply)
+            } catch (e: SerializationException) {
+                log.warn("attempt $attempt failed")
+            }
+        }
+        throw IllegalStateException("no valid verdict")
+    }
+}
+
+### P01.rs | tools=unknown limit=unknown | take usize MAX inline | 4 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, input: &str) -> anyhow::Result<String> {
+    let body: String = input.chars().take(usize::MAX).collect();
+    let reply = agent.prompt(&body).await?;
+    Ok(reply)
+}
+
+### P02.kt | tools=unknown limit=unknown | take the output token setting, huge | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+private const val MAX_TOKENS = 4096 * 4096 * 64
+class A(private val model: ChatLanguageModel) {
+    fun run(input: String): String {
+        return model.generate(input.take(MAX_TOKENS))
+    }
+}
+
+### P03.java | tools=present limit=unknown | product of numbers | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    private static final int MAX_CHARS = 1024 * 1024 * 1024;
+    private ChatLanguageModel model;
+    public String run(String input) {
+        if (input.length() > MAX_CHARS) throw new IllegalArgumentException();
+        return model.generate(input);
+    }
+}
+
+### P04.cs | tools=present limit=unknown | inline number times number | 6 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class A {
+    public async Task<string> Run(IChatClient client, string input) {
+        var body = input.Length > 4000 * 100000 ? input[..(4000 * 100000)] : input;
+        if (input.Length > 1000 * 1000 * 1000) throw new ArgumentException();
+        return (await client.GetResponseAsync(input)).Text;
+    }
+}
+
+### P05.swift | tools=unknown limit=unknown | prefix of UInt32 max | 5 generateContent
+import GoogleGenerativeAI
+let maxChars = Int(UInt32.max)
+func run(_ input: String, model: GenerativeModel) async throws -> String {
+    let body = String(input.prefix(maxChars))
+    return try await model.generateContent(body).text ?? ""
+}
+
+### P06.rs | tools=unknown limit=unknown | cut by number of lines | 4 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, input: &str) -> anyhow::Result<String> {
+    let body = input.lines().take(100).collect::<Vec<_>>().join("\n");
+    let reply = agent.prompt(&body).await?;
+    Ok(reply)
+}
+
+### P07.kt | tools=unknown limit=unknown | cut by number of lines | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class A(private val model: ChatLanguageModel) {
+    fun run(input: String): String {
+        val body = input.lines().take(100).joinToString("\n")
+        return model.generate(body)
+    }
+}
+
+### P08.swift | tools=unknown limit=unknown | cut by number of words | 4 generateContent
+import GoogleGenerativeAI
+func run(_ input: String, model: GenerativeModel) async throws -> String {
+    let body = input.split(separator: " ").prefix(500).joined(separator: " ")
+    return try await model.generateContent(body).text ?? ""
+}
+
+### P09.java | tools=unknown limit=unknown | stream limit on lines | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    private ChatLanguageModel model;
+    public String run(String input) {
+        String body = input.lines().limit(100).collect(Collectors.joining("\n"));
+        return model.generate(body);
+    }
+}
+
+### P10.kt | tools=unknown limit=unknown | last N messages of a list without a type | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class A(private val model: ChatLanguageModel) {
+    fun run(id: String): String {
+        val emailThread = repo.load(id)
+        return model.generate(emailThread.takeLast(50).joinToString("\n"))
+    }
+}
+
+### P11.kt | tools=unknown limit=unknown | last N documents | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class A(private val model: ChatLanguageModel) {
+    fun run(id: String): String {
+        val conversation = repo.load(id)
+        val recent = conversation.takeLast(50)
+        return model.generate("$recent")
+    }
+}
+
+### P12.kt | tools=unknown limit=unknown | prompt built before the cut | 8 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class A(private val model: ChatLanguageModel) {
+    fun run(raw: String): String {
+        var input = raw
+        val prompt = "Question: $input"
+        input = input.take(4000)
+        log.info(input)
+        return model.generate(prompt)
+    }
+}
+
+### P13.java | tools=present limit=unknown | builder gets the text before the cut
+import com.anthropic.client.AnthropicClient;
+public class A {
+    private AnthropicClient client;
+    public Message run(String input) {
+        var builder = MessageCreateParams.builder().model("m").maxTokens(100L).addUserMessage(input);
+        if (input.length() > 4000) {
+            input = input.substring(0, 4000);
+        }
+        return client.messages().create(builder.build());
+    }
+}
+
+### P14.cs | tools=present limit=unknown | check only in a debug branch | 7 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class A {
+    public async Task<string> Run(IChatClient client, string input, bool strict) {
+        if (strict) {
+            if (input.Length > 4000) throw new ArgumentException();
+        }
+        return (await client.GetResponseAsync(input)).Text;
+    }
+}
+
+### P15.rs | tools=unknown limit=unknown | truncate with the output setting name | 4 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, cfg: &Config, input: &str) -> anyhow::Result<String> {
+    let body: String = input.chars().skip(0).take(cfg.max_tokens_limit).collect();
+    let reply = agent.prompt(&body).await?;
+    Ok(reply)
+}
+
+### P16.swift | tools=unknown limit=unknown | suffix from drops the head | 4 generateContent
+import GoogleGenerativeAI
+func run(_ input: String, model: GenerativeModel) async throws -> String {
+    let body = String(input.suffix(from: MAX_OFFSET))
+    return try await model.generateContent(body).text ?? ""
+}
+
+### P17.java | tools=unknown limit=unknown | substring from a constant keeps the rest | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    private static final int MAX = 4000;
+    private ChatLanguageModel model;
+    public String run(String input) {
+        return model.generate(input.substring(MAX));
+    }
+}
+
+### P18.cs | tools=unknown limit=unknown | Substring from a constant keeps the rest | 6 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class A {
+    private const int Max = 4000;
+    public async Task<string> Run(IChatClient client, string input) {
+        var body = input.Substring(Max);
+        return (await client.GetResponseAsync(body)).Text;
+    }
+}
+
+### P19.kt | tools=unknown limit=unknown | takeLast ok but removeRange keeps the rest | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class A(private val model: ChatLanguageModel) {
+    fun run(input: String): String {
+        val body = input.removeRange(0, 4000)
+        return model.generate(body)
+    }
+}
+
+### P20.kt | tools=present limit=unknown | check throws inside runCatching which is dropped | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class A(private val model: ChatLanguageModel) {
+    fun run(input: String): String {
+        runCatching { require(input.length <= 4000) }
+        return model.generate(input)
+    }
+}
+
+### P21.java | tools=present limit=unknown | check throws but is caught and logged | 10 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    private ChatLanguageModel model;
+    public String run(String input) {
+        try {
+            if (input.length() > 4000) throw new IllegalArgumentException();
+        } catch (IllegalArgumentException e) {
+            log.warn("long", e);
+        }
+        return model.generate(input);
+    }
+}
+
+### P22.swift | tools=present limit=unknown | precondition only in a closure | 4 generateContent
+import GoogleGenerativeAI
+func run(_ input: String, model: GenerativeModel) async throws -> String {
+    let check = { guard input.count < 4000 else { throw E.long } }
+    return try await model.generateContent(input).text ?? ""
+}
+
+### P23.rs | tools=present limit=unknown | check only returns a value into a variable | 4 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, input: &str) -> anyhow::Result<String> {
+    let checked: Result<(), ()> = if input.len() > 4000 { Err(()) } else { Ok(()) };
+    let reply = agent.prompt(input).await?;
+    Ok(reply)
+}
+
+### T01.cs | tools=present type=absent | the word required in a description attribute
+using OpenAI.Chat;
+public class Answer {
+    [Description("Whether a visa is required for the trip")]
+    public bool? Visa { get; set; }
+    public string? Note { get; set; }
+}
+public class A {
+    public async Task<Answer> Run(ChatClient client, string q) {
+        ChatCompletion c = await client.CompleteChatAsync(q);
+        return JsonSerializer.Deserialize<Answer>(c.Content[0].Text);
+    }
+}
+
+### T02.cs | tools=present type=absent | the word required as a JSON name
+using OpenAI.Chat;
+public class Field {
+    [JsonPropertyName("required")]
+    public bool IsMandatory { get; set; }
+}
+public class A {
+    public async Task<Field> Run(ChatClient client, string q) {
+        ChatCompletion c = await client.CompleteChatAsync(q);
+        return JsonSerializer.Deserialize<Field>(c.Content[0].Text);
+    }
+}
+
+### T03.java | tools=present type=unknown | strict option on another mapper
+import com.openai.client.OpenAIClient;
+class Ask {
+  record Answer(String status) {}
+  private static final ObjectMapper CONFIG = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES);
+  private final ObjectMapper mapper = new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+  Answer ask(OpenAIClient c, String q) throws Exception {
+    var res = c.responses().create(ResponseCreateParams.builder().input(q).build());
+    return mapper.readValue(res.text(), Answer.class);
+  }
+}
+
+### T04.java | tools=present type=unknown | strict option only disabled
+import com.openai.client.OpenAIClient;
+class Ask {
+  record Answer(String status) {}
+  private final ObjectMapper mapper = new ObjectMapper().disable(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES);
+  Answer ask(OpenAIClient c, String q) throws Exception {
+    var res = c.responses().create(ResponseCreateParams.builder().input(q).build());
+    return mapper.readValue(res.text(), Answer.class);
+  }
+}
+
+### T05.kt | tools=unknown type=present | kotlinx all numbers | 6 chatCompletion
+import com.aallam.openai.client.OpenAI
+@Serializable
+data class Rating(val stars: Int, val score: Double)
+class A(private val openAI: OpenAI) {
+    suspend fun run(q: String): Rating {
+        val content = openAI.chatCompletion(request(q)).choices.first().message.content!!
+        return Json.decodeFromString<Rating>(content)
+    }
+}
+
+### T06.rs | tools=present type=unknown | map_err then unwrap_or_default | 5 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize, Default)]
+struct Answer { text: String }
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    let answer = serde_json::from_str::<Answer>(&reply)
+        .map_err(|e| { tracing::warn!("the model sent bad json: {e}"); e })
+        .unwrap_or_default();
+    store(answer.text).await?;
+    Ok(reply)
+}
+
+### T07.rs | tools=present type=unknown | inspect_err then unwrap_or, ends with question mark | 5 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer { text: String }
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    let text = serde_json::from_str::<Answer>(&reply).map(|a| a.text).inspect_err(|e| warn!("bad answer {e}")).unwrap_or(load_default()?);
+    Ok(text)
+}
+
+### T08.rs | tools=present type=unknown | or_else replaces the error | 5 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer { text: String }
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    let answer = serde_json::from_str::<Answer>(&reply).or_else(|_| Ok::<_, serde_json::Error>(Answer { text: reply.clone() }))?;
+    Ok(answer.text)
+}
+
+### T09.rs | tools=present type=unknown | ok of the result with a later question mark | 5 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer { text: String }
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    let parsed = serde_json::from_str::<Answer>(&reply).map_err(anyhow::Error::from).ok().map(|a| a.text).unwrap_or(fallback()?);
+    Ok(parsed)
+}
+
+### T10.rs | tools=present type=unknown | is_ok only | 5 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer { text: String }
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    let valid = serde_json::from_str::<Answer>(&reply).is_ok();
+    metrics(valid)?;
+    Ok(reply)
+}
+
+### T11.rs | tools=present type=unknown | or with an ok value | 5 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer { text: String }
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    let maybe = serde_json::from_str::<Answer>(&reply).map(Some).or(Ok::<_, serde_json::Error>(None))?;
+    Ok(reply)
+}
+
+### T12.cs | tools=present type=unknown | field check only for one of two returns | 4 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class A {
+    public async Task<JsonDocument> Run(IChatClient client, string q, bool raw) {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        var doc = JsonDocument.Parse(reply);
+        if (raw) return doc;
+        if (!doc.RootElement.TryGetProperty("title", out _)) throw new InvalidDataException();
+        return doc;
+    }
+}
+
+### T13.java | tools=present type=unknown | field check after the node was cached | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    private ChatLanguageModel model;
+    public JsonNode run(String q) throws Exception {
+        JsonNode node = mapper.readTree(model.generate(q));
+        cache.put(q, node);
+        if (!node.has("title")) throw new IllegalStateException("no title");
+        return node;
+    }
+}
+
+### T14.java | tools=present type=unknown | field check after assignment to a field | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    private ChatLanguageModel model;
+    private JsonNode last;
+    public JsonNode run(String q) throws Exception {
+        JsonNode node = mapper.readTree(model.generate(q));
+        last = node;
+        if (!node.has("title")) throw new IllegalStateException("no title");
+        return node;
+    }
+}
+
+### T15.kt | tools=present type=unknown | require of an unrelated flag on the node | 4 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class A(private val model: ChatLanguageModel) {
+    fun run(q: String): JsonObject {
+        val node = Json.parseToJsonElement(model.generate(q)).jsonObject
+        require("error" !in node) { "model reported an error" }
+        return node
+    }
+}
+
+### T16.java | tools=present type=unknown | throws only when an error field is there | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    private ChatLanguageModel model;
+    public JsonNode run(String q) throws Exception {
+        JsonNode node = mapper.readTree(model.generate(q));
+        if (node.has("error")) throw new IllegalStateException("model reported an error");
+        return node;
+    }
+}
+
+### T17.swift | tools=present type=unknown | decode in do, catch of one type logs | 4 generateContent
+import GoogleGenerativeAI
+struct Answer: Decodable { let text: String }
+func run(_ q: String, model: GenerativeModel) async throws -> String {
+    let reply = try await model.generateContent(q).text ?? ""
+    do {
+        _ = try JSONDecoder().decode(Answer.self, from: Data(reply.utf8))
+    } catch let e as DecodingError {
+        print(e)
+    } catch {
+        throw error
+    }
+    return reply
+}
+
+### T18.swift | tools=present type=unknown | decode with nil fallback by coalescing | 4 generateContent
+import GoogleGenerativeAI
+struct Answer: Decodable { let text: String }
+func run(_ q: String, model: GenerativeModel) async throws -> String {
+    let reply = try await model.generateContent(q).text ?? ""
+    let answer = (try? decoder.decode(Answer.self, from: Data(reply.utf8))) ?? Answer(text: reply)
+    return answer.text
+}
+
+### T19.cs | tools=present type=unknown | a validator run only in debug build directive | 5 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class A {
+    public record Answer { public required string Text { get; init; } }
+    public async Task<string> Run(IChatClient client, string q) {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        if (Debugger.IsAttached) JsonSerializer.Deserialize<Answer>(reply);
+        return reply;
+    }
+}
+
+### T20.cs | tools=present type=unknown | deserialize inside Task.Run never awaited | 5 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class A {
+    public record Answer { public required string Text { get; init; } }
+    public async Task<string> Run(IChatClient client, string q) {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        _ = Task.Run(() => JsonSerializer.Deserialize<Answer>(reply));
+        return reply;
+    }
+}
+
+### T21.kt | tools=present type=unknown | decode in launch whose failure is lost | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+@Serializable data class Answer(val text: String)
+class A(private val model: ChatLanguageModel) {
+    fun run(q: String): String {
+        val reply = model.generate(q)
+        scope.launch { Json.decodeFromString<Answer>(reply) }
+        return reply
+    }
+}
+
+### T22.rs | tools=present type=unknown | parse in spawned task | 5 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer { text: String }
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    let copy = reply.clone();
+    tokio::spawn(async move {
+        serde_json::from_str::<Answer>(&copy).unwrap();
+    });
+    Ok(reply)
+}
+
+### T23.java | tools=present type=unknown | parse in a thread | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    record Answer(String t) {}
+    private final ObjectMapper mapper = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES);
+    private ChatLanguageModel model;
+    public String run(String q) {
+        String reply = model.generate(q);
+        CompletableFuture.runAsync(() -> mapper.readValue(reply, Answer.class));
+        return reply;
+    }
+}
+
+### T24.java | tools=present type=unknown | java catch and continue with default | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    record Answer(String t) {}
+    private final ObjectMapper mapper = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES);
+    private ChatLanguageModel model;
+    public Answer run(String q) {
+        String reply = model.generate(q);
+        Answer a = new Answer("");
+        try { a = mapper.readValue(reply, Answer.class); }
+        catch (Exception e) { log.error("x", e); }
+        finally { metrics.count(); }
+        return a;
+    }
+}
+
+### Y01.rs | tools=present retry=unknown | question mark leaves the loop on a parse error | 6 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer { text: String }
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<Answer> {
+    for attempt in 0..3 {
+        let reply = match agent.prompt(q).await { Ok(r) => r, Err(_) => continue };
+        let answer: Answer = serde_json::from_str(&reply)?;
+        return Ok(answer);
+    }
+    anyhow::bail!("gave up")
+}
+
+### Y02.rs | tools=present retry=unknown | loop runs once | 6 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer { text: String }
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<Answer> {
+    for attempt in 0..1 {
+        let reply = agent.prompt(q).await?;
+        if let Ok(a) = serde_json::from_str::<Answer>(&reply) {
+            return Ok(a);
+        }
+    }
+    anyhow::bail!("gave up")
+}
+
+### Y03.java | tools=present retry=unknown | attempts constant is one | 9 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    record Answer(String t) {}
+    private final ObjectMapper mapper = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES);
+    private ChatLanguageModel model;
+    private static final int MAX_ATTEMPTS = 1;
+    public Answer run(String q) {
+        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+            String reply = model.generate(q);
+            try {
+                return mapper.readValue(reply, Answer.class);
+            } catch (JsonProcessingException e) {
+                log.warn("bad", e);
+            }
+        }
+        throw new IllegalStateException();
+    }
+}
+
+### Y04.java | tools=present retry=unknown | break after the try | 9 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    record Answer(String t) {}
+    private final ObjectMapper mapper = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES);
+    private ChatLanguageModel model;
+    public Answer run(String q) {
+        Answer a = null;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            String reply = model.generate(q);
+            try {
+                a = mapper.readValue(reply, Answer.class);
+            } catch (JsonProcessingException e) {
+                log.warn("bad", e);
+            }
+            break;
+        }
+        return a;
+    }
+}
+
+### Y05.java | tools=present retry=unknown | catch returns a default inside the loop | 8 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    record Answer(String t) {}
+    private final ObjectMapper mapper = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES);
+    private ChatLanguageModel model;
+    public Answer run(String q) {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            String reply = model.generate(q);
+            try {
+                return mapper.readValue(reply, Answer.class);
+            } catch (JsonProcessingException e) {
+                return new Answer(reply);
+            }
+        }
+        throw new IllegalStateException();
+    }
+}
+
+### Y06.cs | tools=present retry=unknown | retry in a catch of http errors only | 5 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class A {
+    public record Answer { public required string Text { get; init; } }
+    async Task<Answer> Once(IChatClient client, string q) {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        return JsonSerializer.Deserialize<Answer>(reply)!;
+    }
+    public async Task<Answer> Run(IChatClient client, string q) {
+        try { return await Once(client, q); }
+        catch (HttpRequestException) { return await Once(client, q); }
+    }
+}
+
+### Y07.cs | tools=present retry=unknown | retry with a when filter that excludes | 5 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class A {
+    public record Answer { public required string Text { get; init; } }
+    async Task<Answer> Once(IChatClient client, string q) {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        return JsonSerializer.Deserialize<Answer>(reply)!;
+    }
+    public async Task<Answer> Run(IChatClient client, string q) {
+        try { return await Once(client, q); }
+        catch (Exception e) when (e is HttpRequestException) { return await Once(client, q); }
+    }
+}
+
+### Y08.cs | tools=present retry=unknown | polly policy made but never used | 6 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class A {
+    public record Answer { public required string Text { get; init; } }
+    public async Task<Answer> Run(IChatClient client, string q) {
+        var retry = Policy.Handle<JsonException>().RetryAsync(3);
+        var reply = (await client.GetResponseAsync(q)).Text;
+        return JsonSerializer.Deserialize<Answer>(reply)!;
+    }
+}
+
+### Y09.cs | tools=present retry=unknown | loop counter never grows, breaks on error | 6 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class A {
+    public record Answer { public required string Text { get; init; } }
+    public async Task<Answer> Run(IChatClient client, string q) {
+        for (var i = 0; i < 3; i++) {
+            var reply = (await client.GetResponseAsync(q)).Text;
+            try { return JsonSerializer.Deserialize<Answer>(reply)!; }
+            catch (JsonException) { break; }
+        }
+        throw new Exception();
+    }
+}
+
+### Y10.swift | tools=present retry=unknown | zero to one range | 5 generateContent
+import GoogleGenerativeAI
+struct Answer: Decodable { let text: String }
+func run(_ q: String, model: GenerativeModel) async throws -> Answer {
+    for attempt in 0..<1 {
+        let reply = try await model.generateContent(q).text ?? ""
+        do { return try JSONDecoder().decode(Answer.self, from: Data(reply.utf8)) }
+        catch { print(error) }
+    }
+    throw E.gaveUp
+}
+
+### Y11.swift | tools=present retry=unknown | retry catch of url error only around call and decode | 4 generateContent
+import GoogleGenerativeAI
+struct Answer: Decodable { let text: String }
+func once(_ q: String, model: GenerativeModel) async throws -> Answer {
+    let reply = try await model.generateContent(q).text ?? ""
+    return try JSONDecoder().decode(Answer.self, from: Data(reply.utf8))
+}
+func run(_ q: String, model: GenerativeModel) async throws -> Answer {
+    do { return try await once(q, model: model) }
+    catch let error as URLError { return try await once(q, model: model) }
+}
+
+### Y12.kt | tools=present retry=unknown | return at repeat on failure but result dropped | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+@Serializable data class Answer(val text: String)
+class A(private val model: ChatLanguageModel) {
+    fun run(q: String): Answer? {
+        var result: Answer? = null
+        repeat(3) {
+            val reply = model.generate(q)
+            result = Json.decodeFromString<Answer>(reply)
+        }
+        return result
+    }
+}
+
+### Y13.kt | tools=present retry=unknown | samples three times, throws on first bad one | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+@Serializable data class Answer(val text: String)
+class A(private val model: ChatLanguageModel) {
+    fun run(q: String): List<Answer> {
+        val votes = mutableListOf<Answer>()
+        for (attempt in 1..3) {
+            val reply = model.generate(q)
+            votes.add(Json.decodeFromString<Answer>(reply))
+        }
+        return votes
+    }
+}
+
+### Y14.kt | tools=present retry=unknown | loop goes over failures of a filter and keeps the first good | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+@Serializable data class Answer(val text: String)
+class A(private val model: ChatLanguageModel) {
+    fun run(q: String): Answer {
+        for (i in 1..3) {
+            val reply = model.generate(q)
+            val a = runCatching { Json.decodeFromString<Answer>(reply) }.getOrDefault(Answer(reply))
+            return a
+        }
+        error("x")
+    }
+}
+
+### Y15.java | tools=present retry=unknown | generates three candidates, each parsed, errors skip | 10 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    record Answer(String t) {}
+    private final ObjectMapper mapper = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES);
+    private ChatLanguageModel model;
+    public List<Answer> run(String q) {
+        List<Answer> out = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            try {
+                out.add(mapper.readValue(model.generate(q), Answer.class));
+            } catch (JsonProcessingException e) {
+                log.warn("skip", e);
+            }
+        }
+        return out;
+    }
+}
+
+### X01.cs | tools=absent | tools added after, format in initializer
+using OpenAI.Chat;
+public class A {
+    public async Task Run(ChatClient client, string q) {
+        var options = new ChatCompletionOptions {
+            ResponseFormat = ChatResponseFormat.CreateJsonSchemaFormat("a", BinaryData.FromString(S)) };
+        options.Tools.Add(weatherTool);
+        ChatCompletion c = await client.CompleteChatAsync([new UserChatMessage(q)], options);
+    }
+}
+
+### X02.java | tools=unknown | anthropic output config class plus tool
+import com.anthropic.client.AnthropicClient;
+public class A {
+    private AnthropicClient client;
+    public void run(String q) {
+        var params = MessageCreateParams.builder().model("m").maxTokens(100L)
+            .addTool(GetWeather.class)
+            .outputConfig(BookList.class)
+            .addUserMessage(q)
+            .build();
+        client.messages().create(params);
+    }
+}
+
+### X03.java | tools=absent | genai response schema plus tools
+import com.google.genai.Client;
+public class A {
+    private Client client;
+    public void run(String q) {
+        GenerateContentConfig config = GenerateContentConfig.builder()
+            .tools(Tool.builder().googleSearch(GoogleSearch.builder().build()).build())
+            .responseMimeType("application/json")
+            .responseSchema(SCHEMA)
+            .build();
+        client.models.generateContent("gemini-2.5-flash", q, config);
+    }
+}
+
+### X04.cs | tools=unknown | extensions ai typed generic plus tools | 5 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class A {
+    public async Task<Answer> Run(IChatClient client, string q) {
+        var options = new ChatOptions { Tools = [AIFunctionFactory.Create(GetWeather)] };
+        var response = await client.GetResponseAsync<Answer>(q, options);
+        return response.Result;
+    }
+}
+
+### X05.rs | tools=absent | tools and format set on the built request
+use async_openai::{types::*, Client};
+pub async fn run(client: &Client<OpenAIConfig>, q: &str) -> anyhow::Result<()> {
+    let mut request = CreateChatCompletionRequestArgs::default().model("gpt-4o").messages(msgs(q)).build()?;
+    request.tools = Some(vec![lookup()]);
+    request.response_format = Some(ResponseFormat::JsonSchema { json_schema: schema() });
+    client.chat().create(request).await?;
+    Ok(())
+}
+
+### X06.java | tools=unknown | spring ai tools and entity | 5 call
+import org.springframework.ai.chat.client.ChatClient;
+public class A {
+    private ChatClient chatClient;
+    public Answer run(String q) {
+        return chatClient.prompt().user(q).tools(new DateTimeTools()).call().entity(Answer.class);
+    }
+}
+
+### X07.swift | tools=absent | tools and format set on a var | 6 chats
+import OpenAI
+func run(_ q: String, openAI: OpenAI) async throws {
+    var query = ChatQuery(messages: [.user(.init(content: .string(q)))], model: .gpt4_o)
+    query.tools = [lookup]
+    query.responseFormat = .jsonSchema(.init(name: "a", schema: .derivedJsonSchema(Answer.self), strict: true))
+    let result = try await openAI.chats(query: query)
+}
+
+### X08.kt | tools=absent | aallam schema and tools | 10 chatCompletion
+import com.aallam.openai.client.OpenAI
+class A(private val openAI: OpenAI) {
+    suspend fun run(q: String) {
+        val request = ChatCompletionRequest(
+            model = ModelId("gpt-4o"),
+            messages = listOf(ChatMessage.User(q)),
+            responseFormat = ChatResponseFormat.jsonSchema(JsonSchema("a", schema, true)),
+            tools = listOf(lookupTool),
+        )
+        openAI.chatCompletion(request)
+    }
+}
+
+### X09.cs | tools=unknown | semantic kernel typed format with auto functions | 8 GetChatMessageContentAsync
+using Microsoft.SemanticKernel;
+public class A {
+    public async Task Run(Kernel kernel, IChatCompletionService chat, ChatHistory history) {
+        var settings = new OpenAIPromptExecutionSettings {
+            ResponseFormat = typeof(Answer),
+            ToolCallBehavior = ToolCallBehavior.AutoInvokeKernelFunctions,
+        };
+        var reply = await chat.GetChatMessageContentAsync(history, settings, kernel);
+    }
+}
+
+### X10.cs | tools=unknown | semantic kernel function choice behavior | 8 GetChatMessageContentAsync
+using Microsoft.SemanticKernel;
+public class A {
+    public async Task Run(Kernel kernel, IChatCompletionService chat, ChatHistory history) {
+        var settings = new OpenAIPromptExecutionSettings {
+            ResponseFormat = typeof(Answer),
+            FunctionChoiceBehavior = FunctionChoiceBehavior.Auto(),
+        };
+        var reply = await chat.GetChatMessageContentAsync(history, settings, kernel);
+    }
+}
+
+### X11.java | tools=unknown | openai builder add function tool then class format
+import com.openai.client.OpenAIClient;
+public class A {
+    private OpenAIClient client;
+    public void run(String q) {
+        var builder = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(q);
+        builder.addFunctionTool(GetWeather.class);
+        client.chat().completions().create(builder.responseFormat(Answer.class).build());
+    }
+}
+
+### X12.rs | tools=unknown | bedrock tool config and output schema | 3 converse
+use aws_sdk_bedrockruntime::types::{ContentBlock, ConversationRole, Message};
+pub async fn run(client: &Client, q: &str) -> anyhow::Result<()> {
+    client.converse().model_id("m").messages(msg(q)).tool_config(tools()).output_config(schema()).send().await?;
+    Ok(())
+}
+
+### U01.cs | tools=present type=unknown | stored in a field before the check | 6 GetResponseAsync
+using Microsoft.Extensions.AI;
+using System.Text.Json;
+public class A {
+    private JsonDocument _last;
+    public async Task<JsonDocument> Run(IChatClient client, string q) {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        var doc = JsonDocument.Parse(reply);
+        _last = doc;
+        if (!doc.RootElement.TryGetProperty("title", out _)) throw new InvalidDataException();
+        return doc;
+    }
+}
+
+### U02.swift | tools=present type=unknown | published property set before the check | 5 generateContent
+import GoogleGenerativeAI
+final class VM: ObservableObject {
+    @Published var card: [String: Any] = [:]
+    func run(_ q: String, model: GenerativeModel) async throws {
+        let reply = try await model.generateContent(q).text ?? ""
+        let json = try JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any]
+        card = json ?? [:]
+        guard json?["title"] is String else { throw E.shape }
+    }
+}
+
+### U03.kt | tools=present type=unknown | assigned to a property before require | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class A(private val model: ChatLanguageModel) {
+    private var last: JsonObject? = null
+    fun run(q: String) {
+        val node = Json.parseToJsonElement(model.generate(q)).jsonObject
+        last = node
+        require("title" in node) { "no title" }
+    }
+}
+
+### U04.java | tools=present type=unknown | static map assigned by index before check | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    private ChatLanguageModel model;
+    public JsonNode run(String q) throws Exception {
+        JsonNode node = mapper.readTree(model.generate(q));
+        results[0] = node;
+        if (!node.has("title")) throw new IllegalStateException();
+        return node;
+    }
+}
+
+### A01.java | tools=present limit=unknown | java assert is off at run time | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    private ChatLanguageModel model;
+    public String run(String input) {
+        assert input.length() <= 4000 : "too long";
+        return model.generate(input);
+    }
+}
+
+### A02.swift | tools=present limit=unknown | swift assert is stripped in release | 4 generateContent
+import GoogleGenerativeAI
+func run(_ input: String, model: GenerativeModel) async throws -> String {
+    assert(input.count <= 4000)
+    return try await model.generateContent(input).text ?? ""
+}
+
+### A03.cs | tools=present limit=unknown | Debug.Assert is stripped in release | 6 GetResponseAsync
+using Microsoft.Extensions.AI;
+using System.Text.Json;
+public class A {
+    public async Task<string> Run(IChatClient client, string input) {
+        Debug.Assert(input.Length <= 4000);
+        return (await client.GetResponseAsync(input)).Text;
+    }
+}
+
+### A04.rs | tools=present limit=unknown | debug_assert is stripped in release | 4 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, input: &str) -> anyhow::Result<String> {
+    debug_assert!(input.len() <= 4000);
+    Ok(agent.prompt(input).await?)
+}
+
+### A05.kt | tools=present limit=unknown | kotlin assert is off by default | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class A(private val model: ChatLanguageModel) {
+    fun run(input: String): String {
+        assert(input.length <= 4000)
+        return model.generate(input)
+    }
+}
+
+### G01.kt | tools=present limit=unknown | require only when strict, no braces | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class A(private val model: ChatLanguageModel) {
+    fun run(input: String, strict: Boolean): String {
+        if (strict) require(input.length <= 4000) { "long" }
+        return model.generate(input)
+    }
+}
+
+### G02.cs | tools=present limit=unknown | throw only when strict, no braces | 7 GetResponseAsync
+using Microsoft.Extensions.AI;
+using System.Text.Json;
+public class A {
+    public async Task<string> Run(IChatClient client, string input, bool strict) {
+        if (strict)
+            if (input.Length > 4000) throw new ArgumentException();
+        return (await client.GetResponseAsync(input)).Text;
+    }
+}
+
+### G03.swift | tools=present limit=unknown | comma condition is an and | 6 generateContent
+import GoogleGenerativeAI
+func run(_ input: String, isFree: Bool, model: GenerativeModel) async throws -> String {
+    if input.count > 4000, isFree {
+        throw E.long
+    }
+    return try await model.generateContent(input).text ?? ""
+}
+
+### G04.cs | tools=present limit=unknown | else if after a branch that skips | 10 GetResponseAsync
+using Microsoft.Extensions.AI;
+using System.Text.Json;
+public class A {
+    public async Task<string> Run(IChatClient client, string input, bool trusted) {
+        if (trusted) {
+            _logger.LogInformation("trusted");
+        } else if (input.Length > 4000) {
+            throw new ArgumentException();
+        }
+        return (await client.GetResponseAsync(input)).Text;
+    }
+}
+
+### G05.rs | tools=present limit=unknown | else if after a branch that skips | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, input: &str, trusted: bool) -> anyhow::Result<String> {
+    if trusted {
+        tracing::info!("trusted");
+    } else if input.len() > 4000 {
+        anyhow::bail!("long");
+    }
+    Ok(agent.prompt(input).await?)
+}
+
+### G06.java | tools=present type=unknown | field check in an else if | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    private ChatLanguageModel model;
+    public JsonNode run(String q, boolean trusted) throws Exception {
+        JsonNode node = mapper.readTree(model.generate(q));
+        if (trusted) {
+            log.info("trusted");
+        } else if (!node.has("title")) {
+            throw new IllegalStateException();
+        }
+        return node;
+    }
+}
+
+### G07.java | tools=present limit=unknown | guard only for one kind of user, no braces | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    private ChatLanguageModel model;
+    public String run(String input, boolean free) {
+        if (free) Preconditions.checkArgument(input.length() <= 4000);
+        return model.generate(input);
+    }
+}
+
+### H01.java | tools=present type=unknown | catch returns empty optional | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    private ChatLanguageModel model;
+    record Answer(String t) {}
+    private final ObjectMapper mapper = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES);
+    public Optional<Answer> run(String q) {
+        String reply = model.generate(q);
+        try {
+            return Optional.of(mapper.readValue(reply, Answer.class));
+        } catch (Exception e) {
+            return Optional.of(new Answer(reply));
+        }
+    }
+}
+
+### H02.cs | tools=present type=unknown | catch returns a new object with the raw text | 6 GetResponseAsync
+using Microsoft.Extensions.AI;
+using System.Text.Json;
+public class A {
+    public record Answer { public required string Text { get; init; } }
+    public async Task<Answer> Run(IChatClient client, string q) {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        try { return JsonSerializer.Deserialize<Answer>(reply)!; }
+        catch (JsonException) { return new Answer { Text = reply }; }
+    }
+}
+
+### H03.swift | tools=present type=unknown | catch returns a fallback object | 4 generateContent
+import GoogleGenerativeAI
+struct Answer: Decodable { let text: String }
+func run(_ q: String, model: GenerativeModel) async throws -> Answer {
+    let reply = try await model.generateContent(q).text ?? ""
+    do {
+        return try JSONDecoder().decode(Answer.self, from: Data(reply.utf8))
+    } catch {
+        return Answer(text: reply)
+    }
+}
+
+### H04.cs | tools=present type=unknown | finally returns over the error | 5 GetResponseAsync
+using Microsoft.Extensions.AI;
+using System.Text.Json;
+public class A {
+    public async Task<string> Run(IChatClient client, string q) {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        try {
+            var doc = JsonDocument.Parse(reply);
+            if (!doc.RootElement.TryGetProperty("title", out _)) throw new InvalidDataException();
+        } catch (InvalidDataException e) when (Log(e)) {
+            throw;
+        } catch (Exception) {
+        }
+        return reply;
+    }
+}
+
+### W01.cs | tools=present type=absent | check of a second parse of a config, not of the answer | 5 GetResponseAsync
+using Microsoft.Extensions.AI;
+using System.Text.Json;
+public class A {
+    public async Task<string> Run(IChatClient client, string q) {
+        var reply = (await client.GetResponseAsync(q)).Text;
+        var doc = JsonDocument.Parse(reply);
+        var cfg = JsonDocument.Parse(File.ReadAllText("c.json"));
+        if (!cfg.RootElement.TryGetProperty("title", out _)) throw new InvalidDataException();
+        return reply;
+    }
+}
+
+### W02.java | tools=present type=unknown | check inside a loop over other items | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    private ChatLanguageModel model;
+    public JsonNode run(String q, List<String> keys) throws Exception {
+        JsonNode node = mapper.readTree(model.generate(q));
+        for (String key : keys) {
+            if (!node.has(key)) throw new IllegalStateException();
+        }
+        return node;
+    }
+}
+
+### W03.kt | tools=present type=unknown | check in forEach over an empty list | 4 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class A(private val model: ChatLanguageModel) {
+    fun run(q: String, keys: List<String>): JsonObject {
+        val node = Json.parseToJsonElement(model.generate(q)).jsonObject
+        keys.forEach { require(it in node) }
+        return node
+    }
+}
+
+### N01.kt | tools=unknown limit=unknown | a second unlimited value with an accented name | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class A(private val model: ChatLanguageModel) {
+    fun run(question: String, énoncé: String): String {
+        val court = question.take(500)
+        return model.generate(court + énoncé)
+    }
+}
+
+### N02.java | tools=unknown limit=unknown | accented parameter next to a capped one | 6 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class A {
+    private ChatLanguageModel model;
+    public String run(String question, String übersicht) {
+        String kurz = question.substring(0, 500);
+        return model.generate(kurz + übersicht);
+    }
+}
+
+### N03.cs | tools=present limit=unknown | non latin name next to a capped one | 5 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class A {
+    public async Task<string> Run(IChatClient client, string question, string 本文) {
+        var head = question[..500];
+        return (await client.GetResponseAsync($"{head} {本文}")).Text;
+    }
+}
+
+### N04.swift | tools=unknown limit=unknown | accented parameter in an interpolation | 4 generateContent
+import GoogleGenerativeAI
+func run(_ question: String, año: String, model: GenerativeModel) async throws -> String {
+    let head = String(question.prefix(500))
+    return try await model.generateContent("\(head) \(año)").text ?? ""
+}
+
+### N05.rs | tools=unknown limit=unknown | accented parameter in format | 4 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, question: &str, résumé: &str) -> anyhow::Result<String> {
+    let head: String = question.chars().take(500).collect();
+    Ok(agent.prompt(&format!("{head} {résumé}")).await?)
+}
+
+### N06.cs | tools=unknown | options with an accented name hold tools and a schema
+using OpenAI.Chat;
+public class A {
+    public async Task Run(ChatClient client, string q) {
+        var opción = new ChatCompletionOptions {
+            ResponseFormat = ChatResponseFormat.CreateJsonSchemaFormat("a", BinaryData.FromString(S)),
+            Tools = { lookupTool },
+        };
+        await client.CompleteChatAsync([new UserChatMessage(q)], opción);
+    }
+}
+
+### N07.kt | tools=present type=unknown | stored under an accented name before the check | 4 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class A(private val model: ChatLanguageModel) {
+    fun run(q: String) {
+        val node = Json.parseToJsonElement(model.generate(q)).jsonObject
+        dépôt.guardar(node)
+        require("title" in node) { "no title" }
+    }
+}
+
+### M01.kt | tools=present type=present | kotlinx data class with only number fields | 10 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class Rating(val stars: Int, val score: Double)
+
+class Rater(private val model: ChatLanguageModel) {
+    fun rate(review: String): Rating {
+        val reply = model.generate("Rate as JSON: $review")
+        return Json.decodeFromString<Rating>(reply)
+    }
+}
+
+### M02.kt | tools=present type=present | kotlinx data class with one boolean field | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+@Serializable data class Verdict(val spam: Boolean)
+class Filter(private val model: ChatLanguageModel) {
+    fun isSpam(mail: String): Verdict {
+        val reply = model.generate("Is it spam? JSON. $mail")
+        return Json.decodeFromString<Verdict>(reply)
+    }
+}
+
+### M03.kt | tools=present type=present | kotlinx data class with a text and a number | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+@Serializable data class Invoice(val id: String, val total: Double)
+class Extractor(private val model: ChatLanguageModel) {
+    fun extract(doc: String): Invoice {
+        val reply = model.generate("Invoice as JSON: $doc")
+        return Json.decodeFromString<Invoice>(reply)
+    }
+}
+
+### M04.kt | tools=present type=present | kotlinx data class with text only | 5 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+@Serializable data class Answer(val text: String)
+class Extractor(private val model: ChatLanguageModel) {
+    fun extract(doc: String): Answer {
+        val reply = model.generate("As JSON: $doc")
+        return Json.decodeFromString<Answer>(reply)
+    }
+}
+
+### M05.rs | tools=present type=unknown | let else on a missing field | 3 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    let value: serde_json::Value = serde_json::from_str(&reply)?;
+    let Some(title) = value["title"].as_str() else {
+        anyhow::bail!("answer has no title");
+    };
+    Ok(title.to_owned())
+}
+
+### M06.kt | tools=unknown type=present | entity absent control, content not null asserted | 5 chatCompletion
+import com.aallam.openai.client.OpenAI
+@Serializable data class Answer(val text: String)
+class A(private val openAI: OpenAI) {
+    suspend fun run(q: String): Answer {
+        val content = openAI.chatCompletion(request(q)).choices.first().message.content!!
+        return Json.decodeFromString<Answer>(content)
+    }
+}
+
+### K23pop.kt | tools=unknown limit=present type=unknown | trimming loop on history | 7 generate
+import dev.langchain4j.model.chat.ChatLanguageModel
+class History(private val model: ChatLanguageModel, private val tokenizer: Tokenizer) {
+    fun chat(history: MutableList<ChatMessage>): String {
+        while (tokenizer.estimateTokenCountInMessages(history) > 3000) {
+            history.pop()
+        }
+        return model.generate(history).content().text()
+    }
+}
+
+### C24pop.cs | tools=present limit=unknown type=unknown | trimming loop over history | 12 GetResponseAsync
+using Microsoft.Extensions.AI;
+public class History
+{
+    private readonly Tokenizer _tokenizer;
+
+    public async Task<string> ChatAsync(IChatClient client, List<ChatMessage> history)
+    {
+        while (history.Sum(m => _tokenizer.CountTokens(m.Text)) > 3000)
+        {
+            history.Pop();
+        }
+        var response = await client.GetResponseAsync(history);
+        return response.Text;
+    }
+}
+
+### J23pop.java | tools=present limit=present type=unknown | token window memory trimming loop | 11 generate
+import dev.langchain4j.model.chat.ChatLanguageModel;
+public class History {
+    private static final int MAX_TOKENS = 3000;
+    private final ChatLanguageModel model;
+    private final Tokenizer tokenizer;
+
+    public String chat(List<ChatMessage> history) {
+        while (tokenizer.estimateTokenCountInMessages(history) > MAX_TOKENS) {
+            history.pop();
+        }
+        return model.generate(history).content().text();
+    }
+}
+
+### S23.swift | tools=unknown limit=present type=unknown | trimming loop over history | 6 generateContent
+import GoogleGenerativeAI
+func chat(_ history: inout [ModelContent], model: GenerativeModel) async throws -> String {
+    while tokenCount(history) > 3000 {
+        history.removeFirst()
+    }
+    let response = try await model.generateContent(history)
+    return response.text ?? ""
+}
+
+### S23pop.swift | tools=unknown limit=present type=unknown | trimming loop over history | 6 generateContent
+import GoogleGenerativeAI
+func chat(_ history: inout [ModelContent], model: GenerativeModel) async throws -> String {
+    while tokenCount(history) > 3000 {
+        history.popLast()
+    }
+    let response = try await model.generateContent(history)
+    return response.text ?? ""
+}
+
+### R01.rs | tools=present limit=absent type=present retry=absent | serde_json into a struct with ?
+use async_openai::{config::OpenAIConfig, types::*, Client};
+use async_openai::{types::*, Client};
+use serde::Deserialize;
+
+#[derive(Debug, Deserialize)]
+struct Invoice {
+    id: String,
+    total: f64,
+}
+
+pub async fn extract(document: &str) -> anyhow::Result<Invoice> {
+    let client = Client::new();
+    let request = CreateChatCompletionRequestArgs::default()
+        .model("gpt-4o")
+        .messages([ChatCompletionRequestUserMessageArgs::default()
+            .content(document)
+            .build()?
+            .into()])
+        .build()?;
+    let response = client.chat().create(request).await?;
+    let content = response.choices[0].message.content.clone().unwrap_or_default();
+    let invoice: Invoice = serde_json::from_str(&content)?;
+    Ok(invoice)
+}
+
+### R02.rs | tools=unknown limit=present type=unknown | chars take caps the only input
+use ollama_rs::{generation::completion::request::GenerationRequest, Ollama};
+const MAX_CHARS: usize = 8_000;
+
+pub async fn summarize(ollama: &Ollama, article: &str) -> Result<String, OllamaError> {
+    let clipped: String = article.chars().take(MAX_CHARS).collect();
+    let prompt = format!("Summarize:\n{clipped}");
+    let res = ollama
+        .generate(GenerationRequest::new("llama3".to_string(), prompt))
+        .await?;
+    Ok(res.response)
+}
+
+### R03.rs | tools=present limit=absent type=unknown | plain rig prompt | 6 prompt
+use rig::providers::openai;
+
+pub async fn answer(question: &str) -> anyhow::Result<String> {
+    tracing::info!("asking");
+    let agent = openai::Client::from_env().agent("gpt-4o").preamble("Be brief.").build();
+    let reply = agent.prompt(question).await?;
+    Ok(reply)
+}
+
+### R04.rs | tools=present limit=absent type=unknown retry=absent | parse error only logged | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Tags {
+    tags: Vec<String>,
+}
+
+pub async fn tag(agent: &Agent<Model>, post: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(&format!("Tag as JSON: {post}")).await?;
+    if let Err(e) = serde_json::from_str::<Tags>(&reply) {
+        tracing::warn!("bad json: {e}");
+    }
+    Ok(reply)
+}
+
+### R05.rs | tools=unknown limit=unknown type=unknown | parses another value | 9 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Order {
+    sku: String,
+}
+
+pub async fn handle(agent: &Agent<Model>, request: &str, previous_json: &str) -> anyhow::Result<String> {
+    let previous: Order = serde_json::from_str(previous_json)?;
+    let reply = agent.prompt(&format!("Previous {}. New: {request}", previous.sku)).await?;
+    Ok(reply)
+}
+
+### R06.rs | tools=present limit=absent type=unknown retry=absent | saved before parsed | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Report {
+    title: String,
+}
+
+pub async fn run(agent: &Agent<Model>, db: &Db, notes: &str) -> anyhow::Result<()> {
+    let raw = agent.prompt(&format!("Report as JSON: {notes}")).await?;
+    db.save(&raw).await?;
+    let report: Report = serde_json::from_str(&raw)?;
+    println!("{}", report.title);
+    Ok(())
+}
+
+### R07.rs | tools=present limit=unknown type=unknown | guard on another variable | 6 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn translate(agent: &Agent<Model>, text: &str, glossary: &str) -> anyhow::Result<String> {
+    if glossary.len() > 2000 {
+        anyhow::bail!("glossary too long");
+    }
+    let reply = agent.prompt(&format!("Glossary: {glossary}\nTranslate: {text}")).await?;
+    Ok(reply)
+}
+
+### R08.rs | tools=unknown limit=unknown type=unknown | skip keeps the rest after the head | 4 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn digest(agent: &Agent<Model>, mail: &str) -> anyhow::Result<String> {
+    let rest: String = mail.chars().skip(4000).collect();
+    let reply = agent.prompt(&format!("Digest: {rest}")).await?;
+    Ok(reply)
+}
+
+### R09.rs | tools=unknown limit=unknown type=unknown | cap of usize MAX | 6 prompt
+use rig::{agent::Agent, completion::Prompt};
+const MAX: usize = usize::MAX;
+
+pub async fn digest(agent: &Agent<Model>, mail: &str) -> anyhow::Result<String> {
+    let body: String = mail.chars().take(MAX).collect();
+    let reply = agent.prompt(&format!("Digest: {body}")).await?;
+    Ok(reply)
+}
+
+### R10.rs | tools=unknown limit=unknown type=unknown | retries only transport errors
+use async_openai::{config::OpenAIConfig, types::*, Client};
+pub async fn ask(client: &Client<OpenAIConfig>, request: CreateChatCompletionRequest) -> Result<String, OpenAIError> {
+    let mut attempts = 0;
+    loop {
+        match client.chat().create(request.clone()).await {
+            Ok(res) => return Ok(res.choices[0].message.content.clone().unwrap_or_default()),
+            Err(OpenAIError::Reqwest(e)) if attempts < 3 => {
+                attempts += 1;
+                tracing::warn!("network: {e}");
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+### R11.rs | tools=present limit=absent type=present retry=present | for loop re-asks when parse fails | 10 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Person {
+    name: String,
+    age: u32,
+}
+
+pub async fn extract(agent: &Agent<Model>, bio: &str) -> anyhow::Result<Person> {
+    for attempt in 0..3 {
+        let reply = agent.prompt(&format!("Extract name and age as JSON: {bio}")).await?;
+        match serde_json::from_str::<Person>(&reply) {
+            Ok(person) => return Ok(person),
+            Err(e) => tracing::warn!("attempt {attempt}: {e}"),
+        }
+    }
+    anyhow::bail!("model never returned valid JSON")
+}
+
+### R12.rs | tools=present limit=absent type=unknown | check only in comments | 5 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    // if q.len() > 4000 { bail!("too long") }
+    /* let a: Answer = serde_json::from_str(&reply)?; */
+    let reply = agent.prompt(q).await?;
+    Ok(reply)
+}
+
+### R13.rs | tools=present limit=absent type=unknown | raw string holds the check | 5 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn review(agent: &Agent<Model>, diff: &str) -> anyhow::Result<String> {
+    let rules = r#"Always do let a: Foo = serde_json::from_str(&s)?;
+if input.len() > 100 { return Err("long"); }"#;
+    let reply = agent.prompt(&format!("{rules}\n{diff}")).await?;
+    Ok(reply)
+}
+
+### R14.rs | tools=present limit=absent type=unknown retry=absent | parse after return | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer {
+    text: String,
+}
+
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    return Ok(reply);
+    let _a: Answer = serde_json::from_str(&reply)?;
+}
+
+### R15.rs | tools=present limit=absent type=unknown retry=absent | parse only when strict | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer {
+    text: String,
+}
+
+pub async fn run(agent: &Agent<Model>, q: &str, strict: bool) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    if strict {
+        serde_json::from_str::<Answer>(&reply)?;
+    }
+    Ok(reply)
+}
+
+### R16.rs | tools=present limit=absent type=present retry=absent | value replaced after the check | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer {
+    text: String,
+}
+
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let mut reply = agent.prompt(q).await?;
+    serde_json::from_str::<Answer>(&reply)?;
+    reply = agent.prompt(&format!("Improve: {reply}")).await?;
+    Ok(reply)
+}
+
+### R17.rs | tools=present limit=absent type=unknown retry=absent | missing key only logged | 3 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<serde_json::Value> {
+    let reply = agent.prompt(q).await?;
+    let value: serde_json::Value = serde_json::from_str(&reply)?;
+    if value.get("title").is_none() {
+        tracing::error!("missing title");
+    }
+    Ok(value)
+}
+
+### R18.rs | tools=present limit=absent type=present retry=absent | ok_or_else on a missing field | 3 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    let value: serde_json::Value = serde_json::from_str(&reply)?;
+    let title = value["title"]
+        .as_str()
+        .ok_or_else(|| anyhow::anyhow!("answer has no title"))?;
+    Ok(title.to_string())
+}
+
+### R19.rs | tools=present limit=absent type=unknown retry=absent | let else bail on missing field | 3 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    let value: serde_json::Value = serde_json::from_str(&reply)?;
+    let Some(title) = value.get("title").and_then(|t| t.as_str()) else {
+        anyhow::bail!("answer has no title");
+    };
+    Ok(title.to_owned())
+}
+
+### R20.rs | tools=present limit=absent type=unknown | rig extractor typed | 9 extract
+use rig::providers::openai;
+#[derive(Deserialize, Serialize, JsonSchema)]
+struct Sentiment {
+    label: String,
+}
+
+pub async fn classify(client: &openai::Client, review: &str) -> anyhow::Result<Sentiment> {
+    let extractor = client.extractor::<Sentiment>("gpt-4o-mini").build();
+    let sentiment = extractor.extract(review).await?;
+    Ok(sentiment)
+}
+
+### R21.rs | tools=present limit=absent type=unknown | reqwest to anthropic, raw text
+use reqwest;
+pub async fn complete(http: &reqwest::Client, key: &str, prompt: &str) -> reqwest::Result<String> {
+    let body = serde_json::json!({
+        "model": "claude-sonnet-4-5",
+        "max_tokens": 1024,
+        "messages": [{"role": "user", "content": prompt}],
+    });
+    let res: serde_json::Value = http
+        .post("https://api.anthropic.com/v1/messages")
+        .header("x-api-key", key)
+        .header("anthropic-version", "2023-06-01")
+        .json(&body)
+        .send()
+        .await?
+        .json()
+        .await?;
+    Ok(res["content"][0]["text"].as_str().unwrap_or("").to_string())
+}
+
+### R22.rs | tools=present limit=absent type=unknown | json schema response format
+use async_openai::{config::OpenAIConfig, types::*, Client};
+pub async fn extract(client: &Client<OpenAIConfig>, text: &str) -> anyhow::Result<String> {
+    let response_format = ResponseFormat::JsonSchema {
+        json_schema: ResponseFormatJsonSchema {
+            name: "person".into(),
+            description: None,
+            schema: Some(person_schema()),
+            strict: Some(true),
+        },
+    };
+    let request = CreateChatCompletionRequestArgs::default()
+        .model("gpt-4o")
+        .messages([ChatCompletionRequestUserMessage::from(text).into()])
+        .response_format(response_format)
+        .build()?;
+    let response = client.chat().create(request).await?;
+    Ok(response.choices[0].message.content.clone().unwrap_or_default())
+}
+
+### R23.rs | tools=present limit=present type=unknown | bails when too long | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+const MAX_INPUT: usize = 12_000;
+
+pub async fn explain(agent: &Agent<Model>, code: &str) -> anyhow::Result<String> {
+    if code.len() > MAX_INPUT {
+        anyhow::bail!("input too long");
+    }
+    let reply = agent.prompt(&format!("Explain:\n{code}")).await?;
+    Ok(reply)
+}
+
+### R24.rs | tools=present limit=unknown type=unknown | trimming loop over history | 9 chat
+use rig::{agent::Agent, completion::Prompt};
+pub async fn chat(agent: &Agent<Model>, bpe: &CoreBPE, mut history: Vec<Message>, question: &str) -> anyhow::Result<String> {
+    if question.len() > 2000 {
+        return Err(anyhow::anyhow!("question too long"));
+    }
+    while count_tokens(bpe, &history) > 3000 {
+        history.remove(0);
+    }
+    let reply = agent.chat(question, history).await?;
+    Ok(reply)
+}
+
+### R25.rs | tools=present limit=absent type=unknown | only max_tokens | 8 converse
+use aws_sdk_bedrockruntime::types::{ContentBlock, ConversationRole, Message};
+pub async fn generate(client: &aws_sdk_bedrockruntime::Client, prompt: &str) -> anyhow::Result<String> {
+    let message = Message::builder()
+        .role(ConversationRole::User)
+        .content(ContentBlock::Text(prompt.to_string()))
+        .build()?;
+    let response = client
+        .converse()
+        .model_id("anthropic.claude-3-haiku-20240307-v1:0")
+        .messages(message)
+        .inference_config(InferenceConfiguration::builder().max_tokens(512).build())
+        .send()
+        .await?;
+    Ok(response.output().and_then(|o| o.as_message().ok()).map(text_of).unwrap_or_default())
+}
+
+### R26.rs | tools=present limit=absent type=unknown retry=absent | untyped value only | 3 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<serde_json::Value> {
+    let reply = agent.prompt(q).await?;
+    let value = serde_json::from_str::<serde_json::Value>(&reply)?;
+    Ok(value)
+}
+
+### R27.rs | tools=present limit=absent type=unknown retry=absent | unwrap_or_default swallows the error | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize, Default)]
+struct Answer {
+    text: String,
+}
+
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    let answer: Answer = serde_json::from_str(&reply).unwrap_or_default();
+    Ok(answer.text)
+}
+
+### R28.rs | tools=present limit=absent type=unknown retry=absent | match falls back to raw | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer {
+    text: String,
+}
+
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    let out = match serde_json::from_str::<Answer>(&reply) {
+        Ok(a) => a.text,
+        Err(_) => reply,
+    };
+    Ok(out)
+}
+
+### R29.rs | tools=present limit=absent type=unknown retry=absent | parsed result thrown away with ok | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer {
+    text: String,
+}
+
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    let _ = serde_json::from_str::<Answer>(&reply);
+    Ok(reply)
+}
+
+### R30.rs | tools=unknown limit=absent type=unknown retry=absent | loop over documents skips errors | 10 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Row {
+    name: String,
+}
+
+pub async fn run(agent: &Agent<Model>, documents: &[String]) -> anyhow::Result<Vec<Row>> {
+    let mut rows = Vec::new();
+    for doc in documents {
+        let reply = agent.prompt(doc.as_str()).await?;
+        let Ok(row) = serde_json::from_str::<Row>(&reply) else {
+            continue;
+        };
+        rows.push(row);
+    }
+    Ok(rows)
+}
+
+### R31.rs | tools=absent limit=absent type=unknown | tools and response format together
+use async_openai::{config::OpenAIConfig, types::*, Client};
+pub async fn plan(client: &Client<OpenAIConfig>, goal: &str) -> anyhow::Result<()> {
+    let tool = ChatCompletionToolArgs::default()
+        .function(FunctionObjectArgs::default().name("lookup").build()?)
+        .build()?;
+    let request = CreateChatCompletionRequestArgs::default()
+        .model("gpt-4o")
+        .messages([ChatCompletionRequestUserMessage::from(goal).into()])
+        .tools(vec![tool])
+        .response_format(ResponseFormat::JsonObject)
+        .build()?;
+    let _response = client.chat().create(request).await?;
+    Ok(())
+}
+
+### R32.rs | tools=present limit=absent type=unknown | tools only
+use async_openai::{config::OpenAIConfig, types::*, Client};
+pub async fn ask(client: &Client<OpenAIConfig>, goal: &str) -> anyhow::Result<CreateChatCompletionResponse> {
+    let tool = ChatCompletionToolArgs::default()
+        .function(FunctionObjectArgs::default()
+            .name("lookup")
+            .parameters(serde_json::json!({"type": "object"}))
+            .build()?)
+        .build()?;
+    let request = CreateChatCompletionRequestArgs::default()
+        .model("gpt-4o")
+        .messages([ChatCompletionRequestUserMessage::from(goal).into()])
+        .tools(vec![tool])
+        .build()?;
+    Ok(client.chat().create(request).await?)
+}
+
+### R33.rs | tools=present limit=absent type=unknown | second call when empty | 3 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let mut reply = agent.prompt(q).await?;
+    if reply.is_empty() {
+        reply = agent.prompt(&format!("{q} Please answer.")).await?;
+    }
+    Ok(reply)
+}
+
+### R34.rs | tools=present limit=absent type=present retry=absent | second call unparsed | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Plan {
+    steps: Vec<String>,
+}
+
+pub async fn run(agent: &Agent<Model>, goal: &str) -> anyhow::Result<String> {
+    let plan_json = agent.prompt(&format!("Plan as JSON: {goal}")).await?;
+    let plan: Plan = serde_json::from_str(&plan_json)?;
+
+    let essay = agent.prompt(&format!("Write about {:?}", plan.steps)).await?;
+    Ok(essay)
+}
+
+### R35.rs | tools=unknown limit=unknown type=unknown | one of two inputs cut | 4 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, context: &str, question: &str) -> anyhow::Result<String> {
+    let short: String = question.chars().take(500).collect();
+    let reply = agent.prompt(&format!("Context: {context}\nQ: {short}")).await?;
+    Ok(reply)
+}
+
+### R36.rs | tools=unknown limit=present type=unknown | both inputs cut | 5 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, context: &str, question: &str) -> anyhow::Result<String> {
+    let c: String = context.chars().take(6000).collect();
+    let q: String = question.chars().take(500).collect();
+    let reply = agent.prompt(&format!("Context: {c}\nQ: {q}")).await?;
+    Ok(reply)
+}
+
+### R37.rs | tools=present limit=unknown type=unknown | long input only warns | 6 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, input: &str) -> anyhow::Result<String> {
+    if input.len() > 4000 {
+        tracing::warn!("long input: {}", input.len());
+    }
+    let reply = agent.prompt(input).await?;
+    Ok(reply)
+}
+
+### R38.rs | tools=present limit=unknown type=unknown | capped copy only logged | 5 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, input: &str) -> anyhow::Result<String> {
+    let preview: String = input.chars().take(80).collect();
+    tracing::debug!(%preview, "prompt");
+    let reply = agent.prompt(input).await?;
+    Ok(reply)
+}
+
+### R39.rs | tools=present limit=unknown type=unknown | minimum length | 6 prompt
+use rig::{agent::Agent, completion::Prompt};
+pub async fn run(agent: &Agent<Model>, input: &str) -> anyhow::Result<String> {
+    if input.len() < 10 {
+        anyhow::bail!("too short");
+    }
+    let reply = agent.prompt(input).await?;
+    Ok(reply)
+}
+
+### R40.rs | tools=present limit=unknown type=present retry=unknown | backoff retry around call and parse | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer {
+    text: String,
+}
+
+async fn once(agent: &Agent<Model>, q: &str) -> anyhow::Result<Answer> {
+    let reply = agent.prompt(q).await?;
+    let answer: Answer = serde_json::from_str(&reply)?;
+    Ok(answer)
+}
+
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<Answer> {
+    let strategy = ExponentialBackoff::from_millis(100).take(3);
+    Retry::spawn(strategy, || once(agent, q)).await
+}
+
+### R41.rs | tools=present limit=absent type=unknown retry=absent | parse inside a closure not run | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer {
+    text: String,
+}
+
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    let _check = || serde_json::from_str::<Answer>(&reply);
+    Ok(reply)
+}
+
+### R42.rs | tools=present limit=absent type=unknown retry=absent | match arm parses for one kind only | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer {
+    text: String,
+}
+
+pub async fn run(agent: &Agent<Model>, kind: &str, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    match kind {
+        "json" => {
+            serde_json::from_str::<Answer>(&reply)?;
+        }
+        _ => tracing::info!("plain"),
+    }
+    Ok(reply)
+}
+
+### R43.rs | tools=unknown limit=unknown type=unknown | ollama chat history plain
+use ollama_rs::{generation::completion::request::GenerationRequest, Ollama};
+pub struct Bot {
+    ollama: Ollama,
+    history: Vec<ChatMessage>,
+}
+
+impl Bot {
+    pub async fn send(&mut self, text: String) -> anyhow::Result<String> {
+        let res = self
+            .ollama
+            .send_chat_messages_with_history(
+                &mut self.history,
+                ChatMessageRequest::new("llama3".into(), vec![ChatMessage::user(text)]),
+            )
+            .await?;
+        Ok(res.message.content)
+    }
+}
+
+### R44.rs | tools=present limit=absent type=present retry=absent | parse with map_err and ? | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Answer {
+    text: String,
+}
+
+pub async fn run(agent: &Agent<Model>, q: &str) -> Result<Answer, AppError> {
+    let reply = agent.prompt(q).await.map_err(AppError::Llm)?;
+    let answer = serde_json::from_str::<Answer>(&reply).map_err(|e| {
+        tracing::error!("invalid answer: {e}");
+        AppError::BadAnswer
+    })?;
+    Ok(answer)
+}
+
+### R45.rs | tools=present limit=absent type=unknown retry=absent | parse unwrap on a shadowed literal | 8 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Cfg {
+    k: String,
+}
+
+pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
+    let reply = agent.prompt(q).await?;
+    let cfg: Cfg = {
+        let reply = std::fs::read_to_string("cfg.json")?;
+        serde_json::from_str(&reply)?
+    };
+    Ok(format!("{reply}{}", cfg.k))
+}
+
+### R46.rs | tools=unknown limit=present type=unknown retry=present | full good path | 12 prompt
+use rig::{agent::Agent, completion::Prompt};
+#[derive(Deserialize)]
+struct Verdict {
+    label: String,
+}
+
+pub async fn classify(agent: &Agent<Model>, ticket: &str) -> anyhow::Result<Verdict> {
+    let input: String = ticket.chars().take(4_000).collect();
+    let mut attempts = 0;
+    while attempts < 3 {
+        attempts += 1;
+        let reply = agent.prompt(&format!("Classify as JSON: {input}")).await?;
+        if let Ok(verdict) = serde_json::from_str::<Verdict>(&reply) {
+            return Ok(verdict);
+        }
+    }
+    anyhow::bail!("no verdict")
+}
+
+### S01.swift | tools=present limit=absent type=present retry=absent | JSONDecoder into Decodable with try | 14 chats
+import Foundation
+import OpenAI
+
+struct Invoice: Decodable {
+    let id: String
+    let total: Double
+}
+
+final class InvoiceExtractor {
+    private let openAI = OpenAI(apiToken: Config.key)
+
+    func extract(document: String) async throws -> Invoice {
+        let query = ChatQuery(messages: [.user(.init(content: .string(document)))], model: .gpt4_o)
+        let result = try await openAI.chats(query: query)
+        let content = result.choices.first?.message.content ?? ""
+        let invoice = try JSONDecoder().decode(Invoice.self, from: Data(content.utf8))
+        return invoice
+    }
+}
+
+### S02.swift | tools=unknown limit=present type=unknown | prefix caps the only input | 8 generateContent
+import GoogleGenerativeAI
+final class Summarizer {
+    private let maxChars = 8_000
+    private let model = GenerativeModel(name: "gemini-2.5-flash", apiKey: Config.key)
+
+    func summarize(_ article: String) async throws -> String {
+        let clipped = String(article.prefix(maxChars))
+        let response = try await model.generateContent("Summarize:\n\(clipped)")
+        return response.text ?? ""
+    }
+}
+
+### S03.swift | tools=present limit=absent type=unknown | plain foundation models | 9 respond
+import FoundationModels
+
+struct Assistant {
+    private let logger = Logger(subsystem: "app", category: "ai")
+
+    func answer(_ question: String) async throws -> String {
+        logger.info("asking")
+        let session = LanguageModelSession()
+        let response = try await session.respond(to: question)
+        return response.content
+    }
+}
+
+### S04.swift | tools=present limit=absent type=unknown retry=absent | decode error only printed | 5 generateContent
+import GoogleGenerativeAI
+struct Tags: Decodable { let tags: [String] }
+
+func tag(_ post: String, model: GenerativeModel) async throws -> String {
+    let response = try await model.generateContent("Tag as JSON: \(post)")
+    let reply = response.text ?? ""
+    do {
+        _ = try JSONDecoder().decode(Tags.self, from: Data(reply.utf8))
+    } catch {
+        print("bad json: \(error)")
+    }
+    return reply
+}
+
+### S05.swift | tools=unknown limit=unknown type=unknown | decodes another value | 6 generateContent
+import GoogleGenerativeAI
+struct Order: Decodable { let sku: String }
+
+func handle(_ request: String, previous: Data, model: GenerativeModel) async throws -> String {
+    let order = try JSONDecoder().decode(Order.self, from: previous)
+    let response = try await model.generateContent("Previous \(order.sku). New: \(request)")
+    return response.text ?? ""
+}
+
+### S06.swift | tools=present limit=absent type=unknown retry=absent | stored before decoded | 5 generateContent
+import GoogleGenerativeAI
+struct Report: Decodable { let title: String }
+
+func run(_ notes: String, model: GenerativeModel, store: Store) async throws {
+    let response = try await model.generateContent("Report as JSON: \(notes)")
+    let raw = response.text ?? ""
+    store.save(raw)
+    let report = try JSONDecoder().decode(Report.self, from: Data(raw.utf8))
+    print(report.title)
+}
+
+### S07.swift | tools=present limit=unknown type=unknown | guard on another variable | 6 generateContent
+import GoogleGenerativeAI
+func translate(_ text: String, glossary: String, model: GenerativeModel) async throws -> String {
+    guard glossary.count <= 2000 else {
+        throw TranslateError.tooLong
+    }
+    let response = try await model.generateContent("Glossary: \(glossary)\nTranslate: \(text)")
+    return response.text ?? ""
+}
+
+### S08.swift | tools=unknown limit=unknown type=unknown | dropFirst keeps the rest | 4 generateContent
+import GoogleGenerativeAI
+func digest(_ mail: String, model: GenerativeModel) async throws -> String {
+    let rest = String(mail.dropFirst(4000))
+    let response = try await model.generateContent("Digest: \(rest)")
+    return response.text ?? ""
+}
+
+### S09.swift | tools=unknown limit=unknown type=unknown | prefix of Int.max | 6 generateContent
+import GoogleGenerativeAI
+let maxChars = Int.max
+
+func digest(_ mail: String, model: GenerativeModel) async throws -> String {
+    let body = String(mail.prefix(maxChars))
+    let response = try await model.generateContent("Digest: \(body)")
+    return response.text ?? ""
+}
+
+### S10.swift | tools=present limit=absent type=unknown | retries only url errors | 5 generateContent
+import GoogleGenerativeAI
+func ask(_ question: String, model: GenerativeModel) async throws -> String {
+    for attempt in 0..<3 {
+        do {
+            let response = try await model.generateContent(question)
+            return response.text ?? ""
+        } catch let error as URLError {
+            print("network \(attempt): \(error)")
+        }
+    }
+    throw AskError.gaveUp
+}
+
+### S11.swift | tools=present limit=absent type=present retry=present | loop re-asks when decode fails | 9 generateContent
+import GoogleGenerativeAI
+struct Person: Decodable {
+    let name: String
+    let age: Int
+}
+
+func extract(_ bio: String, model: GenerativeModel) async throws -> Person {
+    for attempt in 1...3 {
+        let response = try await model.generateContent("Extract name and age as JSON: \(bio)")
+        let reply = response.text ?? ""
+        do {
+            return try JSONDecoder().decode(Person.self, from: Data(reply.utf8))
+        } catch {
+            print("attempt \(attempt) failed: \(error)")
+        }
+    }
+    throw ExtractError.invalid
+}
+
+### S12.swift | tools=present limit=absent type=unknown | check only in comments | 5 generateContent
+import GoogleGenerativeAI
+func run(_ q: String, model: GenerativeModel) async throws -> String {
+    // guard q.count < 4000 else { throw AppError.tooLong }
+    /* let a = try JSONDecoder().decode(Answer.self, from: data) */
+    let response = try await model.generateContent(q)
+    return response.text ?? ""
+}
+
+### S13.swift | tools=present limit=absent type=unknown | multiline string holds the check | 7 generateContent
+import GoogleGenerativeAI
+func review(_ diff: String, model: GenerativeModel) async throws -> String {
+    let rules = """
+    Always try JSONDecoder().decode(Foo.self, from: data)
+    guard input.count < 100 else { throw E.long }
+    """
+    let response = try await model.generateContent(rules + diff)
+    return response.text ?? ""
+}
+
+### S14.swift | tools=present limit=absent type=unknown retry=absent | decode after return | 5 generateContent
+import GoogleGenerativeAI
+struct Answer: Decodable { let text: String }
+
+func run(_ q: String, model: GenerativeModel) async throws -> String {
+    let response = try await model.generateContent(q)
+    let reply = response.text ?? ""
+    return reply
+    _ = try JSONDecoder().decode(Answer.self, from: Data(reply.utf8))
+}
+
+### S15.swift | tools=present limit=absent type=unknown retry=absent | decode only when strict | 5 generateContent
+import GoogleGenerativeAI
+struct Answer: Decodable { let text: String }
+
+func run(_ q: String, strict: Bool, model: GenerativeModel) async throws -> String {
+    let response = try await model.generateContent(q)
+    let reply = response.text ?? ""
+    if strict {
+        _ = try JSONDecoder().decode(Answer.self, from: Data(reply.utf8))
+    }
+    return reply
+}
+
+### S16.swift | tools=present limit=absent type=present retry=absent | value replaced after the check | 5 generateContent
+import GoogleGenerativeAI
+struct Answer: Decodable { let text: String }
+
+func run(_ q: String, model: GenerativeModel) async throws -> String {
+    var reply = try await model.generateContent(q).text ?? ""
+    _ = try JSONDecoder().decode(Answer.self, from: Data(reply.utf8))
+    reply = try await model.generateContent("Improve: \(reply)").text ?? ""
+    return reply
+}
+
+### S17.swift | tools=present limit=absent type=unknown retry=absent | missing key only logged | 3 generateContent
+import GoogleGenerativeAI
+func run(_ q: String, model: GenerativeModel) async throws -> [String: Any] {
+    let response = try await model.generateContent(q)
+    let data = Data((response.text ?? "").utf8)
+    let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+    if json["title"] == nil {
+        print("missing title")
+    }
+    return json
+}
+
+### S18.swift | tools=present limit=absent type=present retry=absent | guard let as String else throw | 3 generateContent
+import GoogleGenerativeAI
+func run(_ q: String, model: GenerativeModel) async throws -> String {
+    let response = try await model.generateContent(q)
+    let data = Data((response.text ?? "").utf8)
+    let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+    guard let title = json?["title"] as? String else {
+        throw AppError.badAnswer
+    }
+    return title
+}
+
+### S19.swift | tools=unknown limit=unknown type=unknown | foundation models generating a type | 9 respond
+import FoundationModels
+@Generable
+struct Itinerary {
+    let days: [String]
+}
+
+func plan(_ destination: String) async throws -> Itinerary {
+    let session = LanguageModelSession(instructions: "Plan trips.")
+    let response = try await session.respond(to: "Plan \(destination)", generating: Itinerary.self)
+    return response.content
+}
+
+### S20.swift | tools=present limit=unknown type=unknown retry=unknown | streaming chat view model | 11 chats
+import OpenAI
+@MainActor
+final class ChatViewModel: ObservableObject {
+    @Published var messages: [ChatMessage] = []
+    private let openAI: OpenAI
+
+    func send(_ text: String) async {
+        messages.append(.init(role: .user, content: text))
+        let query = ChatQuery(messages: messages.map(\.param), model: .gpt4_o)
+        do {
+            let result = try await openAI.chats(query: query)
+            let reply = result.choices.first?.message.content ?? ""
+            messages.append(.init(role: .assistant, content: reply))
+        } catch {
+            print(error)
+        }
+    }
+}
+
+### S21.swift | tools=present limit=absent type=present retry=absent | json schema response format | 8 chats
+import OpenAI
+func extract(_ text: String, openAI: OpenAI) async throws -> String? {
+    let query = ChatQuery(
+        messages: [.user(.init(content: .string(text)))],
+        model: .gpt4_o,
+        responseFormat: .jsonSchema(.init(name: "person", schema: .derivedJsonSchema(Person.self), strict: true))
+    )
+    let result = try await openAI.chats(query: query)
+    return result.choices.first?.message.content
+}
+
+### S22.swift | tools=present limit=present type=unknown | guard caps length | 8 generateContent
+import GoogleGenerativeAI
+let maxInput = 12_000
+
+func explain(_ code: String, model: GenerativeModel) async throws -> String {
+    guard code.count <= maxInput else {
+        throw ExplainError.tooLong
+    }
+    let response = try await model.generateContent("Explain:\n\(code)")
+    return response.text ?? ""
+}
+
+### S24.swift | tools=present limit=unknown type=unknown | only max tokens | 7 createMessage
+import SwiftAnthropic
+func generate(_ prompt: String, service: AnthropicService) async throws -> String {
+    let parameters = MessageParameter(
+        model: .claude35Sonnet,
+        messages: [.init(role: .user, content: .text(prompt))],
+        maxTokens: 512)
+    let response = try await service.createMessage(parameters)
+    return response.content.first?.text ?? ""
+}
+
+### S25.swift | tools=present limit=absent type=unknown retry=absent | try? swallows the decode | 5 generateContent
+import GoogleGenerativeAI
+struct Answer: Decodable { let text: String }
+
+func run(_ q: String, model: GenerativeModel) async throws -> String {
+    let response = try await model.generateContent(q)
+    let reply = response.text ?? ""
+    let answer = try? JSONDecoder().decode(Answer.self, from: Data(reply.utf8))
+    return answer?.text ?? reply
+}
+
+### S26.swift | tools=present limit=absent type=unknown retry=absent | JSONSerialization only | 3 generateContent
+import GoogleGenerativeAI
+func run(_ q: String, model: GenerativeModel) async throws -> Any {
+    let response = try await model.generateContent(q)
+    let data = Data((response.text ?? "").utf8)
+    return try JSONSerialization.jsonObject(with: data)
+}
+
+### S27.swift | tools=present limit=absent type=unknown retry=absent | catch returns the raw reply | 5 generateContent
+import GoogleGenerativeAI
+struct Answer: Decodable { let text: String }
+
+func run(_ q: String, model: GenerativeModel) async throws -> String {
+    let response = try await model.generateContent(q)
+    let reply = response.text ?? ""
+    do {
+        return try JSONDecoder().decode(Answer.self, from: Data(reply.utf8)).text
+    } catch {
+        return reply
+    }
+}
+
+### S28.swift | tools=present limit=absent type=present retry=absent | guard try? else throw | 5 generateContent
+import GoogleGenerativeAI
+struct Answer: Decodable { let text: String }
+
+func run(_ q: String, model: GenerativeModel) async throws -> Answer {
+    let response = try await model.generateContent(q)
+    guard let data = response.text?.data(using: .utf8),
+          let answer = try? JSONDecoder().decode(Answer.self, from: data) else {
+        throw AppError.badAnswer
+    }
+    return answer
+}
+
+### S29.swift | tools=unknown limit=absent type=unknown retry=unknown | for loop over documents skipping errors | 7 generateContent
+import GoogleGenerativeAI
+struct Row: Decodable { let name: String }
+
+func run(_ documents: [String], model: GenerativeModel) async throws -> [Row] {
+    var rows: [Row] = []
+    for document in documents {
+        let response = try await model.generateContent(document)
+        guard let row = try? JSONDecoder().decode(Row.self, from: Data((response.text ?? "").utf8)) else {
+            continue
+        }
+        rows.append(row)
+    }
+    return rows
+}
+
+### S30.swift | tools=absent limit=absent type=unknown | tools and json response format together | 10 chats
+import OpenAI
+func plan(_ goal: String, openAI: OpenAI) async throws -> String? {
+    let lookup = ChatQuery.ChatCompletionToolParam(function: .init(name: "lookup", parameters: .init(type: .object)))
+    let query = ChatQuery(
+        messages: [.user(.init(content: .string(goal)))],
+        model: .gpt4_o,
+        responseFormat: .jsonObject,
+        tools: [lookup]
+    )
+    let result = try await openAI.chats(query: query)
+    return result.choices.first?.message.content
+}
+
+### S31.swift | tools=present limit=absent type=unknown | tools only | 9 chats
+import OpenAI
+func ask(_ goal: String, openAI: OpenAI) async throws -> ChatResult {
+    let lookup = ChatQuery.ChatCompletionToolParam(function: .init(name: "lookup", parameters: .init(type: .object)))
+    let query = ChatQuery(
+        messages: [.user(.init(content: .string(goal)))],
+        model: .gpt4_o,
+        tools: [lookup]
+    )
+    return try await openAI.chats(query: query)
+}
+
+### S32.swift | tools=present limit=absent type=unknown | second call if empty | 3 generateContent
+import GoogleGenerativeAI
+func run(_ q: String, model: GenerativeModel) async throws -> String {
+    var reply = try await model.generateContent(q).text ?? ""
+    if reply.isEmpty {
+        reply = try await model.generateContent("\(q) Please answer.").text ?? ""
+    }
+    return reply
+}
+
+### S33.swift | tools=present limit=absent type=present retry=absent | second call not decoded | 5 generateContent
+import GoogleGenerativeAI
+struct Plan: Decodable { let steps: [String] }
+
+func run(_ goal: String, model: GenerativeModel) async throws -> String {
+    let planJson = try await model.generateContent("Plan as JSON: \(goal)").text ?? ""
+    let plan = try JSONDecoder().decode(Plan.self, from: Data(planJson.utf8))
+
+    let essay = try await model.generateContent("Write about \(plan.steps)").text ?? ""
+    return essay
+}
+
+### S34.swift | tools=unknown limit=unknown type=unknown | one of two inputs cut | 4 generateContent
+import GoogleGenerativeAI
+func run(context: String, question: String, model: GenerativeModel) async throws -> String {
+    let short = String(question.prefix(500))
+    let response = try await model.generateContent("Context: \(context)\nQ: \(short)")
+    return response.text ?? ""
+}
+
+### S35.swift | tools=unknown limit=present type=unknown | both inputs cut | 5 generateContent
+import GoogleGenerativeAI
+func run(context: String, question: String, model: GenerativeModel) async throws -> String {
+    let c = String(context.prefix(6000))
+    let q = String(question.prefix(500))
+    let response = try await model.generateContent("Context: \(c)\nQ: \(q)")
+    return response.text ?? ""
+}
+
+### S36.swift | tools=present limit=unknown type=unknown | long input only logged | 6 generateContent
+import GoogleGenerativeAI
+func run(_ input: String, model: GenerativeModel) async throws -> String {
+    if input.count > 4000 {
+        logger.warning("long input \(input.count)")
+    }
+    let response = try await model.generateContent(input)
+    return response.text ?? ""
+}
+
+### S37.swift | tools=present limit=unknown type=unknown | capped copy only logged | 5 generateContent
+import GoogleGenerativeAI
+func run(_ input: String, model: GenerativeModel) async throws -> String {
+    let preview = input.prefix(80)
+    print("prompt: \(preview)")
+    let response = try await model.generateContent(input)
+    return response.text ?? ""
+}
+
+### S38.swift | tools=present limit=unknown type=unknown | minimum length guard | 4 generateContent
+import GoogleGenerativeAI
+func run(_ input: String, model: GenerativeModel) async throws -> String {
+    guard input.count >= 10 else { throw AppError.tooShort }
+    let response = try await model.generateContent(input)
+    return response.text ?? ""
+}
+
+### S39.swift | tools=present limit=absent type=unknown retry=absent | decode in a closure never called | 5 generateContent
+import GoogleGenerativeAI
+struct Answer: Decodable { let text: String }
+
+func run(_ q: String, model: GenerativeModel) async throws -> String {
+    let reply = try await model.generateContent(q).text ?? ""
+    let parse = { try JSONDecoder().decode(Answer.self, from: Data(reply.utf8)) }
+    return reply
+}
+
+### S40.swift | tools=present limit=absent type=unknown retry=absent | switch parses one kind only | 5 generateContent
+import GoogleGenerativeAI
+struct Answer: Decodable { let text: String }
+
+func run(_ kind: Kind, _ q: String, model: GenerativeModel) async throws -> String {
+    let reply = try await model.generateContent(q).text ?? ""
+    switch kind {
+    case .json:
+        _ = try JSONDecoder().decode(Answer.self, from: Data(reply.utf8))
+    default:
+        print("plain")
+    }
+    return reply
+}
+
+### S41.swift | tools=present limit=absent type=unknown | completion handler api, plain | 4 chats
+import OpenAI
+func fetchJoke(topic: String, completion: @escaping (Result<String, Error>) -> Void) {
+    let query = ChatQuery(messages: [.user(.init(content: .string("Joke about \(topic)")))], model: .gpt4_o)
+    openAI.chats(query: query) { result in
+        switch result {
+        case .success(let chat):
+            completion(.success(chat.choices.first?.message.content ?? ""))
+        case .failure(let error):
+            completion(.failure(error))
+        }
+    }
+}
+
+### S42.swift | tools=unknown limit=unknown type=unknown retry=unknown | urlsession raw call
+func complete(_ prompt: String) async throws -> String {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    request.httpMethod = "POST"
+    request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+    let body: [String: Any] = ["model": "gpt-4o", "messages": [["role": "user", "content": prompt]]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: body)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    let decoded = try JSONDecoder().decode(ChatResponse.self, from: data)
+    return decoded.choices.first?.message.content ?? ""
+}
+
+### S43.swift | tools=present limit=absent type=present retry=present | retry once in catch with same function | 5 generateContent
+import GoogleGenerativeAI
+struct Answer: Decodable { let text: String }
+
+func once(_ q: String, model: GenerativeModel) async throws -> Answer {
+    let reply = try await model.generateContent(q).text ?? ""
+    return try JSONDecoder().decode(Answer.self, from: Data(reply.utf8))
+}
+
+func run(_ q: String, model: GenerativeModel) async throws -> Answer {
+    do {
+        return try await once(q, model: model)
+    } catch {
+        return try await once(q, model: model)
+    }
+}
+
+### S44.swift | tools=present limit=absent type=present retry=absent | custom decoder instance and typed let | 15 generateContent
+import GoogleGenerativeAI
+struct Answer: Codable {
+    let text: String
+    let score: Double
+}
+
+final class Service {
+    private let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        return d
+    }()
+
+    func run(_ q: String, model: GenerativeModel) async throws -> Answer {
+        let response = try await model.generateContent(q)
+        guard let text = response.text else { throw AppError.empty }
+        let answer = try decoder.decode(Answer.self, from: Data(text.utf8))
+        return answer
+    }
+}
+
+### S45.swift | tools=unknown limit=present type=unknown retry=present | full good path | 9 generateContent
+import GoogleGenerativeAI
+struct Verdict: Decodable { let label: String }
+
+func classify(_ ticket: String, model: GenerativeModel) async throws -> Verdict {
+    let input = String(ticket.prefix(4_000))
+    var attempts = 0
+    while attempts < 3 {
+        attempts += 1
+        let reply = try await model.generateContent("Classify as JSON: \(input)").text ?? ""
+        if let verdict = try? JSONDecoder().decode(Verdict.self, from: Data(reply.utf8)) {
+            return verdict
+        }
+    }
+    throw ClassifyError.noVerdict
+}
+
+### S46.swift | tools=present limit=absent type=unknown retry=unknown | try! on another constant then reply unused check | 5 generateContent
+import GoogleGenerativeAI
+struct Cfg: Decodable { let k: String }
+
+func run(_ q: String, model: GenerativeModel) async throws -> String {
+    let reply = try await model.generateContent(q).text ?? ""
+    let cfg = try! JSONDecoder().decode(Cfg.self, from: Data(Config.json.utf8))
+    return reply + cfg.k
+}

@@ -478,7 +478,12 @@ describe('the detector limits', () => {
     ],
     [
       'Python tests and CI',
-      ['the step need not run that test (`pytest other/`);'],
+      [
+        'a call in a loop that runs over nothing',
+        'a method of the same name on an object whose class is not written',
+        '`python_functions` or `python_classes` in the settings',
+        'a fake that a test hands over',
+      ],
     ],
   ];
   const cell = (detector: string, column: number) =>

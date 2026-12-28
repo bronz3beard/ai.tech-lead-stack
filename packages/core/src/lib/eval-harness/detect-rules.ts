@@ -21,6 +21,7 @@ import { lex, type Lexed, lowerBound } from './lex';
 
 /** `.chat().create*(` as a pattern: gaps allowed, `*` ends a name. */
 const pattern = (form: string) =>
+  (/^\w/.test(form) ? '(?<![\\w.])' : '') +
   (form.match(/->|\w+|[^\w\s]/g) ?? [])
     .map((t) => (t === '*' ? '\\w*' : t.replace(/[^\w]/g, '\\$&')))
     .join('\\s*')
@@ -167,9 +168,13 @@ export function detectUnparsed({
     lexed,
     sdk: [...calls.values()].flatMap((c) => c.rules.map((r) => r.provider)),
   });
-  /** Two packages may share an import (`require "openai"`). */
+  /** Two packages may share an import (`require "openai"`), and one package
+   * may have two rules. */
   const seen = (rule: AiRule) =>
-    [...called].some((r) => r.imports.source === rule.imports.source);
+    [...called].some(
+      (r) =>
+        r.package === rule.package || r.imports.source === rule.imports.source
+    );
   const id = numbered(file);
   // A host held in a variable is what an unread `base_url=URL` points at.
   const unreadAddress = clientHosts.length
