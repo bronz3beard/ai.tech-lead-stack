@@ -90,6 +90,7 @@ it.each([
   ['e.kt', 'x.let { it }\n'],
   ['e.kt', 'when (x) { x -> x }\n'],
   ['e.exs', 'x -> x\n'],
+  ['e.go', 'else if x\n'],
 ])('stays fast on a hostile eval: %s, %j', (file, part) => {
   let n = 0;
   const text = `x := ask(1)\n${part.repeat(199_000 / part.length)}`.replace(

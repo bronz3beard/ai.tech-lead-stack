@@ -149,6 +149,8 @@ const IS_NOTE = /^@(?:.*\)|[\w.:]*)$/;
 const lineAt = (code: string, end: number) =>
   code.slice(code.lastIndexOf('\n', end) + 1, end + 1).trimStart();
 
+/** Longest statement whose next line may belong to it. */
+const MAX_LINE = 4_000;
 const RUST_HEAD = /\b(?:if|while|for|match)\s[^{}]*$/;
 const RUST_BLOCK = /\b(?:fn|impl|struct|enum|trait|mod)\s[^{}]*$/;
 /** Whether the `{` after `before` opens data, not a block of statements. */
@@ -231,7 +233,11 @@ function byBraces(code: string, syntax: Syntax): Statement[] {
       if (now < 0) continue;
       const next = nextSign(code, i);
       if (byLine && open.length === 0) {
-        const own = code.slice(out[now].at, last + 1);
+        // The lines of a longer one were read again and again.
+        const own = code.slice(
+          Math.max(out[now].at, last - MAX_LINE),
+          last + 1
+        );
         const goesOn =
           GOES_ON.test(own.slice(-5)) ||
           // `if (…)`, with what it does on the next line; `guard …`, `else {`
