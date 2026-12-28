@@ -129,11 +129,18 @@ function splitTests({ file, text }: Text): Text[] {
 
 /** Signs that a test may not run, whatever the command is. */
 const MAY_SKIP =
-  /skip|pending|disabled|incomplete|\bignored?\b|\bxit\b|\bx(?:describe|context)\b|\bassum(?:e|ption)|testing\.Short|get_?env|env::var|\bENV\b|\$_ENV\b|\benvironment\[|\bget(?:Property|Boolean)\(|\bflag\.\w|(?<!Set)EnvironmentVariable|(?:enabled|disabled)(?:if|on)|^[ \t]*#if\b/im;
+  /skip|pending|->todo\(|disabled|incomplete|\bignored?\b|\bxit\b|\bx(?:describe|context)\b|\bassum(?:e|ption)|testing\.Short|get_?env|env::var|\bENV\b|\$_ENV\b|\benvironment\[|\bget(?:Property|Boolean)\(|\bflag\.\w|(?<!Set)EnvironmentVariable|(?:enabled|disabled)(?:if|on)|^[ \t]*#if\b/im;
 /** `ENV["RAILS_ENV"] ||= "test"` sets a variable. It asks for none. */
 const SETS_ENV = /\bENV\[[^\]\n]{0,200}\]\s{0,9}(?:\|\|)?=(?![=~])/g;
 const maySkip = ({ lexed: { code } }: Unit) =>
   MAY_SKIP.test(code.replace(SETS_ENV, ''));
+/** An abstract class runs only through one that is made from it. */
+const isAllAbstract = ({ code }: Lexed) =>
+  /\babstract\s{1,9}(?:\w{1,20}\s{1,9}){0,2}class\b/.test(code) &&
+  !/(?<!\babstract\s{1,9}(?:\w{1,20}\s{1,9}){0,2})(?<![.:])\bclass\s{1,9}\w/.test(
+    code
+  );
+const HAS_ABSTRACT = new Set(['jvm', 'dotnet', 'php']);
 /** Kotest runs no `xtest`, and none named `!…`; `f:…` stops all others. */
 const isOffInKotest = ({ code, strings }: Lexed) =>
   /:\s{0,9}\w{1,20}Spec\(/.test(code) &&
@@ -145,9 +152,13 @@ const mayNotRun = (u: Unit, text: string) =>
   maySkip(u) ||
   (u.language === 'go' &&
     (/^\/\/[ \t]*(?:go:build|\+build)\b/m.test(text) ||
-      /_(?:windows|linux|darwin|android|js|wasm|\w+64)_test\.go$/.test(
+      // Go reads no file whose name starts with one of these signs.
+      /_(?:windows|linux|darwin|android|js|wasm|\w+64)_test\.go$|(?:^|\/)[._][^/]*$/.test(
         u.file
       ))) ||
+  (u.language === 'dart' &&
+    /(?:@TestOn\(|\btestOn:)(?!\s{0,9}["']vm["'])/.test(u.lexed.uncommented)) ||
+  (HAS_ABSTRACT.has(u.language) && isAllAbstract(u.lexed)) ||
   (u.language === 'rust' &&
     /#!?\[\s{0,9}cfg(?:_attr)?\s{0,9}\((?!\s{0,9}test\s{0,9}\))/.test(
       u.lexed.code
@@ -201,20 +212,58 @@ const isHelper = ({ file, lexed }: Unit) =>
 const isStranger = ({ file, text }: Text) =>
   isTestPath(file) && callsProgram(text);
 
-/** The function around a line of Rust. */
-const functionAt = (u: Unit, line: number) =>
-  [...u.lexed.code.matchAll(/\bfn[ \t]+(\w+)/g)]
-    .filter((m) => u.lexed.lineAt(m.index) <= line)
-    .at(-1)?.[1];
+/** Whether the tests in a file of Rust surely call the function around a line:
+ * by its name, or on a value made from its type. The same name on another
+ * value, such as `tx.send(1)`, is another function. */
+function callsFunctionAt({
+  own,
+  line,
+  tests: {
+    lexed: { code },
+  },
+}: {
+  own: Unit;
+  line: number;
+  tests: Unit;
+}): boolean {
+  const last = (pattern: RegExp) =>
+    [...own.lexed.code.matchAll(pattern)]
+      .filter((m) => own.lexed.lineAt(m.index) <= line)
+      .at(-1)?.[1];
+  const name = last(/\bfn[ \t]+(\w+)/g);
+  if (!name) return false;
+  const call = `${name}\\s{0,9}\\(`;
+  if (new RegExp(`(?<![.\\w])(?<!\\bfn\\s{1,9})${call}`).test(code))
+    return true;
+  // `impl<C: Into<Client>> Ask for Asker<C>`: the last name is the type.
+  const type = last(/\bimpl\b([^{;]{0,300})\{/g)
+    ?.replace(/\bwhere\b[\s\S]*/, '')
+    .replace(/<[^<>]*>/g, '')
+    .replace(/<[^<>]*>/g, '')
+    .match(/(\w+)\s*$/)?.[1];
+  if (!type) return false;
+  const made = new RegExp(
+    `\\blet\\s{1,9}(?:mut\\s{1,9})?(\\w+)[^;]{0,300}?\\b${type}\\b`,
+    'g'
+  );
+  const values = new Set([...code.matchAll(made)].map((m) => m[1]));
+  return (
+    [
+      ...code.matchAll(new RegExp(`\\b(\\w+)\\s{0,9}\\.\\s{0,9}${call}`, 'g')),
+    ].some((m) => values.has(m[1])) ||
+    new RegExp(
+      `\\b${type}(?:::\\w{1,60})?\\s{0,9}[({][^;]{0,300}?[)}]\\s{0,9}\\.\\s{0,9}${call}`
+    ).test(code)
+  );
+}
 
 /** `CL-TEST` and `CL-GATE`: tests that use the call, and whether every pull
  * request runs one of them and fails with it. */
 function testVerdicts(p: Place): Verdict[] {
   const { touchpoint: t, own, tests, users, ci } = p;
-  const caller = functionAt(own, t.line);
   const uses = ({ unit, file }: Test) =>
     file === t.file
-      ? new RegExp(`\\b${caller}\\s{0,9}\\(`).test(unit.lexed.code)
+      ? callsFunctionAt({ own, line: t.line, tests: unit })
       : users.has(unit.file);
   const using = tests.filter(uses);
   const sure = using.filter((x) => x.isSure);
@@ -297,7 +346,8 @@ interface EvalFile {
   unit?: Unit;
   isTest: boolean;
   isProgram: boolean;
-  /** Its name alone does not say it, or it waits for requests. */
+  /** Its name alone does not say it, it waits for requests, or nothing in it
+   * runs. */
   isDoubtful: boolean;
   /** The names a script uses when it is started. */
   top: ReadonlySet<string>;
@@ -318,16 +368,21 @@ function evalFile({
       ? withoutTextBlocks(lexed, TEXT_BLOCKS[language])
       : lexed.code;
   const file = fileOf({ file: id });
+  const isTest =
+    (TEST_MARKS[language]?.test(code) ?? false) ||
+    (unit !== undefined && holdsTests(unit));
+  const isOff =
+    language === 'ruby' &&
+    (/\bx(?:describe|context)\b/.test(code) ||
+      (!isTest && /\bx(?:it|specify|example)\b/.test(code)));
   return {
     id,
     file,
     language,
     unit,
-    isTest:
-      (TEST_MARKS[language]?.test(code) ?? false) ||
-      (unit !== undefined && holdsTests(unit)),
+    isTest,
     isProgram: (program?.test(code) ?? false) || id.endsWith('/main.swift'),
-    isDoubtful: !isSurelyNamedEval(file) || SERVES.test(code),
+    isDoubtful: !isSurelyNamedEval(file) || SERVES.test(code) || isOff,
     top: program ? new Set() : namesAtTop(code),
   };
 }

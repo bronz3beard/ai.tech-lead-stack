@@ -32,6 +32,17 @@ export const MAY_NOT_RUN: [string, string, (test: string) => string][] = [
     'markTestSkipped',
     (t) => t.replace('{ (new', '{ $this->markTestSkipped(); (new'),
   ],
+  [
+    'PHP',
+    'a test that Pest has still to do',
+    () =>
+      "<?php\nuse Shop\\Ask;\nit('a', function () { (new Ask())->ask($fake, 'q'); })->todo();\n",
+  ],
+  [
+    'Dart',
+    'a test for the browser',
+    (t) => `@TestOn('browser')\nlibrary;\n\n${t}`,
+  ],
   ['Rust', '#[ignore]', (t) => t.replace('async fn', '#[ignore]\nasync fn')],
   ['Rust', 'a feature', (t) => `#![cfg(feature = "e2e")]\n${t}`],
   [
@@ -285,3 +296,19 @@ export const NOT_SWITCHED_OFF: [string, string, Record<string, string>][] = [
     { 'spec/spec_helper.rb': 'ENV["RAILS_ENV"] ||= "test"\n' },
   ],
 ];
+
+/** Evals of the call in `language-cases.ts` in which nothing runs: the
+ * language, the file and its text. */
+export const EVALS_OFF: [string, string, string][] = ['xit', 'xspecify'].map(
+  (word) => [
+    'Ruby',
+    'spec/evals/ask_eval_spec.rb',
+    `require "ask"\nRSpec.describe Asker do\n  ${word}("a") { Asker.new.ask(real, "q") }\nend\n`,
+  ]
+);
+/** An eval that a mark switches off. Many evals run only when a person asks
+ * for it, so the mark does not tell. */
+export const SKIPPED_EVAL = {
+  'evals/ask_test.go':
+    'package evals\nimport "example.com/x/ask"\nfunc TestAsk(t *testing.T) { t.Skip("slow"); ask.Ask(c, "q") }\n',
+};

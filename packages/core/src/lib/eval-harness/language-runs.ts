@@ -75,7 +75,7 @@ const RULES: Readonly<Record<string, Rule>> = {
   dart: {
     settings: /^dart_test\.yaml$/,
     omits:
-      /^[ \t]*(?:paths|filename|(?:exclude_|include_)?(?:tags|names)|skip)[ \t]*:/m,
+      /^[ \t]*(?:paths|filename|(?:exclude_|include_)?(?:tags|names)|skip)[ \t]*:|^[ \t]*test_on[ \t]*:(?![ \t]*["']?vm\b)/m,
   },
   elixir: {
     settings: /^mix\.exs$|^test_helper\.exs$/,

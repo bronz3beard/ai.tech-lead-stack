@@ -259,6 +259,12 @@ it.each<[string, ...Row]>([
       'apps/shop/mix.exs': 'defmodule Shop.MixProject do\nend\n',
     },
   ],
+  [
+    'Dart tests that are all for the browser',
+    'dart test',
+    'test/ask_test.dart',
+    { 'dart_test.yaml': 'test_on: browser\n' },
+  ],
   ['any PHP test without settings', 'vendor/bin/phpunit', 'tests/AskTest.php'],
   [
     'a folder outside the suites of PHPUnit',

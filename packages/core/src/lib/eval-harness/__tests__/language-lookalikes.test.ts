@@ -2,6 +2,7 @@
 import type { Files } from './fixtures/graph-of';
 import { CASES } from './fixtures/language-cases';
 import {
+  EVALS_OFF,
   MAY_NOT_RUN,
   NOT_SWITCHED_OFF,
   SWITCHED_OFF,
@@ -139,6 +140,91 @@ const ROWS: [string, string, Files, Want][] = [
     },
     // The one test there is reaches nothing.
     'absent',
+  ],
+  // Go reads no file whose name starts with one of these signs.
+  ...['ask/_ask_test.go', 'ask/.ask_test.go'].map(
+    (file): [string, string, Files, Want] => [
+      `Go: ${file}`,
+      'Go',
+      { ...go, [file]: GO.test[1] },
+      'unknown',
+    ]
+  ),
+  [
+    'a Dart test for the machine that the run is on',
+    'Dart',
+    changed('Dart', (t) => `@TestOn('vm')\nlibrary;\n\n${t}`),
+    'present',
+  ],
+  // An abstract class runs only through one that is made from it.
+  ...(
+    [
+      ['Java', 'class AskTest', 'abstract class AskTest'],
+      ['C#', 'public class AskTests', 'public abstract class AskTests'],
+      ['PHP', 'final class', 'abstract class'],
+    ] as const
+  ).map(([name, from, to]): [string, string, Files, Want] => [
+    `${name}: an abstract test class`,
+    name,
+    changed(name, (t) => t.replace(from, to)),
+    'unknown',
+  ]),
+  [
+    'a test class next to an abstract one',
+    'Java',
+    changed('Java', (t) => `${t}abstract class Base { }\n`),
+    'present',
+  ],
+  // The same name on another value is another function.
+  ...(
+    [
+      ['a call', 'ask(fake);', 'present'],
+      ['a call by its path', 'super::ask(fake);', 'present'],
+      [
+        'a method of something else',
+        'let tx = queue();\n tx.ask(1);',
+        'unknown',
+      ],
+    ] as const
+  ).map(([what, call, want]): [string, string, Files, Want] => [
+    `Rust: ${what}`,
+    'Rust',
+    rust(`#[cfg(test)]\nmod t {\n  #[test]\n  fn a() { ${call} }\n}\n`),
+    want,
+  ]),
+  ...(
+    [
+      ['on a new one', 'Asker::new(fake).ask("q");', 'present'],
+      [
+        'on a variable',
+        'let mut a = Asker { c: fake };\n a.ask("q");',
+        'present',
+      ],
+      ['by its path', 'Asker::ask(&a, "q");', 'present'],
+      ['on a channel', 'tx.ask(1);', 'unknown'],
+      [
+        'on a channel next to it',
+        'let a = Asker::new(fake);\n tx.ask(1);',
+        'unknown',
+      ],
+      ['on what a function gives', 'made().ask("q");', 'unknown'],
+    ] as const
+  ).map(([what, call, want]): [string, string, Files, Want] => [
+    `Rust: a method called ${what}`,
+    'Rust',
+    {
+      ...CASES.Rust.project,
+      'src/ask.rs': `use async_openai::Client;\npub struct Asker<C> { c: C }\nimpl<C: Into<Client>> crate::Ask for Asker<C> {\n    async fn ask(&self, q: &str) {\n        self.c.responses().create(r).await;\n    }\n}\n#[cfg(test)]\nmod t {\n  #[test]\n  fn a() { ${call} }\n}\n`,
+    },
+    want,
+  ]),
+  [
+    'Rust: a test with the name of the function',
+    'Rust',
+    rust(
+      '#[cfg(test)]\nmod t {\n  #[test]\n  fn ask() { super::add(1); }\n}\n'
+    ),
+    'unknown',
   ],
   // The test is there, but nothing says that it runs.
   ...MAY_NOT_RUN.map(([name, what, change]): [string, string, Files, Want] => [
@@ -751,6 +837,16 @@ describe('files that look like an eval', () => {
     ],
   ])('%s', (_, name, files, want) => {
     expect(judge(name, files)).toBe(want);
+  });
+  it('an eval in which nothing runs gives no tick, unless one more runs', () => {
+    for (const [name, file, text] of EVALS_OFF) {
+      expect(judge(name, { [file]: text })).toBe(`unknown ${file}`);
+      const more = text.replace(
+        /end\n$/,
+        '  it("b") { Asker.new.ask(c, "r") }\nend\n'
+      );
+      expect(judge(name, { [file]: more })).toBe(`present ${file}`);
+    }
   });
   it('the AI file is never its own eval', () => {
     const file = 'ask/eval.go';

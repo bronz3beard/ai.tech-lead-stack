@@ -1,6 +1,7 @@
 import { languageVerdicts } from '../language-verdicts';
 import { DETECTOR_LIMITS } from '../report';
 import { CASES } from './fixtures/language-cases';
+import { SKIPPED_EVAL } from './fixtures/skipped-tests';
 import { ciText, verdictsOf, WF } from './fixtures/verdicts-of';
 
 describe.each(Object.entries(CASES))('%s', (_, c) => {
@@ -357,6 +358,12 @@ describe('known limits', () => {
       'present cmd/eval-worker/main.go',
     ],
     [
+      'an eval that a mark switches off',
+      'CL-EVAL',
+      SKIPPED_EVAL,
+      'present evals/ask_test.go',
+    ],
+    [
       'a target of make',
       'CL-GATE',
       { [test]: text },
@@ -400,13 +407,50 @@ describe('known limits', () => {
 it('stays fast on hostile 1 MB files', () => {
   const parts: Record<string, string[]> = {
     Go: ['//go:build ', 'skip ', '"http://x" ', '{', '\n'],
-    Java: ['@a.', '@Test ', 'get(', ' ', `@${'Spring'.repeat(160_000)}`],
+    Java: [
+      'abstract ',
+      'class a ',
+      '@a.',
+      '@Test ',
+      'get(',
+      ' ',
+      `@${'Spring'.repeat(160_000)}`,
+    ],
     'C#': ['"kind" ', '[Fact', 'Process '],
     Kotlin: [': FunSpec(', ': FunSpec({ a(', 'enabled '],
     Ruby: ['puts ', 'a.b ', ' ', '\n'],
     Rust: ['#[', '#[test', '#[test]\n', '#[test]fn a(){', '#[cfg(', 'fn '],
   };
+  // What is read around a call of Rust, and in the tests next to it.
+  const method =
+    'use async_openai::Client;\nimpl Asker {\n  fn ask(&self) { c.responses().create(r); }\n}\n';
+  const inFile = (own: string, tests: string) => ({
+    'src/ask.rs': `${own}\n${method}#[cfg(test)]\nmod t {\n  #[test]\n  fn a() { ${tests} }\n}\n`,
+  });
   const slow: string[] = [];
+  for (const part of [
+    'impl ',
+    'impl<A<',
+    'fn a ',
+    'let a ',
+    'Asker(',
+    'a.',
+    '.ask',
+  ])
+    for (const files of [
+      inFile(part.repeat(1_000_000 / part.length), ''),
+      inFile('', part.repeat(1_000_000 / part.length)),
+    ]) {
+      const started = process.cpuUsage();
+      verdictsOf({
+        files: { ...CASES.Rust.project, ...files },
+        file: 'src/ask.rs',
+        ci: ciText(['cargo test']),
+      });
+      const { user, system } = process.cpuUsage(started);
+      const ms = Math.round((user + system) / 1000);
+      if (ms > 4_000) slow.push(`${part} ${ms}`);
+    }
   for (const [name, list] of Object.entries(parts))
     for (const part of list) {
       const c = CASES[name];
