@@ -32,7 +32,7 @@ function ruleOf(raw: string): Rule[] {
   if (back) line = line.slice(1);
   // Node reads these signs in other ways than git: such a rule ignores as
   // written, but it never takes a file back.
-  if (back && /[\\{}()]|\[:/.test(line)) return [];
+  if (back && /[\\{}()[]/.test(line)) return [];
   line = line.replaceAll('\\', '');
   const folderOnly = line.endsWith('/');
   if (folderOnly) line = line.slice(0, -1);

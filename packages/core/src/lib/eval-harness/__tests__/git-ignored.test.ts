@@ -186,6 +186,8 @@ describe('gitIgnores', () => {
     ['a name that is taken back', '*.ts\n!A.ts', 'a.ts', true],
     ['a star that takes back', '*.ts\n!A*.ts', 'a1.ts', true],
     ['a class that takes back', '*.ts\n![![:upper:]].ts', 'A.ts', true],
+    // To git this names `x.ts`, not the route file that is called so.
+    ['a class written like the name', '*.ts\n![x].ts', '[x].ts', true],
     ['the same case taken back', '*.ts\n!A*.ts', 'A1.ts', false],
   ])(
     'ignores a file in doubt about letter case: %s',
