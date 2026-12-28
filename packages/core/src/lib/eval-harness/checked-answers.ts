@@ -119,14 +119,21 @@ function isComparison(p: ts.Node, e: ts.Node): boolean {
   );
 }
 
+/** They only judge answers: a product has no use for them. */
+const JUDGES =
+  /^(?:autoevals|openevals|agentevals|evalite|vitest-evals|promptfoo|@mastra\/evals|langsmith\/(?:evaluation|vitest|jest))(?:\/|$)/;
+
 /** Whether a file, when it is started, asks the model and looks at the answer:
- * it asserts something of it, or it compares or needs it after a question of its
- * own. */
+ * it asserts something of it or has a package that judges, or it compares or
+ * needs it after a question of its own. */
 export function looksAtAnswer(
   sf: ts.SourceFile,
   { sources, asksIn }: Askers
 ): boolean {
-  const starts = asksIn(sf).flatMap(callsWith).filter(mayRun.isRun);
+  const askers = asksIn(sf);
+  if (askers.length > 0 && importsOf(sf).some((i) => JUDGES.test(i.specifier)))
+    return true;
+  const starts = askers.flatMap(callsWith).filter(mayRun.isRun);
   if (comesTo({ starts, sources, isEnd: isAssertion })) return true;
   let isNeeded = false;
   let isUsed = false;

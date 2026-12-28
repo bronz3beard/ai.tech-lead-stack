@@ -258,3 +258,33 @@ import { digest } from '../src/digest';
 it('joins the answers', async () => {
   expect(await digest(['a', 'b'], async (text) => text)).toBe('a\nb');
 });
+>>> no eval tick: a script with a scorer of a package
+--- scripts/smoke.ts
+import { Factuality } from 'autoevals';
+import { summarize } from '../src/summarize';
+
+const output = await summarize('The launch date is 4 May.');
+const { score } = await Factuality({ input: 'When?', output, expected: '4 May' });
+if ((score ?? 0) < 0.5) process.exit(1);
+>>> no eval tick: a file of a kit under another name
+--- quality/summary.ts
+import { evalite } from 'evalite';
+import { summarize } from '../src/summarize';
+
+evalite('sums up', {
+  data: async () => [{ input: 'The launch date is 4 May.', expected: '4 May' }],
+  task: summarize,
+  scorers: [],
+});
+>>> eval gap: a server that sends its calls to a package for logs
+--- src/server.ts
+import http from 'node:http';
+import { initLogger } from 'braintrust';
+import { summarize } from './summarize';
+
+const logger = initLogger({ projectName: 'app' });
+http.createServer(async (_req, res) => {
+  const text = await summarize('news');
+  logger.log({ output: text });
+  res.end(text);
+}).listen(3000);
