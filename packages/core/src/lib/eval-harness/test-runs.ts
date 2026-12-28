@@ -68,8 +68,9 @@ interface Runs {
   /** The answer for each test that was asked for. */
   known: Map<string, Answer>;
 }
-/** No real step runs more. */
+/** No real step runs more, or leads to more scripts and shell files. */
 const MAX_RUNNERS = 1_000;
+const MAX_TEXTS = 1_000;
 
 /** `test`, `test:unit`, `run-tests.sh`, `e2e.spec.ts`; not `latest`. */
 const NAMES_TESTS =
@@ -97,6 +98,7 @@ function readRuns(step: Step, { manifests, shellTexts }: Repo): Runs {
       isForTests: false,
     },
   ];
+  let isCut = false;
   // The list grows while it is read.
   for (const from of todo) {
     const { dir } = from;
@@ -112,7 +114,9 @@ function readRuns(step: Step, { manifests, shellTexts }: Repo): Runs {
           next.text,
           next.isSure,
         ]);
-        if (!seen.has(key)) todo.push(next);
+        if (seen.has(key)) return;
+        isCut ||= todo.length === MAX_TEXTS;
+        if (!isCut) todo.push(next);
         seen.add(key);
       };
       if (c.call) {
@@ -164,7 +168,14 @@ function readRuns(step: Step, { manifests, shellTexts }: Repo): Runs {
     };
     commandsIn(from).forEach(read);
   }
-  return out;
+  if (!isCut) return out;
+  const unsure = <T>(all: T[]) => all.map((x) => ({ ...x, isSure: false }));
+  return {
+    ...out,
+    scripts: unsure(out.scripts),
+    runners: unsure(out.runners),
+    isUnclear: true,
+  };
 }
 
 const ONE_WORD = /^(?:jest|vitest|mocha|ava)$/;

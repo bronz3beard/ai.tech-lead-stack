@@ -1,5 +1,5 @@
 import type { Manifest } from '../package-scripts';
-import { runnersOf, runsOf } from '../test-runs';
+import { runnersOf, runsOf, stepRuns } from '../test-runs';
 
 const manifests: Manifest[] = [
   { dir: '', scripts: { test: 'mocha', 'test:scripts': 'eslint .' } },
@@ -71,5 +71,27 @@ describe('runsOf', () => {
     const repo = { manifests: [], shellTexts: new Map() };
     const { runners } = runsOf({ run, dir: '', sure: true }, repo);
     expect(runners.map((r) => r.tests.isUnclear)).toEqual([isUnclear]);
+  });
+});
+
+describe('stepRuns', () => {
+  /** `count` shell files that each call the next one from five folders. */
+  const chain = (count: number) =>
+    new Map(
+      Array.from({ length: count }, (_, i) => [
+        `s${i}.sh`,
+        i === count - 1 ? 'npx jest' : `./s${i + 1}.sh\ncd d${i}\n`.repeat(5),
+      ])
+    );
+
+  it.each([
+    [4, 'yes'],
+    [9, 'maybe'],
+  ])('ends for %d shell files that multiply: %s', (count, expected) => {
+    const repo = { manifests: [], shellTexts: chain(count) };
+    const step = { run: 'npx jest\n./s0.sh', dir: '', sure: true };
+    const { user } = process.cpuUsage();
+    expect(stepRuns(step, 'a.test.ts', repo)).toBe(expected);
+    expect(process.cpuUsage().user - user).toBeLessThan(3_000_000);
   });
 });
