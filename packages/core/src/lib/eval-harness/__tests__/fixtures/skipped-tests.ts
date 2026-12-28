@@ -29,6 +29,75 @@ export const MAY_NOT_RUN: [string, string, (test: string) => string][] = [
     'XCTSkip',
     (t) => t.replace('{ Asker', '{ throw XCTSkip("later"); Asker'),
   ],
+  [
+    'C#',
+    'Explicit of NUnit',
+    (t) => t.replace('[Fact]', '[Test, Explicit("costs money")]'),
+  ],
+  [
+    'C#',
+    'Explicit on a line of its own',
+    (t) => t.replace('[Fact]', '[Test]\n  [Explicit]'),
+  ],
+  [
+    'C#',
+    'Explicit = true of xUnit',
+    (t) => t.replace('[Fact]', '[Fact(Explicit = true)]'),
+  ],
+  [
+    'Swift',
+    '.enabled(if:)',
+    (t) => t.replace('func testA', '@Test(.enabled(if: Keys.isSet)) func a'),
+  ],
+  [
+    'Swift',
+    '.disabled',
+    (t) => t.replace('func testA', '@Test(.disabled("costs")) func a'),
+  ],
+  [
+    'Swift',
+    'a missing setting',
+    (t) =>
+      t.replace(
+        '{ Asker',
+        '{ guard ProcessInfo.processInfo.environment["KEY"] != nil else { return }; Asker'
+      ),
+  ],
+  [
+    'Dart',
+    'a missing setting',
+    (t) =>
+      t.replace(
+        "=> ask('q')",
+        "{ if (Platform.environment['KEY'] == null) return; ask('q'); }"
+      ),
+  ],
+  [
+    'PHP',
+    'a missing setting',
+    (t) => t.replace('{ (new', '{ if (! env("KEY")) { return; } (new'),
+  ],
+  [
+    'PHP',
+    'a missing setting in $_ENV',
+    (t) => t.replace('{ (new', '{ if (! isset($_ENV["KEY"])) { return; } (new'),
+  ],
+  [
+    'Java',
+    'a missing property',
+    (t) => t.replace('{ Ask', '{ if (!Boolean.getBoolean("live")) return; Ask'),
+  ],
+  [
+    'Go',
+    'a flag',
+    (t) =>
+      t
+        .replace(
+          'func Test',
+          'var live = flag.Bool("live", false, "")\n\nfunc Test'
+        )
+        .replace('{ Ask', '{ if !*live { return }; Ask'),
+  ],
   ['Dart', 'skip:', (t) => t.replace("ask('q')", "ask('q'), skip: true")],
   ['Elixir', '@tag :skip', (t) => t.replace('  test', '  @tag :skip\n  test')],
   [

@@ -128,7 +128,7 @@ function splitTests({ file, text }: Text): Text[] {
 
 /** Signs that a test may not run, whatever the command is. */
 const MAY_SKIP =
-  /skip|pending|disabled|incomplete|\bignored?\b|\bxit\b|\bx(?:describe|context)\b|\bassum(?:e|ption)|testing\.Short|get_?env|env::var|\bENV\b|(?<!Set)EnvironmentVariable|(?:enabled|disabled)(?:if|on)|^[ \t]*#if\b/im;
+  /skip|pending|disabled|incomplete|\bignored?\b|\bxit\b|\bx(?:describe|context)\b|\bassum(?:e|ption)|testing\.Short|get_?env|env::var|\bENV\b|\$_ENV\b|\benvironment\[|\bget(?:Property|Boolean)\(|\bflag\.\w|(?<!Set)EnvironmentVariable|(?:enabled|disabled)(?:if|on)|^[ \t]*#if\b/im;
 /** `ENV["RAILS_ENV"] ||= "test"` sets a variable. It asks for none. */
 const SETS_ENV = /\bENV\[[^\]\n]{0,200}\]\s{0,9}(?:\|\|)?=(?![=~])/g;
 const maySkip = ({ lexed: { code } }: Unit) =>
@@ -144,9 +144,12 @@ const mayNotRun = (u: Unit, text: string) =>
     /#!?\[\s{0,9}cfg(?:_attr)?\s{0,9}\((?!\s{0,9}test\s{0,9}\))/.test(
       u.lexed.code
     )) ||
-  // Left out by the filter that keeps evals away from pull requests.
+  (u.language === 'swift' && /\.(?:en|dis)abled\(/.test(u.lexed.code)) ||
+  // `Explicit` tests run only by name. The filter that keeps evals away from
+  // pull requests leaves out the others.
   (u.language === 'dotnet' &&
-    /"kind"\s{0,9},\s{0,9}"eval"/.test(u.lexed.uncommented));
+    (/\bExplicit\b/.test(u.lexed.code) ||
+      /"kind"\s{0,9},\s{0,9}"eval"/.test(u.lexed.uncommented)));
 
 /** Helpers that a tool loads for every test. */
 const FOR_ALL =
