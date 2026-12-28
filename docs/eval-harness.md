@@ -69,6 +69,7 @@ flowchart LR
     D --> I["inventory.ts<br/>stack and touchpoints"]
     W --> U["other languages<br/>read-capped, lex, detect-rules, python-blast,<br/>detect-signals, stack/ai-rules"]
     U --> I
+    U --> F["checks of a call in another language<br/>flow-verdicts.ts, language-flow.ts and the language files,<br/>language-verdicts.ts"] --> G
     U --> P["prompt-evidence.ts<br/>code and tests that may check a prompt"] --> G
     I --> C["controls<br/>repo-meta, package-scripts, import-graph,<br/>python-imports, python-tests, python-ci,<br/>detect-controls, detect-gates, judge-calibration,<br/>not-written, collect-controls"]
     I --> G
@@ -297,8 +298,49 @@ tests and gates.
   settings. A program that waits for requests, code that the product uses, and
   the file of the call itself give no ✓ either. A tool in a comment is no
   evidence.
-- `CL-TYPE` and the LR7 checks stay `?` in these languages. So does the blast
-  radius, unless the path gives level 3.
+- The blast radius stays `?`, unless the path gives level 3.
+
+### The code around a call in other languages
+
+In Python and in the ten languages above, `CL-TYPE` and the LR7 checks are read
+from the code around the call: from the input to the place where the answer is
+used, in the function of the call and in those that call it. Here too a ✓ needs
+a listed proof, a gap needs that nothing on the way may be the check, and all
+else is `?` with the place to open.
+
+| Check                | ✓                                                                                                                                                                                                                         | Gap                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CL-TYPE`            | the answer is read into a type that fails when a field is missing, the code tests the fields and stops, or the call asks for a shape that the service or the library keeps to (`strict: true`, `response_model`, `parse`) | the answer is read as data without such a check, also into a type that accepts an answer without its fields: the evidence names the type. Plain text gives `?` |
+| `LR7-context-budget` | every part that is not written in the code is cut or refused above a size                                                                                                                                                 | nothing on the way looks like a limit                                                                                                                          |
+| `LR7-retry`          | a loop, a second call or a known library asks again when the check fails                                                                                                                                                  | the answer is read as data, and nothing on the way asks again                                                                                                  |
+| `LR7-schema-tools`   | the call does not ask for tools and a fixed shape at once                                                                                                                                                                 | it asks for both                                                                                                                                               |
+
+- **Who calls the function.** Every file of the same language that holds its
+  name is read, without the tests and the evals. When a caller may be hidden, no
+  gap is given: a file that was not read, the name in a string, a function that
+  is handed on without a call, or a type that another file makes while nobody
+  calls the function by its name.
+- **Marks and lines of the class** (`@guarded`, `before_action :check`,
+  `plug :check`) may be the check, so they give `?`. Routes, logs and words for
+  the compiler or the framework (`@app.post`, `@Override`, `@Transactional`) are
+  known to change nothing.
+- **What another file declares** is not read yet: a type, a helper or a prompt
+  text from there gives `?`.
+
+These right forms are not known, and end as `?` too:
+
+- a call or an answer in one branch that is checked after the branch;
+- a field that is read with a default (`get("a", "")`, `?? ""`) and tested
+  later, and, outside Go, a test with an empty text (`== ""`);
+- `json_schema` without a written `strict: true`, when the code does not check
+  the answer;
+- `for … else: raise`, and `if tries < 3: continue` with the `raise` behind it;
+- a handler written as a lambda (a C# minimal API), a Ruby function without
+  brackets, a pattern as a parameter in Elixir, a PHP method with an attribute;
+- for the second try: an answer that goes straight to a function which the file
+  does not show (`parse(ask(doc))`);
+- for the limit: a prompt that is set outside the function, a width in a format
+  (`%.500s`), and a chat service that keeps earlier questions.
 
 ### Direct SDK calls
 
@@ -338,9 +380,11 @@ its whole member chain (`client.chat.completions.create(…)`), from the same
 
 **What is unknown there.** The controls below are read from TypeScript,
 JavaScript, `package.json`, hooks and workflows. For a touchpoint in another
-language, `CL-TYPE`, every LR7 check and the blast radius (unless its path gives
-level 3) are **unknown**, not absent. Its gate, evals and judge are read by
-[rules of their own](#checks-in-other-languages) and can be absent. Python is
+language, the blast radius (unless its path gives level 3) is **unknown**, not
+absent. `CL-TYPE` and the LR7 checks are read from
+[the code around the call](#the-code-around-a-call-in-other-languages), and its
+gate, evals and judge by [rules of their own](#checks-in-other-languages): each
+of these can be present, absent or unknown, and the report says so. Python is
 read further: its blast radius is known, and its tests and gate have
 [their own rules](#python-tests-and-gates) too. A provider host in a parsed file
 has only `CL-TYPE` and the LR7 checks unknown. A prompt's rungs are unknown when
@@ -462,7 +506,7 @@ and the priority is a lower bound, so an unknown never raises a priority and
 never makes a ranked gap. Each touchpoint in `graph.json` lists them in
 `unknown`, also when its priority is exact, and `notes` there gives the files
 behind them, when a detector named any. In another language the call facts
-(`usesTools`, `hasRetry`, …) are `false` because they were not read.
+(`usesTools`, `hasRetry`, …) are always `false`: they come from the syntax tree.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `repairText` or `repairToolCall` key (or their older names, with
@@ -546,6 +590,7 @@ test.
 | Tests in other languages    | application code under a `test`, `tests` or `spec` folder                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | tests inside a source file (Rust `#[cfg(test)]`) or named another way                                                                                                                                                                                                                                                                                                      |
 | Checks in other languages   | a test that reaches the running program only through a file whose name and code do not show that it is for tests (the missing gate shows as absent); `make`, `rake` and other test tools, a container, a mark or a setting that may leave the test out, a condition or a way out before the call, and a nested project that the outer one does not list give `?`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | a test that uses the file of the call, but not the call; a setting that leaves tests out from outside the repository (a Maven parent or a Gradle plugin from a registry); a function of a library that ends a test before the call without a failure; a mark in the code that lets only one other test run (`fit`, `solo: true`) or asks for a newer system (`@available`) |
 | Evals in other languages    | an eval without an eval word or a known eval tool in its path, code or settings (the missing eval shows as absent); one that only `evaluation`, `evaluate` or `evaluator` in its path, or the name of a tool in its code, shows to be one gives `?`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | an eval that uses the file of the call, but not the call; a program of the product with `eval` or `evals` in its path that waits for no requests; an eval that a mark such as `@Disabled` or `t.Skip` switches off                                                                                                                                                         |
+| Calls in other languages    | a size limit, a check of the answer or a second try that the code around the call does not name: one for a whole web server, in a base class or in a database model (`ticket.body` of a value without a type), and one in a caller that is a template, a notebook, code in another language or a file named as an eval (the missing control shows as absent); a type, a helper or a mark (`@guarded`) from another file gives `?`, and so do right forms that are not known: a call or an answer in one branch that is checked after it, a field with a default that is tested later, `json_schema` without `strict: true` and without a check in the code, `for … else: raise`, a handler written as a lambda, an answer that goes to a function of another file (second try), and a prompt that is set outside the function or cut by a width such as `%.500s` (limit)                                                                                                                                                                                                                                                                                                              | a size limit that is larger than what the model can read                                                                                                                                                                                                                                                                                                                   |
 | Keys and model ids          | code that names a provider key or model id and reaches the model some other way                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | none: neither is a touchpoint by itself                                                                                                                                                                                                                                                                                                                                    |
 | Prompt checks elsewhere     | a check in another language that names neither the prompt's file nor its folder, and lists files outside the fixed ways (a shell `find`, a library); a folder built from parts in a variable; shell code in a workflow step; a script whose program is built or downloaded into a folder other than `dist`, `build`, `out` and the like (the script counts as not there); `?` for an eval that names only the folder, and for a `.sh` file behind a program that may not run it (`docker`, `ssh`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | a string, program or test that names the folder for another reason gives `?`; a common file name used elsewhere, or a script that runs in a package, can tick                                                                                                                                                                                                              |
 | Judges                      | a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record; a judge in a file that the app imports too, or that has the name of a file the app imports by a path alias                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | a `chosenAtRun` record whose judge now runs on another model: the script cannot see which one ran                                                                                                                                                                                                                                                                          |
@@ -669,9 +714,11 @@ workflow names by its path counts also outside of those folders. An option that
 is not on the list, or one with a variable (`pytest $ARGS`), leaves the gate
 unknown; the options that a `conftest.py` adds are known.
 
-Otherwise it is unknown (`?`). `CL-TYPE` stays unknown in Python, so its
-priorities stay lower bounds (`≥`). Its evals and judges follow the
-[rules for other languages](#checks-in-other-languages).
+Otherwise it is unknown (`?`). Its evals and judges follow the
+[rules for other languages](#checks-in-other-languages), and `CL-TYPE` and the
+LR7 checks are read from
+[the code around the call](#the-code-around-a-call-in-other-languages). When one
+of them is unknown, the priority stays a lower bound (`≥`).
 
 `CL-CAPABILITY` has no detector in v1: permission rules live in user settings
 and tier ceilings are prose. The report lists it under "what I could not see".
@@ -759,7 +806,9 @@ notes name the file to open. The LR7 checks are `LR7-context-budget` (met by
 `hasRetry`) and `LR7-schema-tools` (met unless one call has both a schema and
 tools). Only the four classes whose call options are read (`text-generation`,
 `structured-output`, `tool-use`, `embedding`) get these checks; a prompt, an
-agent command and an MCP tool surface still need `CL-TYPE`.
+agent command and an MCP tool surface still need `CL-TYPE`. In other languages
+the three checks have
+[rules of their own](#the-code-around-a-call-in-other-languages).
 
 Each unmet requirement is a **gap** with a fixed `failureMode` (what was looked
 for and not found, and what may happen; the script sees no harm),

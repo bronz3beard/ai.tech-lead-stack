@@ -98,8 +98,8 @@ step. Phase 0 below comes first.
 - **MANDATORY Guardrail:** repeat the `stack:` line before the report and name
   every language that is not `parsed`: its touchpoints come from fixed rules and
   its controls marked `?` in the report are unknown, not absent, so they have no
-  ranked gap. Python's `CL-GATE` alone can be absent (`✗`) and ranked. Never
-  fill that in by reading its code.
+  ranked gap. Only a `✗` is a gap there. Never fill in a `?` by reading the
+  code.
 - **Command:** every step below uses `./.ai/rtk-run run eval-harness …`, which
   works in a project set up from npm or from a clone. In two cases, use
   `npx -y tech-lead-stack@latest tool eval-harness …` for every step instead. It

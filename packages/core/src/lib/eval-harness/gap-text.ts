@@ -51,7 +51,7 @@ const UNGATED =
 const RUNG_FAILURE: Partial<Record<TouchpointClass, Record<string, string>>> = {
   'structured-output': {
     'CL-TYPE':
-      'No schema check of the model output was found at the call, so output of another shape may reach the caller.',
+      'No check that fails when a field is missing was found for the model output, so output of another shape may reach the caller.',
     'CL-GATE': UNGATED,
     'CL-CAPABILITY':
       'No check on what the output may trigger was found in code, so a wrong answer may cause an unwanted action.',
@@ -86,7 +86,7 @@ const RUNG_FAILURE: Partial<Record<TouchpointClass, Record<string, string>>> = {
   },
   'text-generation': {
     'CL-TYPE':
-      'No schema check of the generated text was found where it is parsed, so text of another shape may reach the code that uses it.',
+      'No check that fails when a field is missing was found where the generated text is parsed, so text of another shape may reach the code that uses it.',
     'CL-GATE': UNGATED,
     'CL-CAPABILITY':
       'No check on what the text may trigger was found in code, so a wrong answer may cause an unwanted action.',

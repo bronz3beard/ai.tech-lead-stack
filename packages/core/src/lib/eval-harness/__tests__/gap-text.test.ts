@@ -83,6 +83,13 @@ describe('gapText', () => {
     }
   });
 
+  it('is also right for a type that accepts an answer without its fields', () => {
+    for (const cls of ['text-generation', 'structured-output'] as const)
+      expect(gapText({ cls, requirement: 'CL-TYPE' }).failureMode).toMatch(
+        /^No check that fails when a field is missing was found /
+      );
+  });
+
   it('names no library, helper or CI vendor, so it fits any stack', () => {
     const names =
       /zod|safeParse|truncateToTokens|capJson|experimental_|providerOptions|num_ctx|pull_request/;
