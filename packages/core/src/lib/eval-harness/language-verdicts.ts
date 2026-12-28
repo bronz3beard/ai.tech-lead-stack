@@ -182,6 +182,10 @@ const mayNotRun = (u: Unit, text: string) =>
   // pull requests leaves out the others.
   (u.language === 'dotnet' &&
     (/\bExplicit\b/.test(u.lexed.code) ||
+      // An attribute of the project's own may ask for a key first.
+      /\[\s{0,9}(?!(?:Xunit\.)?(?:Retry)?(?:Fact|Theory)\b)(?:\w{1,60}\.){0,9}\w{0,60}(?:Fact|Theory)\b/.test(
+        u.lexed.code
+      ) ||
       /"kind"\s{0,9},\s{0,9}"eval"/.test(u.lexed.uncommented))) ||
   (u.language === 'jvm' && isOffInKotest(u.lexed));
 

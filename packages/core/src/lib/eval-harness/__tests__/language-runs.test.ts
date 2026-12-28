@@ -115,6 +115,17 @@ it.each<[string, ...Row]>([
     { 'phpunit.xml.dist': SUITE('<directory>./tests/Unit/</directory>') },
   ],
   [
+    'a named folder of PHP tests, which needs no settings',
+    'vendor/bin/phpunit tests',
+    'tests/Unit/AskTest.php',
+  ],
+  [
+    'a named folder that is in no suite',
+    'php artisan test ./tests/Ai/',
+    'tests/Ai/AskTest.php',
+    { 'phpunit.xml': SUITE('<directory>tests/Unit</directory>') },
+  ],
+  [
     'a test target of Swift',
     'swift test',
     'Tests/AppTests/AskTests.swift',
@@ -360,6 +371,21 @@ it.each<[string, ...Row]>([
     { 'dart_test.yaml': 'test_on: browser\n' },
   ],
   ['any PHP test without settings', 'vendor/bin/phpunit', 'tests/AskTest.php'],
+  [
+    'a PHP test outside the named folder',
+    'vendor/bin/phpunit tests/Unit',
+    'tests/UnitAi/AskTest.php',
+    { 'phpunit.xml': SUITE('<directory>tests</directory>') },
+  ],
+  [
+    'a group that the settings of PHPUnit leave out of a named folder',
+    'vendor/bin/phpunit tests',
+    'tests/AskTest.php',
+    {
+      'phpunit.xml':
+        '<phpunit><groups><exclude><group>ai</group></exclude></groups></phpunit>',
+    },
+  ],
   [
     'a folder outside the suites of PHPUnit',
     'vendor/bin/phpunit',

@@ -318,6 +318,22 @@ const ROWS: [string, string, Files, Want][] = [
     ),
     'present',
   ],
+  ...(
+    [
+      ['[RetryFact]', 'present'],
+      ['[RetryTheory(MaxRetries = 3)]', 'present'],
+      ['[Xunit.Fact]', 'present'],
+      // Attributes of the project: they may ask for something first.
+      ['[LiveFact]', 'unknown'],
+      ['[Keys.Fact]', 'unknown'],
+      ['[SkippableFact]', 'unknown'],
+    ] satisfies [string, Want][]
+  ).map(([mark, want]): [string, string, Files, Want] => [
+    `C#: a test with the mark ${mark}`,
+    'C#',
+    changed('C#', (t) => t.replace('[Fact]', mark)),
+    want,
+  ]),
   ...SWITCHED_OFF.map(
     ([name, what, change, files]): [string, string, Files, Want] => [
       `${name}: ${what}`,

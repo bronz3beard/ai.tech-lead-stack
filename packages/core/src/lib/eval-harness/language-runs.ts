@@ -255,6 +255,10 @@ export function runsTest(texts: readonly Text[]) {
     )
       return false;
     if (language === 'php') {
+      const folder = /(?:phpunit|pest|test) (?:\.\/)?(\w[\w/-]*)(?= |$)/
+        .exec(run.command)?.[1]
+        .replace(/\/$/, '');
+      if (folder) return rel.startsWith(`${folder}/`);
       // Without its settings PHPUnit looks for no tests at all.
       const suites = named(top, rule.settings);
       return suites.length > 0 && suites.every((f) => inSuite(f.text, rel));

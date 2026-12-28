@@ -197,7 +197,7 @@ const TOOLS: Readonly<Record<string, readonly Tool[]>> = {
   ],
   php: [
     tool({
-      is: /^(?:(?:php )?(?:\.?\/?vendor\/bin\/)?(?:phpunit|pest)|php artisan test)(?= |$)/,
+      is: /^(?:(?:php )?(?:\.?\/?vendor\/bin\/)?(?:phpunit|pest)|php artisan test)(?: (?:\.\/)?\w[\w/-]*)?(?= |$)/,
       flags:
         '--colors --testdox --no-coverage --coverage --coverage-text --stop-on-failure --no-progress --no-interaction --parallel --compact --fail-on-warning --fail-on-risky --display-warnings --display-deprecations',
       values:
@@ -365,7 +365,9 @@ export const TEST_MARKS: Readonly<Record<string, RegExp>> = {
   go: /^func (?:Test|Fuzz|Example)\w*\(/m,
   // The last one is Kotest: `class AskTest : FunSpec({ test("asks") { … } })`.
   jvm: /@(?:\w+\.)*(?:Test|ParameterizedTest|RepeatedTest|TestFactory)\b|\bextends\s+(?:TestCase|\w*(?:Suite|Spec))\b|^(?=[\s\S]*?:\s{0,9}(?:Fun|Describe|Behavior|Should|Feature|Expect)Spec\()[\s\S]*?\b(?:test|it|[tT]hen|should|scenario|expect)\(/,
-  dotnet: /\[<?\s*(?:\w+\.)*(?:Fact|Theory|Test|TestCase|TestMethod)\s*[\](,>]/,
+  // Also `RetryFact` and the like.
+  dotnet:
+    /\[<?\s*(?:\w+\.)*(?:\w*(?:Fact|Theory)|Test|TestCase|TestMethod)\s*[\](,>]/,
   ruby: /^[ \t]*(?:(?:it|specify|test)[ \t(]|def test_)/m,
   php: /\bfunction\s+test\w*\s*\(|#\[\s*Test\b|^[ \t]*(?:it|test)\s*\(/m,
   swift: /\bfunc\s+test\w*\s*\(|@Test\b/,
