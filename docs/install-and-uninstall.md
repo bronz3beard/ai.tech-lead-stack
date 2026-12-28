@@ -77,7 +77,9 @@ the one folder the editor names; when it names more than one, the call writes
 nothing and says to open only the project folder in the editor, then try again.
 It also writes nothing when that folder is your home folder, or the toolbox
 clone or a folder inside it (reached through a link too), and says how to point
-it at the project.
+it at the project. In the toolbox clone itself no record can exist, so
+`./.ai/rtk-run run <tool>` asks for none there; in a project linked to the clone
+it still does.
 
 Some entries in `rtk.tools` name a skill instead of a command (for example
 `vertical-slice`). `list` shows them as `skill <name>: <description>`, and `run`

@@ -25,8 +25,8 @@ fs.writeFileSync(
   { mode: 0o755 }
 );
 process.on('exit', () => fs.rmSync(fakeRtk, { recursive: true, force: true }));
-const run = (cwd, args) =>
-  spawnSync('bash', [script, ...args], {
+const run = (cwd, args, runner = script) =>
+  spawnSync('bash', [runner, ...args], {
     cwd,
     encoding: 'utf8',
     env: { ...process.env, PATH: `${fakeRtk}:${process.env.PATH}` },
@@ -71,4 +71,40 @@ test('the record is read from the project, not from .ai', (t) => {
   const aligned = run(project, ['run', 'hello']);
   assert.equal(aligned.status, 0, aligned.stdout);
   assert.match(aligned.stdout, /tool-ran/);
+});
+
+// verify_mission_alignment refuses to write a record in the toolbox's own
+// checkout, because every linked project shares it. So the runner asks for none
+// there, and still asks in a project that is linked to it.
+test('the toolbox checkout needs no record, a linked project does', (t) => {
+  const toolbox = fresh(t);
+  fs.mkdirSync(path.join(toolbox, 'scripts'));
+  fs.mkdirSync(path.join(toolbox, 'docs'));
+  const runner = path.join(toolbox, 'scripts', 'rtk-run.sh');
+  fs.copyFileSync(script, runner);
+  const tools = { hello: 'echo tool-ran' };
+  fs.writeFileSync(path.join(toolbox, 'package.json'), JSON.stringify({ rtk: { tools } }));
+  for (const cwd of [toolbox, path.join(toolbox, 'docs')]) {
+    const own = run(cwd, ['run', 'hello'], runner);
+    assert.equal(own.status, 0, own.stdout);
+    assert.match(own.stdout, /tool-ran/);
+  }
+  // Same start of the path, another folder.
+  const neighbour = `${toolbox}-project`;
+  fs.mkdirSync(neighbour);
+  t.after(() => fs.rmSync(neighbour, { recursive: true, force: true }));
+  const linked = run(neighbour, ['run', 'hello'], runner);
+  assert.equal(linked.status, 1);
+  assert.match(linked.stdout, ALIGNMENT);
+  // As npm links a command: the folder above the link is not the toolbox.
+  const home = fresh(t);
+  const project = path.join(home, 'my project');
+  fs.mkdirSync(path.join(home, 'bin'));
+  fs.mkdirSync(project);
+  const command = path.join(home, 'bin', 'lead-run');
+  fs.symlinkSync(runner, command);
+  const throughLink = run(project, ['run', 'hello'], command);
+  assert.equal(throughLink.status, 1, throughLink.stdout);
+  assert.match(throughLink.stdout, ALIGNMENT);
+  assert.equal(run(toolbox, ['run', 'hello'], command).status, 0);
 });
