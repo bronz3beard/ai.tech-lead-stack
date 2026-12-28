@@ -371,12 +371,15 @@ describe('a large repository', () => {
     const { user, system } = process.cpuUsage(from);
     return (user + system) / 1000;
   };
-  beforeEach(() =>
-    put({
-      'requirements.txt': 'openai\n',
-      ...Object.fromEntries(CALLS.map((f) => [f, python.code])),
-      ...empty(Array.from({ length: 1_500 }, (_, i) => `docs/${i}/a.md`)),
-    })
+  beforeEach(
+    () =>
+      put({
+        'requirements.txt': 'openai\n',
+        ...Object.fromEntries(CALLS.map((f) => [f, python.code])),
+        ...empty(Array.from({ length: 1_500 }, (_, i) => `docs/${i}/a.md`)),
+      }),
+    // On a busy computer 2000 new files take longer than a test may.
+    30_000
   );
 
   it('has each file read once, however many calls it has', async () => {
