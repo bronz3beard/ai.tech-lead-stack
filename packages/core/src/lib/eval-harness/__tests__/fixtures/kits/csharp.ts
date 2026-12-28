@@ -192,6 +192,27 @@ public static class Ask
       holds: ['// Needs xunit (tried with 2.9).\n'],
     },
     {
+      // "Contest" ends in "test", but it holds no tests.
+      file: 'src/Contest/Ask.cs',
+      code: 'namespace Contest;\n\npublic static class Ask { }\n',
+      project: { 'Shop.sln': '', 'src/Contest/Contest.csproj': '' },
+      test: 'tests/Contest.Tests/AskTests.cs',
+      eval: 'tests/Contest.Tests/AskEval.cs',
+      holds: ['//   dotnet add tests/Contest.Tests reference src/Contest\n'],
+    },
+    {
+      file: 'src/shop/Ask.cs',
+      code: 'namespace Shop;\n\npublic static class Ask { }\n',
+      project: {
+        'src/shop/shop.csproj': '',
+        'src/shop.contest/shop.contest.csproj': '',
+        'test/shop.tests/shop.tests.csproj': '',
+      },
+      test: 'test/shop.tests/AskTests.cs',
+      eval: 'test/shop.tests/AskEval.cs',
+      holds: ['- run: dotnet test test/shop.tests'],
+    },
+    {
       file: 'Ask.cs',
       code: 'public static class Ask { }\n',
       project: { 'App.csproj': '' },

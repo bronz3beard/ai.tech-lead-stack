@@ -10,8 +10,10 @@ import {
   TOO_FEW,
 } from './kit';
 
-/** `Shop.Tests`, `ShopTests`, `Shop.UnitTests`. */
-const TESTS = /\W?(?:Unit|Integration)?Tests?$/i;
+/** `Shop.Tests`, `ShopTests`, `Shop.UnitTests`, `shop.tests`, but not `Contest`:
+ * the word starts with a capital or after a sign. */
+const TESTS =
+  /(?:(?:^|[\W_])(?:[Uu]nit|[Ii]ntegration)?[Tt]|(?:Unit|Integration)?T)ests?$/;
 
 /** The project files that a project file refers to. */
 const referencesOf = ({ file, text }: { file: string; text: string }) =>
