@@ -1,12 +1,30 @@
 /**
- * What the critic should say about each plan in the defect library, beside
- * what it did say: how often is the critic right?
+ * Asks the critic about every plan in the defect library and writes what it
+ * said beside the right answer: how often is the critic right?
+ * Which model that is, and what it costs: docs/ci.md, "Run the evals …".
+ * Run: pnpm run critic:eval [--model <name>]
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { createAnthropic } from '@ai-sdk/anthropic';
+import { generateText, Output } from 'ai';
 import { z } from 'zod';
+import { fitToContext, withRetry } from '../src/lib/ai/call-guards';
+import { anthropicBaseUrl, createModel } from '../src/lib/ai/model-registry';
+import { CRITIC_SYSTEM } from '../src/lib/ai/reflexion/prompts';
+import { CritiqueSchema } from '../src/lib/ai/reflexion/schema';
 import { judgeCalibrationSchema } from '../src/lib/eval-harness/judge-calibration';
+import { findRepoRoot } from '../src/lib/skills/repo-root';
 import { parseFrontmatter } from '../src/lib/skills/safe-matter';
+import { hasKey } from './aristotle/models';
+import { evalModel, quickAnswer, type Ollama } from './eval-model';
 
 /** Written here, not read from settings: a measurement holds for one model. */
 export const JUDGE_MODEL = 'claude-sonnet-5-5';
@@ -46,6 +64,41 @@ export async function labelsFor(cases: PlanCase[], judge: Judge) {
   return rows;
 }
 
+/** The critic's own rules and the question `reflexion-eval.ts` asks. */
+const inputFor = (plan: string) => ({
+  system: CRITIC_SYSTEM,
+  prompt: `Please critique this plan:\n\n${plan}`,
+});
+
+const askClaude: Judge = (plan) =>
+  withRetry(async () => {
+    const input = fitToContext({ input: inputFor(plan), modelId: JUDGE_MODEL });
+    const { output } = await generateText({
+      // The id itself, not the constant: the scanner reads it at the call.
+      model: createAnthropic({
+        apiKey: process.env.ANTHROPIC_API_KEY,
+        baseURL: anthropicBaseUrl(),
+      })('claude-sonnet-5-5'),
+      output: Output.object({ schema: CritiqueSchema }),
+      ...input,
+    });
+    return output.passed;
+  });
+
+const askLocal =
+  (modelId: string): Judge =>
+  (plan) =>
+    withRetry(async () => {
+      const input = fitToContext({ input: inputFor(plan), modelId });
+      const { output } = await generateText({
+        model: createModel(modelId, ''),
+        output: Output.object({ schema: CritiqueSchema }),
+        providerOptions: quickAnswer,
+        ...input,
+      });
+      return output.passed;
+    });
+
 const THIS_FILE = 'packages/core/scripts/critic-labels.ts';
 const GUARDS = ['packages/core/src/lib/ai/reflexion/providers-env.ts'];
 
@@ -81,3 +134,56 @@ export function withRecord({
   ];
   return `${JSON.stringify(judgeCalibrationSchema.parse({ version: 1, records }), null, 2)}\n`;
 }
+
+/** Asks about every plan first and writes last: a run that breaks off leaves
+ * the old measurement as it was. */
+export async function measureCritic(
+  argv: string[],
+  run?: Ollama
+): Promise<void> {
+  const { values } = parseArgs({
+    args: argv,
+    options: { model: { type: 'string' } },
+  });
+  const chosen = evalModel({
+    wanted: values.model,
+    cloud: hasKey(JUDGE_MODEL) ? JUDGE_MODEL : undefined,
+    keys: 'ANTHROPIC_API_KEY',
+    run,
+  });
+  if (!chosen) return;
+  const root = findRepoRoot();
+  const rows = await labelsFor(
+    readPlans(path.join(root, 'defect-library/plans')),
+    chosen.isLocal ? askLocal(chosen.id) : askClaude
+  );
+  const labelsFile = `defect-library/critic-labels/${chosen.id.replace(/[^\w.-]+/g, '-')}.jsonl`;
+  const calibration = path.join(root, '.ai/judge-calibration.json');
+  for (const file of [path.join(root, labelsFile), calibration])
+    mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(
+    path.join(root, labelsFile),
+    rows.map((row) => `${JSON.stringify(row)}\n`).join('')
+  );
+  writeFileSync(
+    calibration,
+    withRecord({
+      text: existsSync(calibration) ? readFileSync(calibration, 'utf8') : null,
+      modelId: chosen.id,
+      isLocal: chosen.isLocal,
+      labelsFile,
+      measuredAt: new Date().toISOString().slice(0, 10),
+    })
+  );
+  const wrong = rows.filter((r) => r.human !== r.judge).map((r) => r.id);
+  console.log(
+    `${chosen.id} is right on ${rows.length - wrong.length} of ${rows.length} plans.` +
+      (wrong.length ? ` Wrong on: ${wrong.join(', ')}.` : '')
+  );
+}
+
+if (process.argv[1]?.endsWith('/critic-labels.ts'))
+  measureCritic(process.argv.slice(2)).catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
