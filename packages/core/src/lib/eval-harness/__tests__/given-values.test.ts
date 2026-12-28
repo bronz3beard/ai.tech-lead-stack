@@ -47,6 +47,7 @@ describe('what an expression gives', () => {
     ['x.filter(Boolean).length === 0', '[]', true],
     ['x.text', "{ text: 'a' }", 'a'],
     ['x.text', '{}', undefined],
+    ['x.text', `{ "text": 'a' }`, 'a'],
     ["x.startsWith('/')", "'/help'", true],
   ])('%s for (%s)', (expression, given, wanted) => {
     expect(valueFor(of(expression), given)).toEqual(wanted);
@@ -59,7 +60,13 @@ describe('what an expression gives', () => {
     ['function f({ q: text }) { return text; }', "{ q: 'a' }", 'a'],
     ['function f(x) { const c = x.trim(); return c; }', "' '", ''],
     ['function f(x) { x = x.trim(); return x; }', "' '", ''],
+    ["function f({ 'a-b': n }) { return n; }", "{ 'a-b': 2 }", 2],
     ['const none = (t) => !t;\nfunction f(x) { return none(x); }', "''", true],
+    [
+      'function none(t) { return !t; }\nfunction f(x) { return none(x); }',
+      "''",
+      true,
+    ],
   ])('%s for (%s)', (code, given, wanted) => {
     expect(valueFor(code, given)).toEqual(wanted);
   });
@@ -80,6 +87,18 @@ describe('what an expression gives', () => {
     ['let y;\nif (z) y = 1;\nfunction f(x) { return y; }', "'a'"],
     ["function f(x) { x.text = 'b'; return x.text; }", "{ text: 'a' }"],
     ['const all = [];\nall.push(1);\nfunction f(x) { return all; }', "'a'"],
+    // A helper that does more than to give one value back
+    ...[
+      'if (t) return true; else return false;',
+      'if (t) return true;',
+      "switch (t) { case 'a': return true; default: return false; }",
+      'try { new URL(t); return true; } catch { return false; }',
+      'const is = !t; return is;',
+      '{ return true; }',
+    ].map((body): [string, string] => [
+      `function is(t) { ${body} }\nfunction f(x) { return is(x); }`,
+      "'a'",
+    ]),
     ['const a = b;\nconst b = a;\nfunction f(x) { return a; }', "'a'"],
   ])('it is not known: %s for (%s)', (code, given) => {
     expect(valueFor(code, given)).toBe(UNKNOWN);

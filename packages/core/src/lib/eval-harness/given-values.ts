@@ -6,7 +6,7 @@
 import ts from 'typescript';
 
 import { enclosingFunction, oncePer, unwrap } from './ast';
-import { functionBehind, returnsOf } from './callees';
+import { functionBehind } from './callees';
 import { literalText } from './classify-provider';
 import { filledIn } from './empty-cases';
 import { isChanged } from './options';
@@ -56,6 +56,16 @@ const COMPARED: Readonly<Record<string, (a: Plain, b: Plain) => Plain>> = {
   '>=': (a, b) => a! >= b!,
 };
 
+/** `text` for `text: …` and for `'text': …` */
+const keyOf = (name: ts.Node) => literalText(name) ?? name.getText();
+/** What a function gives back that does nothing else. */
+function onlyReturnOf(fn: ts.FunctionLikeDeclaration | undefined) {
+  if (!fn?.body || !ts.isBlock(fn.body)) return fn?.body as ts.Expression;
+  const [first, ...others] = fn.body.statements;
+  const isOnly = !!first && others.length === 0 && ts.isReturnStatement(first);
+  return isOnly ? first.expression : undefined;
+}
+
 /** `count++`, `({ text } = next)`, `for (text of all)` */
 const isMoved = (id: ts.Identifier) =>
   isPartSet(id) ||
@@ -93,7 +103,7 @@ export function valuesGiven(
     const { properties } = whole.object;
     if (!properties.every((p) => p.name && !ts.isComputedPropertyName(p.name)))
       return UNKNOWN;
-    const own = properties.find((p) => p.name!.getText() === name);
+    const own = properties.find((p) => keyOf(p.name!) === name);
     if (!own) return undefined;
     if (ts.isShorthandPropertyAssignment(own))
       return named(own.name, whole.scope);
@@ -142,7 +152,7 @@ export function valuesGiven(
     ) as ts.BindingElement | undefined;
     if (!part || part.dotDotDotToken || !ts.isObjectBindingPattern(at))
       return UNKNOWN;
-    const value = partOf(whole, (part.propertyName ?? part.name).getText());
+    const value = partOf(whole, keyOf(part.propertyName ?? part.name));
     return value === undefined && part.initializer
       ? read(part.initializer, scope)
       : value;
@@ -152,9 +162,7 @@ export function valuesGiven(
   function applied(f: ts.Expression, given: Value[], scope: Scope): Value {
     if (f.getText() === 'Boolean') return holds(given[0]) ?? UNKNOWN;
     const fn = functionOf(f);
-    const isShort =
-      fn?.body && (!ts.isBlock(fn.body) || fn.body.statements.length === 1);
-    const [back] = isShort ? returnsOf(fn) : [];
+    const back = onlyReturnOf(fn);
     return back ? read(back, bound({ fn: fn!, given, scope })) : UNKNOWN;
   }
 
