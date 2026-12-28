@@ -2,10 +2,10 @@
  * scripts, judge files. Pure: callers pass the import graph and manifests. */
 import ts from 'typescript';
 
-import { lineOf } from './ast';
+import { importsOf, lineOf } from './ast';
 import { callAt } from './detect-direct-calls';
 import { enclosingFunction, parseOfResult } from './detect-safeguards';
-import { reaches } from './import-graph';
+import { reaches, resolveImport } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import path from 'node:path';
 
@@ -79,20 +79,41 @@ export function testControls({
   });
 }
 
-/** String literals in a source file. */
-function literalsIn(sf: ts.SourceFile | undefined): string[] {
+/** String literals in a file or a part of it. */
+function literalsIn(root: ts.Node | undefined): string[] {
   const out: string[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isStringLiteralLike(node)) out.push(node.text);
     ts.forEachChild(node, visit);
   };
-  if (sf) visit(sf);
+  if (root) visit(root);
   return out;
+}
+
+/** The strings in the top-level `const`s that `sf` imports by name from
+ * another scanned file, also inside a list or an object. */
+function importedText(
+  sf: ts.SourceFile | undefined,
+  sources: ReadonlyMap<string, ts.SourceFile>
+): string[] {
+  if (!sf) return [];
+  return importsOf(sf).flatMap(({ specifier, named }) => {
+    const from = sf.fileName;
+    const file = resolveImport({ from, specifier, files: sources });
+    const names = new Set(named.map((n) => n.imported));
+    return [...(file ? sources.get(file)!.statements : [])]
+      .filter(ts.isVariableStatement)
+      .map((s) => s.declarationList)
+      .filter((l) => (l.flags & ts.NodeFlags.Const) !== 0)
+      .flatMap((l) => [...l.declarations])
+      .filter((d) => ts.isIdentifier(d.name) && names.has(d.name.text))
+      .flatMap((d) => literalsIn(d.initializer));
+  });
 }
 
 /** One `CL-EVAL` per eval script with an entry file. It covers the code
  * touchpoints its entry reaches (never one inside the entry itself) and the
- * prompts whose folder the entry names in a string literal. */
+ * prompts whose folder a string of the entry, or a `const` it imports, names. */
 export function evalControls({
   touchpoints,
   graph,
@@ -105,7 +126,8 @@ export function evalControls({
   sources: ReadonlyMap<string, ts.SourceFile>;
 }): Control[] {
   return scriptEntries(manifests, EVAL_KEY).map(({ dir, key, entry }) => {
-    const literals = literalsIn(sources.get(entry));
+    const sf = sources.get(entry);
+    const literals = [...literalsIn(sf), ...importedText(sf, sources)];
     const hit = touchpoints.filter((t) =>
       t.class === 'prompt'
         ? literals.some((l) => l.includes(path.posix.dirname(t.file)))

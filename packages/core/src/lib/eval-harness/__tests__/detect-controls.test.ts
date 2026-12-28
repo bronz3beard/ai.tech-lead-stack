@@ -262,6 +262,32 @@ describe('evalControls for prompts', () => {
     });
     expect(control.attachedTo).toEqual(['.ai/skills/s.md#generateText:1']);
   });
+
+  it.each([
+    ['a constant', "import { DIR } from './n';", ['s']],
+    ['a renamed constant', "import { DIR as D } from './n';", ['s']],
+    ['a list', "import { DIRS } from './n';", ['s']],
+    ['another constant of that file', "import { OTHER } from './n';", []],
+    ['a constant of a package', "import { DIR } from 'n';", []],
+  ])('reads the imported folder: %s', (_label, text, expected) => {
+    const files = {
+      'scripts/eval.ts': `${text}\nread('s.md');\n`,
+      'scripts/n.ts':
+        "export const DIR = '.ai/skills';\nexport const DIRS = [{ dir: '.ai/skills' }];\nexport const OTHER = 'x';\n",
+    };
+    const [control] = evalControls({
+      touchpoints: [{ ...tp('.ai/skills/s.md', 'prompt'), id: 's' }],
+      graph,
+      manifests,
+      sources: new Map(
+        Object.entries(files).map(([path, text]) => [
+          path,
+          parseSource({ path, text }),
+        ])
+      ),
+    });
+    expect(control.attachedTo).toEqual(expected);
+  });
 });
 
 describe('a root script that runs a package script with --filter', () => {
