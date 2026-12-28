@@ -50,6 +50,18 @@ const EVALS: Record<string, [string, string, string]> = {
   Elixir: ['…\n', 'Shop.Ask.ask("q")', 'IO.puts(…)'],
 };
 
+/** What the script says of an eval that does this with the answer, `†`. */
+const verdictOf = (name: string, does: string) => {
+  const c = CASES[name];
+  const [eval_, asks] = EVALS[name];
+  const own = does.replace('†', () => asks.replace('_ = ', ''));
+  const files = {
+    ...c.project,
+    [c.file]: c.code,
+    [c.eval[0]]: eval_.replace('…', () => own),
+  };
+  return verdictsOf({ files, file: c.file })['CL-EVAL'];
+};
 /** What is followed further is told by the projects in `whole-projects`. */
 describe.each(Object.entries(EVALS))(
   'an eval that judges nothing: %s',
@@ -164,22 +176,11 @@ const FORMS: Record<string, { judges: string[]; shows: string[] }> = {
 describe.each(Object.entries(FORMS))(
   'an eval that takes the answer apart: %s',
   (name, { judges, shows }) => {
-    const c = CASES[name];
-    const [eval_, asks] = EVALS[name];
-    const judge = (does: string) => {
-      const own = does.replace('†', () => asks.replace('_ = ', ''));
-      const files = {
-        ...c.project,
-        [c.file]: c.code,
-        [c.eval[0]]: eval_.replace('…', () => own),
-      };
-      return verdictsOf({ files, file: c.file })['CL-EVAL'];
-    };
     it.each(judges)('is confirmed when it wants a certain one: %s', (does) => {
-      expect(judge(does)).toBe(`present ${c.eval[0]}`);
+      expect(verdictOf(name, does)).toBe(`present ${CASES[name].eval[0]}`);
     });
     it.each(shows)('is not confirmed when it takes any: %s', (does) => {
-      expect(judge(does)).toBe(`unknown ${c.eval[0]}`);
+      expect(verdictOf(name, does)).toBe(`unknown ${CASES[name].eval[0]}`);
     });
   }
 );
@@ -228,6 +229,106 @@ describe.each(Object.entries(LISTS))(
     });
     it('is not confirmed when it only shows them', () => {
       expect(judge(shows)).toBe(`unknown ${c.eval[0]}`);
+    });
+  }
+);
+
+/** Per language, `†` for the answer: a text or a writer that gets the answers,
+ * and is then only shown; and one that is judged, or written to a file. */
+const COLLECTS: Record<string, { shows: string[]; judges: string[] }> = {
+  Go: {
+    shows: [
+      'w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, 0, 0)\nfmt.Fprintf(w, "%s", †)\nw.Flush()',
+      'fmt.Fprintln(os.Stdout, †)',
+      'var b strings.Builder\nfmt.Fprintf(&b, "%s", †)\nfmt.Println(b.String())',
+      'b := new(bytes.Buffer)\nb.WriteString(†)\nfmt.Println(b.String())',
+      'if r.answer, err = †; err != nil {\n  log.Fatal(err)\n}\nfmt.Println(r)',
+      'r := result{answer: †}\nfmt.Println(r)\n}\nfunc (r result) String() string {\n  return "A: " + r.answer',
+      'if a, err := †; err == nil {\n  fmt.Println(a)\n}',
+    ],
+    judges: [
+      'var b strings.Builder\nfmt.Fprintf(&b, "%s", †)\nif b.String() != "a" {\n  os.Exit(1)\n}',
+      'var b strings.Builder\nb.WriteString(†)\nos.WriteFile("a.txt", []byte(b.String()), 0o600)',
+      'r := result{answer: †}\nkit.Run(r)\n}\nfunc (r result) Right() bool {\n  return r.answer',
+      'w, _ := os.Create("a.txt")\nfmt.Fprintln(w, †)',
+      'if r.answer, err = †; err != nil || r.answer != "a" {\n  os.Exit(1)\n}',
+      'if r.ok = check(†); !r.ok {\n  os.Exit(1)\n}',
+    ],
+  },
+  Java: {
+    shows: [
+      'StringBuilder b = new StringBuilder(); b.append(†); System.out.println(b)',
+      'PrintStream out = System.out; out.println(†)',
+      'answer = †; System.out.println(this); } public String toString() { return "A: " + answer',
+    ],
+    judges: [
+      'StringBuilder b = new StringBuilder(); b.append(†); assertEquals("a", b.toString())',
+      'StringBuilder b = new StringBuilder("a"); assertTrue(b.toString().contains(†))',
+    ],
+  },
+  Kotlin: {
+    shows: [
+      'val b = StringBuilder()\n  b.appendLine(†)\n  println(b)',
+      'println(buildString { append(†) })',
+    ],
+    judges: [
+      'val b = StringBuilder()\n  b.appendLine(†)\n  assertEquals("a", b.toString())',
+      'val b = StringBuilder("a")\n  check(b.contains(†))',
+    ],
+  },
+  'C#': {
+    shows: [
+      'var b = new StringBuilder(); b.AppendLine(†); Console.WriteLine(b)',
+      'var o = Console.Out; o.WriteLine(†)',
+    ],
+    judges: [
+      'var b = new StringBuilder(); b.AppendLine(†); Assert.Equal("a", b.ToString())',
+    ],
+  },
+  Ruby: {
+    shows: [
+      'b = +""\nb << †\nputs b',
+      'b = StringIO.new\nb.puts(†)\nputs b.string',
+    ],
+    judges: [
+      'b = +""\nb << †\nabort "wrong" unless b == "a"',
+      'b = StringIO.new\nb.puts(†)\nabort "wrong" unless b.string == "a"',
+    ],
+  },
+  PHP: {
+    shows: [
+      "$b = ''; $b .= †; echo $b",
+      'fwrite(STDERR, †)',
+      'fputs(STDERR, †)',
+    ],
+    judges: [
+      "$b = ''; $b .= †; assert($b === 'a')",
+      "$f = fopen('a.txt', 'w'); fwrite($f, †)",
+    ],
+  },
+  Rust: {
+    shows: ['let mut b = String::new(); b.push_str(&†); println!("{}", b)'],
+    judges: ['let mut b = String::new(); b.push_str(&†); assert_eq!(b, "a")'],
+  },
+  Swift: {
+    shows: ['var b = ""\nb += †\nprint(b)'],
+    judges: ['var b = ""\nb += †\nprecondition(b == "a")'],
+  },
+  Dart: {
+    shows: ['final b = StringBuffer(); b.writeln(†); print(b)'],
+    judges: [
+      "final b = StringBuffer(); b.writeln(†); expect(b.toString(), 'a')",
+    ],
+  },
+};
+describe.each(Object.entries(COLLECTS))(
+  'an eval that collects the answers: %s',
+  (name, { shows, judges }) => {
+    it.each(shows)('is not confirmed when it shows them: %s', (does) => {
+      expect(verdictOf(name, does)).toBe(`unknown ${CASES[name].eval[0]}`);
+    });
+    it.each(judges)('is confirmed when it judges them: %s', (does) => {
+      expect(verdictOf(name, does)).toBe(`present ${CASES[name].eval[0]}`);
     });
   }
 );

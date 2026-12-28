@@ -63,6 +63,9 @@ const UNWRAPS =
   /^(?:unwrap\w*|expect|context|with_context|map_err|ok_or\w*|orElse\w*|or_else)$/;
 const ADDS =
   /^(?:add|push|append|put|set|insert|store|array_push|TryAdd|Enqueue)(?:All|_?back|Last)?!?$/i;
+/** What is written into: the screen, or a text that is still to be used. */
+const WRITER =
+  /std_?(?:out|err)|\bSystem\.(?:out|err)\b|\bConsole\.(?:Out|Error)\b|\bString(?:Builder|Buffer|IO|(?:::|\.)new)\b|\bbytes\.Buffer|\bstrings\.Builder/i;
 const EACH = /^(?:each\w*|for_?each\w*)$/i;
 /** The parameters of a function without a name. */
 const LAMBDA =
@@ -72,6 +75,8 @@ const DROPS =
   /^(?:(?:await|return|try)\s+)*(?:\[[^[\]]*\]\s*\.\s*)?(?:[\w$]+(?:\([^()]*\))?\s*(?:\.|::)\s*)*(?:each\w*|for_?each\w*|test\w*|it|describe|context|scenario|specify|example|group|runBlocking|runTest|launch|Task|spawn|thread|times|step|block_on)\b/i;
 const CONTROL =
   /^(?:\W*(?:else|if|unless|for|foreach|while|until|loop|switch|match|case|when|try|do|catch|rescue|finally|ensure|begin|with|using|defer|go|guard|lock|synchronized|let\b[^=]*=\s*(?:match|if))\b|\W*$)/;
+/** A print calls these for an object: `func (r Result) String() string`. */
+const IS_TEXT_OF = /^_*(?:to_?s(?:tring)?|String|inspect|description)$/i;
 /** Nobody calls these. */
 const STARTS = /\bmain\b|test|\bFact\b|\bTheory\b/i;
 const IS_LAMBDA = /[=-]>|\bfunc(?:tion)?\b|\bfn\b|\|/;
@@ -146,6 +151,8 @@ interface Own {
   asks: Map<number, Set<string>>;
   /** Names that hold an answer. */
   held: Set<string>;
+  /** Names of what is written into. */
+  writers: Set<string>;
   /** Statements whose block gets an answer from them. */
   gets: Set<number>;
   /** Statements whose block gives an answer to them. */
@@ -197,7 +204,16 @@ export function onlyShows({
       new Set<number>(),
       new Set<number>(),
     ];
-    return [{ code, words, asks, held, gets, gives }];
+    const writers = new Set(
+      code.statements.flatMap(({ text }) =>
+        WRITER.test(text)
+          ? (assignmentIn(text)?.names ??
+            /^var\s+(\w+)/.exec(text)?.slice(1) ??
+            [])
+          : []
+      )
+    );
+    return [{ code, words, asks, held, writers, gets, gives }];
   });
   // Nobody can tell what is done in one that is too large to be read.
   const size = files.reduce((sum, f) => sum + f.code.text.length, 0);
@@ -309,11 +325,15 @@ export function onlyShows({
     if (!isOn && !hasAnswer(c.args)) return null;
     if (COMPARES.test(c.args)) return 'judges';
     const args = split(c.args);
-    // `fmt.Fprintln(file, answer)`
-    if (SHOWS.test(c.path))
-      return /^[Ff](?:print|write)/.test(c.name) && !/std/i.test(args[0])
-        ? 'judges'
-        : 'ends';
+    // `fmt.Fprintln(w, answer)`, `b.WriteString(answer)`
+    const isFirst = /^[Ff](?:print|write|put)/.test(c.name);
+    const [writer = ''] = pathsIn(isFirst ? args[0] : to);
+    const isWriter = own.writers.has(writer);
+    if (isWriter) add(own.held, writer);
+    // One that holds an answer already is one by its name too.
+    if (isWriter || (writer === ANSWER && !isOn)) return 'ends';
+    if (isFirst) return WRITER.test(writer) ? 'ends' : 'judges';
+    if (SHOWS.test(c.path)) return 'ends';
     const functions = functionsOf(bare(c.name));
     if (functions.length > 0) {
       if (isOn && !isPiped) return 'judges';
@@ -497,7 +517,9 @@ export function onlyShows({
     // `if let answer = ask(q)`, `if answer, err := ask(q); err == nil`
     if (
       /^(?:else\s+)?(?:if|unless|elsif|while|until|guard)\b/.test(text) &&
-      !/^(?:else\s+)?(?:if|while|guard)\s+(?:let|var|case)\b|:=/.test(written)
+      !/^(?:else\s+)?(?:if|while|guard)\s+(?:let|var|case)\b|:=|^if\s[^;=]*=[^;=][^;]*;/.test(
+        written
+      )
     )
       return true;
     if (heads.has(i)) {
@@ -553,5 +575,5 @@ export function onlyShows({
           wordsOf(text).includes(name)
       )
     );
-  return [...giving].every(isCalled);
+  return [...giving].every((name) => IS_TEXT_OF.test(name) || isCalled(name));
 }
