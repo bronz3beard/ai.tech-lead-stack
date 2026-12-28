@@ -74,20 +74,23 @@ async function smoke(tarball) {
   if (!fs.existsSync(path.join(shipped, '../hooks/read-guard.mjs')))
     throw new Error('The package lacks hooks/read-guard.mjs');
 
-  // A clean environment: no model keys, no pointer back to a checkout.
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([key]) => !/API_KEY|TECH_LEAD_STACK_ROOT|REPO_ROOT/.test(key)
-    )
-  );
-  // Empty, not absent: the settings file must not send this test's event.
-  env.TECH_LEAD_STACK_URL = '';
   // `init` writes editor settings: never into the home folder of whoever runs this.
-  env.HOME = path.join(dir, 'home');
-  delete env.CLAUDE_CONFIG_DIR;
-  fs.mkdirSync(env.HOME);
-  // Only the installed tarball may answer, never the published version.
-  env.npm_config_offline = 'true';
+  const home = path.join(dir, 'home');
+  fs.mkdirSync(home);
+  // A clean environment: no model keys, no pointer back to a checkout.
+  const env = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([key]) =>
+          !/API_KEY|TECH_LEAD_STACK_ROOT|REPO_ROOT|CLAUDE_CONFIG_DIR/.test(key)
+      )
+    ),
+    HOME: home,
+    // Empty, not absent: the settings file must not send this test's event.
+    TECH_LEAD_STACK_URL: '',
+    // Only the installed tarball may answer, never the published version.
+    npm_config_offline: 'true',
+  };
   const child = spawn('npx', ['--no-install', 'tech-lead-stack'], {
     cwd: dir,
     env,
