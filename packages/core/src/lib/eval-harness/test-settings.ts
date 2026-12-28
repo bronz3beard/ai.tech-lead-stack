@@ -238,7 +238,11 @@ function textsIn(value: ts.Expression | undefined): string[] | null {
 }
 
 /** Whether the settings of a runner surely take a test file. */
-type Takes = (file: string) => boolean;
+interface Takes {
+  (file: string): boolean;
+  /** The settings themselves. */
+  settings?: readonly ts.SourceFile[];
+}
 const NOT_SURE: Takes = () => false;
 
 /** Reads the settings in one file, for a runner that starts from `dir`. */
@@ -363,21 +367,20 @@ export function settingsOf({
     settings: ts.SourceFile | string;
     dir: string;
   }): Takes => {
-    const text = typeof settings === 'string' ? settings : settings.text;
-    if (!kind.usual) {
-      const isOpen = kind.others.some((k) =>
-        new RegExp(`\\b${k}\\b`).test(text)
-      );
-      return () => !isOpen;
-    }
     const sf =
       typeof settings === 'string'
         ? parseSource({
             path: path.posix.join(dir, 'settings.js'),
-            text: `module.exports = ${text}`,
+            text: `module.exports = ${settings}`,
           })
         : settings;
-    return readSettings({ kind, settings: sf, dir, sources });
+    const isOpen = kind.others.some((k) =>
+      new RegExp(`\\b${k}\\b`).test(sf.text)
+    );
+    const taken = kind.usual
+      ? readSettings({ kind, settings: sf, dir, sources })
+      : () => !isOpen;
+    return Object.assign((file: string) => taken(file), { settings: [sf] });
   };
   const find = ({ name, at, given }: Parameters<SettingsOf>[0]): Takes => {
     const kind = KINDS[name];
@@ -388,10 +391,10 @@ export function settingsOf({
         ? NOT_SURE
         : takesOf({ kind, settings, dir });
     };
-    const every =
-      (some: readonly Takes[]): Takes =>
-      (file) =>
-        some.every((takes) => takes(file));
+    const every = (some: readonly Takes[]): Takes =>
+      Object.assign((file: string) => some.every((takes) => takes(file)), {
+        settings: some.flatMap((takes) => takes.settings ?? []),
+      });
     if (given.length > 0) return every(given.map((g) => inFile(under(at, g))));
     if (!kind) return () => true;
     for (let dir = plain(at); ; dir = plain(path.posix.dirname(dir))) {

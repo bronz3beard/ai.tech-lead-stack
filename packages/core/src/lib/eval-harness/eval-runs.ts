@@ -40,6 +40,8 @@ export interface EvalRun {
   maybe: string[];
   /** It also runs something that is not followed. */
   isOpen: boolean;
+  /** Each file that a test runner runs, with the settings of that runner. */
+  settings?: ReadonlyMap<string, readonly ts.SourceFile[]>;
 }
 
 interface Repository {
@@ -133,6 +135,7 @@ function runReader({
     const read = readerOf(step.dir);
     const entries = new Set<string>();
     const maybe = new Set<string>();
+    const settingsOf = new Map<string, readonly ts.SourceFile[]>();
     let isOpen = isCut;
     for (const other of others) {
       const command = read(other);
@@ -160,6 +163,8 @@ function runReader({
             hasTest(sf) ||
             (runner.name === 'node --test' && isProgram(sf)));
         (isRun ? entries : maybe).add(file);
+        if (isRun && runner.takes?.settings)
+          settingsOf.set(file, runner.takes.settings);
       }
       isOpen ||= isUnclear || configs.length > 0 || named.length === 0;
     }
@@ -168,6 +173,7 @@ function runReader({
       maybe: [...maybe].sort(),
       isOpen,
       scripts,
+      ...(settingsOf.size > 0 && { settings: settingsOf }),
     };
   };
   return {
@@ -201,12 +207,12 @@ export function evalRuns({
   const entriesOf = new Map(
     all.map((a) => [nameOf(a.dir, a.key), new Set(a.entries)])
   );
-  return all.map(({ dir, key, entries, maybe, isOpen, scripts }) => {
+  return all.map(({ scripts, entries, ...run }) => {
     const called = [
       ...new Set(scripts.map((s) => nameOf(s.dir, s.name))),
     ].flatMap((name) => entriesOf.get(name) ?? []);
     const own = entries.filter((e) => !called.some((a) => a.has(e)));
-    return { dir, key, entries: own, maybe, isOpen };
+    return { ...run, entries: own };
   });
 }
 
