@@ -7,7 +7,7 @@
 import path from 'node:path';
 
 import { LANGUAGES } from '../stack/stack';
-import { lex, type Lexed } from './lex';
+import { lex, type Lexed, textBlocks } from './lex';
 
 interface Source {
   file: string;
@@ -336,30 +336,18 @@ function readDotnet({ file, lexed: { code } }: { file: string; lexed: Lexed }) {
   };
 }
 
-/** How a text block starts, with the word that ends it. */
-export const TEXT_BLOCKS = {
-  php: /<<<[ \t]*["']?(\w+)/,
-  ruby: /<<[~-]?["']?([A-Z]\w*)/,
-} as const;
 /** Code without its text blocks (`<<<EOT`), which the lexer does not know. */
-export function withoutTextBlocks(
-  { code, uncommented }: Lexed,
-  opening: RegExp
-) {
-  const raw = uncommented.split('\n');
-  let end = '';
-  const lines = code.split('\n').map((line, i) => {
-    if (end !== '') {
-      const text = raw[i].trimStart();
-      const isEnd = text.startsWith(end) && !/^\w/.test(text.slice(end.length));
-      if (isEnd) end = '';
-      return '';
-    }
-    if (line.includes('<<')) end = opening.exec(raw[i])?.[1] ?? '';
-    return line;
-  });
-  // One that never ends was something else: hide nothing.
-  return end === '' ? lines.join('\n') : code;
+export function withoutTextBlocks({
+  file,
+  lexed,
+}: {
+  file: string;
+  lexed: Lexed;
+}) {
+  let out = '';
+  for (const { at, end } of textBlocks(file, lexed))
+    out += lexed.code.slice(out.length, at) + blank(lexed.code.slice(at, end));
+  return out + lexed.code.slice(out.length);
 }
 /** Only what stands between `<?php` and `?>`. */
 function phpOnly(code: string) {
@@ -386,7 +374,7 @@ const phpNames = outerNames(
 );
 function readPhp({ file, lexed }: { file: string; lexed: Lexed }) {
   // One sign for `A\B`, `A::b` and `$a->b`.
-  const code = phpOnly(withoutTextBlocks(lexed, TEXT_BLOCKS.php))
+  const code = phpOnly(withoutTextBlocks({ file, lexed }))
     // `\A\B` is the full name. `\B` alone belongs to no namespace.
     .replace(/(?<![\w\\])\\(?=\w+\\)/g, ' ')
     .replace(/\\|::|\??->/g, '.');
@@ -427,7 +415,7 @@ function nestedNames(code: string, declaration: RegExp) {
 
 const RUBY_ENDS = /^__END__\r?$/m;
 function readRuby({ file, lexed }: { file: string; lexed: Lexed }) {
-  const blocks = withoutTextBlocks(lexed, TEXT_BLOCKS.ruby);
+  const blocks = withoutTextBlocks({ file, lexed });
   const strings = withoutLiterals(blocks, '%[wWiIqQr]?');
   // A `/` after a sign or one of these words starts a pattern, no division.
   const code = strings

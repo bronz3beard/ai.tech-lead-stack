@@ -1,4 +1,4 @@
-import { lex } from '../lex';
+import { lex, textBlocks } from '../lex';
 
 const code = (file: string, text: string) => lex({ file, text }).code;
 
@@ -27,5 +27,26 @@ describe('lex', () => {
     ['a.c', '/* open\nrun', '/* open\nrun'],
   ])('%s: %j', (file, text, expected) => {
     expect(code(file, text)).toBe(expected);
+  });
+});
+
+describe('textBlocks', () => {
+  const blocks = (file: string, text: string) =>
+    textBlocks(file, lex({ file, text })).map(({ at, end }) =>
+      text.slice(at, end)
+    );
+  it.each([
+    ['a.rb', 'a = ask(<<~EOS, 1)\n  Hi\n  EOS\nb', ['\n  Hi\n  EOS']],
+    ['a.rb', 'a = <<"EOS"\nHi\nEOS.strip\n', ['\nHi\nEOS']],
+    ['a.php', "$a = <<<'X'\nHi\nX;\n$b = <<<Y\n Y, 1", ['\nHi\nX', '\n Y']],
+    ['a.rb', 'all <<TOTAL\na = <<~EOS\nHi\nEOS\n', ['\nHi\nEOS']],
+    ['a.rb', 'EOS\n# <<EOS\nall <<EOS\nEOSX\n', []],
+    ['a.go', 'a := 1 <<EOS\nEOS\n', []],
+  ])('%s: %j', (file, text, want) => {
+    expect(blocks(file, text)).toEqual(want);
+    const windows = text.replaceAll('\n', '\r\n');
+    expect(blocks(file, windows)).toEqual(
+      want.map((w) => w.replaceAll('\n', '\r\n').replace(/^\r/, ''))
+    );
   });
 });

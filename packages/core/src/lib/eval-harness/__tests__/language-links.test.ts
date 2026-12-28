@@ -354,6 +354,8 @@ const LINKS: Record<string, LinkCase> = {
       'a comment': '# Shop::Ask.new\n=begin\nShop::Ask\n=end\n',
       'a string': 'a = "Shop::Ask" + \'Shop::Ask\'',
       'a text block': 'a = <<~EOS\n  Shop::Ask the user\nEOS\nb = 1',
+      'a text block after `<<` with a constant':
+        'all <<TOTAL\na = <<~EOS\n  Shop::Ask the user\nEOS\nb = 1',
       'another module': 'Vendor::Ask.new',
       'no module': 'Ask.new',
       'the module only': 'Shop.configure',

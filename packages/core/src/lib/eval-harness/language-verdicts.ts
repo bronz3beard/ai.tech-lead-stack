@@ -25,7 +25,6 @@ import {
   languageOf,
   linksOf,
   mentions,
-  TEXT_BLOCKS,
   type Unit,
   unitsOf,
   withoutTextBlocks,
@@ -434,7 +433,7 @@ function evalFile({
   const program = PROGRAMS[language];
   const code =
     language === 'php' || language === 'ruby'
-      ? withoutTextBlocks(lexed, TEXT_BLOCKS[language])
+      ? withoutTextBlocks({ file: id, lexed })
       : lexed.code;
   const file = fileOf({ file: id });
   const isTest =
