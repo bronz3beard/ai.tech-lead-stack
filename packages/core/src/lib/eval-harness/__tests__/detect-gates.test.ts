@@ -211,6 +211,7 @@ describe('ciGateControls', () => {
 describe('checkProgramNotes', () => {
   const V = 'tools/v.ts';
   const notes = ({
+    key = 'validate:all',
     script = 'node tools/v.ts',
     run = 'npm run validate:all',
     program = "read('.ai/skills');",
@@ -222,7 +223,7 @@ describe('checkProgramNotes', () => {
         { id: 'c', file: 'src/a.ts', class: 'text-generation' },
       ],
       workflows: [parseWorkflow({ file: 'ci.yml', text: ci(run) })],
-      manifests: [{ dir: '', scripts: { 'validate:all': script } }],
+      manifests: [{ dir: '', scripts: { [key]: script } }],
       shellTexts: new Map([['v.sh', shell]]),
       sources: new Map([[V, parseSource({ path: V, text: program })]]),
     }).map((n) => `${n.touchpointId} ${n.rung} ${n.state} ${n.evidence}`);
@@ -275,5 +276,12 @@ describe('checkProgramNotes', () => {
     ['node tools/w.ts', '', []],
   ])('a step that runs %s', (run, shell, expected) => {
     expect(notes({ script: 'jest', run, shell })).toEqual(expected);
+    // The same behind a package script whose key names no check.
+    const key = 'prompts:verify';
+    const behind = expected.map((n) => n.replace('ci.yml', 'package.json'));
+    expect(notes({ key, script: run, run: `npm run ${key}`, shell })).toEqual(
+      behind
+    );
+    expect(notes({ key, script: run, run: 'npm test', shell })).toEqual([]);
   });
 });

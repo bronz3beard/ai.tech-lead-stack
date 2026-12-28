@@ -39,7 +39,7 @@ type Graph = ReadonlyMap<string, readonly string[]>;
 export const EVAL_KEY = /(^|:)eval(:|$)/;
 export const JUDGE_KEY = /(^|:)(eval|audit)(:|$)/;
 
-const manifestFile = (dir: string) =>
+export const manifestFile = (dir: string) =>
   dir ? `${dir}/package.json` : 'package.json';
 const codeTargets = (ts: readonly Target[]) =>
   ts.filter((t) => t.class !== 'prompt');

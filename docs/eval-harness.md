@@ -231,30 +231,30 @@ CI, a workflow that does not parse, an action outside the known ones), a missing
 through `.sh` files that may call each other. When that program names the prompt
 or its folder, a missing `CL-TYPE` is unknown, and so is a missing `CL-GATE`
 when a pull request runs the script: naming a folder does not prove a check. A
-pull-request step that runs such a program itself (`node`, `tsx`, `ts-node`,
-`bun` or `deno`, also after `npx` or `pnpm exec`), or a `.sh` file, makes both
-unknown in the same way: no script key says whether it is a check. A test that
-names the prompt or its folder in one path does the same. A test that imports
-`child_process` may start the code it names: when a pull request runs that test,
-a missing `CL-GATE` is unknown for the file at the path it names, or else for
-every file with the name of the program (`dist/server.mjs` may be built from
-`src/server/index.ts`), and for the files these import. A test that uses
-`require('./…')` or a path alias (`@/`, `~/`, `#`) does the same without
-starting anything; an alias is matched by its last name. An MCP server's
-`CL-TYPE` is unknown when a function that takes the tool arguments was not
-found; one that reads them unchecked is always a gap. The `CL-TYPE` of an agent
-command in an array is unknown when no `spawnSync`, `execFileSync` or `execSync`
-in the same function runs it, and that of one after `$` always; a call that gets
-the command's name runs it itself. That of a `text-generation` call, and of an
-agent command that such a call runs, is unknown when the function neither checks
-the text nor reads it with `JSON.parse` or another format parser: the text may
-never be used as data. A name in a comment is no evidence, and no evidence ever
-gives ✓. The matrix prints `?`, the score counts them as met, and the priority
-is a lower bound, so an unknown never raises a priority and never makes a ranked
-gap. Each touchpoint in `graph.json` lists them in `unknown`, also when its
-priority is exact, and `notes` there gives the files behind them, when a
-detector named any. In another language the call facts (`usesTools`, `hasRetry`,
-…) are `false` because they were not read.
+pull-request step that runs such a program (`node`, `tsx`, `ts-node`, `bun` or
+`deno`, also after `npx` or `pnpm exec`) or a `.sh` file, itself or through a
+package script with another name, makes both unknown in the same way: nothing
+says whether it is a check. A test that names the prompt or its folder in one
+path does the same. A test that imports `child_process` may start the code it
+names: when a pull request runs that test, a missing `CL-GATE` is unknown for
+the file at the path it names, or else for every file with the name of the
+program (`dist/server.mjs` may be built from `src/server/index.ts`), and for the
+files these import. A test that uses `require('./…')` or a path alias (`@/`,
+`~/`, `#`) does the same without starting anything; an alias is matched by its
+last name. An MCP server's `CL-TYPE` is unknown when a function that takes the
+tool arguments was not found; one that reads them unchecked is always a gap. The
+`CL-TYPE` of an agent command in an array is unknown when no `spawnSync`,
+`execFileSync` or `execSync` in the same function runs it, and that of one after
+`$` always; a call that gets the command's name runs it itself. That of a
+`text-generation` call, and of an agent command that such a call runs, is
+unknown when the function neither checks the text nor reads it with `JSON.parse`
+or another format parser: the text may never be used as data. A name in a
+comment is no evidence, and no evidence ever gives ✓. The matrix prints `?`, the
+score counts them as met, and the priority is a lower bound, so an unknown never
+raises a priority and never makes a ranked gap. Each touchpoint in `graph.json`
+lists them in `unknown`, also when its priority is exact, and `notes` there
+gives the files behind them, when a detector named any. In another language the
+call facts (`usesTools`, `hasRetry`, …) are `false` because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
@@ -294,7 +294,7 @@ test.
 | Agent CLI                   | a command in one string (`exec("claude -p …")`), or with its name or arguments in a parameter; in a shell script, more than 200 characters between the command and its prompt flag                                                                                                                                                   | output read through events, in another function or not at all gives `?`; a list or call with such words that runs nothing                                       |
 | MCP tools                   | a handler built at run time, a default export, and a map that is not written out in the same file give `?`                                                                                                                                                                                                                           | another method or export with the same name may be read                                                                                                         |
 | Prompts                     | prompt files outside the fixed globs                                                                                                                                                                                                                                                                                                 | a markdown file with `name` frontmatter that is not a prompt                                                                                                    |
-| Safeguards                  | retries, budgets or shape checks under other names; a limit set in another function of the file, in a callback, or two or more files away; a retry in the caller; a caller that limits other data gives `?`                                                                                                                          | a listed name that does not actually bound the input; a `.parse` of the result by an object other than `JSON`, `Date`, `YAML` and the like that checks no shape |
+| Safeguards                  | retries, budgets or shape checks under other names; a limit around all options at once, in a callback, in another function of the file, or two or more files away; a retry in the caller; a caller that limits other data gives `?`                                                                                                  | a listed name that does not actually bound the input; a `.parse` of the result by an object other than `JSON`, `Date`, `YAML` and the like that checks no shape |
 | Context size                | prompts, agent commands and MCP tools are not checked: their call options are not read; an embedding made with `fetch` gives `?`                                                                                                                                                                                                     | none: the check is not required there                                                                                                                           |
 | Small-model class           | small models outside the fixed patterns, and any model chosen at run time                                                                                                                                                                                                                                                            | a large model whose id contains a listed word                                                                                                                   |
 | Stack discovery             | extensions outside the fixed lists (for example `.ipynb`), and scripts with no extension: neither read nor named                                                                                                                                                                                                                     | a file sharing a listed extension with another language (for example a `.fs` shader)                                                                            |

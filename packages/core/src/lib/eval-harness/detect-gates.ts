@@ -11,7 +11,7 @@ import { z } from 'zod';
 
 import type ts from 'typescript';
 
-import { CHECK_KEY, type Control } from './detect-controls';
+import { CHECK_KEY, type Control, manifestFile } from './detect-controls';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
 import {
@@ -336,9 +336,9 @@ const selected = (manifests: readonly Manifest[], filter: string | null) =>
 /** A `validate*`, `lint*` or `check*` script may check a prompt when a program
  * it runs, also through a `.sh` file, names the prompt or its folder. That is
  * no proof, so `CL-TYPE` is unknown, and `CL-GATE` when a pull request runs
- * the script. A step of a pull request that runs such a program itself has no
- * key to tell a check by: both are unknown, also when only its command or the
- * `.sh` file names the prompt. */
+ * the script. A step of a pull request that runs such a program itself, or
+ * through a script with another key, has no key to tell a check by: both are
+ * unknown, also when only its command or the `.sh` file names the prompt. */
 export function checkProgramNotes({
   touchpoints,
   workflows,
@@ -368,36 +368,44 @@ export function checkProgramNotes({
         isGate,
         names: namesIn(sources.get(file), sources),
       }));
+  const withoutKey = ({
+    file,
+    ...script
+  }: Omit<Parameters<typeof scriptParts>[0], 'shellTexts'> & {
+    file: string;
+  }) =>
+    scriptParts({ ...script, shellTexts }).flatMap((part) => [
+      {
+        file: part.from ?? file,
+        isGate: true,
+        names: (part.from ? wordsOf : programWords)(part.text),
+      },
+      ...programsAt(
+        codeFiles({ dir: script.dir, ...part, words: programWords }),
+        true
+      ),
+    ]);
   const inSteps = workflows.flatMap((wf) =>
     'error' in wf || !wf.pullRequest
       ? []
       : wf.steps.flatMap(({ run: text, dir }) =>
           // Its aliases are the package scripts, read below by their keys.
-          scriptParts({ manifests: [], dir, text, shellTexts }).flatMap(
-            (part) => [
-              {
-                file: part.from ?? wf.file,
-                isGate: true,
-                names: (part.from ? wordsOf : programWords)(part.text),
-              },
-              ...programsAt(
-                codeFiles({ dir, ...part, words: programWords }),
-                true
-              ),
-            ]
-          )
+          withoutKey({ file: wf.file, manifests: [], dir, text })
         )
   );
   const inScripts = manifests.flatMap(({ dir, scripts }) =>
-    Object.keys(scripts)
-      .filter((key) => CHECK_KEY.test(key))
-      .flatMap((key) => {
-        const text = scripts[key];
-        const files = scriptParts({ manifests, dir, text, shellTexts }).flatMap(
-          (part) => codeFiles({ dir, ...part })
-        );
-        return programsAt(files, inCi.has(`${dir} ${key}`));
-      })
+    Object.keys(scripts).flatMap((key) => {
+      const text = scripts[key];
+      const isGate = inCi.has(`${dir} ${key}`);
+      if (!CHECK_KEY.test(key))
+        return isGate
+          ? withoutKey({ file: manifestFile(dir), manifests, dir, text })
+          : [];
+      const files = scriptParts({ manifests, dir, text, shellTexts }).flatMap(
+        (part) => codeFiles({ dir, ...part })
+      );
+      return programsAt(files, isGate);
+    })
   );
   const programs = [...inScripts, ...inSteps];
   return touchpoints
