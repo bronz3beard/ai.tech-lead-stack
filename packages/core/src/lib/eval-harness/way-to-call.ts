@@ -34,6 +34,7 @@ import {
 } from './sure-uses';
 import { ANY_REQUEST, type Mocks } from './test-mocks';
 import { sdkOf } from './trace-client';
+import { isRefused } from './wanted-answers';
 import { waysOut } from './ways-out';
 
 /** A call, with its line and its name when they are known. */
@@ -361,7 +362,8 @@ function followIn(
             onceAsked(used.around, '', (below) => use(next, used, below));
           else use(next, used, '');
         for (const member of code.membersAsked(sf)) ask(member);
-        for (const request of code.requests(sf)) askFor(request);
+        for (const { by, ...request } of code.requests(sf))
+          if (!isRefused(by)) askFor(request);
       } else {
         const sf = next.getSourceFile();
         const take = ({ value }: Named, below: string | null) => {

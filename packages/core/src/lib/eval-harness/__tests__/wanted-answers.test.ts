@@ -2,7 +2,7 @@ import ts from 'typescript';
 
 import { callsOf, parseSource } from '../ast';
 import { valuesGiven } from '../given-values';
-import { isGivenBy, wantedOf } from '../wanted-answers';
+import { isGivenBy, isRefused, wantedOf } from '../wanted-answers';
 
 /** Whether a test may only see what the last line of `way` gives. */
 function isSeen(test: string, way: string): boolean {
@@ -93,5 +93,31 @@ describe('what a test waits for', () => {
     ["await ask('x');", 'return;', false],
   ])('%s and %s', (test, way, wanted) => {
     expect(isSeen(test, way)).toBe(wanted);
+  });
+});
+
+describe('a request that the test wants to be refused', () => {
+  it.each<[string, boolean]>([
+    ["expect((await app.request('/ask')).status).toBe(400);", true],
+    ["const r = await app.request('/ask'); expect(r.status).toBe(200);", false],
+    ["const r = await app.request('/ask'); expect(r.status).toBe(502);", false],
+    ["await request(app).post('/ask').send({}).expect(422);", true],
+    ["await request(app).post('/ask').send({}).expect(200);", false],
+    ["await request(app).post('/ask').expect(400).expect({ a: 1 });", true],
+    [
+      "const post = (body) => app.request('/ask', { body });\nit('a', async () => { const r = await post(''); expect(r.status).toBe(400); });",
+      true,
+    ],
+    [
+      "async function post(body) { return app.request('/ask', { body }); }\nit('a', async () => { const r = await post(''); expect(r.status).toBe(400); });\nit('b', async () => { await post('a'); });",
+      false,
+    ],
+    ["const again = () => again(app.request('/ask'));", false],
+    ["await app.request('/ask');", false],
+  ])('%s', (text, wanted) => {
+    const sf = parseSource({ path: 'a.test.ts', text });
+    const call = callsOf(sf).find((c) => /^(?:post|request)$/.test(c.callee));
+    const made = callsOf(sf).find((c) => c.receiver === 'app') ?? call;
+    expect(isRefused(made!.node)).toBe(wanted);
   });
 });

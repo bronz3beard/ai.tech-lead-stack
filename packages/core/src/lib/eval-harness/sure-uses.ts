@@ -299,6 +299,9 @@ export const loadsModule = (node: ts.Node): node is ts.CallExpression =>
   (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
     node.expression.getText() === 'require');
 
+/** A request, and the call that makes it. */
+type Asked = Route & { by: ts.CallExpression };
+
 /** Reads what surely runs. `callsAtOnce` says whether a call surely calls the
  * functions that it gets, `isIdle` whether a loop or a call has nothing to go
  * over, and `runs` whether a node runs whenever the one around it does. */
@@ -418,10 +421,10 @@ function reader(
   });
 
   /** What a file surely asks an app for when it is loaded. */
-  const requests = oncePer((sf: ts.SourceFile): Route[] =>
+  const requests = oncePer((sf: ts.SourceFile): Asked[] =>
     callsOf(sf).flatMap(({ node }) => {
       const asked = requestOf(node);
-      return asked && isRun(node) ? [asked] : [];
+      return asked && isRun(node) ? [{ ...asked, by: node }] : [];
     })
   );
 

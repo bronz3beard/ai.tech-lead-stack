@@ -24,7 +24,7 @@ import { isAround } from './sure-uses';
 import { namesOf } from './test-files';
 import type { Sources } from './trace-client';
 import { writtenAt } from './variables';
-import { isGivenBy, type Wanted, wantedOf } from './wanted-answers';
+import { isGivenBy, isRefused, type Wanted, wantedOf } from './wanted-answers';
 
 /** So many ways to one place are told apart, through so many functions, and so
  * many steps are taken for one call: beyond that it is not known. */
@@ -245,7 +245,7 @@ export function waysOut(sources: Sources) {
             ? wantedOf(p, (a) => valueOf(a, scope))
             : isGivenBack(p) && said.get(scope);
           if (wanted) said.set(inside, wanted);
-          const isOut = isOnlyOut(fn, place, inside);
+          const isOut = (isOwn && isRefused(p)) || isOnlyOut(fn, place, inside);
           hasLeft ||= isOut;
           return isOut ? [] : [inside];
         });
