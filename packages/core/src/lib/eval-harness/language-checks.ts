@@ -89,12 +89,12 @@ const TEST_COMMANDS: Readonly<Record<string, RegExp>> = {
   ruby: /^(?:bundle exec |bin\/)?(?:rspec|(?:rake|rails) (?:test|spec)|ruby -Itest)\b/,
   php: /^(?:php )?(?:\.?\/?vendor\/bin\/)?(?:phpunit|pest)\b|^composer (?:run )?test\b|^php artisan test\b/,
   swift: /^swift test\b|^xcodebuild (?:.* )?test\b/,
-  dart: /^(?:dart|flutter) test\b/,
+  dart: /^(?:dart|flutter) (?:pub run )?test\b/,
   elixir: /^mix test\b/,
 };
 /** Commands of these languages, and text tools, that run no test. */
 const NO_TESTS =
-  /^(?:grep|sort|head|tail|tee|jq|wc|sed|cut|uniq|diff|go (?:build|vet|mod|fmt|install|version|env)|gofmt|golangci-lint|staticcheck|cargo (?:build|check|fmt|clippy|doc|fetch|install)|rustup|(?:mvn|\.\/mvnw|gradle|\.\/gradlew)(?: -\S+)*(?: (?:clean|compile|classes|assemble|dependencies))+$|dotnet (?:restore|build|format|tool)|(?:bundle exec )?(?:rubocop|brakeman)|bundle (?:install|config)|gem install|composer (?:install|validate|audit)|(?:\.?\/?vendor\/bin\/)?(?:phpstan|pint|php-cs-fixer)|swift (?:build|--version)|swiftlint|(?:dart|flutter) (?:pub|analyze|format|--version)|mix (?:deps\.get|compile|format|credo|local\.hex|local\.rebar))(?![\w-])/;
+  /^(?:grep|sort|head|tail|tee|jq|wc|sed|cut|uniq|diff|go (?:build|vet|mod|fmt|install|version|env)|gofmt|golangci-lint|staticcheck|cargo (?:build|check|fmt|clippy|doc|fetch|install)|rustup (?:component|toolchain|target|default|update|show|set|override)|(?:mvn|\.\/mvnw|gradle|\.\/gradlew)(?: -\S+)*(?: (?:clean|compile|classes|assemble|dependencies))+$|dotnet (?:restore|build|format|tool (?:restore|install|update|list))|(?:bundle exec )?(?:rubocop|brakeman)|bundle (?:install|config)|gem install|composer (?:install|validate|audit)|(?:\.?\/?vendor\/bin\/)?(?:phpstan|pint|php-cs-fixer)|swift (?:build|--version)|swiftlint|(?:dart|flutter) (?:pub (?:get|upgrade|outdated|downgrade|add|remove|deps|global activate)|analyze|format|--version)|mix (?:deps\.get|compile|format|credo|local\.hex|local\.rebar))(?![\w-])/;
 /** Test tools of Python and TypeScript. */
 const OTHER_TESTS =
   /^(?:(?:python[\d.]* -m )?(?:pytest|unittest)|jest|vitest|node --test)\b/;
@@ -215,7 +215,7 @@ const TOOLS: Readonly<Record<string, readonly Tool[]>> = {
   ],
   dart: [
     tool({
-      is: /^(?:dart|flutter) test(?= |$)/,
+      is: /^(?:dart|flutter) (?:pub run )?test(?= |$)/,
       flags: '--coverage --no-pub --chain-stack-traces',
       values: '--reporter -r --concurrency -j',
       takes: /^test\/(?:.*\/)?[^/]+_test\.dart$/,
@@ -267,7 +267,7 @@ const commandReader =
     | 'foreign'
     | 'other'
     | 'unknown' => {
-    const c = bareCommand(command);
+    const c = bareCommand(command)?.replace(/^rustup run \S+ /, '') ?? null;
     if (c === '') return 'other';
     if (c === null || !TEST_COMMANDS[language]) return 'unknown';
     if (TEST_COMMANDS[language].test(c)) {

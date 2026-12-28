@@ -180,6 +180,9 @@ describe('ciFor', () => {
     ['swift', 'swift test --parallel'],
     ['dart', 'dart test'],
     ['dart', 'flutter test --coverage'],
+    ['dart', 'dart pub run test'],
+    ['dart', 'flutter pub run test --coverage'],
+    ['rust', 'rustup run stable cargo test'],
     ['elixir', 'mix test --cover'],
     ['elixir', 'mix deps.get\nmix test'],
   ])('%s: %s runs all tests', (language, run) => {
@@ -216,6 +219,9 @@ describe('ciFor', () => {
     ['swift', 'swift test --filter Total'],
     ['dart', 'dart test --exclude-tags=ai'],
     ['dart', 'dart test --name=total'],
+    ['dart', 'dart pub run test --name=total'],
+    ['dart', 'dart pub run test:test'],
+    ['rust', 'rustup run stable cargo test --lib'],
     ['dart', 'dart test test/total_test.dart'],
     ['elixir', 'mix test --exclude=ai'],
     ['elixir', 'mix test --stale'],
@@ -250,6 +256,20 @@ describe('ciFor', () => {
     expect(reads('go', inCondition)).toBe('unclear');
     expect(reads('go', 'cargo test')).toBe('none');
     expect(reads('lua', 'go test ./...')).toBe('unclear');
+  });
+  it.each([
+    ['dart', 'flutter pub get', 'none'],
+    ['dart', 'dart pub global activate coverage', 'none'],
+    ['dart', 'dart pub run build_runner build', 'unclear'],
+    ['dart', 'dart pub global run melos test', 'unclear'],
+    ['rust', 'rustup component add clippy', 'none'],
+    ['rust', 'rustup toolchain install stable', 'none'],
+    ['rust', 'rustup run stable cargo clippy', 'none'],
+    ['rust', 'rustup run stable just check', 'unclear'],
+    ['dotnet', 'dotnet tool restore', 'none'],
+    ['dotnet', 'dotnet tool run cake', 'unclear'],
+  ])('%s: a manager that also runs programs: %s', (language, run, want) => {
+    expect(reads(language, run)).toBe(want);
   });
   it('keeps the folder of the step, and which files the tool takes', () => {
     const text =
