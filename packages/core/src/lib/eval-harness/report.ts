@@ -51,7 +51,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Safeguards',
-    'retries, budgets or shape checks under other names; a check in a callback or in another function; a limit around all options at once, in a callback, in another function of the file, or two or more files away; a retry in the caller; a caller that limits other data, or a limit beside a raw value, gives `?`',
+    'retries, budgets or shape checks under other names; a check in a callback or in another function; an answer taken by `({ output } = …)`, without a declaration; a limit around all options at once, in a callback, in another function of the file, or two or more files away; a retry in the caller; a caller that limits other data, or a limit beside a raw value, gives `?`',
     'a listed name that does not actually bound the input; a `.parse` of another library that checks no shape; raw text that a function gets before the check',
   ],
   [

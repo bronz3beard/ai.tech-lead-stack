@@ -220,7 +220,11 @@ function scopeOf(sf: ts.SourceFile, call: ts.CallExpression): ts.Node {
 const usesOf = (sf: ts.SourceFile, t: Call) =>
   resultCalls(sf, t).map((call) => {
     const at = { scope: scopeOf(sf, call), call };
-    return { use: useOfResult(at), check: parseOfResult(at) };
+    const isData =
+      t.class === 'structured-output' &&
+      !t.usesSchema &&
+      /^(?:generate|stream)(?:Object|Text)$/.test(t.callee);
+    return { use: useOfResult({ ...at, isData }), check: parseOfResult(at) };
   });
 
 /** `CL-TYPE` is unknown for data that is used where a check may not have passed;

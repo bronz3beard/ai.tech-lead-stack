@@ -37,9 +37,9 @@ const LOCAL =
 const call = (body: string) =>
   `import { generateText } from 'ai';\nimport { writeFile } from 'node:fs/promises';\nexport async function go(model, q, S) {\n${body}\n}\n`;
 /** A call that asks for `output` and reads its answer. */
-const shaped = (output: string) =>
+const shaped = (output: string, body = '  return output.id;') =>
   call(
-    `  const { output } = await generateText({ model, prompt: q, output: ${output} });\n  return output.id;`
+    `  const { output } = await generateText({ model, prompt: q, output: ${output} });\n${body}`
   );
 const JUDGE = call(
   "  const { text } = await generateText({ model, prompt: q });\n  await writeFile('labels.jsonl', text);"
@@ -271,6 +271,13 @@ const CASES: Case[] = [
   ['D8', 'the kind of output is passed in', { 'b.ts': shaped('S.output') }, 'b.ts', 'CL-TYPE', 'unknown'],
   ['D8', 'tools and an output that is passed in', { 'a.ts': LOCAL, 'b.ts': shaped('S.output, tools: { q }') }, 'b.ts', 'LR7-schema-tools', 'unknown'],
   ['D8', 'an object is asked for without a schema', { 'b.ts': shaped("'no-schema'").replaceAll('generateText', 'generateObject').replaceAll('output }', 'object: output }') }, 'b.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'a JSON answer is used before the check', { 'b.ts': shaped('Output.json()', "  await writeFile('y', output.path);\n  return S.parse(output);") }, 'b.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'a JSON answer in another const is used before the check', { 'b.ts': shaped('Output.json()', "  const data = output;\n  await writeFile('y', data.path);\n  return S.parse(data);") }, 'b.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'a JSON answer is checked in one branch only', { 'b.ts': shaped('Output.json()', "  if (q) S.parse(output);\n  return output.id;") }, 'b.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'a field of a JSON answer is looked at before the check', { 'b.ts': shaped('Output.json()', "  if (output.error) return null;\n  return S.parse(output);") }, 'b.ts', 'CL-TYPE', 'unknown'],
+  ['D8', 'a JSON answer is tested for nothing, then checked', { 'b.ts': shaped('Output.json()', "  if (!output) throw new Error('none');\n  console.log(output);\n  S.parse(output);\n  return output;") }, 'b.ts', 'CL-TYPE', 'met'],
+  ['D8', 'an answer without a schema is used before the check', { 'b.ts': call("  const res = await generateObject({ model, output: 'no-schema', prompt: q });\n  await writeFile('y', res.object.path);\n  return S.parse(res.object);").replace('generateText', 'generateObject') }, 'b.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'only the count of tokens is read before the check', { 'b.ts': call("  const res = await generateObject({ model, output: 'no-schema', prompt: q });\n  await writeFile('y', res.usage.totalTokens);\n  return S.parse(res.object);").replace('generateText', 'generateObject') }, 'b.ts', 'CL-TYPE', 'met'],
   ['D8', 'an agent runs here, output checked in one branch only', { 'a.ts': agent(`${RUN}  if (q) S.parse(JSON.parse(r.stdout));\n  return JSON.parse(r.stdout);`) }, 'a.ts', 'CL-TYPE', 'gap'],
   ['D8', 'an agent runs here, only its exit code is checked', { 'a.ts': agent(`${RUN}  S.parse(r.status);\n  return JSON.parse(r.stdout);`) }, 'a.ts', 'CL-TYPE', 'gap'],
   ['D8', 'an agent is started, only its process is checked', { 'a.ts': named("  const c = spawn('claude', ['-p', q]);\n  return S.parse(c.pid);") }, 'a.ts', 'CL-TYPE', 'unknown'],

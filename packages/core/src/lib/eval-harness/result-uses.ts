@@ -73,7 +73,7 @@ const mayCheck = (e: ts.CallExpression) =>
   );
 
 /** Where the data that `JSON.parse(…)` or the like gives is used as it came. */
-const rawUses = oncePer((parse: ts.CallExpression): RawUse[] => {
+const rawUses = oncePer((parse: ts.Node): RawUse[] => {
   const out: RawUse[] = [];
   const todo: ts.Node[] = [parse];
   const done = new Set<ts.Node>();
@@ -127,18 +127,62 @@ function isOfPart(check: ts.CallExpression): boolean {
   return false;
 }
 
+/** Where the AI SDK puts an answer that is data already. */
+const DATA = new Set(['object', 'output']);
+
+/** The names that `{ output, object: x }` gives to that data. */
+const dataNames = (pattern: ts.BindingName) =>
+  new Set(
+    ts.isObjectBindingPattern(pattern)
+      ? pattern.elements
+          .filter((e) => DATA.has((e.propertyName ?? e.name).getText()))
+          .map((e) => e.name.getText())
+      : []
+  );
+
+/** The reads of that data: `(await call).output`, `const { object } = …`, or
+ * `res.output` of a variable that holds the result. */
+const dataReads = oncePer((call: ts.CallExpression): ts.Node[] => {
+  const out: ts.Node[] = [];
+  const done = new Set<ts.Node>();
+  const todo: ts.Node[] = [call];
+  for (let node = todo.pop(); node; node = todo.pop()) {
+    let e = outerOf(node);
+    if (ts.isAwaitExpression(e.parent)) e = outerOf(e.parent);
+    if (done.has(e)) continue;
+    done.add(e);
+    const p = e.parent;
+    if (ts.isPropertyAccessExpression(p)) {
+      if (DATA.has(p.name.text)) out.push(p);
+      continue;
+    }
+    const isTaken = ts.isVariableDeclaration(p) && !ts.isIdentifier(p.name);
+    const names = isTaken ? dataNames(p.name) : null;
+    for (const [name, reads] of readsAfter(e, { mayStartEmpty: true }) ?? [])
+      if (!names) reads.forEach((r) => todo.push(r));
+      else if (names.has(name)) out.push(...reads);
+  }
+  return out;
+});
+
 /** `checked`: no data goes on before it passed a check. `read`: it does.
  * `unsure`: it may. `open`: the result is neither checked nor read as data. */
 export function useOfResult({
   scope,
   call,
+  isData = false,
 }: {
   scope: ts.Node;
   call: ts.CallExpression;
+  /** The answer is data already, of any shape: it needs no `JSON.parse`. */
+  isData?: boolean;
 }): 'checked' | 'unsure' | 'read' | 'open' {
   const { shape, format, returned } = resultsIn(scope);
   const checks = shape.get(call);
-  const parses = format.get(call) ?? [];
+  const parses: ts.Node[] = [
+    ...(format.get(call) ?? []),
+    ...(isData ? dataReads(call) : []),
+  ];
   if (!checks) return parses.length > 0 ? 'read' : 'open';
   const cover = coverOf(
     checks.flatMap((check) => {
