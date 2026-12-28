@@ -703,6 +703,60 @@ describe('the pull request job', () => {
     expect(await gapsIn(written)).not.toContain(`${file} CL-GATE`);
   });
 
+  /** The first line of the starting test in a package with these scripts. */
+  const firstLineWith = (scripts: Record<string, string>, dir = '') => {
+    const file = path.posix.join(dir, F);
+    const place = { class: 'text-generation', file, line: 1 } as const;
+    const manifests = [{ dir, scripts }];
+    const { files } = solutionFor({ place, requirement: 'CL-GATE', manifests });
+    return files[0].code.split('\n').slice(0, 2);
+  };
+
+  it.each([
+    ['node --test tests/', '`tests/`'],
+    ['node --test ./tests', '`./tests`'],
+    ["node --test 'test/**/*.test.js'", '`test/**/*.test.js`'],
+    ['tsc -p . && node --import tsx --test tests/', '`tests/`'],
+    ['tsx --test a.test.ts b.test.ts', '`a.test.ts`, `b.test.ts`'],
+    ['jest src/unit', '`src/unit`'],
+    ['NODE_ENV=test jest --coverage src/unit --ci', '`src/unit`'],
+    ['jest --testPathPattern=unit', '`unit`'],
+    ['node --test --test-name-pattern "a b" tests/ 2>&1', '`tests/`'],
+    ['vitest run packages/a --reporter verbose', '`packages/a`'],
+    ['vitest run --dir tests', '`tests`'],
+    ['mocha test', '`test`'],
+    ['npm run test:unit', '`src/unit`'],
+  ])('says that npm test does not run the new test: %s', (test, where) => {
+    const scripts = { test, 'test:unit': 'jest src/unit' };
+    for (const dir of ['', 'packages/app']) {
+      const [first, second] = firstLineWith(scripts, dir);
+      expect(first).toBe(
+        `// \`npm test\` runs only the tests in ${where}: put this file there and correct its import.`
+      );
+      expect(second).toContain('If this file exists, keep it');
+    }
+  });
+
+  it.each([
+    ...['jest', 'vitest run', 'node --test', 'mocha', 'turbo run test'],
+    // The new test is there.
+    ...['jest src', 'jest f.test', 'vitest run src/', 'node --test .'],
+    ...['node --test src/', "node --test 'src/**/*.test.ts'", 'jest ./src/f'],
+    // These name something else.
+    ...['jest --config config/jest.config.js', 'jest -c config/jest.json'],
+    ...['node --import ./setup.js --test', 'mocha -r ts-node/register'],
+    ...['vitest run --reporter verbose', 'jest && eslint lib/'],
+    ...['node --test --test-reporter spec', 'jest --maxWorkers 2'],
+    ...['jest -t "adds one"', 'jest --coverageDirectory ./cov'],
+    ...['vitest --root packages/a', 'vitest run --exclude e2e/**'],
+    // One of them runs all, or the folder is not known.
+    ...['jest src/unit && vitest run', 'cd ../.. && jest packages/b'],
+    ...['jest $TESTS', 'jest ../other'],
+  ])('does not say so where npm test runs it, or may run it: %s', (test) => {
+    const [first] = firstLineWith({ test });
+    expect(first).toContain('If this file exists, keep it');
+  });
+
   it('says what it does not know when nobody gives it the packages', () => {
     const place = { class: 'text-generation', file: F, line: 1 } as const;
     const { files } = solutionFor({ place, requirement: 'CL-GATE' });

@@ -11,8 +11,9 @@ import ts from 'typescript';
 import { MODELS } from '../ai/constants';
 import type { Touchpoint } from './inventory-schema';
 import { placeOf } from './prompt-names';
-import type { Manifest } from './package-scripts';
+import { expandAlias, type Manifest } from './package-scripts';
 import { isParsed } from './required-controls';
+import { pathsWithout } from './test-paths';
 
 export interface Solution {
   need: 'eval' | 'harness';
@@ -319,7 +320,20 @@ function packageOf(file: string, manifests: readonly Manifest[]) {
   const test = own?.scripts.test ?? '';
   // What `npm init` writes stops with an error.
   const hasTest = test !== '' && !test.includes('no test specified');
-  return { folder: own?.dir ?? '', hasTest };
+  return { folder: own?.dir ?? '', script: test, hasTest };
+}
+
+/** The line that a new test starts with when the `test` script of its package
+ * names other tests. */
+function whereTestsAre(test: string, manifests: readonly Manifest[]) {
+  const { folder, script } = packageOf(test, manifests);
+  const paths = pathsWithout({
+    script: expandAlias({ manifests, dir: folder, text: script }),
+    file: path.posix.relative(folder, test),
+  });
+  return paths.length === 0
+    ? ''
+    : `// \`npm test\` runs only the tests in ${paths.map((p) => `\`${p}\``).join(', ')}: put this file there and correct its import.\n`;
 }
 
 const ANY_MODULE = `// Node loads this file with import and with require. A bundler that reads only ES modules
@@ -876,15 +890,17 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
           ? ext.replace('x', '')
           : ext;
       const test = path.posix.join(dir, `${name}.test${ending}`);
+      const testFile = newFile(
+        test,
+        startingTest({
+          file: test,
+          from: importName({ dir, file }),
+          isNode: hasNoTest,
+        })
+      );
+      const where = manifests ? whereTestsAre(test, manifests) : '';
       return [
-        newFile(
-          test,
-          startingTest({
-            file: test,
-            from: importName({ dir, file }),
-            isNode: hasNoTest,
-          })
-        ),
+        { ...testFile, code: where + testFile.code },
         ...(hasNoTest
           ? [
               script({

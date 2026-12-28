@@ -646,8 +646,9 @@ language a file whose path has any other sign gets no test and no eval.
 
 `solutionFor` can get the `package.json` files of the project. With them the
 pull request job runs in the folder of the package that holds the file, whose
-name is written in quotes, and a package without a `test` script gets one.
-Without them the job says what to look up.
+name is written in quotes, and a package without a `test` script gets one. When
+that script names other tests, as in `node --test tests/`, the new test says in
+its first line to put it there. Without them the job says what to look up.
 
 It also takes the name of the call. The check of a stream waits for its whole
 answer, and says what to do in a function that gives the stream on, which the
@@ -663,8 +664,8 @@ An eval has the name of the whole path of its file, with `--` between the parts:
 such as the first dot of `.claude/` or the brackets of `[id]`, a short hash of
 the path follows, so two files never share an eval. Only files that differ in
 nothing but their ending, such as `chat.ts` and `chat.tsx`, do. The pull request
-job is in `ai-checks.yml`. The first line of each new file, and of each list a
-person fills in, says to keep the file when it exists and to add to it.
+job is in `ai-checks.yml`. Each new file, and each list a person fills in,
+starts by saying to keep the file when it exists and to add to it.
 
 | Missing              | Place          | What to build                                                                         |
 | -------------------- | -------------- | ------------------------------------------------------------------------------------- |
