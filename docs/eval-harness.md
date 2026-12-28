@@ -647,8 +647,9 @@ another language a file whose path has any other sign gets no test and no eval.
 `solutionFor` can get the `package.json` files of the project. With them the
 pull request job runs in the folder of the package that holds the file, whose
 name is written in quotes, and a package without a `test` script gets one. When
-that script names other tests, as in `node --test tests/`, the new test says in
-its first line to put it there. In a project that uses Next.js, a new file for a
+that script runs only other tests, as in `node --test tests/`, or `mocha`, which
+looks only in `./test/` when nothing names a folder, the new test says in its
+first line to put it there. In a project that uses Next.js, a new file for a
 place under `pages/` says that it has to stand outside that folder, where every
 file becomes a page. Without them the job says what to look up.
 

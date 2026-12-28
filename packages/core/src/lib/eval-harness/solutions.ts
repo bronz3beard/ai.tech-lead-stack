@@ -332,13 +332,16 @@ function packageOf(file: string, manifests: readonly Manifest[]) {
  * names other tests. */
 function whereTestsAre(test: string, manifests: readonly Manifest[]) {
   const { folder, script } = packageOf(test, manifests);
-  const paths = pathsWithout({
-    script: expandAlias({ manifests, dir: folder, text: script }),
-    file: path.posix.relative(folder, test),
-  });
-  return paths.length === 0
-    ? ''
-    : `// \`npm test\` runs only the tests in ${paths.map((p) => `\`${p}\``).join(', ')}: put this file there and correct its import.\n`;
+  const command = expandAlias({ manifests, dir: folder, text: script });
+  const file = path.posix.relative(folder, test);
+  const paths = pathsWithout({ script: command, file });
+  if (paths.length === 0) return '';
+  const named = paths.map((p) => `\`${p}\``).join(', ');
+  // Its settings add to what the script names, and nobody has read them here.
+  const others = /\bmocha\b/.test(command)
+    ? ' and those that your mocha settings name'
+    : '';
+  return `// \`npm test\` runs only the tests in ${named}${others}: put this file there and correct its import.\n`;
 }
 
 const NOT_A_PAGE = `// Next.js makes a page of every file in its \`pages/\` folder: put this file outside it and correct its import.

@@ -34,7 +34,7 @@ const ALONE_ANYWHERE = /^(?:--|--no-.*|-.*=.*)$/;
 const TAKES_ALL =
   /^--(?:\w*(?:[pP]rojects|[rR]eporters|Patterns)|roots|setupFiles(?:AfterEnv)?|testMatch|testRegex)$/;
 /** Flags that only say which tests to run. */
-const PATH_FLAG = /--(?:testPathPatterns?|dir)[= ]/g;
+const PATH_FLAG = /--(?:testPathPatterns?|dir|spec)[= ]/g;
 /** A word may be in quotes, or have a part that is. */
 const WORDS = /(?:"[^"]*"|'[^']*'|[^\s"'])+/g;
 
@@ -73,6 +73,8 @@ export function pathsWithout({
         values < 0 && !(runner === 'vitest' && /^(?:run|watch)$/.test(word))
       );
     });
+    // Without a path mocha looks in this folder only; the others look everywhere.
+    if (named.length === 0 && runner === 'mocha') named.push('./test/');
     // These two look for the words anywhere in a path.
     const isAnywhere = runner === 'jest' || runner === 'vitest';
     const runs = (word: string) => {

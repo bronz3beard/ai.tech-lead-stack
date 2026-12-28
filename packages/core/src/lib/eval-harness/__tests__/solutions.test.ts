@@ -707,6 +707,8 @@ describe('the pull request job', () => {
     return files[0].code.split('\n').slice(0, 2);
   };
 
+  /** The settings of mocha can name more, and nobody has read them. */
+  const ALSO = ' and those that your mocha settings name';
   it.each([
     ['node --test tests/', '`tests/`'],
     ['node --test ./tests', '`./tests`'],
@@ -719,7 +721,11 @@ describe('the pull request job', () => {
     ['node --test --test-name-pattern "a b" tests/ 2>&1', '`tests/`'],
     ['vitest run packages/a --reporter verbose', '`packages/a`'],
     ['vitest run --dir tests', '`tests`'],
-    ['mocha test', '`test`'],
+    ['mocha test', `\`test\`${ALSO}`],
+    // Without a path it looks in one folder only.
+    ['mocha', `\`./test/\`${ALSO}`],
+    ['nyc mocha -r ts-node/register --globals app', `\`./test/\`${ALSO}`],
+    ['mocha --spec test', `\`test\`${ALSO}`],
     ['npm run test:unit', '`src/unit`'],
     // A flag that takes no value does not hide the path after it.
     ...['colors', 'expand', 'json', 'updateSnapshot', 'onlyChanged'].map(
@@ -731,7 +737,7 @@ describe('the pull request job', () => {
     ['jest -w 2 src/unit', '`src/unit`'],
     ['vitest -w tests', '`tests`'],
     ['vitest watch --bail 1 tests', '`tests`'],
-    ['mocha --bail -u tdd test', '`test`'],
+    ['mocha --bail -u tdd test', `\`test\`${ALSO}`],
     ['node --test --experimental-loader ./load.mjs tests/', '`tests/`'],
   ])('says that npm test does not run the new test: %s', (test, where) => {
     const scripts = { test, 'test:unit': 'jest src/unit' };
@@ -745,13 +751,14 @@ describe('the pull request job', () => {
   });
 
   it.each([
-    ...['jest', 'vitest run', 'node --test', 'mocha', 'turbo run test'],
+    ...['jest', 'vitest run', 'node --test', 'ava', 'turbo run test'],
     // The new test is there.
     ...['jest src', 'jest f.test', 'vitest run src/', 'node --test .'],
     ...['node --test src/', "node --test 'src/**/*.test.ts'", 'jest ./src/f'],
     // These name something else.
     ...['jest --config config/jest.config.js', 'jest -c config/jest.json'],
-    ...['node --import ./setup.js --test', 'mocha -r ts-node/register'],
+    ...['node --import ./setup.js --test', 'mocha -r ts-node/register src'],
+    'mocha --spec "src/**/*.test.ts"',
     ...['vitest run --reporter verbose', 'jest && eslint lib/'],
     ...['node --test --test-reporter spec', 'jest --maxWorkers 2'],
     ...['jest -t "adds one"', 'jest --coverageDirectory ./cov'],
