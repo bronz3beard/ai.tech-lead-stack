@@ -4,9 +4,11 @@
  * counts only in a listed form, on the way that every answer takes. Pure.
  */
 import {
+  AFTER_TRY,
   AND,
   NOT,
   OR,
+  ARM,
   armsOf,
   around,
   assignmentIn,
@@ -18,9 +20,13 @@ import {
   isArm,
   holds,
   LOGS,
+  numberIn,
+  numbersIn,
   PLAIN,
+  raisedIn,
   rootOf,
   raises,
+  TURNS,
   withNumbers,
   wordsIn,
 } from './language-expressions';
@@ -34,12 +40,15 @@ import {
 } from './language-statements';
 
 /** What a name holds, with the sign that stands for it in the patterns below:
- * the text of the answer, all of its data, one field, the verdict of a
- * validator, Go's `ok` of a field, the error of a read. */
+ * the text of the answer, all of its data, one field, a field that may be
+ * something else when it is missing, the verdict of a validator, Go's `ok` of
+ * a field, the error of a read. */
 const SIGN = {
   text: '§t',
   data: '§d',
   field: '§',
+  other: '§o',
+
   verdict: '§v',
   ok: '§k',
   error: '§e',
@@ -60,17 +69,21 @@ const JUDGES: Partial<Record<Syntax, RegExp>> = {
   php: /^\\?Validator::make$/,
 };
 
-const EMPTY = `(?:null|nil|None|["']{2})`;
+const EMPTY = '(?:null|nil|None)';
 const F = '§(?!\\w)';
+/** Not `in ("open", None)`. */
+const NO_NONE = '(?!.*\\bNone\\b)';
 /** Holds when a field is missing in the answer or of another type. */
 const LACKS = new RegExp(
   [
     `${F}\\s*={2,3}\\s*${EMPTY}`,
     // Not the one value, or none of a written list of them.
-    `${F}\\s*!==?\\s*["']\\s+["']|${F}\\s+not\\s+in\\b`,
+    `${F}\\s*!==?\\s*["']\\s+["']|${F}\\s+not\\s+in\\b${NO_NONE}`,
     `${F}\\s+(?:is\\s+(?:None|null|not\\s+(?!null|None)\\w+)|is!|!is)\\s*|\\bnot\\s+in\\s+§d`,
     `${F}\\.(?:(?:nil|blank|empty)\\?|is(?:Empty|Blank|Null|MissingNode|_none|_null|_empty)\\()`,
     `(?:is_null|is_nil|empty|IsNullOr\\w+)\\(\\s*${F}`,
+    // Jackson: `data.path("status")` is a node without a value.
+    '§o\\.isMissingNode\\(',
   ].join('|')
 );
 /** Holds when a validator says no, or Go's `ok`. */
@@ -79,15 +92,16 @@ const SAYS_NO = /§v\s*!=\s*nil|§v\.fails\(|^!\s*§v\.isEmpty|^!\s*§k/;
 const HAS = new RegExp(
   [
     `["']\\s+in\\s+§d|===\\s*${F}|\\$\\w+\\(\\s*${F}`,
-    `(?:isset|isinstance|is_(?:string|int|integer|float|bool|numeric|array|binary|number|list|map))\\(\\s*${F}`,
+    `(?:isset|isinstance|is_(?:string|int|integer|float|bool|numeric|array|binary|number|list|map))\\(\\s*${F}${NO_NONE}`,
     `(?:array_key_exists\\([^,]*,|Map\\.has_key\\?\\()\\s*§d|§d\\.(?:key\\?|has_key\\?|has|hasNonNull|[cC]ontainsKey|TryGet(?:Property|Value))\\(`,
-    `${F}\\.(?:is_a\\?|is(?:Textual|Number|Array|Boolean|Int|_some|_string))\\(|${F}\\s*!==?\\s*${EMPTY}`,
+    `${F}\\.(?:is_a\\?|is(?:_some|_string))\\(|§o?\\.is(?:Textual|Number|Array|Boolean|Int)\\(|${F}\\s*!==?\\s*${EMPTY}`,
     `let\\s+\\w+\\s*=\\s*${F}\\s*(?:as\\?|$)|let\\s+(?:Ok\\([^)]*\\)\\s*=|\\w+\\s*=\\s*try\\?)\\s*§d|${F}\\s+is\\s+(?![Tt]rue|[Ff]alse)\\w`,
   ].join('|')
 );
-/** `data["status"] ?? throw …`, `.ok_or(…)?`, `requireNotNull(…)`, `%{…} = data` */
+/** `data["status"] ?? throw …`, `.ok_or(…)?`, `.context(…)?`,
+ * `requireNotNull(…)`, `%{…} = data` */
 const STOPS = new RegExp(
-  `${F}[^;]*?(?:\\?\\?|\\?:)\\s*\\(?\\s*throw\\b|${F}[^;]*\\.ok_or(?:_else)?\\(.*\\?|(?:requireNotNull|checkNotNull|requireNonNull)\\(\\s*${F}|%\\{[^}]*=>[^}]*\\}+\\s*=\\s*§d|§v\\.validate\\(`
+  `${F}[^;]*?(?:\\?\\?|\\?:)\\s*\\(?\\s*throw\\b|${F}[^;]*\\.(?:ok_or(?:_else)?|(?:with_)?context)\\(.*\\?|(?:requireNotNull|checkNotNull|requireNonNull)\\(\\s*${F}|%\\{[^}]*=>[^}]*\\}+\\s*=\\s*§d|§v\\.validate\\(`
 );
 /** A test for no answer at all, or of the error of a read: no field is named. */
 const IS_WHOLE =
@@ -97,6 +111,22 @@ const IS_WHOLE =
 const ACCESS =
   /(?:[!?]?\.(?:get\w*|opt\w*|path|dig)\(\s*:?["'][^()]*\)|\s?\[[^[\]]+\]|[!?]?\s?\.(?!(?:valid|verif|check|ensure|assert|unwrap|expect)\w*|is[A-Z_])\w+(?:\(\))?(?![\w?(]))+/y;
 const NAMES = /(?<![\w.§])[$@]{0,2}([\p{L}_]\w*)/gu;
+/** A field that is read with a value for a missing one: `get("n", 0)`,
+ * `optInt("n")`, `path("n")`, Ruby's `["n"].to_f`. */
+const HAS_DEFAULT =
+  /\.(?:(?:opt|path|get\w*(?:Default|Else))\w*\(|to_\w|toString\b)|\.(?!dig)\w+\([^(),]*,(?!\s*(?:None|null|nil)\s*\))/;
+/** The same behind it: `?? 0`, `or "open"`, `.unwrap_or(0)`. */
+const DEFAULTS =
+  /^(?:(?:\s*as[?!]?\s+[\w.<>?]+)?[\s)]*(?:\?\?|\?:)|\s*(?:\|\||or\b))(?!\s*\(?\s*(?:throw|raise|null|nil|None|return)\b)|^(?:\.\w+\((?:[^()]|\([^()]*\))*\))*\.(?:or|or_else|unwrap_or\w*)\(/;
+/** The field itself, and nothing that may put something in its place. */
+const IS_FIELD = /^[\s(]*§(?!\w)[\s)!?;]*(?:\.\([\w.]+\)|as[?!]?\s[^=]*)?$/;
+/** A name is emptied: a field in it is missing for sure. */
+const IS_EMPTIED = /^\s*(?:None|null|nil)\b/;
+/** What stands around a call that does not run for every answer. */
+const CHOOSES =
+  /\b(?:if|else|unless|and|or|when|for|while)\b|&&|\|\||\?\?|\?:|\?\s+(?!(?:\w+\s*)?=)/;
+const isChosen = (before: string, after: string) =>
+  CHOOSES.test(before) || /\b(?:if|unless|for)\b/.test(after);
 
 /** Behind a read, in place of its error: `JSON.parse(text) rescue nil`, `?? Answer("")`. */
 const DROPS_ERROR = /^[\s)}]*(?:rescue\s|\?\?(?!\s*throw))/;
@@ -191,6 +221,8 @@ export const runsInPlace = (code: Code, i: number): boolean => {
     (PLAIN.test(text) && !SWALLOWS.test(text))
   );
 };
+/** The last line of a block is its value: `data = if … JSON.parse(text) end`. */
+const LAST_LINE_GIVES = /^(?:ruby|elixir|rust|kotlin|swift)$/;
 /** `check = lambda: `: what follows may never run. */
 export const isKept = (text: string): boolean =>
   /\b(?:lambda|proc)\b|[\w)]\s*=>|->|=\s*(?:move\s*)?\|/.test(text);
@@ -289,7 +321,13 @@ export function follow(q: {
       if (text.startsWith('.RootElement', to)) to += 12;
       ACCESS.lastIndex = to;
       const access = (/data|field/.test(mark) && ACCESS.exec(text)?.[0]) || '';
-      done += text.slice(from, m.index) + SIGN[access ? 'field' : mark];
+      const isField = !!access || mark === 'field';
+      const isOther =
+        isField &&
+        (HAS_DEFAULT.test(access) ||
+          DEFAULTS.test(text.slice(to + access.length)));
+      done += text.slice(from, m.index);
+      done += SIGN[isOther ? 'other' : isField ? 'field' : mark];
       from = to + access.length;
     }
     return (done + text.slice(from)).replace(/(§\w?)\s+\./g, '$1.');
@@ -320,8 +358,9 @@ export function follow(q: {
     let text = source;
     let isProven = false;
     let kind: Kind | undefined;
-    /** A text that cannot be read stops here with an error. */
+    /** A text that cannot be read stops here with one of these errors. */
     let canFail = false;
+    let errors = '';
     // More of them in one statement are left as they are.
     for (let n = 0; n < 6; n++) {
       let by = '_data';
@@ -336,7 +375,7 @@ export function follow(q: {
           by =
             isMixed ||
             out.kind === 'lax' ||
-            canBeEmpty(code, i) ||
+            canBeEmpty({ code, i, type: out.type }) ||
             (syntax !== 'php' &&
               !VALIDATORS.test(code.lexed.uncommented.slice(0, 5_000)))
               ? '_nothing'
@@ -346,15 +385,22 @@ export function follow(q: {
         const found = readBy({ code, fn, call: c, i, text });
         if (!found) return false;
         if (isReply && !ENVELOPE.test(c.args)) by = ANSWER;
-        else ({ kind, type: out.type } = found);
+        else {
+          ({ kind, type: out.type } = found);
+          errors += ` ${found.errors}`;
+        }
         // `… ?? Answer("")`, `try? …`
+        const [before, after] = [
+          text.slice(0, c.from),
+          text.slice(c.close + 1),
+        ];
         const isReplaced =
           isMixed ||
-          isKept(text.slice(0, c.from)) ||
-          DROPS_ERROR.test(text.slice(c.close + 1, c.close + 40)) ||
-          /\btry\?\s*$/.test(text.slice(0, c.from));
-        canFail =
-          !isReplaced && canRaise(source, text.slice(c.close + 1), syntax);
+          isKept(before) ||
+          isChosen(before, after) ||
+          DROPS_ERROR.test(after.slice(0, 40)) ||
+          /\btry\?\s*$/.test(before);
+        canFail = !isReplaced && canRaise(source, after, syntax);
         return true;
       });
       if (!call) break;
@@ -380,9 +426,10 @@ export function follow(q: {
     }
     const set = assignmentIn(text);
     const right = marked(set?.right ?? text);
-    const mark = (['verdict', 'error', 'data', 'text', 'field'] as const).find(
-      (m) => right.includes(SIGN[m])
-    );
+    const held = (
+      ['verdict', 'error', 'data', 'text', 'other', 'field'] as const
+    ).find((m) => right.includes(SIGN[m]));
+    const mark = held === 'field' && !IS_FIELD.test(right) ? 'other' : held;
     const sign = marked(text);
     const isHanded = handsOver(text);
     const names = [...(set?.names ?? []), ...boundIn(text, syntax)];
@@ -395,19 +442,82 @@ export function follow(q: {
       // Go: `status, ok := data["status"].(string)`, `res, err := …`
       const isSecond = n > 0 && syntax === 'go';
       lose(name);
-      if (mark === 'field' && isSecond) marks.set(name, 'ok');
+      if (held === 'field' && isSecond) marks.set(name, 'ok');
       else if (mark && !isSecond) marks.set(name, mark);
       else if (isOnWay(i)) marks.delete(name);
+      // `if total is None: total = 0`
+      else if (
+        /data|field/.test(marks.get(name) ?? '') &&
+        !IS_EMPTIED.test(set?.right ?? '')
+      )
+        marks.set(name, 'other');
     }
     const calls = callsIn(text);
-    return { text: sign, calls, isHanded, kind, isProven, canFail };
+    return { text: sign, calls, isHanded, kind, isProven, canFail, errors };
   };
 
   const show = (i: number, does: Show['does'], more: Partial<Show> = {}) =>
     out.shows.push({ i, does, error: '', branch: [], ...more });
-  /** The arm lets no wrong answer pass. */
-  const isHeard = (a: number) =>
-    bodyOf(code, a).some((s) => raises(s, code)) || asksAgain(code, a);
+  /** Nothing that follows the loop uses the answer. */
+  const endsWithout = (loop: number): boolean => {
+    const { parent, last } = statements[loop];
+    let n = last + 1;
+    for (
+      ;
+      n <= end && statements[n].parent === parent;
+      n = statements[n].last + 1
+    ) {
+      const { text } = statements[n];
+      if (raises(text, code) || GIVES_NOTHING.test(text)) return true;
+      if (TURNS.test(text) || marked(text).includes('§')) return false;
+    }
+    return parent === start;
+  };
+  /** The loop around the call that a wrong answer at `i` goes round in, when it
+   * counts its tries. */
+  const roundsOf = (i: number) => {
+    const loop = roundOf(code, i);
+    return loop !== undefined && outer.includes(loop) && isCounted(code, loop)
+      ? loop
+      : undefined;
+  };
+  /** Behind the arm, a round goes on without a use of the answer. */
+  const isIdle = (arm: number, loop: number) => {
+    for (let p = arm; p !== loop; p = statements[p].parent) {
+      const { parent, last } = statements[p];
+      let n = last + 1;
+      for (; statements[n]?.parent === parent; n = statements[n].last + 1) {
+        const { text } = statements[n];
+        if (AFTER_TRY.test(text)) continue;
+        if (TURNS.test(text) || marked(text).includes('§')) return false;
+      }
+    }
+    return true;
+  };
+  /** The arm lets no wrong answer pass: it raises, or asks again until the last
+   * round raises or gives nothing. */
+  const isHeard = (arm: number): boolean => {
+    const body = bodyOf(code, arm);
+    if (raisedIn(body, code) !== undefined) return true;
+    const loop = roundsOf(arm);
+    const kept = childrenOf(statements, arm);
+    if (loop === undefined) return false;
+    // `Err(_) => continue`, `Err(_) => return a`
+    const [tail] = body.length > kept.length ? body : [''];
+    if (NEXT.test(tail)) return endsWithout(loop);
+    if (TURNS.test(tail)) return false;
+    let isLast =
+      holdsInLast(code, loop, WHEN.exec(statements[arm].text)?.[1]) === false;
+    for (const n of kept) {
+      const c = conditionOf(code, n);
+      if (c && raisedIn(c.branch, code) !== undefined)
+        isLast ||= c.isIf && !!holdsInLast(code, loop, c.test);
+      else if (NEXT.test(statements[n].text))
+        return isLast || endsWithout(loop);
+      else if (TURNS.test(statements[n].text)) return false;
+    }
+    return (isLast || endsWithout(loop)) && isIdle(arm, loop);
+  };
   /** `match from_str(…) { Ok(a) => break a, Err(_) => {} }` */
   const isMatched = (i: number) => {
     const arms = childrenOf(statements, i);
@@ -439,27 +549,54 @@ export function follow(q: {
       .join(', ');
     const kind = parts.find((p) => p.kind)?.kind;
     const stop = STOPS.exec(text);
+    const before = text.slice(0, stop?.index);
     let isProven =
-      parts.some((p) => p.isProven) ||
-      // `for (name in NAMES) requireNotNull(data[name])`: maybe never.
-      (!!stop && !/^for/.test(own) && !isKept(text.slice(0, stop.index)));
+      !c &&
+      (parts.some((p) => p.isProven) ||
+        // `for (name in NAMES) requireNotNull(data[name])`: maybe never.
+        (!!stop &&
+          !/^for/.test(own) &&
+          !isKept(before) &&
+          !isChosen(before, '')));
+    const set = assignmentIn(own);
+    // `data = begin … end`, `runCatching { JSONObject(text) }`, or the last line
+    // of an `else`: what a block gives is not followed.
+    const isInside = (p: number) =>
+      p > start &&
+      !runsInPlace(code, p) &&
+      !/^foreach\b|\.(?:each|forEach)\b/.test(statements[p].text);
+    const isBare =
+      LAST_LINE_GIVES.test(syntax) &&
+      s.parent !== start &&
+      /^\s*(?:try\s+)?§d/.test(text);
+    if (kind && (isBare || around(statements, i).some(isInside)))
+      out.maybe ??= i;
     if (ENVELOPE.test(own)) isReply = false;
     // An error may name the answer.
     const inner = marked(
       (c?.branch ?? []).filter((b) => !raises(b, code)).join('\n')
     );
     const isUsed = /§(?!e)/.test(inner) || parts.some((p) => p.isHanded);
-    if (parts.some((p) => p.canFail)) show(i, 'raises');
+    if (parts.some((p) => p.canFail))
+      show(i, 'raises', { error: parts.map((p) => p.errors).join(' ') });
+    const raised = c
+      ? raisedIn(c.branch, code)
+      : /\bthrow\s[\s\S]*/.exec(own)?.[0];
     // Go: `return a, err` in a test of a field gives back an old error.
-    const isOld = (b: string) => /\berr$/.test(b) && !/§[ev]/.test(test);
-    const error = c?.branch.find((b) => raises(b, code) && !isOld(b));
-    const side = c && isWay && sideOf(test);
+    const isOld = /\berr$/.test(raised ?? '') && !/§[ev]/.test(test);
+    const error = isOld ? undefined : raised;
+    // Go: a field that is missing is an empty text.
+    const asked = syntax === 'go' ? test.replace(/""/g, 'nil') : test;
+    const side = c && isWay && sideOf(asked);
     if (side) {
       const isBad = (side === 'bad') === c.isIf;
       const isAnswer = /§(?!e)/.test(test);
+      const next = c.branch.findIndex((b) => NEXT.test(b));
+      const loop = next < 0 ? undefined : roundsOf(i);
       const goesRound =
-        c.branch.some((b) => /^(?:continue|next)\b/.test(b)) &&
-        outer.some((p) => isCounted(code, p));
+        loop !== undefined &&
+        !c.branch.slice(0, next).some((b) => TURNS.test(b)) &&
+        endsWithout(loop);
       isProven = isBad && isAnswer && !isUsed && (!!error || goesRound);
       show(i, isBad ? 'bad' : 'good', { branch: c.branch });
     }
@@ -472,11 +609,12 @@ export function follow(q: {
     }
     const calls = parts.flatMap((p) => p.calls);
     const uses = calls.filter(
-      (x) => !KEEPS.test(x.name) && /§(?:d|(?!\w))/.test(marked(x.args))
+      (x) => !KEEPS.test(x.name) && /§(?:[do]|(?!\w))/.test(marked(x.args))
     );
     const command = syntax === 'ruby' ? COMMAND.exec(text) : null;
     const [, asks = ''] = command ?? [];
-    const looksAt = (x: string) => [CHECKS, LACKS, HAS].some((r) => r.test(x));
+    const looksAt = (x: string) =>
+      [CHECKS, LACKS, HAS].some((r) => r.test(x.replace(/§o/g, '§')));
     const looksChecked =
       c && !IS_WHOLE.test(test)
         ? /§(?![te])/.test(test) || looksAt(inner)
@@ -497,7 +635,6 @@ export function follow(q: {
     );
     out.leaves ||=
       /§d/.test(text) && !isGiven && (/^return\b/.test(own) || i === end);
-    const set = assignmentIn(own);
     // `self.last = data`, `CACHE[q] = data`; `last = data` may be a field.
     const keeps =
       set?.adds || (/§d/.test(text) && DECLARES[syntax]?.test(own) === false);
@@ -522,13 +659,53 @@ export function bodyOf(code: Code, arm: number): string[] {
   ].map((s) => s.replace(/^[^\n(]*?->\s*/, ''));
 }
 export const LEAVES = /^(?:return|break|raise|throw)\b/;
-/** The arm goes round again: `retry`, or a loop that counts its tries. */
-function asksAgain(code: Code, arm: number): boolean {
-  const body = bodyOf(code, arm);
-  return (
-    !body.some((s) => LEAVES.test(s)) &&
-    around(code.statements, arm).some((p) => isCounted(code, p))
-  );
+/** On to the next round of the innermost loop: not `continue outer`. */
+export const NEXT = /^(?:continue|next)\s*[;,]?$/;
+const GIVES_NOTHING = /^return\b\s*(?:(?:null|nil|None)?\s*;?$|nil\s*,)/;
+/** The loop whose next round starts when statement `i` ends this one. */
+export function roundOf(
+  { statements, syntax }: Code,
+  i: number
+): number | undefined {
+  return around(statements, i).find((p) => {
+    const { text } = statements[p];
+    return !(
+      PLAIN.test(text) ||
+      ARM.test(text) ||
+      /^(?:if|elif|elsif|elseif|else|unless|guard)\b/.test(text) ||
+      (syntax === 'rust' && /^match\b|=>/.test(text))
+    );
+  });
+}
+/** C#: `catch (JsonException) when (attempt < 2)` */
+const WHEN = /\bwhen\s*(\([^{]*)/;
+/** The last round of a loop: `for (i = 1; i <= 2; i++)`, `for i in range(3)`,
+ * `for i in (1, 2)`, `for (i in 1..2)`. */
+const LAST_ROUND: [RegExp, number][] = [
+  [/^for\s*\([^;]*;\s*\$?(\w+)\s*<=\s*([\w.]+)\s*;/, 0],
+  [/^for\s*\(?[^;]*;\s*\$?(\w+)\s*<\s*([\w.]+)\s*;/, 1],
+  [/^for\s+(\w+)\s+in\s+range\(\s*(?:\d+\s*,\s*)?(\w+)\s*\)/, 1],
+  [/^for\s+(\w+)\s+in\s+[([]\s*(?:\d+\s*,\s*)*(\d+)\s*[)\]]/, 0],
+  [/^for\s*\(\s*(\w+)\s+in\s+\d+\.\.(\w+)\s*\)/, 0],
+];
+/** What a test of the counter of a loop says in the last round, or undefined
+ * when that is not clear. */
+function holdsInLast(
+  code: Code,
+  loop: number,
+  test: string | undefined
+): boolean | undefined {
+  const size = (text: string) =>
+    numberIn(text, (name) => numbersIn(code).get(name));
+  const { text } = code.statements[loop];
+  const [head, less] = LAST_ROUND.find(([form]) => form.test(text)) ?? [];
+  const [, counter, bound] = head?.exec(text) ?? [];
+  const [, name, sign, other] =
+    /^[\s(]*\$?(\w+)\s*(={2,3}|<)\s*([\w.]+)[\s)]*$/.exec(test ?? '') ?? [];
+  const last = size(bound ?? '') - (less ?? 0);
+  if (!counter || name !== counter || !(last > 0) || !(size(other) > 0))
+    return undefined;
+  return sign === '<' ? last < size(other) : last === size(other);
 }
 
 /** More than one round, and few. */

@@ -19,6 +19,7 @@ import {
   conditionOf,
   isSure,
   holds,
+  raisedIn,
   LOGS,
   numberIn,
   numbersIn,
@@ -74,6 +75,11 @@ const COUNTS =
 const MEASURES =
   /(?:len|byte_size|RuneCountInString)\s*\(|\.(?:length|Length|count|size|bytesize)\b/;
 const measures = (text: string) => MEASURES.test(text) || COUNTS.test(text);
+/** Words around a text whose own length is measured, and not that of its lines
+ * or how often it holds a sign: `len(q.encode())`, `q.chars().count()`. */
+const OF_LENGTH =
+  /^(?:if|len|\w*strlen|byte_size|RuneCountInString|length|Length|size|bytesize|count|chars|rune|utf\w*|trim|strip|str|to_s|to_?[sS]tring|String|enc\w*|tokenizer|\w*[tT]oken\w*)$/;
+const COUNTS_SIGNS = /\bcount\s*(?:\(\s*[^\s)]|\{)/;
 
 /** `len(q) / 4 > MAX`: the text it measures, and whether it holds for one that
  * is too long. */
@@ -87,9 +93,16 @@ function sizeIn(part: string, isSize: IsSize) {
   );
   // `len(q) / 1024 > 4000`: some millions.
   const isScaled = /\d[\d_]/.test(value);
+  const [name] = names;
   if (isScaled || names.length !== 1 || !isSize(other)) return null;
+  const around = value.replace(new RegExp(`(?<![\\w.])${name}(?!\\w)`), ' ');
+  if (
+    COUNTS_SIGNS.test(value) ||
+    !wordsIn(around).every((w) => OF_LENGTH.test(w))
+  )
+    return null;
   return {
-    name: names[0],
+    name,
     isOver: (m[2] === '>') === isLeft,
     isTokens: COUNTS.test(value),
   };
@@ -113,6 +126,8 @@ interface Place {
   fn: Fn | undefined;
   /** The statement that makes the call. */
   at: number;
+  /** The parameters of a helper that its caller gives a size. */
+  given?: ReadonlySet<string>;
 }
 export interface Sent extends Place {
   /** Where what is sent stands in the file. */
@@ -145,19 +160,23 @@ const COMMAND =
  * file has a hand in what is sent, or null. */
 export function limitOf(sent: Sent): number | 'unseen' | null {
   const { isLimited, isUnseen, proof } = reader(sent, 0).read(sent);
-  return isLimited ? proof : isUnseen ? 'unseen' : null;
+  if (isLimited) return proof;
+  return isUnseen ? 'unseen' : null;
 }
 
 /** How many deep a helper is read. */
 const MAX_LEVEL = 2;
 
 /** Reads the values of one function on their way to statement `at`. */
-function reader({ code, fn, at }: Place, level: number) {
+function reader({ code, fn, at, given }: Place, level: number) {
   const { statements, syntax, lexed } = code;
   const start = fn?.index ?? -1;
   const outer = around(statements, at);
   let proof: number | null = null;
   let isUnseen = false;
+  /** A text comes from outside the function; a parameter has no limit. */
+  let isOutside = false;
+  let isBare = false;
   // `rescue` stands in the block whose errors it gets: what is above it there
   // may not have run.
   const cutShort = /^(?:ruby|elixir)$/.test(syntax)
@@ -173,14 +192,18 @@ function reader({ code, fn, at }: Place, level: number) {
   const params = new Map(fn?.params.map((p) => [p.name, p.type]));
 
   /** The caller may give a parameter any value. Those of a helper were looked
-   * at where it is called. */
+   * at where it is called; the others have what its head says. */
   const sizeOf = (name: string) => {
-    if (!params.has(name)) return numbersIn(code).get(name);
-    return level > 0 ? LEAST : undefined;
+    if (given?.has(name)) return LEAST;
+    const isOpen = level === 0 && params.has(name);
+    return isOpen ? undefined : numbersIn(code).get(name);
   };
   const isSize: IsSize = (text) => {
     // `min(len(q), 4000)`
-    const least = /\bmin\s*\(((?:[^()]|\([^()]*\))*)\)\s*$/i.exec(text)?.[1];
+    const least =
+      /^\s*(?:\w+(?:\.|::))*min\s*\(((?:[^()]|\([^()]*\))*)\)\s*$/i.exec(
+        text
+      )?.[1];
     if (least) return split(least).some(isSize);
     const size = numberIn(text, sizeOf);
     return size >= LEAST && size < 10_000_000;
@@ -226,14 +249,20 @@ function reader({ code, fn, at }: Place, level: number) {
           size.isTokens &&
           c.branch.some((s) => new RegExp(`${name}${DROPS_ONE}`).test(s))
         );
+      if (isHelper) return raisedIn(c.branch, code) !== undefined;
       return c.branch.some((s) => {
-        if (raises(s, code) || (!isHelper && /^return\b/.test(s))) return true;
+        if (raises(s, code) || /^return\b/.test(s)) return true;
         const set = assignmentIn(s);
         if (set?.names[0] !== name || set.adds) return false;
         // `if … { q := q[:MAX] }`: another variable, only in the branch.
         if (syntax === 'elixir' || OWN_NAME.test(s)) return false;
-        const { rest } = cutsIn(set.right);
-        return pathsIn(rest.replace(/\w+\.decode\(/, '(')).length === 0;
+        // A listed cut or a written text, not `load()`.
+        const { cuts, rest } = cutsIn(set.right);
+        const other = rest.replace(/\w+\.decode\(/, '(');
+        return (
+          pathsIn(other).length === 0 &&
+          callsIn(other).every((x) => cuts.length > 0 && isWrap(x, code, other))
+        );
       });
     });
   };
@@ -243,25 +272,32 @@ function reader({ code, fn, at }: Place, level: number) {
   const helperOf = (c: Call) => {
     const named = code.named.get(c.name) ?? [];
     const [f] = named;
-    const args = split(c.args).map(withoutLabel);
+    const own = split(c.args);
+    const args = own.map(withoutLabel);
     const isGood =
       named.length === 1 &&
       level < MAX_LEVEL &&
       !/\basync\b|Task/.test(statements[f.index].text) &&
       args.slice(1).every(isSize);
-    return isGood ? { f, args } : null;
+    const given = new Set(
+      own.map((a, n) => /^(\w+)\s*=/.exec(a)?.[1] ?? f?.params[n]?.name ?? '')
+    );
+    return isGood ? { f, args, given } : null;
   };
   /** `fit(q, 3000)`: everything that the function returns is limited. */
   const isFitted = (c: Call): boolean => {
-    const f = helperOf(c)?.f;
+    const { f, given: sizes } = helperOf(c) ?? {};
     if (!f) return false;
     const out = returnsOf(code, f).map((i) =>
-      reader({ code, fn: f, at: i }, level + 1).read(valueAt(code, i))
+      reader({ code, fn: f, at: i, given: sizes }, level + 1).read(
+        valueAt(code, i)
+      )
     );
     return out.every((r) => r.isLimited) && out.some((r) => r.proof !== null);
   };
   /** `fit(q, 3000)` as a statement: the function raises when `name` is too
-   * long, and in Go or Rust the error is handed on. */
+   * long, before it may leave in another way. In Go or Rust the error is handed
+   * on. */
   const refuses = (i: number, name: string): boolean => {
     const { text } = statements[i];
     const c = conditionOf(code, i);
@@ -269,14 +305,24 @@ function reader({ code, fn, at }: Place, level: number) {
       syntax !== 'go' ? !c : leavesOnError(c ?? conditionOf(code, i + 1));
     if (!goes || (syntax === 'rust' && !/\?\s*$/.test(text))) return false;
     return callsIn(text).some((call) => {
-      const { f, args } = helperOf(call) ?? {};
+      const { f, args, given: sizes } = helperOf(call) ?? {};
       const own = f?.params[0]?.name;
       if (!f || !own || args?.[0]?.replace(/^&/, '') !== name) return false;
       // `check = lambda: fit(q)`, `create_task(fit(q))`
       if (!/^(?:if\s+|:?\w+\s*:?=\s*)*$/.test(text.slice(0, call.from)))
         return false;
-      const { checks } = reader({ code, fn: f, at: f.index }, level + 1);
-      return childrenOf(statements, f.index).some((n) => checks(n, own, true));
+      const its = reader({ code, fn: f, at: f.index, given: sizes }, level + 1);
+      const body = childrenOf(statements, f.index);
+      const n = body.find((n) => its.checks(n, own, true)) ?? f.index;
+      const isFirst = statements
+        .slice(f.index + 1, n)
+        .every((s) => raises(s.text, code) || !/\breturn\b/.test(s.text));
+      return (
+        n > f.index &&
+        isFirst &&
+        !body.some((m) => ARM.test(statements[m].text)) &&
+        !body.some((m) => m < n && its.setsIt(m, own))
+      );
     });
   };
   const leavesOnError = (c: Condition | null | undefined) =>
@@ -375,8 +421,14 @@ function reader({ code, fn, at }: Place, level: number) {
     const type = params.get(root);
     // `question.text`: the type of `question` may declare a limit.
     isUnseen ||= !!type && name !== root;
-    if (type !== undefined) return NO_TEXT_TYPE.test(type);
-    return !!writtenIn(code).get(name);
+    const isOwn = type !== undefined && !/^(?:self|cls)$/.test(root);
+    const isGood = isOwn
+      ? NO_TEXT_TYPE.test(type)
+      : !!writtenIn(code).get(name);
+    // What is set outside the function may be cut there.
+    if (isOwn) isBare ||= !isGood;
+    else isOutside ||= !isGood;
+    return isGood;
   };
   /** Another name holds the same value, and the value is changed:
    * `last = messages[-1]`, `last["content"] = doc`. */
@@ -440,9 +492,10 @@ function reader({ code, fn, at }: Place, level: number) {
     const loop = outer.filter((p) => p > start);
     for (let n = at + 1; n <= statements[loop.at(-1) ?? at].last; n++)
       isGood &&= !sent.some((x) => setsIt(n, x));
-    return { isLimited: isGood, isUnseen, proof };
+    const mayBeCut = isUnseen || (isOutside && !isBare);
+    return { isLimited: isGood, isUnseen: mayBeCut, proof };
   };
-  return { checks, read };
+  return { checks, read, setsIt };
 }
 
 /** The statements that give back what a function returns, without errors. */

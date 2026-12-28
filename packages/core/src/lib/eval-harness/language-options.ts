@@ -90,6 +90,7 @@ const FREE_FORMAT = /json_object|(?:format|create)\W*json_?object/i;
 /** An option that takes a schema or a type, and the value that says so. */
 const SHAPE =
   /(?<!\w)(?:response_?(?:schema|model)|text_?format|output_?(?:type|schema|format))["']?\]?\s*[=:(](?!=)\s*(?![\s"']|(?:None|str|dict|object)\b|\{\s*\})|json_?schema|StructuredOutput/i;
+const IS_STRICT = /strict["']?\s*(?:=>|[=:(])\s*(?:[\w.]+\(\s*)?true/i;
 const MAY_BE_SHAPE =
   /schema|response_?model|text_?format|output_?(?:type|format)/i;
 const FORMAT_KEY = /(?<!\w)(?:response_?format|format)["']?\]?\s*[=:(]\s*/i;
@@ -197,12 +198,19 @@ export function optionsOf(q: {
 
 export const asksForTools = (o: Options) => TOOLS.test(o.text);
 
-/** The answer that the options ask for: `fixed` with a schema or a type,
- * `json` for any JSON, `unseen` when the format is set to something else. */
-export function shapeOf(o: Options): 'fixed' | 'json' | 'none' | 'unseen' {
+/** The answer that the options ask for: `fixed` with a schema or a type, `loose`
+ * with a schema that the provider does not promise to keep, `json` for any
+ * JSON, `unseen` when the format is set to something else. */
+export function shapeOf(
+  o: Options
+): 'fixed' | 'loose' | 'json' | 'none' | 'unseen' {
   const text = withoutKeys({ code: o.text, raw: o.text, keys: DECLARES_TOOLS });
-  if (SHAPE.test(text))
-    return /strict["']?\s*[=:]>?\s*false/i.test(text) ? 'unseen' : 'fixed';
+  if (SHAPE.test(text)) {
+    if (/strict["']?\s*[=:]>?\s*false/i.test(text)) return 'unseen';
+    return /(?<!model_)json_?schema/i.test(text) && !IS_STRICT.test(text)
+      ? 'loose'
+      : 'fixed';
+  }
   if (FREE_FORMAT.test(text)) return 'json';
   const m = FORMAT_KEY.exec(text);
   if (!m) return MAY_BE_SHAPE.test(text) ? 'unseen' : 'none';

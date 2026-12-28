@@ -434,7 +434,7 @@ public class Fallback
     }
 }
 
-### C28.cs | tools=present limit=absent type=absent retry=unknown | polly retry on JsonException around call and parse | 11 GetResponseAsync
+### C28.cs | tools=present limit=absent type=unknown retry=unknown | polly retry on JsonException around call and parse | 11 GetResponseAsync
 using Microsoft.Extensions.AI;
 public class Resilient
 {

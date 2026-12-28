@@ -249,7 +249,8 @@ function answerOf(p: Place, f: Followed): FlowAnswer {
     return options.isMixed ? unsure(here(p, at)) : found(p, at);
   if (f.maybe !== undefined || f.read === undefined)
     return unsure(toOpen(p, f.maybe ?? f.passed ?? at));
-  if (shape === 'unseen' || options.isGiven) return unsure(toOpen(p, at));
+  if (/unseen|loose/.test(shape) || options.isGiven)
+    return unsure(toOpen(p, at));
   if (f.leaves) {
     if (sites.length === 0 && f.kind === 'free') return unsure(here(p, f.read));
     const other = sites.find((s) => {
@@ -265,9 +266,11 @@ function answerOf(p: Place, f: Followed): FlowAnswer {
   return gap;
 }
 
-/** Limits in a declaration that a framework holds the input to, and options
- * that make the service or the library cut the input. */
-const DECLARES_LIMIT = /StringLength|\blength:\s*\{|\bmax\s*[:=]\s*\d{3}/;
+/** Limits in a declaration that a framework holds the input to, a format that
+ * cuts (`{text:.8000}`, `%.*s`), and options that make the service or the
+ * library cut the input. */
+const DECLARES_LIMIT =
+  /StringLength|\blength:\s*\{|\bmax\s*[:=]\s*\d{3}|[:%]\.(?:\d{3}|[*{])/;
 const CUTS_ELSEWHERE = /num_?ctx/i;
 
 const MAKES = ['__init__', 'initialize', '__construct'];
@@ -435,15 +438,20 @@ export function flowOf(q: FlowQuery): Flow {
     its.statements
       .slice(i, endOf(its, f) + 1)
       .some((s) => READS_JSON.test(s.text));
+  // `parse(ask(q))`: a function that nobody reads here gets the text.
+  const isPassed = (s: Site) => {
+    const own = asOwn(s.code.statements[s.at].text, s.call);
+    return follow({ ...s, own, gives: 'text' }).passed !== undefined;
+  };
   const mayBeData =
     f.passed !== undefined ||
     readsJson(code, at + 1, fn) ||
-    sites.some((s) => readsJson(s.code, s.at, s.fn));
+    sites.some((s) => readsJson(s.code, s.at, s.fn) || isPassed(s));
   const out: Flow = {
     'CL-TYPE': answerOf(p, f),
     'LR7-context-budget': budgetOf(p),
   };
-  if (f.read !== undefined || shapeOf(options) === 'fixed')
+  if (f.read !== undefined || /fixed|loose/.test(shapeOf(options)))
     out['LR7-retry'] = retryOf(p, f);
   else if (mayBeData) out['LR7-retry'] = unsure(toOpen(p, at));
   return { ...out, 'LR7-schema-tools': toolsOf(p) };

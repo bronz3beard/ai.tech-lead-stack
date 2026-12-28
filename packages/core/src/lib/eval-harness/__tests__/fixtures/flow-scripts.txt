@@ -1198,7 +1198,7 @@ Future<String> ask(String q) async {
   return text;
 }
 
-### y15.dart | tools=present limit=absent type=present retry=absent | dio with data map and json_schema
+### y15.dart | tools=present limit=absent type=unknown retry=absent | dio with data map and json_schema
 import 'package:dio/dio.dart';
 
 class Api {
@@ -3140,7 +3140,7 @@ func Summarize(ctx context.Context, c *openai.Client, doc string) (string, error
 	return resp.Choices[0].Message.Content, nil
 }
 
-### g30.go | tools=present limit=absent type=absent retry=absent | validate in goroutine not on path
+### g30.go | tools=present limit=absent type=unknown retry=absent | validate in goroutine not on path
 package plan
 
 import (
@@ -5050,7 +5050,7 @@ class Planner
     }
 }
 
-### h16.php | tools=present limit=absent type=unknown | anthropic sdk plain
+### h16.php | tools=present limit=unknown type=unknown | anthropic sdk plain
 <?php
 
 require __DIR__ . '/vendor/autoload.php';

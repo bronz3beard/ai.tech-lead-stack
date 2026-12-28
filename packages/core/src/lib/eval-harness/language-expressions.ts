@@ -432,6 +432,19 @@ export const raises = (text: string, { syntax }: Code) =>
     (syntax === 'go' && GIVES_ERROR.test(text)) ||
     (syntax === 'kotlin' && /^error\(/.test(text)));
 
+/** Words and signs of a statement that may leave, choose or go round. */
+export const TURNS =
+  /\{\}|:$|(?<![\w.])(?:if|else|elsif|unless|for|foreach|while|until|loop|case|switch|match|when|return|break|continue|next|begin|do|and|or|guard)\b(?!:)|&&|\|\||\?/;
+/** The error that a branch surely leaves with, or undefined: before it stands
+ * nothing that may go another way. */
+export const raisedIn = (branch: readonly string[], code: Code) => {
+  const at = branch.findIndex((b) => raises(b, code));
+  const isPlain = branch
+    .slice(0, Math.max(0, at))
+    .every((b) => !TURNS.test(b) || /^retry\b/.test(b));
+  return isPlain ? branch[at] : undefined;
+};
+
 /** The test is turned round: `!isset(…)`, `not len(q) > 9`. */
 export const NOT = /^[\s(]*(?:!|not\b)/;
 export const AND = /&&|\band\b/;
@@ -443,7 +456,7 @@ export const LOGS = /^(?:\w+\.)*(?:_?s?[lL]og|\w*[lL]ogger|warn!?)\b/;
 export const PLAIN =
   /^(?:try(?=\s*(?:\{\}|:))|(?:begin|do|with|using)\b)(?!.*\bwhile\b)/;
 export const ARM = /^(?:catch|except|rescue|on\s+\w+)\b/;
-const AFTER_TRY = /^(?:catch|except|on|else|finally)\b/;
+export const AFTER_TRY = /^(?:catch|except|on|else|finally)\b/;
 
 /** The error arms that see an error of statement `i`, inside statement `top`. */
 export function armsOf(code: Code, i: number, top: number): number[] {

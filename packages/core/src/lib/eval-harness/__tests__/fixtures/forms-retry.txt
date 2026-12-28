@@ -205,10 +205,10 @@ py: client = OpenAI(num_retries=3)
 py: WORD = 3   << retry | retries | retryable | retrying | attempts | backoff | back_off | tries | again | resilience | polly | failsafe | policy | policies | pipeline | redo
 
 ## ARM retry=present
-py: WORD   << Exception | BaseException | ValueError | ValidationError | json.JSONDecodeError | (KeyError, ValueError)
-java: WORD   << Exception | RuntimeException | Throwable | JsonProcessingException | JacksonException | JSONException | ConstraintViolationException | ValidationException
-kt: WORD   << Exception | Throwable | SerializationException
-cs: WORD   << Exception | JsonException | ValidationException | JsonException) when (attempt < 2 | JsonException) when (tries < 2
+py: WORD   << Exception | BaseException | ValueError | ValidationError | (KeyError, ValueError)
+java: WORD   << Exception | Throwable | JsonProcessingException | JacksonException
+kt: WORD   << Exception | Throwable
+cs: WORD   << Exception | JsonException | JsonException) when (attempt < 2 | JsonException) when (tries < 2
 dart: WORD   << Exception | FormatException
 rb: WORD   << StandardError | JSON::ParserError
 
@@ -218,8 +218,10 @@ rb: WORD   << Faraday::Error | Net::ReadTimeout
 java: WORD   << SocketTimeoutException | OpenAIException
 
 ## ARM retry=unknown
-py: WORD   << OSError | KeyError | PermissionError
-java: WORD   << IOException | IllegalArgumentException
+py: WORD   << OSError | KeyError | PermissionError | json.JSONDecodeError
+java: WORD   << IOException | IllegalArgumentException | RuntimeException | JSONException | ConstraintViolationException | ValidationException
+kt: WORD   << SerializationException
+cs: WORD   << ValidationException
 cs: JsonException) when (strict
 
 ## RAISED retry=present

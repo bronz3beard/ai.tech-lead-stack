@@ -629,7 +629,7 @@ func Ask(ctx context.Context, c openai.Client, q string, docs []string) error {
 
 }
 
-### a.ex | limit=absent | the question in a pattern
+### a.ex | limit=unknown | the question in a pattern
 defmodule Shop.Ask do
   def ask(%{"question" => q}) do
     res = Req.post!("https://api.openai.com/v1/responses", json: %{input: q})
@@ -6870,7 +6870,7 @@ def ask(q: str, more, docs):
     logger.info(text)
     return client.responses.create(model="m", input=text)
 
-### a.rb | limit=absent | a function without brackets
+### a.rb | limit=unknown | a function without brackets
 require "openai"
 MAX = 4000
 def ask client, q
@@ -7607,7 +7607,7 @@ Future<String> judge(http.Client client, String text) async {
   return answer['label'] as String;
 }
 
-### ask.dart | limit=absent type=unknown retry=unknown | the text field has the limit
+### ask.dart | limit=unknown type=unknown retry=unknown | the text field has the limit
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -7639,4 +7639,338 @@ Future<String> judge(String text) async {
     }
   }
   throw StateError('no answer');
+}
+
+### a.py | limit=unknown | a size that the helper gets as nothing
+from openai import OpenAI
+def clip(text, size=None):
+    return text[:size]
+def run(q: str):
+    return OpenAI().responses.create(model="m", input=clip(q)).output_text
+
+### a.py | limit=present | a size that the helper has
+from openai import OpenAI
+def clip(text, size=4000):
+    return text[:size]
+def run(q: str):
+    return OpenAI().responses.create(model="m", input=clip(q)).output_text
+
+### a.py | limit=unknown | another argument is a number
+from openai import OpenAI
+def clip(text, size=None, pad=0):
+    return text[:size]
+def run(q: str):
+    return OpenAI().responses.create(model="m", input=clip(q, pad=200)).output_text
+
+### a.py | limit=present | the size has its name
+from openai import OpenAI
+def clip(text, pad=0, size=None):
+    return text[:size]
+def run(q: str):
+    return OpenAI().responses.create(model="m", input=clip(q, size=4000)).output_text
+
+### a.php | limit=unknown | a size of null
+<?php
+use OpenAI\Client;
+function clip(string $text, ?int $size = null): string {
+    return mb_substr($text, 0, $size);
+}
+function run(Client $client, string $q): string {
+    return $client->responses()->create(['model' => 'm', 'input' => clip($q)])->outputText;
+}
+
+### a.kt | limit=unknown | a size that may be nothing
+import com.openai.client.OpenAIClient
+fun clip(text: String, size: Int = Int.MAX_VALUE): String {
+    return text.take(size)
+}
+fun run(client: OpenAIClient, q: String): String {
+    return client.responses().create(Params.builder().model("m").input(clip(q)).build()).outputText()
+}
+
+### a.dart | limit=unknown | a size that is given by name later
+String clip(String text, {int? size}) {
+  return text.substring(0, size ?? text.length);
+}
+Future<String> run(String q) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': clip(q)}));
+  return res.body;
+}
+
+### a.cs | limit=unknown | the check comes after a way out
+using OpenAI.Chat;
+class A {
+    static void Check(string text) {
+        if (Settings.Off) { return; }
+        if (text.Length > 4000) throw new ArgumentException("long");
+    }
+    async Task<string> Run(ChatClient client, string q) {
+        Check(q);
+        ChatCompletion res = await client.CompleteChatAsync(q);
+        return res.Content[0].Text;
+    }
+}
+
+### a.kt | limit=unknown | the check comes after a short way out
+import com.openai.client.OpenAIClient
+fun check(text: String) {
+    if (relaxed) return
+    require(text.length <= 4000)
+}
+fun run(client: OpenAIClient, q: String): String {
+    check(q)
+    return client.responses().create(Params.builder().model("m").input(q).build()).outputText()
+}
+
+### a.rb | limit=unknown | return unless
+require "openai"
+def check(text)
+  return unless STRICT
+  raise ArgumentError, "long" if text.length > 4000
+end
+def run(q)
+  check(q)
+  OpenAI::Client.new.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: q }] })
+end
+
+### a.rb | limit=unknown | the helper hears its own error
+require "openai"
+def check(text)
+  raise ArgumentError, "long" if text.length > 4000
+rescue ArgumentError
+  puts "long"
+end
+def run(q)
+  check(q)
+  OpenAI::Client.new.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: q }] })
+end
+
+### a.go | limit=unknown | a way out without an error
+package s
+import "github.com/openai/openai-go"
+func check(q string) error {
+	if relaxed {
+		return nil
+	}
+	if len(q) > 4000 {
+		return errors.New("long")
+	}
+	return nil
+}
+func Run(ctx context.Context, c openai.Client, q string) (string, error) {
+	if err := check(q); err != nil {
+		return "", err
+	}
+	res, err := c.Responses.New(ctx, openai.Params{Input: openai.String(q)})
+	return res.OutputText(), err
+}
+
+### a.go | limit=present | an empty text is an error first
+package s
+import "github.com/openai/openai-go"
+func check(q string) error {
+	if q == "" {
+		return errors.New("empty")
+	}
+	if len(q) > 4000 {
+		return errors.New("long")
+	}
+	return nil
+}
+func Run(ctx context.Context, c openai.Client, q string) (string, error) {
+	if err := check(q); err != nil {
+		return "", err
+	}
+	res, err := c.Responses.New(ctx, openai.Params{Input: openai.String(q)})
+	return res.OutputText(), err
+}
+
+### a.py | limit=unknown | in the helper the branch may leave
+from openai import OpenAI
+def check(text: str):
+    if len(text) > 4000:
+        if relaxed():
+            return
+        raise ValueError("long")
+def run(q: str):
+    check(q)
+    return OpenAI().responses.create(model="m", input=q).output_text
+
+### a.py | limit=unknown | the helper measures another text
+from openai import OpenAI
+def check(text: str):
+    text = first_line(text)
+    if len(text) > 4000:
+        raise ValueError("long")
+def run(q: str):
+    check(q)
+    return OpenAI().responses.create(model="m", input=q).output_text
+
+### a.rb | limit=unknown | another text when it is long
+require "openai"
+def run(q)
+  q = Store.load(q.hash) if q.length > 4000
+  OpenAI::Client.new.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: q }] })
+end
+
+### a.go | limit=unknown | another text in the branch
+package s
+import "github.com/openai/openai-go"
+func Run(ctx context.Context, c openai.Client, q string) (string, error) {
+	if len(q) > 4000 {
+		q = summaryOf()
+	}
+	res, err := c.Responses.New(ctx, openai.Params{Input: openai.String(q)})
+	return res.OutputText(), err
+}
+
+### a.kt | limit=unknown | how many lines
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, q: String): String {
+    require(q.lines().size <= 4000)
+    return client.responses().create(Params.builder().model("m").input(q).build()).outputText()
+}
+
+### a.kt | limit=unknown | how often a sign stands in it
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, q: String): String {
+    if (q.count { it == '\n' } > 400) throw TooLong()
+    return client.responses().create(Params.builder().model("m").input(q).build()).outputText()
+}
+
+### a.java | limit=unknown | how many words
+import com.openai.client.OpenAIClient;
+class A {
+    String run(OpenAIClient client, String q) {
+        if (q.split(" ").length > 4000) throw new IllegalArgumentException("long");
+        return client.responses().create(Params.builder().model("m").input(q).build()).outputText();
+    }
+}
+
+### a.py | limit=unknown | how many words
+from openai import OpenAI
+def run(q: str):
+    if len(q.split(" ")) > 4000:
+        raise ValueError("long")
+    return OpenAI().responses.create(model="m", input=q).output_text
+
+### a.py | limit=unknown | how many words, in a name
+from openai import OpenAI
+def run(q: str):
+    words = q.split()
+    if len(words) > 4000:
+        raise ValueError("long")
+    return OpenAI().responses.create(model="m", input=q).output_text
+
+### a.go | limit=unknown | how many lines
+package s
+import "github.com/openai/openai-go"
+func Run(ctx context.Context, c openai.Client, q string) (string, error) {
+	if len(strings.Split(q, "\n")) > 4000 {
+		return "", errLong
+	}
+	res, err := c.Responses.New(ctx, openai.Params{Input: openai.String(q)})
+	return res.OutputText(), err
+}
+
+### a.py | limit=unknown | all but the last of it
+from openai import OpenAI
+def run(q: str):
+    q = q[:max(len(q) - 200, 4000)]
+    return OpenAI().responses.create(model="m", input=q).output_text
+
+### a.go | limit=unknown | cut from the length
+package s
+import "github.com/openai/openai-go"
+func Run(ctx context.Context, c openai.Client, q string) (string, error) {
+	q = q[:len(q)-min(len(q), 400)]
+	res, err := c.Responses.New(ctx, openai.Params{Input: openai.String(q)})
+	return res.OutputText(), err
+}
+
+### a.go | limit=present | cut to the least of both
+package s
+import "github.com/openai/openai-go"
+func Run(ctx context.Context, c openai.Client, q string) (string, error) {
+	q = q[:min(len(q), 4000)]
+	res, err := c.Responses.New(ctx, openai.Params{Input: openai.String(q)})
+	return res.OutputText(), err
+}
+
+### a.cs | limit=present | cut to the least of both
+using OpenAI.Chat;
+class A {
+    async Task<string> Run(ChatClient client, string q) {
+        q = q.Substring(0, Math.Min(q.Length, 4000));
+        ChatCompletion res = await client.CompleteChatAsync(q);
+        return res.Content[0].Text;
+    }
+}
+
+### a.go | limit=unknown | a format with a width
+package s
+import "github.com/openai/openai-go"
+func Run(ctx context.Context, c openai.Client, q string) (string, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: openai.String(fmt.Sprintf("%.8000s", q))})
+	return res.OutputText(), err
+}
+
+### a.rs | limit=unknown | a format with a width
+use async_openai::Client;
+async fn run(client: &Client, q: &str) -> anyhow::Result<String> {
+    let res = client.responses().create(Args::default().model("m").input(format!("{q:.8000}")).build()?).await?;
+    Ok(res.output_text())
+}
+
+### a.java | limit=unknown | a format with a width
+import com.openai.client.OpenAIClient;
+class A {
+    String run(OpenAIClient client, String q) {
+        return client.responses().create(Params.builder().model("m").input(String.format("%.8000s", q)).build()).outputText();
+    }
+}
+
+### a.py | limit=unknown | set in another method
+from openai import OpenAI
+class A:
+    def load(self, path):
+        self.doc = open(path).read()[:8000]
+    def run(self):
+        return OpenAI().responses.create(model="m", input=self.doc).output_text
+
+### A.java | limit=unknown | a field that the constructor cuts
+import com.openai.client.OpenAIClient;
+class A {
+    private final String doc;
+    A(Path path) { this.doc = StringUtils.left(Files.readString(path), 8000); }
+    String run(OpenAIClient client) {
+        return client.responses().create(Params.builder().model("m").input(doc).build()).outputText();
+    }
+}
+
+### a.rb | limit=unknown | an instance variable
+require "openai"
+class A
+  def load(path)
+    @doc = File.read(path)[0, 8000]
+  end
+  def run
+    OpenAI::Client.new.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: @doc }] })
+  end
+end
+
+### a.py | limit=absent | a system text from a file and the open question
+from openai import OpenAI
+SYSTEM = open("system.txt").read()
+def run(q: str):
+    return OpenAI().responses.create(model="m", instructions=SYSTEM, input=q).output_text
+
+### a.swift | limit=present | cut in the branch and made a text again
+func run(_ q: String) async throws -> Any {
+  var q = q
+  if q.count > 4000 { q = String(q.prefix(4000)) }
+  var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+  request.httpBody = try JSONSerialization.data(withJSONObject: ["model": "m", "input": q])
+  let (raw, _) = try await URLSession.shared.data(for: request)
+  return raw
 }

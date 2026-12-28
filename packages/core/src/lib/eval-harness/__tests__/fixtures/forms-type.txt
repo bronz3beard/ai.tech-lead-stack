@@ -305,7 +305,7 @@ dart: if (!a.containsKey('status')) throw FormatException('shape');
 dart: if (a['status'] == null) throw FormatException('shape');
 rs: if a["status"].is_null() { return Err(Error::Shape); }
 rs: if !a["status"].is_string() { return Err(Error::Shape); }
-py: if a["status"] WORD: raise ValueError("shape")   << == None | is None | == "" | not in ("open",)
+py: if a["status"] WORD: raise ValueError("shape")   << == None | is None | not in ("open",)
 rb: raise "shape" if a["status"].WORD   << nil? | blank? | empty?
 rb: raise "shape" if a["status"] == nil
 rb: raise "shape" unless a.has_key?("status")
@@ -319,7 +319,6 @@ cs: if (!a.WORD("status", out var s)) throw new BadShape();   << TryGetProperty 
 cs: if (a.Status is not string) throw new BadShape();
 php: if (is_null($a['status'])) { throw new BadShape(); }
 php: if (!WORD($a['status'])) { throw new BadShape(); }   << is_string | is_int | is_integer | is_float | is_bool | is_numeric | is_array
-php: if ($a['status'] === '') { throw new BadShape(); }
 ex: unless WORD(a["status"]), do: raise("shape")   << is_binary | is_integer | is_float | is_number | is_list | is_map
 rs: if a["status"].WORD() { return Err(Error::Shape); }   << is_none | is_empty
 rs: if !a.get("status").is_some() { return Err(Error::Shape); }
@@ -348,6 +347,10 @@ swift: guard a != nil else { throw Bad.empty }
 
 ## ANSWER type=unknown
 py: a = cattrs.structure(a, Answer)
+py: if a["status"] == "": raise ValueError("shape")
+py: if a.get("status", None) not in ("open", None): raise ValueError("shape")
+php: if ($a['status'] === '') { throw new BadShape(); }
+py: jsonschema.validate(a, WORD)   << {"type": "object"} | {"type": "object", "required": []}
 py: jsonschema.validate(a, {"type": "object", "properties": {"status": {"type": "string"}}})
 php: $a = Validator::make($a, ["status" => "string"])->validate();
 php: $check = Validator::make($a, RULES);\n  if ($check->fails()) { throw new BadShape(); }

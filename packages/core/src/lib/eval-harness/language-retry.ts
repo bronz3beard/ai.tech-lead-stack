@@ -11,6 +11,8 @@ import {
   isKept,
   LEAVES,
   LIBRARY,
+  NEXT,
+  roundOf,
   runsInPlace,
   type Show,
 } from './language-answer';
@@ -47,10 +49,9 @@ export interface Asked {
   isWhole: boolean;
 }
 
-/** What readers and validators raise for a wrong answer, and what covers it. */
-const OF_ANSWER =
-  /^(?:Exception|BaseException|StandardError|Throwable|RuntimeException|ValueError|ValidationError|JSONDecodeError|JsonException|JSONException|JsonProcessingException|JacksonException|SerializationException|DecodingError|FormatException|ParserError|ValidationException|ConstraintViolationException)$/;
+/** They catch every error, the second one also those that no name is seen of. */
 const ALL = /^(?:Exception|BaseException)$/;
+const ANY = /^(?:Exception|BaseException|StandardError|Throwable)$/;
 const OF_NETWORK =
   /^(?:(?:API|OpenAI|Anthropic|Http|HTTP|Socket|URL|Faraday|Request|Client)\w*|\w*(?:Rate_?Limit|Time_?[oO]ut|Connect)\w*)$/;
 /** The names of errors; `Faraday::Error` is a `FaradayError`. */
@@ -75,9 +76,8 @@ function hears(code: Code, arm: number, error: string): boolean {
   const types = typesOf(code, arm);
   const raised = errorsIn(error);
   if (!types || types.length === 0) return !!types;
-  return types.some((t) =>
-    raised.length > 0 ? ALL.test(t) || raised.includes(t) : OF_ANSWER.test(t)
-  );
+  const covers = raised.length > 0 ? ALL : ANY;
+  return types.some((t) => covers.test(t) || raised.includes(t));
 }
 const isNetwork = (types: readonly string[] | null) =>
   !!types?.length && types.every((t) => OF_NETWORK.test(t));
@@ -182,7 +182,8 @@ function goesRound(code: Code, scope: number, show: Show): boolean {
   const { statements } = code;
   const { i, does, error, branch } = show;
 
-  if (does === 'bad') return branch.some((s) => NEXT.test(s));
+  if (does === 'bad')
+    return branch.some((s) => NEXT.test(s)) && roundOf(code, i) === scope;
   if (does === 'good')
     return (
       // `if (a.status) return a else throw …`
@@ -206,10 +207,9 @@ function goesRound(code: Code, scope: number, show: Show): boolean {
   });
   if (isAtOnce) return false;
   const again = bodyOf(code, arm);
-  if (again.some((s) => NEXT.test(s))) return true;
+  if (again.some((s) => NEXT.test(s))) return roundOf(code, arm) === scope;
   return !again.some((s) => LEAVES.test(s)) && !mayLeave(code, scope, arm);
 }
-const NEXT = /^(?:continue|next)\b/;
 /** A right answer leaves the loop. */
 function getsOut({ statements }: Code, scope: number, { i, does }: Show) {
   return (
@@ -251,17 +251,17 @@ function library(code: Code, i: number, shows: readonly Show[]) {
       new RegExp(`\\b${t}(?:\\.|::)class`).test(args)
   );
   const raised = shows.flatMap((s) => errorsIn(s.error));
-  const isRaised = types.some((t) => raised.includes(t));
+  const isRaised = types.some((t) => ALL.test(t) || raised.includes(t));
   if (isNetwork(types) && !isRaised) return 'network';
-  const isAll =
-    (types.length === 0 && !NAMES_ERRORS.test(args)) ||
-    isRaised ||
-    types.some((t) => OF_ANSWER.test(t));
+  const isAll = isRaised || (types.length === 0 && !NAMES_ERRORS.test(args));
   const isMore =
     !PICKS.test(args) && !ONCE.test(withNumbers(m[0] + rest, code));
   return isAll && isMore ? 'all' : 'maybe';
 }
 
+/** Ruby: `retry if attempts < 3`, and not `> 3` or `strict && attempts < 3`. */
+const TELLS_RETRY =
+  /^retry\s+if\s(?:[^<>&|]*<=?\s*[2-9]|[\s(]*[2-9]\s*>=?[^<>&|]*)[\s)]*$/;
 const flat = (text: string) => text.replace(/\s+/g, '');
 
 /** The statement that asks again for a wrong answer, or null without proof. */
@@ -292,9 +292,7 @@ export function askedAgain(q: Asked): number | null {
     for (const arm of armsOf(code, i, start)) {
       if (!hears(code, arm, error)) continue;
       const again = bodyOf(code, arm);
-      const isTold = again.some((b) =>
-        /^retry\s+if\b.*[<>]=?\s*[2-9]\b/.test(withNumbers(b, code))
-      );
+      const isTold = again.some((b) => TELLS_RETRY.test(withNumbers(b, code)));
       if (isTold && isSame(q, statements[arm].parent)) return arm;
       if (again.some(asksSame)) return arm;
     }

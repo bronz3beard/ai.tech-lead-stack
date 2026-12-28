@@ -124,7 +124,7 @@ defmodule Shop.Ask do
   end
 end
 
-### ask.go | type=present | response format with a schema
+### ask.go | type=unknown | response format with a schema
 package ask
 import "github.com/openai/openai-go"
 func Ask(ctx context.Context, c openai.Client, q string) {
@@ -1241,7 +1241,7 @@ fun ask(client: OpenAIClient, q: String): String {
     return data["status"]?.jsonPrimitive?.content ?: "none"
 }
 
-### z.rs | type=unknown | a field asked for with context
+### z.rs | type=present | a field asked for with context
 use async_openai::Client;
 async fn ask(client: &Client, q: &str) -> anyhow::Result<String> {
     let res = client.responses().create(request_for(q)).await?;
@@ -4394,7 +4394,7 @@ class Asker {
   }
 }
 
-### s13.py | type=present | a stored answer is checked as well
+### s13.py | type=unknown | a stored answer is checked as well
 import json
 from openai import OpenAI
 def ask(client, q):
@@ -4426,7 +4426,7 @@ def ask(q):
         raise ValueError("shape")
     return a
 
-### c2.py | type=present | the call in a branch, the check after it
+### c2.py | type=unknown | the call in a branch, the check after it
 import json
 from openai import OpenAI
 def ask(q):
@@ -9089,3 +9089,1746 @@ class A {
     return a;
   }
 }
+
+### e.py | type=unknown | default behind a helper
+from openai import OpenAI
+import json
+client = OpenAI()
+def run(text):
+    r = client.responses.create(model="gpt-4o", input=text)
+    data = json.loads(r.output_text)
+    total = to_number(data.get("total"))
+    if not isinstance(total, float):
+        raise ValueError("x")
+    return data
+
+### e.py | type=unknown | ternary default
+from openai import OpenAI
+import json
+client = OpenAI()
+def run(text):
+    r = client.responses.create(model="gpt-4o", input=text)
+    data = json.loads(r.output_text)
+    total = data["total"] if "total" in data else 0
+    if not isinstance(total, int):
+        raise ValueError("x")
+    return data
+
+### e.py | type=unknown | set in a branch
+from openai import OpenAI
+import json
+client = OpenAI()
+def run(text):
+    r = client.responses.create(model="gpt-4o", input=text)
+    data = json.loads(r.output_text)
+    total = data.get("total")
+    if total is None:
+        total = 0
+    if not isinstance(total, int):
+        raise ValueError("x")
+    return data
+
+### e.py | type=unknown | setdefault
+from openai import OpenAI
+import json
+client = OpenAI()
+def run(text):
+    r = client.responses.create(model="gpt-4o", input=text)
+    data = json.loads(r.output_text)
+    data.setdefault("total", 0)
+    if "total" not in data:
+        raise ValueError("x")
+    return data
+
+### e.py | type=unknown | str of it
+from openai import OpenAI
+import json
+client = OpenAI()
+def run(text):
+    r = client.responses.create(model="gpt-4o", input=text)
+    data = json.loads(r.output_text)
+    name = str(data.get("name"))
+    if name is None:
+        raise ValueError("x")
+    return data
+
+### e.py | type=unknown | not empty
+from openai import OpenAI
+import json
+client = OpenAI()
+def run(text):
+    r = client.responses.create(model="gpt-4o", input=text)
+    data = json.loads(r.output_text)
+    if data.get("name") != "":
+        return data
+    raise ValueError("x")
+    return data
+
+### e.py | type=unknown | isinstance with default inside
+from openai import OpenAI
+import json
+client = OpenAI()
+def run(text):
+    r = client.responses.create(model="gpt-4o", input=text)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("total", 0), int):
+        raise ValueError("x")
+    return data
+
+### e.py | type=unknown | default is a list
+from openai import OpenAI
+import json
+client = OpenAI()
+def run(text):
+    r = client.responses.create(model="gpt-4o", input=text)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("items", []), list):
+        raise ValueError("x")
+    return data
+
+### e.py | type=present | default None
+from openai import OpenAI
+import json
+client = OpenAI()
+def run(text):
+    r = client.responses.create(model="gpt-4o", input=text)
+    data = json.loads(r.output_text)
+    if data.get("total", None) is None:
+        raise ValueError("x")
+    return data
+
+### e.py | type=unknown | isinstance also none
+from openai import OpenAI
+import json
+client = OpenAI()
+def run(text):
+    r = client.responses.create(model="gpt-4o", input=text)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("total"), (int, type(None))):
+        raise ValueError("x")
+    return data
+
+### e.rb | type=unknown | to_f
+require "openai"
+require "json"
+def run(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  data = JSON.parse(r.dig("choices", 0, "message", "content"))
+  total = data["total"].to_f
+  raise "x" unless total.is_a?(Float)
+  data
+end
+
+### e.rb | type=unknown | to_s nil
+require "openai"
+require "json"
+def run(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  data = JSON.parse(r.dig("choices", 0, "message", "content"))
+  raise "x" if data["name"].to_s.nil?
+  data
+end
+
+### e.rb | type=unknown | fetch with block
+require "openai"
+require "json"
+def run(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  data = JSON.parse(r.dig("choices", 0, "message", "content"))
+  total = data.fetch("total") { 0 }
+  raise "x" if total.nil?
+  data
+end
+
+### e.rb | type=unknown | or default
+require "openai"
+require "json"
+def run(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  data = JSON.parse(r.dig("choices", 0, "message", "content"))
+  total = data["total"] || 0
+  raise "x" unless total.is_a?(Integer)
+  data
+end
+
+### e.rb | type=unknown | ||=
+require "openai"
+require "json"
+def run(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  data = JSON.parse(r.dig("choices", 0, "message", "content"))
+  data["total"] ||= 0
+  raise "x" unless data.key?("total")
+  data
+end
+
+### e.rb | type=unknown | to_s empty
+require "openai"
+require "json"
+def run(doc)
+  client = OpenAI::Client.new
+  r = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] })
+  data = JSON.parse(r.dig("choices", 0, "message", "content"))
+  raise "x" if data["name"].to_s.empty?
+  data
+end
+
+### e.php | type=unknown | cast
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    $total = (int) $data['total'];
+    if (!is_int($total)) { throw new Bad(); }
+    return $data;
+}
+
+### e.php | type=unknown | ternary
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    $total = isset($data['total']) ? $data['total'] : 0;
+    if (!is_numeric($total)) { throw new Bad(); }
+    return $data;
+}
+
+### e.php | type=unknown | coalesce assign
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    $data['total'] ??= 0;
+    if (!isset($data['total'])) { throw new Bad(); }
+    return $data;
+}
+
+### e.php | type=unknown | array_merge defaults
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    $data = array_merge(['total' => 0], $data);
+    if (!isset($data['total'])) { throw new Bad(); }
+    return $data;
+}
+
+### e.php | type=unknown | inline default
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    if (!is_int($data['total'] ?? 0)) { throw new Bad(); }
+    return $data;
+}
+
+### e.php | type=present | null default
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    if (!is_int($data['total'] ?? null)) { throw new Bad(); }
+    return $data;
+}
+
+### e.php | type=unknown | sometimes list
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    Validator::make($data, ['total' => ['sometimes', 'required']])->validate();
+    return $data;
+}
+
+### e.php | type=unknown | only nested
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    Validator::make($data, ['items.*.sku' => 'required'])->validate();
+    return $data;
+}
+
+### e.php | type=unknown | required_if
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    Validator::make($data, ['total' => 'required_if:a,b'])->validate();
+    return $data;
+}
+
+### e.php | type=unknown | strict and validate
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    $strict && Validator::make($data, ['total' => 'required'])->validate();
+    return $data;
+}
+
+### e.php | type=present | rules as a list
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $r = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]]);
+    $data = json_decode($r->choices[0]->message->content, true);
+    Validator::make($data, ['total' => ['required', 'numeric']])->validate();
+    return $data;
+}
+
+### E.java | type=unknown | asText default
+import com.openai.client.OpenAIClient;
+class E {
+    JsonNode run(OpenAIClient client, String doc) throws Exception {
+        var res = client.responses().create(Params.builder().model("m").input(doc).build());
+        JsonNode data = mapper.readTree(res.outputText());
+        String s = data.path("s").asText();
+        if (s == null) throw new Bad();
+        return data;
+    }
+}
+
+### E.java | type=unknown | path isNull
+import com.openai.client.OpenAIClient;
+class E {
+    JsonNode run(OpenAIClient client, String doc) throws Exception {
+        var res = client.responses().create(Params.builder().model("m").input(doc).build());
+        JsonNode data = mapper.readTree(res.outputText());
+        if (data.path("s").isNull()) throw new Bad();
+        return data;
+    }
+}
+
+### E.java | type=unknown | equals empty
+import com.openai.client.OpenAIClient;
+class E {
+    JsonNode run(OpenAIClient client, String doc) throws Exception {
+        var res = client.responses().create(Params.builder().model("m").input(doc).build());
+        JsonNode data = mapper.readTree(res.outputText());
+        if (data.path("s").asText("x").isEmpty()) throw new Bad();
+        return data;
+    }
+}
+
+### E.java | type=unknown | optional orElse
+import com.openai.client.OpenAIClient;
+class E {
+    JsonNode run(OpenAIClient client, String doc) throws Exception {
+        var res = client.responses().create(Params.builder().model("m").input(doc).build());
+        JsonNode data = mapper.readTree(res.outputText());
+        var s = Optional.ofNullable(data.get("s")).orElse(EMPTY);
+        Objects.requireNonNull(s);
+        return data;
+    }
+}
+
+### E.java | type=unknown | ternary
+import com.openai.client.OpenAIClient;
+class E {
+    JsonNode run(OpenAIClient client, String doc) throws Exception {
+        var res = client.responses().create(Params.builder().model("m").input(doc).build());
+        JsonNode data = mapper.readTree(res.outputText());
+        JsonNode s = data.has("s") ? data.get("s") : EMPTY;
+        if (s == null) throw new Bad();
+        return data;
+    }
+}
+
+### E.java | type=unknown | map default
+import com.openai.client.OpenAIClient;
+class E {
+    JsonNode run(OpenAIClient client, String doc) throws Exception {
+        var res = client.responses().create(Params.builder().model("m").input(doc).build());
+        JsonNode data = mapper.readTree(res.outputText());
+        if (data.getOrDefault("s", EMPTY) == null) throw new Bad();
+        return data;
+    }
+}
+
+### e.kt | type=unknown | elvis
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, doc: String): JSONObject {
+    val res = client.responses().create(Params.builder().model("m").input(doc).build())
+    val data = JSONObject(res.outputText())
+    val s = data.opt("s") ?: ""
+    requireNotNull(s)
+    return data
+}
+
+### e.kt | type=unknown | getOrElse
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, doc: String): JSONObject {
+    val res = client.responses().create(Params.builder().model("m").input(doc).build())
+    val data = JSONObject(res.outputText())
+    val s = data.getOrElse("s") { "" }
+    if (s == null) throw Bad()
+    return data
+}
+
+### e.kt | type=unknown | toString of null
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, doc: String): JSONObject {
+    val res = client.responses().create(Params.builder().model("m").input(doc).build())
+    val data = JSONObject(res.outputText())
+    val s = data.opt("s").toString()
+    if (s.isEmpty()) throw Bad()
+    return data
+}
+
+### e.kt | type=unknown | if strict require
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, doc: String): JSONObject {
+    val res = client.responses().create(Params.builder().model("m").input(doc).build())
+    val data = JSONObject(res.outputText())
+    if (strict) requireNotNull(data.get("s"))
+    return data
+}
+
+### e.kt | type=unknown | strict && has
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, doc: String): JSONObject {
+    val res = client.responses().create(Params.builder().model("m").input(doc).build())
+    val data = JSONObject(res.outputText())
+    require(!strict || data.has("s"))
+    return data
+}
+
+### e.kt | type=present | require has
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, doc: String): JSONObject {
+    val res = client.responses().create(Params.builder().model("m").input(doc).build())
+    val data = JSONObject(res.outputText())
+    require(data.has("s")) { "x" }
+    return data
+}
+
+### E.cs | type=unknown | coalesce
+using OpenAI.Chat;
+class E {
+    async Task<JsonNode> Run(ChatClient client, string doc) {
+        ChatCompletion res = await client.CompleteChatAsync(doc);
+        var data = JsonNode.Parse(res.Content[0].Text);
+        var s = data["s"] ?? "x";
+        if (s is null) throw new Bad();
+        return data;
+    }
+}
+
+### E.cs | type=unknown | compare empty
+using OpenAI.Chat;
+class E {
+    async Task<JsonNode> Run(ChatClient client, string doc) {
+        ChatCompletion res = await client.CompleteChatAsync(doc);
+        var data = JsonNode.Parse(res.Content[0].Text);
+        if ((string?)data["s"] == "") throw new Bad();
+        return data;
+    }
+}
+
+### E.cs | type=unknown | ternary validate
+using OpenAI.Chat;
+class E {
+    async Task<JsonNode> Run(ChatClient client, string doc) {
+        ChatCompletion res = await client.CompleteChatAsync(doc);
+        var data = JsonNode.Parse(res.Content[0].Text);
+        var ok = strict ? data["s"] ?? throw new Bad() : data;
+        return data;
+    }
+}
+
+### E.cs | type=unknown | logs then maybe returns
+using OpenAI.Chat;
+class E {
+    async Task<JsonNode> Run(ChatClient client, string doc) {
+        ChatCompletion res = await client.CompleteChatAsync(doc);
+        var data = JsonNode.Parse(res.Content[0].Text);
+        if (data["s"] is null) {
+            if (lenient) return data;
+            throw new Bad();
+        }
+        return data;
+    }
+}
+
+### e.go | type=unknown | lenient
+package s
+import "github.com/openai/openai-go"
+type Inv struct { Total *float64; Vendor string }
+func Run(ctx context.Context, c openai.Client, doc string) (*Inv, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: doc})
+	if err != nil {
+		return nil, err
+	}
+	var data Inv
+	if err := json.Unmarshal([]byte(res.OutputText()), &data); err != nil {
+		return nil, err
+	}
+	if data.Vendor == "" {
+		if lenient {
+			return &data, nil
+		}
+		return nil, errBad
+	}
+	return &data, nil
+}
+
+### e.go | type=unknown | default first
+package s
+import "github.com/openai/openai-go"
+type Inv struct { Total *float64; Vendor string }
+func Run(ctx context.Context, c openai.Client, doc string) (*Inv, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: doc})
+	if err != nil {
+		return nil, err
+	}
+	var data Inv
+	if err := json.Unmarshal([]byte(res.OutputText()), &data); err != nil {
+		return nil, err
+	}
+	if data.Vendor == "" {
+		data.Vendor = "none"
+	}
+	if data.Vendor == "" {
+		return nil, errBad
+	}
+	return &data, nil
+}
+
+### e.go | type=present | log then error
+package s
+import "github.com/openai/openai-go"
+type Inv struct { Total *float64; Vendor string }
+func Run(ctx context.Context, c openai.Client, doc string) (*Inv, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: doc})
+	if err != nil {
+		return nil, err
+	}
+	var data Inv
+	if err := json.Unmarshal([]byte(res.OutputText()), &data); err != nil {
+		return nil, err
+	}
+	if data.Vendor == "" {
+		log.Println("bad")
+		return nil, errBad
+	}
+	return &data, nil
+}
+
+### e.rs | type=unknown | unwrap_or
+use async_openai::Client;
+async fn run(client: &Client, doc: &str) -> anyhow::Result<Value> {
+    let res = client.responses().create(Args::default().model("m").input(doc).build()?).await?;
+    let data: Value = serde_json::from_str(&res.output_text())?;
+    let s = data["s"].as_str().unwrap_or("x");
+    if s.is_empty() { anyhow::bail!("x"); }
+    Ok(data)
+}
+
+### e.rs | type=unknown | or some
+use async_openai::Client;
+async fn run(client: &Client, doc: &str) -> anyhow::Result<Value> {
+    let res = client.responses().create(Args::default().model("m").input(doc).build()?).await?;
+    let data: Value = serde_json::from_str(&res.output_text())?;
+    let s = data["s"].as_str().or(Some("x")).context("no s")?;
+    Ok(data)
+}
+
+### e.rs | type=present | context
+use async_openai::Client;
+async fn run(client: &Client, doc: &str) -> anyhow::Result<Value> {
+    let res = client.responses().create(Args::default().model("m").input(doc).build()?).await?;
+    let data: Value = serde_json::from_str(&res.output_text())?;
+    let s = data.get("s").context("no s")?;
+    Ok(data)
+}
+
+### e.rs | type=unknown | if strict ensure
+use async_openai::Client;
+async fn run(client: &Client, doc: &str) -> anyhow::Result<Value> {
+    let res = client.responses().create(Args::default().model("m").input(doc).build()?).await?;
+    let data: Value = serde_json::from_str(&res.output_text())?;
+    if strict { data.get("s").context("no s")?; }
+    Ok(data)
+}
+
+### e.rs | type=unknown | context in closure
+use async_openai::Client;
+async fn run(client: &Client, doc: &str) -> anyhow::Result<Value> {
+    let res = client.responses().create(Args::default().model("m").input(doc).build()?).await?;
+    let data: Value = serde_json::from_str(&res.output_text())?;
+    let f = || data.get("s").context("no s")?;
+    Ok(data)
+}
+
+### e.swift | type=unknown | default
+func run(_ doc: String) async throws -> Any {
+  var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+  request.httpBody = try JSONSerialization.data(withJSONObject: ["model": "m", "input": doc])
+  let (raw, _) = try await URLSession.shared.data(for: request)
+  let reply = try JSONSerialization.jsonObject(with: raw)
+  let data = try JSONSerialization.jsonObject(with: Data(reply.output_text.utf8))
+  let s = (data["s"] as? String) ?? ""
+  guard s is String else { throw Bad.x }
+  return data
+}
+
+### e.swift | type=unknown | default in guard
+func run(_ doc: String) async throws -> Any {
+  var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+  request.httpBody = try JSONSerialization.data(withJSONObject: ["model": "m", "input": doc])
+  let (raw, _) = try await URLSession.shared.data(for: request)
+  let reply = try JSONSerialization.jsonObject(with: raw)
+  let data = try JSONSerialization.jsonObject(with: Data(reply.output_text.utf8))
+  guard (data["s"] ?? "x") != nil else { throw Bad.x }
+  return data
+}
+
+### e.swift | type=unknown | lenient
+func run(_ doc: String) async throws -> Any {
+  var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+  request.httpBody = try JSONSerialization.data(withJSONObject: ["model": "m", "input": doc])
+  let (raw, _) = try await URLSession.shared.data(for: request)
+  let reply = try JSONSerialization.jsonObject(with: raw)
+  let data = try JSONSerialization.jsonObject(with: Data(reply.output_text.utf8))
+  guard data["s"] != nil else {
+    if lenient { return data }
+    throw Bad.x
+  }
+  return data
+}
+
+### e.dart | type=unknown | default
+Future<Map> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': doc}));
+  final data = jsonDecode(jsonDecode(res.body)['output_text']);
+  final s = data['s'] ?? '';
+  if (s is! String) throw Bad();
+  return data;
+}
+
+### e.dart | type=unknown | putIfAbsent
+Future<Map> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': doc}));
+  final data = jsonDecode(jsonDecode(res.body)['output_text']);
+  data.putIfAbsent('s', () => '');
+  if (!data.containsKey('s')) throw Bad();
+  return data;
+}
+
+### e.dart | type=unknown | toString
+Future<Map> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': doc}));
+  final data = jsonDecode(jsonDecode(res.body)['output_text']);
+  if (data['s'].toString() == null) throw Bad();
+  return data;
+}
+
+### e.ex | type=unknown | Map.get default
+defmodule Ask do
+  def run(doc) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: doc})
+    data = Jason.decode!(res.body["output_text"])
+    s = Map.get(data, "s", "")
+    if is_nil(s), do: raise("x")
+    data
+  end
+end
+
+### e.ex | type=unknown | or default
+defmodule Ask do
+  def run(doc) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: doc})
+    data = Jason.decode!(res.body["output_text"])
+    s = data["s"] || "x"
+    unless is_binary(s), do: raise("x")
+    data
+  end
+end
+
+### e.ex | type=unknown | put_new
+defmodule Ask do
+  def run(doc) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: doc})
+    data = Jason.decode!(res.body["output_text"])
+    data = Map.put_new(data, "s", "")
+    unless Map.has_key?(data, "s"), do: raise("x")
+    data
+  end
+end
+
+### e.ex | type=unknown | only strict
+defmodule Ask do
+  def run(doc) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: doc})
+    data = Jason.decode!(res.body["output_text"])
+    if strict and is_nil(data["s"]), do: raise("x")
+    data
+  end
+end
+
+### a.py | type=unknown retry=present | the arm falls through and the data goes on
+import json
+from openai import OpenAI
+def run(q):
+    for attempt in range(3):
+        try:
+            data = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+            if "s" not in data:
+                raise ValueError("x")
+            return data
+        except ValueError:
+            pass
+    return data
+
+### a.py | type=unknown retry=unknown | the arm falls through in the round
+import json
+from openai import OpenAI
+def run(q):
+    for attempt in range(3):
+        raw = OpenAI().responses.create(model="m", input=q).output_text
+        try:
+            data = json.loads(raw)
+            if "s" not in data:
+                raise ValueError("x")
+        except ValueError:
+            pass
+        return raw
+
+### a.py | type=unknown retry=present | the last round gives the text
+import json
+from openai import OpenAI
+def run(q):
+    for attempt in range(3):
+        raw = OpenAI().responses.create(model="m", input=q).output_text
+        try:
+            data = json.loads(raw)
+            if "s" not in data:
+                raise ValueError("x")
+            return data
+        except ValueError:
+            if attempt == 2:
+                return {"raw": raw}
+
+### a.py | type=present retry=present | the last round raises
+import json
+from openai import OpenAI
+def run(q):
+    for attempt in range(3):
+        try:
+            data = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+            if "s" not in data:
+                raise ValueError("x")
+            break
+        except ValueError:
+            if attempt == 2:
+                raise
+    return data
+
+### a.py | type=unknown retry=present | the last round never raises
+import json
+from openai import OpenAI
+def run(q):
+    for attempt in range(3):
+        try:
+            data = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+            if "s" not in data:
+                raise ValueError("x")
+            break
+        except ValueError:
+            if attempt == 3:
+                raise
+    return data
+
+### a.py | type=present retry=present | returns None after the loop
+import json
+from openai import OpenAI
+def run(q):
+    for attempt in range(3):
+        data = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+        if "s" not in data:
+            continue
+        return data
+    return None
+
+### a.py | type=unknown retry=unknown | continue outer by a flag
+import json
+from openai import OpenAI
+def run(docs):
+    out = []
+    for doc in docs:
+        data = json.loads(OpenAI().responses.create(model="m", input=doc).output_text)
+        if "s" not in data:
+            continue
+        out.append(data)
+    return out
+
+### A.java | type=unknown retry=unknown | continue of another loop
+import com.openai.client.OpenAIClient;
+class A {
+    List<JsonNode> run(OpenAIClient client, List<String> docs) throws Exception {
+        List<JsonNode> out = new ArrayList<>();
+        outer:
+        for (String doc : docs) {
+            for (int i = 0; i < 3; i++) {
+                var res = client.responses().create(Params.builder().model("m").input(doc).build());
+                JsonNode data = mapper.readTree(res.outputText());
+                if (!data.has("s")) {
+                    continue outer;
+                }
+                out.add(data);
+                break;
+            }
+        }
+        return out;
+    }
+}
+
+### A.java | type=unknown retry=unknown | an inner loop over the fields goes on
+import com.openai.client.OpenAIClient;
+class A {
+    JsonNode run(OpenAIClient client, String doc) throws Exception {
+        for (int i = 0; i < 3; i++) {
+            var res = client.responses().create(Params.builder().model("m").input(doc).build());
+            JsonNode data = mapper.readTree(res.outputText());
+            for (int k = 0; k < 2; k++) {
+                if (!data.has(NAMES[k])) {
+                    continue;
+                }
+            }
+            return data;
+        }
+        return null;
+    }
+}
+
+### a.kt | type=unknown retry=unknown | the last answer goes out
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, doc: String): JSONObject {
+    var data = JSONObject()
+    for (i in 1..3) {
+        data = JSONObject(client.responses().create(Params.builder().model("m").input(doc).build()).outputText())
+        if (!data.has("s")) continue
+        break
+    }
+    return data
+}
+
+### a.kt | type=unknown retry=present | the error is only logged each time
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, doc: String): JSONObject? {
+    var data: JSONObject? = null
+    for (i in 1..3) {
+        try {
+            data = JSONObject(client.responses().create(Params.builder().model("m").input(doc).build()).outputText())
+            require(data.has("s"))
+            break
+        } catch (e: Exception) {
+            log.warn("bad", e)
+        }
+    }
+    return data
+}
+
+### A.cs | type=unknown retry=unknown | a filter that is true in the last round
+using OpenAI.Chat;
+class A {
+    record Answer { public required string S { get; init; } }
+    async Task<Answer> Run(ChatClient client, string doc) {
+        Answer data = null;
+        for (var i = 0; i < 3; i++) {
+            try {
+                ChatCompletion res = await client.CompleteChatAsync(doc);
+                data = JsonSerializer.Deserialize<Answer>(res.Content[0].Text) ?? throw new JsonException("x");
+                break;
+            } catch (JsonException) when (i < 3) {
+            }
+        }
+        return data ?? new Answer { S = "" };
+    }
+}
+
+### a.rb | type=unknown retry=present | retry and then the raw text
+require "openai"
+require "json"
+def run(doc)
+  client = OpenAI::Client.new
+  n = 0
+  begin
+    raw = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] }).dig("choices", 0, "message", "content")
+    data = JSON.parse(raw)
+    raise KeyError, "s" unless data.key?("s")
+    data
+  rescue JSON::ParserError, KeyError
+    n += 1
+    retry if n < 3
+    { "raw" => raw }
+  end
+end
+
+### a.rb | type=present retry=present | retry and then raise
+require "openai"
+require "json"
+def run(doc)
+  client = OpenAI::Client.new
+  n = 0
+  begin
+    data = JSON.parse(client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] }).dig("choices", 0, "message", "content"))
+    raise KeyError, "s" unless data.key?("s")
+    data
+  rescue JSON::ParserError, KeyError
+    n += 1
+    retry if n < 3
+    raise
+  end
+end
+
+### a.rs | type=unknown retry=unknown | the arm gives something else
+use async_openai::Client;
+#[derive(Deserialize)]
+struct Answer { s: String }
+async fn run(client: &Client, doc: &str) -> anyhow::Result<Value> {
+    for _ in 0..3 {
+        let res = client.responses().create(Args::default().model("m").input(doc).build()?).await?;
+        match serde_json::from_str::<Answer>(&res.output_text()) {
+            Ok(a) => return Ok(json!(a)),
+            Err(_) => return Ok(json!({ "raw": res.output_text() })),
+        }
+    }
+    anyhow::bail!("bad")
+}
+
+### a.swift | type=unknown retry=unknown | the last text goes out
+struct Answer: Decodable { let s: String }
+func run(_ doc: String) async throws -> String {
+  var text = ""
+  for attempt in 0..<3 {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+    request.httpBody = try JSONSerialization.data(withJSONObject: ["model": "m", "input": doc])
+    let (raw, _) = try await URLSession.shared.data(for: request)
+    text = String(decoding: raw, as: UTF8.self)
+    do {
+      let a = try JSONDecoder().decode(Answer.self, from: raw)
+      return a.s
+    } catch {
+      continue
+    }
+  }
+  return text
+}
+
+### a.php | type=unknown retry=present | the arm keeps the raw text
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    for ($i = 0; $i < 3; $i++) {
+        $raw = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]])->choices[0]->message->content;
+        try {
+            $data = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+            if (!isset($data['s'])) { throw new JsonException('s'); }
+            return $data;
+        } catch (JsonException $e) {
+            $last = $raw;
+        }
+    }
+    return ['raw' => $last];
+}
+
+### a.php | type=unknown retry=unknown | continue in a switch
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): ?array {
+    for ($i = 0; $i < 3; $i++) {
+        $data = json_decode($client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]])->choices[0]->message->content, true);
+        switch ($mode) {
+            case 1:
+                if (!isset($data['s'])) {
+                    continue;
+                }
+        }
+        return $data;
+    }
+    return null;
+}
+
+### a.py | type=unknown | a schema in a union by a bar
+import json
+from openai import OpenAI
+from pydantic import BaseModel, TypeAdapter
+class Answer(BaseModel):
+    s: str
+def run(q):
+    data = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    return TypeAdapter(dict | Answer).validate_python(data)
+
+### a.py | type=unknown | a schema with an empty list
+import json
+import jsonschema
+from openai import OpenAI
+SCHEMA = {"type": "object", "required": [], "properties": {"s": {"type": "string"}}}
+def run(q):
+    data = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    jsonschema.validate(data, SCHEMA)
+    return data
+
+### a.py | type=present | a schema that names its fields
+import json
+import jsonschema
+from openai import OpenAI
+SCHEMA = {
+    "type": "object",
+    "properties": {"s": {"type": "string"}},
+    "required": ["s"],
+}
+def run(q):
+    data = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    jsonschema.validate(data, SCHEMA)
+    return data
+
+### a.rb | type=unknown | a schema that asks for nothing
+require "openai"
+require "json-schema"
+SCHEMA = { "type" => "object", "properties" => { "items" => { "type" => "array", "items" => { "type" => "object", "required" => ["s"] } } } }
+def run(doc)
+  data = JSON.parse(OpenAI::Client.new.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] }).dig("choices", 0, "message", "content"))
+  JSON::Validator.validate!(SCHEMA, data)
+  data
+end
+
+### a.rb | type=present | a schema of the file that asks for a field
+require "openai"
+require "json-schema"
+SCHEMA = { "type" => "object", "required" => ["s"], "properties" => { "s" => { "type" => "string" } } }
+def run(doc)
+  data = JSON.parse(OpenAI::Client.new.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] }).dig("choices", 0, "message", "content"))
+  JSON::Validator.validate!(SCHEMA, data)
+  data
+end
+
+### a.go | type=unknown | omitempty in front of required
+package s
+import (
+	"github.com/go-playground/validator/v10"
+	"github.com/openai/openai-go"
+)
+type Inv struct {
+	S string `json:"s" validate:"omitempty,required"`
+}
+func Run(ctx context.Context, c openai.Client, doc string) (*Inv, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: doc})
+	if err != nil {
+		return nil, err
+	}
+	var data Inv
+	if err := json.Unmarshal([]byte(res.OutputText()), &data); err != nil {
+		return nil, err
+	}
+	if err := validate.Struct(data); err != nil {
+		return nil, err
+	}
+	return &data, nil
+}
+
+### A.java | type=unknown | a schema option without strict
+import com.openai.client.OpenAIClient;
+class A {
+    String run(OpenAIClient client, String doc) {
+        var params = ChatCompletionCreateParams.builder().model("m").addUserMessage(doc)
+            .responseFormat(ResponseFormatJsonSchema.builder().jsonSchema(ResponseFormatJsonSchema.JsonSchema.builder().name("a").schema(schema).build()).build()).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().get();
+    }
+}
+
+### A.java | type=present | a schema option with strict
+import com.openai.client.OpenAIClient;
+class A {
+    String run(OpenAIClient client, String doc) {
+        var params = ChatCompletionCreateParams.builder().model("m").addUserMessage(doc)
+            .responseFormat(ResponseFormatJsonSchema.builder().jsonSchema(ResponseFormatJsonSchema.JsonSchema.builder().name("a").strict(true).schema(schema).build()).build()).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().get();
+    }
+}
+
+### A.cs | type=present | validator of the file
+using OpenAI.Chat;
+using FluentValidation;
+class AnswerValidator : AbstractValidator<Answer> {
+    public AnswerValidator() { RuleFor(x => x.S).NotEmpty(); }
+}
+class A {
+    record Answer(string S);
+    async Task<Answer> Run(ChatClient client, string doc) {
+        ChatCompletion res = await client.CompleteChatAsync(doc);
+        var data = JsonSerializer.Deserialize<Answer>(res.Content[0].Text);
+        new AnswerValidator().ValidateAndThrow(data);
+        return data;
+    }
+}
+
+### e.rs | type=unknown | match gives it
+use async_openai::Client;
+async fn run(client: &Client, doc: &str) -> anyhow::Result<Value> {
+    let res = client.responses().create(Args::default().model("m").input(doc).build()?).await?;
+    let raw = res.output_text();
+    let data: Value = match serde_json::from_str(&raw) { Ok(v) => v, Err(e) => return Err(e.into()) };
+    if data["s"].is_null() { anyhow::bail!("x"); }
+    Ok(data)
+}
+
+### e.rs | type=unknown | if let gives it
+use async_openai::Client;
+async fn run(client: &Client, doc: &str) -> anyhow::Result<Value> {
+    let res = client.responses().create(Args::default().model("m").input(doc).build()?).await?;
+    let raw = res.output_text();
+    let data: Value = if let Ok(v) = serde_json::from_str::<Value>(&raw) { v } else { anyhow::bail!("x") };
+    anyhow::ensure!(data["s"].is_string());
+    Ok(data)
+}
+
+### e.rs | type=unknown | a block gives it
+use async_openai::Client;
+async fn run(client: &Client, doc: &str) -> anyhow::Result<Value> {
+    let res = client.responses().create(Args::default().model("m").input(doc).build()?).await?;
+    let raw = res.output_text();
+    let data: Value = {
+        let v: Value = serde_json::from_str(&raw)?;
+        v
+    };
+    if data["s"].is_null() { anyhow::bail!("x"); }
+    Ok(data)
+}
+
+### e.rs | type=unknown | a closure gives it
+use async_openai::Client;
+async fn run(client: &Client, doc: &str) -> anyhow::Result<Value> {
+    let res = client.responses().create(Args::default().model("m").input(doc).build()?).await?;
+    let raw = res.output_text();
+    let read = |t: &str| serde_json::from_str::<Value>(t);
+    let data = read(&raw)?;
+    if data["s"].is_null() { anyhow::bail!("x"); }
+    Ok(data)
+}
+
+### e.go | type=unknown | a function gives it
+package s
+import "github.com/openai/openai-go"
+func Run(ctx context.Context, c openai.Client, doc string) (map[string]any, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: doc})
+	if err != nil {
+		return nil, err
+	}
+	raw := res.OutputText()
+	data, err := func() (map[string]any, error) {
+		var m map[string]any
+		return m, json.Unmarshal([]byte(raw), &m)
+	}()
+	if _, ok := data["s"]; !ok {
+		return nil, errBad
+	}
+	return data, nil
+}
+
+### e.kt | type=unknown | let and also
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, doc: String): JSONObject {
+    val raw = client.responses().create(Params.builder().model("m").input(doc).build()).outputText()
+    val data = raw.let { JSONObject(it) }.also { require(it.has("s")) }
+    return data
+}
+
+### e.kt | type=unknown | with a block
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, doc: String): JSONObject {
+    val raw = client.responses().create(Params.builder().model("m").input(doc).build()).outputText()
+    val data = with(JSONObject(raw)) {
+        require(has("s"))
+        this
+    }
+    return data
+}
+
+### e.kt | type=unknown | apply
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, doc: String): JSONObject {
+    val raw = client.responses().create(Params.builder().model("m").input(doc).build()).outputText()
+    val data = JSONObject(raw).apply { require(has("s")) }
+    return data
+}
+
+### e.kt | type=unknown | when gives it
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, doc: String): JSONObject {
+    val raw = client.responses().create(Params.builder().model("m").input(doc).build()).outputText()
+    val data = when {
+        raw.isBlank() -> error("x")
+        else -> JSONObject(raw)
+    }
+    if (!data.has("s")) error("x")
+    return data
+}
+
+### e.kt | type=unknown | if gives it
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, doc: String): JSONObject {
+    val raw = client.responses().create(Params.builder().model("m").input(doc).build()).outputText()
+    val data = if (raw.isBlank()) error("x") else JSONObject(raw)
+    if (!data.has("s")) error("x")
+    return data
+}
+
+### e.kt | type=unknown | takeIf
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, doc: String): JSONObject {
+    val raw = client.responses().create(Params.builder().model("m").input(doc).build()).outputText()
+    val data = JSONObject(raw).takeIf { it.has("s") } ?: error("x")
+    return data
+}
+
+### E.java | type=unknown | optional
+import com.openai.client.OpenAIClient;
+class E {
+    JsonNode run(OpenAIClient client, String doc) throws Exception {
+        String raw = client.responses().create(Params.builder().model("m").input(doc).build()).outputText();
+        JsonNode data = Optional.of(mapper.readTree(raw)).filter(n -> n.hasNonNull("s")).orElseThrow();
+        return data;
+    }
+}
+
+### E.java | type=unknown | try with a name outside
+import com.openai.client.OpenAIClient;
+class E {
+    JsonNode run(OpenAIClient client, String doc) throws Exception {
+        String raw = client.responses().create(Params.builder().model("m").input(doc).build()).outputText();
+        JsonNode data;
+        try {
+            data = mapper.readTree(raw);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+        if (!data.has("s")) throw new IllegalStateException("s");
+        return data;
+    }
+}
+
+### E.java | type=unknown | a supplier
+import com.openai.client.OpenAIClient;
+class E {
+    JsonNode run(OpenAIClient client, String doc) throws Exception {
+        String raw = client.responses().create(Params.builder().model("m").input(doc).build()).outputText();
+        Callable<JsonNode> read = () -> mapper.readTree(raw);
+        JsonNode data = read.call();
+        if (!data.has("s")) throw new IllegalStateException("s");
+        return data;
+    }
+}
+
+### E.cs | type=unknown | task run
+using OpenAI.Chat;
+class E {
+    async Task<JsonNode> Run(ChatClient client, string doc) {
+        ChatCompletion res = await client.CompleteChatAsync(doc);
+        var raw = res.Content[0].Text;
+        var data = await Task.Run(() => JsonNode.Parse(raw));
+        if (data["s"] is null) throw new Exception("s");
+        return data;
+    }
+}
+
+### E.cs | type=unknown | switch gives it
+using OpenAI.Chat;
+class E {
+    async Task<JsonNode> Run(ChatClient client, string doc) {
+        ChatCompletion res = await client.CompleteChatAsync(doc);
+        var raw = res.Content[0].Text;
+        var data = JsonNode.Parse(raw) switch { JsonObject o when o.ContainsKey("s") => o, _ => throw new Exception("s") };
+        return data;
+    }
+}
+
+### E.cs | type=unknown | pattern
+using OpenAI.Chat;
+class E {
+    async Task<JsonNode> Run(ChatClient client, string doc) {
+        ChatCompletion res = await client.CompleteChatAsync(doc);
+        var raw = res.Content[0].Text;
+        if (JsonNode.Parse(raw) is not JsonObject data || !data.ContainsKey("s")) throw new Exception("s");
+        return data;
+    }
+}
+
+### e.php | type=unknown | rescue
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $raw = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]])->choices[0]->message->content;
+    $data = rescue(fn () => json_decode($raw, true));
+    if (!isset($data["s"])) { throw new Bad(); }
+    return $data;
+}
+
+### e.php | type=unknown | tap
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $raw = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]])->choices[0]->message->content;
+    $data = tap(json_decode($raw, true), function ($d) { throw_unless(isset($d["s"]), "x"); });
+    return $data;
+}
+
+### e.php | type=unknown | match gives it
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $raw = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]])->choices[0]->message->content;
+    $data = match (true) { $raw === "" => throw new Bad(), default => json_decode($raw, true) };
+    if (!isset($data["s"])) { throw new Bad(); }
+    return $data;
+}
+
+### e.php | type=unknown | throw_if
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $raw = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]])->choices[0]->message->content;
+    $data = json_decode($raw, true);
+    throw_if(!isset($data["s"]), new Bad());
+    return $data;
+}
+
+### e.php | type=unknown | abort_unless
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $raw = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]])->choices[0]->message->content;
+    $data = json_decode($raw, true);
+    abort_unless(isset($data["s"]), 502);
+    return $data;
+}
+
+### e.php | type=unknown | list
+<?php
+use OpenAI\Client;
+function run(Client $client, string $doc): array {
+    $raw = $client->chat()->create(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => $doc]]])->choices[0]->message->content;
+    ["s" => $s] = $data = json_decode($raw, true);
+    if ($s === null) { throw new Bad(); }
+    return $data;
+}
+
+### e.rb | type=unknown | tap
+require "openai"
+require "json"
+def run(doc)
+  raw = OpenAI::Client.new.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] }).dig("choices", 0, "message", "content")
+  data = JSON.parse(raw).tap { |d| raise "x" unless d.key?("s") }
+  data
+end
+
+### e.rb | type=unknown | then
+require "openai"
+require "json"
+def run(doc)
+  raw = OpenAI::Client.new.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] }).dig("choices", 0, "message", "content")
+  data = raw.then { |t| JSON.parse(t) }
+  raise "x" unless data.key?("s")
+  data
+end
+
+### e.rb | type=unknown | if gives it
+require "openai"
+require "json"
+def run(doc)
+  raw = OpenAI::Client.new.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] }).dig("choices", 0, "message", "content")
+  data = if raw.empty?
+    raise "x"
+  else
+    JSON.parse(raw)
+  end
+  raise "x" unless data.key?("s")
+  data
+end
+
+### e.rb | type=unknown | case in
+require "openai"
+require "json"
+def run(doc)
+  raw = OpenAI::Client.new.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] }).dig("choices", 0, "message", "content")
+  data = JSON.parse(raw)
+  case data
+  in { "s" => String } then nil
+  end
+  data
+end
+
+### e.rb | type=unknown | fetch
+require "openai"
+require "json"
+def run(doc)
+  raw = OpenAI::Client.new.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] }).dig("choices", 0, "message", "content")
+  data = JSON.parse(raw)
+  data.fetch("s")
+  data
+end
+
+### e.rb | type=unknown | and raise
+require "openai"
+require "json"
+def run(doc)
+  raw = OpenAI::Client.new.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] }).dig("choices", 0, "message", "content")
+  data = JSON.parse(raw)
+  data.key?("s") or raise "x"
+  data
+end
+
+### e.py | type=unknown | walrus
+from openai import OpenAI
+import json
+def run(text):
+    raw = OpenAI().responses.create(model="gpt-4o", input=text).output_text
+    if "s" not in (data := json.loads(raw)):
+        raise ValueError("s")
+    return data
+
+### e.py | type=unknown | lambda
+from openai import OpenAI
+import json
+def run(text):
+    raw = OpenAI().responses.create(model="gpt-4o", input=text).output_text
+    data = (lambda: json.loads(raw))()
+    if "s" not in data:
+        raise ValueError("s")
+    return data
+
+### e.py | type=present | with a suppress
+from openai import OpenAI
+import json
+def run(text):
+    raw = OpenAI().responses.create(model="gpt-4o", input=text).output_text
+    data = None
+    with suppress(ValueError):
+        data = json.loads(raw)
+    if data is None or "s" not in data:
+        raise ValueError("s")
+    return data
+
+### e.py | type=unknown | inner function
+from openai import OpenAI
+import json
+def run(text):
+    raw = OpenAI().responses.create(model="gpt-4o", input=text).output_text
+    def read():
+        return json.loads(raw)
+    data = read()
+    if "s" not in data:
+        raise ValueError("s")
+    return data
+
+### e.py | type=unknown | index
+from openai import OpenAI
+import json
+def run(text):
+    raw = OpenAI().responses.create(model="gpt-4o", input=text).output_text
+    data = json.loads(raw)
+    data["s"]
+    return data
+
+### e.py | type=unknown | itemgetter
+from openai import OpenAI
+import json
+def run(text):
+    raw = OpenAI().responses.create(model="gpt-4o", input=text).output_text
+    data = json.loads(raw)
+    s, t = itemgetter("s", "t")(data)
+    return data
+
+### e.py | type=unknown | missing set
+from openai import OpenAI
+import json
+def run(text):
+    raw = OpenAI().responses.create(model="gpt-4o", input=text).output_text
+    data = json.loads(raw)
+    if {"s", "t"} - data.keys():
+        raise ValueError("s")
+    return data
+
+### e.py | type=unknown | subset
+from openai import OpenAI
+import json
+def run(text):
+    raw = OpenAI().responses.create(model="gpt-4o", input=text).output_text
+    data = json.loads(raw)
+    if not {"s", "t"} <= set(data):
+        raise ValueError("s")
+    return data
+
+### e.py | type=unknown | missing list
+from openai import OpenAI
+import json
+def run(text):
+    raw = OpenAI().responses.create(model="gpt-4o", input=text).output_text
+    data = json.loads(raw)
+    missing = [k for k in FIELDS if k not in data]
+    if missing:
+        raise ValueError(missing)
+    return data
+
+### e.dart | type=unknown | future
+Future<Map> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': doc}));
+  final raw = jsonDecode(res.body)['output_text'];
+  final data = await Future(() => jsonDecode(raw));
+  if (data["s"] is! String) throw Bad();
+  return data;
+}
+
+### e.dart | type=unknown | compute
+Future<Map> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': doc}));
+  final raw = jsonDecode(res.body)['output_text'];
+  final data = await compute(jsonDecode, raw);
+  if (data["s"] is! String) throw Bad();
+  return data;
+}
+
+### e.dart | type=unknown | pattern
+Future<Map> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': doc}));
+  final raw = jsonDecode(res.body)['output_text'];
+  final data = jsonDecode(raw);
+  final {"s": String s} = data;
+  return data;
+}
+
+### e.dart | type=unknown | case
+Future<Map> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': doc}));
+  final raw = jsonDecode(res.body)['output_text'];
+  final data = jsonDecode(raw);
+  if (data case {"s": String s}) {} else { throw Bad(); }
+  return data;
+}
+
+### e.swift | type=unknown | closure
+func run(_ doc: String) async throws -> Any {
+  var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+  request.httpBody = try JSONSerialization.data(withJSONObject: ["model": "m", "input": doc])
+  let (body, _) = try await URLSession.shared.data(for: request)
+  let raw = try JSONSerialization.jsonObject(with: body).output_text
+  let data = try { try JSONSerialization.jsonObject(with: Data(raw.utf8)) }()
+  guard data["s"] != nil else { throw Bad.x }
+  return data
+}
+
+### e.swift | type=unknown | do
+func run(_ doc: String) async throws -> Any {
+  var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+  request.httpBody = try JSONSerialization.data(withJSONObject: ["model": "m", "input": doc])
+  let (body, _) = try await URLSession.shared.data(for: request)
+  let raw = try JSONSerialization.jsonObject(with: body).output_text
+  let data: Any
+  do {
+    data = try JSONSerialization.jsonObject(with: Data(raw.utf8))
+  } catch {
+    throw Bad.json
+  }
+  guard data["s"] != nil else { throw Bad.x }
+  return data
+}
+
+### e.swift | type=unknown | if gives it
+func run(_ doc: String) async throws -> Any {
+  var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+  request.httpBody = try JSONSerialization.data(withJSONObject: ["model": "m", "input": doc])
+  let (body, _) = try await URLSession.shared.data(for: request)
+  let raw = try JSONSerialization.jsonObject(with: body).output_text
+  let data = if raw.isEmpty { throw Bad.x } else { try JSONSerialization.jsonObject(with: Data(raw.utf8)) }
+  guard data["s"] != nil else { throw Bad.x }
+  return data
+}
+
+### e.ex | type=unknown | pipe
+defmodule Ask do
+  def run(doc) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: doc})
+    raw = res.body["output_text"]
+    data = raw |> Jason.decode!()
+    %{"s" => _} = data
+    data
+  end
+end
+
+### e.ex | type=unknown | with
+defmodule Ask do
+  def run(doc) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: doc})
+    raw = res.body["output_text"]
+    with {:ok, data} <- Jason.decode(raw), %{"s" => _} <- data do
+      data
+    else
+      _ -> raise "x"
+    end
+    data
+  end
+end
+
+### e.ex | type=unknown | case gives it
+defmodule Ask do
+  def run(doc) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: doc})
+    raw = res.body["output_text"]
+    data = case Jason.decode(raw) do
+      {:ok, d} -> d
+      _ -> raise "x"
+    end
+    if is_nil(data["s"]), do: raise("x")
+    data
+  end
+end
+
+### e.ex | type=unknown | fetch!
+defmodule Ask do
+  def run(doc) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: doc})
+    raw = res.body["output_text"]
+    data = Jason.decode!(raw)
+    Map.fetch!(data, "s")
+    data
+  end
+end
+
+### e.ex | type=unknown | then
+defmodule Ask do
+  def run(doc) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: doc})
+    raw = res.body["output_text"]
+    data = raw |> Jason.decode!() |> tap(fn d -> if is_nil(d["s"]), do: raise("x") end)
+    data
+  end
+end
+
+### a.rb | type=unknown retry=unknown | the arm gives the text when the tries are over
+require "openai"
+require "json"
+def run(doc)
+  client = OpenAI::Client.new
+  n = 0
+  3.times do
+    n += 1
+    raw = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] }).dig("choices", 0, "message", "content")
+    begin
+      data = JSON.parse(raw)
+      raise KeyError, "s" unless data.key?("s")
+      return data
+    rescue JSON::ParserError, KeyError
+      if n < 3
+        raise Again if broken?
+      else
+        return { "raw" => raw }
+      end
+    end
+  end
+  nil
+end
+
+### a.go | type=present retry=present | the last error goes back
+package s
+import "github.com/openai/openai-go"
+type Inv struct { S string }
+func Run(ctx context.Context, c openai.Client, doc string) (*Inv, error) {
+	var lastErr error
+	for i := 0; i < 3; i++ {
+		res, err := c.Responses.New(ctx, openai.Params{Input: doc})
+		if err != nil {
+			return nil, err
+		}
+		var data Inv
+		if err := json.Unmarshal([]byte(res.OutputText()), &data); err != nil {
+			lastErr = err
+			continue
+		}
+		if data.S == "" {
+			lastErr = errors.New("s")
+			continue
+		}
+		return &data, nil
+	}
+	return nil, lastErr
+}
+
+### a.go | type=unknown retry=present | the last answer goes back with the error of the call
+package s
+import "github.com/openai/openai-go"
+type Inv struct { S string }
+func Run(ctx context.Context, c openai.Client, doc string) (Inv, error) {
+	var data Inv
+	for i := 0; i < 3; i++ {
+		res, err := c.Responses.New(ctx, openai.Params{Input: doc})
+		if err != nil {
+			return data, err
+		}
+		if err := json.Unmarshal([]byte(res.OutputText()), &data); err != nil {
+			return data, err
+		}
+		if data.S == "" {
+			log.Println("again")
+			continue
+		}
+		return data, nil
+	}
+	return data, nil
+}
+
+### a.dart | type=unknown | a field that a cast makes empty
+Future<Map> run(String doc) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': doc}));
+  final data = jsonDecode(jsonDecode(res.body)['output_text']);
+  final s = (data['s'] as String?) ?? '';
+  if (s == null) throw Bad();
+  return data;
+}
+
+### a.py | type=unknown | several fields, one with a default
+import json
+from openai import OpenAI
+def run(q):
+    data = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    s, n = data.get("s", ""), data.get("n", 0)
+    if not isinstance(s, str) or not isinstance(n, int):
+        raise ValueError("x")
+    return data
+
+### a.py | type=unknown | the check stands in a comprehension
+import json
+from openai import OpenAI
+from pydantic import BaseModel
+class Item(BaseModel):
+    s: str
+def run(q):
+    data = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    ok = [Item(**data) for _ in range(checks)]
+    return data
+
+### a.py | type=unknown | a validator as a default
+import json
+from openai import OpenAI
+from pydantic import BaseModel
+class Item(BaseModel):
+    s: str
+def run(q):
+    data = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    return data.get("s") or Item.model_validate(data)

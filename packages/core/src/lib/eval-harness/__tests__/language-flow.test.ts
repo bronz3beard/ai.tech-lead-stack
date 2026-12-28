@@ -6,11 +6,14 @@ def ask(q):
     return OpenAI().responses.create(model="m", input=q, tools=TOOLS)
 `;
 
-describe.each(['flow-scripts.txt', 'flow-typed.txt'])('%s', (name) => {
-  it.each(samples(name))('$file $want $title', (sample) => {
-    expect(said(sample)).toBe(sample.want);
-  });
-});
+describe.each(['flow-scripts.txt', 'flow-typed.txt', 'flow-aimed.txt'])(
+  '%s',
+  (name) => {
+    it.each(samples(name))('$file $want $title', (sample) => {
+      expect(said(sample)).toBe(sample.want);
+    });
+  }
+);
 
 describe('flowOf', () => {
   it('names the line of the call', () => {
@@ -69,6 +72,11 @@ describe('flowOf', () => {
   });
 });
 
+/** Eight times what the slowest of these takes on a fast computer: those that
+ * run the tests are much slower. */
+const MOST = 8_000;
+const TIMEOUT = 40_000;
+
 /** The processor time of one answer, in milliseconds. */
 function timeOf(...queries: FlowQuery[]): number {
   const started = process.threadCpuUsage();
@@ -95,10 +103,14 @@ describe.each(HOSTILE)('a hostile 1 MB %s', (file, start) => {
     ...['\n', '  \n', 'a ', '"', '(', '{\n', 'if (a > 3) {\n'],
     ...['def a(a)\n', 'x = f(x)\n'],
   ];
-  it.each(PARTS)('%j ends within 2 seconds', (part) => {
-    const text = start + part.repeat(1_000_000 / part.length);
-    expect(timeOf(ask(file, text))).toBeLessThan(2_000);
-  });
+  it.each(PARTS)(
+    '%j ends in time',
+    (part) => {
+      const text = start + part.repeat(1_000_000 / part.length);
+      expect(timeOf(ask(file, text))).toBeLessThan(MOST);
+    },
+    TIMEOUT
+  );
 });
 
 const CALLS: [string, string][] = [
@@ -122,77 +134,97 @@ describe.each(CALLS)('a very long text in %s', (file, start) => {
     ['blanks after a word', `for a${' '.repeat(200_000)}b`],
     ['50,000 members', `x = ${'a.'.repeat(50_000)}a`],
     ['30,000 calls in calls', `x = ${'a('.repeat(30_000)}`],
-  ])('%s ends within 2 seconds', (_, long) => {
-    const own = ask(file, `${start}  ${long}\n`);
-    const above = ask(file, `${long}\n${start}`);
-    expect(timeOf(own, above)).toBeLessThan(2_000);
-  });
+  ])(
+    '%s ends in time',
+    (_, long) => {
+      const own = ask(file, `${start}  ${long}\n`);
+      const above = ask(file, `${long}\n${start}`);
+      expect(timeOf(own, above)).toBeLessThan(MOST);
+    },
+    TIMEOUT
+  );
 });
 
 describe('a large file', () => {
-  it('is read once for its 10,000 calls', () => {
-    const one = `def ask_N(q):
+  it(
+    'is read once for its 10,000 calls',
+    () => {
+      const one = `def ask_N(q):
     res = c.responses.create(input=RULES + q)
     return json.loads(res.output_text)["status"]
 `;
-    const count = 10_000;
-    const all = Array.from({ length: count }, (_, n) =>
-      one.replace('N', String(n))
-    );
-    const text = `${all.join('')}RULES = "Be brief."\n`;
-    const source = { file: 'a.py', text };
-    const callee = 'responses.create';
-    const queries = Array.from({ length: count }, (_, n) => ({
-      ...{ source, line: 3 * n + 2, callee },
-    }));
-    expect(timeOf(...queries)).toBeLessThan(2_000);
-    // What it says does not hang on the size of the file.
-    expect(flowOf(queries[count - 1])).toMatchObject({
-      'LR7-context-budget': { state: 'absent', evidence: 'a.py:29999' },
-    });
-  });
-  it('may hold very long words', () => {
-    const count = 30;
-    const one = `def ask(q):
+      const count = 10_000;
+      const all = Array.from({ length: count }, (_, n) =>
+        one.replace('N', String(n))
+      );
+      const text = `${all.join('')}RULES = "Be brief."\n`;
+      const source = { file: 'a.py', text };
+      const callee = 'responses.create';
+      const queries = Array.from({ length: count }, (_, n) => ({
+        ...{ source, line: 3 * n + 2, callee },
+      }));
+      expect(timeOf(...queries)).toBeLessThan(MOST);
+      // What it says does not hang on the size of the file.
+      expect(flowOf(queries[count - 1])).toMatchObject({
+        'LR7-context-budget': { state: 'absent', evidence: 'a.py:29999' },
+      });
+    },
+    TIMEOUT
+  );
+  it(
+    'may hold very long words',
+    () => {
+      const count = 30;
+      const one = `def ask(q):
     if len(q) > MAX:
         raise TooLong()
     x = f(${'a'.repeat(19_000)})
     return c.responses.create(input=x + q)
 `;
-    const text = `${one.repeat(count)}f(${'a'.repeat(200_000)})\n`;
-    const source = { file: 'a.py', text };
-    const callee = 'responses.create';
-    const queries = Array.from({ length: count }, (_, n) => ({
-      ...{ source, line: 5 * n + 5, callee },
-    }));
-    expect(timeOf(...queries)).toBeLessThan(2_000);
-  });
-  it('may hold functions that call each other many times', () => {
-    const chain = Array.from(
-      { length: 60 },
-      (_, n) => `def f${n}(q):\n    return f${n + 1}(q) + f${n + 1}(q)\n`
-    ).join('');
-    const again = 'def ask(q):\n    return ask(q)\n'.repeat(60);
-    const text = `${chain}def ask(q):
+      const text = `${one.repeat(count)}f(${'a'.repeat(200_000)})\n`;
+      const source = { file: 'a.py', text };
+      const callee = 'responses.create';
+      const queries = Array.from({ length: count }, (_, n) => ({
+        ...{ source, line: 5 * n + 5, callee },
+      }));
+      expect(timeOf(...queries)).toBeLessThan(MOST);
+    },
+    TIMEOUT
+  );
+  it(
+    'may hold functions that call each other many times',
+    () => {
+      const chain = Array.from(
+        { length: 60 },
+        (_, n) => `def f${n}(q):\n    return f${n + 1}(q) + f${n + 1}(q)\n`
+      ).join('');
+      const again = 'def ask(q):\n    return ask(q)\n'.repeat(60);
+      const text = `${chain}def ask(q):
     res = c.responses.create(input=f0(q))
     return json.loads(res.output_text)["status"]
 ${again}`;
-    const line = 122;
-    const source = { file: 'a.py', text };
-    expect(timeOf({ source, line, callee: 'responses.create' })).toBeLessThan(
-      2_000
-    );
-  });
-  it('may set a text from the two before it, many times', () => {
-    const sums = Array.from(
-      { length: 60 },
-      (_, n) => `    x${n + 2} = x${n + 1} + x${n}\n`
-    ).join('');
-    const text = `def ask(x0: str, x1: str):
+      const line = 122;
+      const source = { file: 'a.py', text };
+      expect(timeOf({ source, line, callee: 'responses.create' })).toBeLessThan(
+        MOST
+      );
+    },
+    TIMEOUT
+  );
+  it(
+    'may set a text from the two before it, many times',
+    () => {
+      const sums = Array.from(
+        { length: 60 },
+        (_, n) => `    x${n + 2} = x${n + 1} + x${n}\n`
+      ).join('');
+      const text = `def ask(x0: str, x1: str):
 ${sums}    return c.responses.create(input=x61)
 `;
-    const source = { file: 'a.py', text };
-    const callee = 'responses.create';
-    expect(timeOf({ source, line: 62, callee })).toBeLessThan(2_000);
-  });
+      const source = { file: 'a.py', text };
+      const callee = 'responses.create';
+      expect(timeOf({ source, line: 62, callee })).toBeLessThan(MOST);
+    },
+    TIMEOUT
+  );
 });

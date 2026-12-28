@@ -33,7 +33,14 @@ interface Shown {
   options: Set<string>;
   hasRules: boolean;
   kinds: Map<string, Kind>;
+  /** Whether the rules in a statement refuse a missing field. */
+  refusing: Map<number, boolean>;
+  /** The same for the validators that the file declares, in C#. */
+  hasLaxValidator: boolean;
 }
+/** A JSON schema or the rules of Laravel. */
+const HAS_RULES =
+  /\bproperties\b|\bValidator::make\(|\brequired\\?["']?\s*(?:=>|:)\s*(?:\[|%w)|\btype\\?["']?\s*(?:=>|:)\s*\\?["'](?:object|array)\b/;
 /** Go, Rust, Swift, and the converters of the others. */
 const OWN_READER =
   /\bfunc\s*\(\s*\w+\s+\*?(\w+)\)\s*UnmarshalJSON\b|\bDeserialize<[^>]*>\s+for\s+(\w+)|\bextension\s+(\w+)\s*:[^{\n]*Decodable|(?:JsonConverter|JsonDeserializer|StdDeserializer|KSerializer)<(\w+)>/g;
@@ -54,10 +61,15 @@ function shownIn(code: Code): Shown {
     [...code.text.matchAll(OWN_READER)].map((m) => m.slice(1).find(Boolean)!)
   );
   const options = new Set(code.text.match(/\b(?:FAIL_ON|Respect)\w+/g));
-  const hasRules = /\bproperties\b|\bValidator::make\(/.test(
-    code.lexed.uncommented
-  );
-  const out = { types, sets, ownReader, options, hasRules, kinds: new Map() };
+  const hasRules = HAS_RULES.test(code.lexed.uncommented);
+  const hasLaxValidator =
+    /\bAbstractValidator</.test(code.text) &&
+    !/\.Not(?:Empty|Null)\(/.test(code.text);
+  const out = {
+    ...{ types, sets, ownReader, options, hasRules, hasLaxValidator },
+    kinds: new Map(),
+    refusing: new Map(),
+  };
   shown.set(code, out);
   return out;
 }
@@ -169,20 +181,62 @@ function refuses(q: ReadQuery & { isJackson: boolean }): Kind {
   }
 }
 
-const REQUIRED =
-  /\brequired\b["']?\s*(?:=>|[:=])(?!>|\s*(?:\[\s*\]|[fF]alse))|["'|]required\b(?!["']\s*(?:=>|:))/;
+/** A JSON schema names the fields that have to be there: `"required": ["n"]`. */
+const NAMES_REQUIRED =
+  /\brequired\b\\?["']?\s*(?:=>|[:=])\s*(?:\[|%w[[(])\s*\\?["':\w]/;
+/** Laravel: `'n' => 'required|string'`. Not that of a list, which may be empty:
+ * `'items.*.n' => 'required'`. */
+const RULE = /["'][^"'*]+["']\s*=>\s*(\[[^\]]*\]|["'][^"']*["'])/g;
+/** Go: `validate:"required"`. */
+const TAG = /validate:"required[,"]/;
+/** Whether the rules in statement `n` refuse an answer without a field. */
+function refusesMissing(code: Code, n: number): boolean {
+  const { refusing } = shownIn(code);
+  const known = refusing.get(n);
+  if (known !== undefined) return known;
+  const { at, end } = code.statements[n];
+  const text = code.lexed.uncommented.slice(at, end);
+  const isIt =
+    code.syntax === 'php'
+      ? [...text.matchAll(RULE)].some(
+          ([, rule]) =>
+            /["'|]required["'|]/.test(rule) && !/\bsometimes\b/.test(rule)
+        )
+      : TAG.test(text) || NAMES_REQUIRED.test(atTop(text));
+  refusing.set(n, isIt);
+  return isIt;
+}
+/** What stands in the outer braces only. */
+function atTop(text: string): string {
+  let depth = 0;
+  let top = '';
+  for (const c of text) {
+    if (c === '{') depth++;
+    if (depth < 2) top += c;
+    if (c === '}') depth--;
+  }
+  return top;
+}
 /** The rules of a validator are data. This file has some, and those that the
- * call names say of no field that it is `required`: `{}` passes. */
-export function canBeEmpty(code: Code, i: number): boolean {
+ * call names say of no field that it has to be there: `{}` passes. */
+export function canBeEmpty(q: {
+  code: Code;
+  i: number;
+  /** The type that the answer was read into. */
+  type?: string;
+}): boolean {
+  const { code, i, type = '' } = q;
   const { sets, types, hasRules } = shownIn(code);
+  if (code.syntax === 'go') {
+    const own = types.get(type) ?? [];
+    return own.length > 0 && !own.some((n) => refusesMissing(code, n));
+  }
   if (!hasRules) return false;
-  const { statements, lexed } = code;
   // Grows while it is read.
   const seen = new Set([i]);
   for (const n of seen) {
-    const { at, end } = statements[n];
-    if (REQUIRED.test(lexed.uncommented.slice(at, end))) return false;
-    for (const word of seen.size < 9 ? wordsIn(statements[n].text) : [])
+    if (refusesMissing(code, n)) return false;
+    for (const word of seen.size < 9 ? wordsIn(code.statements[n].text) : [])
       for (const map of [sets, types])
         for (const m of map.get(word) ?? []) seen.add(m);
   }
@@ -235,16 +289,57 @@ function typeOfRead({ code, fn, call, text }: ReadQuery): string {
 }
 /** They get the whole answer and stop with an error when it does not fit. */
 const VALIDATES =
-  /(?:^|[.:])(?:model_validate(?:_json)?|parse_(?:raw|obj)|validate_(?:json|python)|jsonschema\.validate|JSON::Validator\.validate!|ValidateAndThrow)$|^\w*Schema\(\)\.load$/;
+  /(?:^|[.:])(?:model_validate(?:_json)?|parse_(?:raw|obj)|validate_(?:json|python)|jsonschema\.validate|JSON::Validator\.validate!)$|^\w*Schema\(\)\.load$/;
+
+/** What the readers and validators raise for an answer that does not fit, with
+ * the errors that cover it. */
+const ERRORS: [RegExp, string][] = [
+  [/^(?:or|u)?json\.loads?$/, 'JSONDecodeError ValueError'],
+  [/^jsonschema\.|Schema\(\)\.load$/, 'ValidationError'],
+  [/^(?:JSON|Oj)\.(?:parse!?|load)$/, 'ParserError StandardError'],
+  [/validate!$/, 'ValidationError StandardError'],
+  [/ValidateAndThrow$/, 'ValidationException'],
+  [/json_decode$/, 'JsonException Throwable'],
+  [/[jJ]son\.?[dD]ecode$/, 'FormatException'],
+  [
+    /\.(?:readTree|readValue|treeToValue)$/,
+    'JsonProcessingException JacksonException Throwable',
+  ],
+  [/JSONObject$/, 'JSONException RuntimeException Throwable'],
+  [
+    /\.(?:parseToJsonElement|decodeFromString)$/,
+    'SerializationException RuntimeException Throwable',
+  ],
+  [/\.(?:Deserialize\w*|Parse)$/, 'JsonException'],
+  [/\.decode$/, 'DecodingError'],
+  [/model_validate|parse_|validate_|^\w+$/, 'ValidationError ValueError'],
+];
+const errorsOf = (path: string) =>
+  ERRORS.find(([reader]) => reader.test(path))?.[1] ?? '';
 
 /** What a call does with JSON it is given, or null when it reads none. */
-export function readBy(q: ReadQuery): { kind: Kind; type: string } | null {
+export function readBy(q: ReadQuery): Read | null {
+  const read = readInto(q);
+  return read && { ...read, errors: errorsOf(q.call.path) };
+}
+interface Read {
+  kind: Kind;
+  type: string;
+  errors: string;
+}
+function readInto(q: ReadQuery): Omit<Read, 'errors'> | null {
   const { code, call, i } = q;
   const into = (type: string) => ({ kind: kindOf(q, type), type });
+  if (/ValidateAndThrow$/.test(call.path)) {
+    const { hasLaxValidator } = shownIn(code);
+    return { kind: hasLaxValidator ? 'unseen' : 'strict', type: '' };
+  }
   if (VALIDATES.test(call.path)) {
     // `Answer.model_validate`, `TypeAdapter(list[Answer]).validate_json`
     const type = /\b([A-Z]\w*)(?:\(\))?[\])]*\.\w+$/.exec(call.path)?.[1] ?? '';
-    const isLoose = /\bpartial\s*=/.test(call.args) || canBeEmpty(code, i);
+    const isLoose =
+      /\bpartial\s*=|(?:Union|Optional)\[|\|/.test(call.path + call.args) ||
+      canBeEmpty({ code, i });
     if (type && !isLoose) return into(type);
     // `loose.model_validate(…)`: nobody sees the type.
     const isOfType = /(?:model_validate|parse|validate_)\w*$/.test(call.path);

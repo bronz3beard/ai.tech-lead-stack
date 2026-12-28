@@ -2432,7 +2432,7 @@ suspend fun ask(client: OpenAIClient, question: String): Answer {
     error("no answer")
 }
 
-### K.cs | limit=absent type=absent retry=unknown | a minimal API
+### K.cs | limit=unknown type=unknown retry=unknown | a minimal API
 using OpenAI.Chat;
 using System.Text.Json;
 
@@ -5430,7 +5430,7 @@ class Asker {
   }
 }
 
-### t24.py | type=present retry=unknown | errors are counted, the loop is over documents
+### t24.py | type=unknown retry=unknown | errors are counted, the loop is over documents
 import json
 from openai import OpenAI
 class Answer(BaseModel):
@@ -8148,3 +8148,94 @@ def ask(q, more, fast):
             if x:
                 break
     raise RuntimeError("no answer")
+
+### a.rb | retry=unknown | retry only for the lenient
+require "openai"
+require "json"
+def run(doc, lenient)
+  client = OpenAI::Client.new
+  n = 0
+  begin
+    data = JSON.parse(client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] }).dig("choices", 0, "message", "content"))
+    raise KeyError, "s" unless data.key?("s")
+    data
+  rescue JSON::ParserError, KeyError
+    n += 1
+    retry if lenient && n < 3
+    raise
+  end
+end
+
+### a.rb | retry=unknown | retry with the number on the wrong side
+require "openai"
+require "json"
+def run(doc)
+  client = OpenAI::Client.new
+  n = 0
+  begin
+    data = JSON.parse(client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: doc }] }).dig("choices", 0, "message", "content"))
+    raise KeyError, "s" unless data.key?("s")
+    data
+  rescue JSON::ParserError, KeyError
+    n += 1
+    retry if 3 < n
+    raise
+  end
+end
+
+### a.py | retry=unknown type=present | names an error that nothing raises
+import json
+from openai import OpenAI
+from pydantic import ValidationError
+def run(q):
+    for attempt in range(3):
+        try:
+            data = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+            if "s" not in data:
+                raise KeyError("s")
+            return data
+        except ValidationError:
+            continue
+    return None
+
+### a.py | retry=unknown | backoff on an error of another library
+import json
+import backoff
+from openai import OpenAI
+from marshmallow import ValidationError
+@backoff.on_exception(backoff.expo, ValidationError, max_tries=3)
+def run(q):
+    data = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    if "s" not in data:
+        raise KeyError("s")
+    return data
+
+### a.kt | retry=unknown | catches an error of another reader
+import com.openai.client.OpenAIClient
+fun run(client: OpenAIClient, doc: String): JSONObject {
+    for (i in 1..3) {
+        try {
+            val data = JSONObject(client.responses().create(Params.builder().model("m").input(doc).build()).outputText())
+            if (!data.has("s")) throw NoSuchElementException("s")
+            return data
+        } catch (e: SerializationException) {
+            log.warn("again")
+        }
+    }
+    error("no answer")
+}
+
+### A.java | retry=unknown | a runtime error is not what Jackson throws
+import com.openai.client.OpenAIClient;
+class A {
+    JsonNode run(OpenAIClient client, String doc) throws Exception {
+        for (int i = 0; i < 3; i++) {
+            try {
+                return mapper.readTree(client.responses().create(Params.builder().model("m").input(doc).build()).outputText());
+            } catch (RuntimeException e) {
+                log.warn("again");
+            }
+        }
+        return null;
+    }
+}
