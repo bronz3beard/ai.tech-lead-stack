@@ -1,5 +1,11 @@
 /** A test ticks only when nothing can leave it before the call. */
-import { CLEAR, codeOf, NOT_CLEAR } from './fixtures/clear-ways';
+import {
+  CLEAR,
+  codeOf,
+  HELPED,
+  NOT_CLEAR,
+  NOT_HELPED,
+} from './fixtures/clear-ways';
 import { CASES } from './fixtures/language-cases';
 import { ciText, verdictsOf } from './fixtures/verdicts-of';
 
@@ -18,6 +24,19 @@ describe('a test that surely comes to the call', () => {
     const got = verdicts(name, test);
     expect(got['CL-TEST']).toBe(`present ${file}`);
     expect(got['CL-GATE']).toBe(`present ci.yml ${file}`);
+  });
+});
+
+describe('a helper in another file', () => {
+  it.each(HELPED)('%s: %s', (name, _, test, more) => {
+    const [file] = CASES[name].test;
+    const got = verdicts(name, test, more);
+    expect(got['CL-TEST']).toBe(`present ${file}`);
+  });
+  it.each(NOT_HELPED)('%s: %s', (name, _, test, more) => {
+    const got = verdicts(name, test, more);
+    expect(got).not.toHaveProperty('CL-TEST');
+    expect(got['CL-GATE']).toMatch(/^unknown ci.yml /);
   });
 });
 

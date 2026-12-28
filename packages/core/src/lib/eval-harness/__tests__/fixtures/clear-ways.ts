@@ -228,6 +228,49 @@ export const CLEAR: Row[] = [
       'case Shop.Ask.ask("q") do\n  {:ok, x} -> assert x\nend\n\n{:ok, y} = Shop.Ask.ask("q")\nassert y'
     ),
   ],
+  [
+    'Go',
+    'given to a helper that runs it',
+    go(
+      'withKey(t, func(k string) {\n\tAsk(real(k), "q")\n})',
+      'func withKey(t *testing.T, f func(string)) {\n\tk := key()\n\tif k == "" {\n\t\tt.Fatal("no key")\n\t}\n\tf(k)\n}\n'
+    ),
+  ],
+  [
+    'Go',
+    'a result given to a helper with a condition',
+    go(
+      'check(t, Ask(c, "q"), "a")',
+      'func check(t *testing.T, got, want string) {\n\tif got != want {\n\t\tt.Error(got)\n\t}\n}\n'
+    ),
+  ],
+  [
+    'Go',
+    'a function kept in a value',
+    go(
+      'ask := New(fake).Ask\nif got, _ := ask("q"); got != want {\n\tt.Error(got)\n}'
+    ),
+  ],
+  [
+    'Ruby',
+    'given to a helper that runs it',
+    ruby(
+      'with_key do |k|\n  Asker.new.ask(k, "q")\nend',
+      'def with_key\n  yield key || "none"\nend\n'
+    ),
+  ],
+  [
+    'C#',
+    'a function that must fail',
+    csharp(
+      'var act = () => Ask.Go(fake, "");\nawait Assert.ThrowsAsync<ArgumentException>(act);'
+    ),
+  ],
+  [
+    'Dart',
+    'tests in a function that main calls',
+    "import 'package:shop/ask.dart';\n\nvoid askTests() {\n  test('asks', () => ask('q'));\n}\n\nvoid main() {\n  group('all', askTests);\n}\n",
+  ],
 ];
 
 export const NOT_CLEAR: Row[] = [
@@ -456,5 +499,229 @@ export const NOT_CLEAR: Row[] = [
     'Elixir',
     'a condition around the test',
     'defmodule Shop.AskTest do\n  use ExUnit.Case\n\n  if key() do\n    test "asks" do\n      Shop.Ask.ask("q")\n    end\n  end\nend\n',
+  ],
+  [
+    'Go',
+    'given to a helper that may end first',
+    go(
+      'withKey(t, func(k string) {\n\tAsk(real(k), "q")\n})',
+      'func withKey(t *testing.T, f func(string)) {\n\tk := key()\n\tif k == "" {\n\t\treturn\n\t}\n\tf(k)\n}\n'
+    ),
+  ],
+  [
+    'Go',
+    'given to a helper that runs it on a condition',
+    go(
+      'withKey(t, func(k string) {\n\tAsk(real(k), "q")\n})',
+      'func withKey(t *testing.T, f func(string)) {\n\tif k := key(); k != "" {\n\t\tf(k)\n\t}\n}\n'
+    ),
+  ],
+  [
+    'Go',
+    'a return before a function kept in a value',
+    go('ask := New(real).Ask\nif !live {\n\treturn\n}\nask("q")'),
+  ],
+  [
+    'Go',
+    'a return before the value is given to a function named like a check',
+    go('c := New(real)\nif !live {\n\treturn\n}\nCheckout(ctx, c)'),
+  ],
+  [
+    'Go',
+    'a return before the value is given to a check of the file',
+    go(
+      'c := New(real)\nif !live {\n\treturn\n}\nverifyAnswer(t, c)',
+      'func verifyAnswer(t *testing.T, c *Client) { c.Ask("q") }\n'
+    ),
+  ],
+  [
+    'Go',
+    'some cases of a table left out',
+    go(
+      'tests := []struct {\n\tname string\n\tc    *Client\n}{\n\t{"live", New(real)},\n}\nfor _, tt := range tests {\n\tif !live {\n\t\tcontinue\n\t}\n\ttt.c.Ask("q")\n}'
+    ),
+  ],
+  [
+    'Kotlin',
+    'given to a helper as a whole',
+    'package shop\nclass AskTest {\n  private fun withKey(block: (String) -> Unit) {\n    keys.first?.let(block)\n  }\n\n  @Test\n  fun asks() = withKey { key ->\n    ask(real(key), "q")\n  }\n}\n',
+  ],
+  [
+    'Java',
+    'given to a helper that may end first',
+    java(
+      'withKey(key -> Ask.ask(real(key), "q"));',
+      'private static void withKey(Consumer<String> action) {\n  if (KEY == null) return;\n  action.accept(KEY);\n}\n'
+    ),
+  ],
+  [
+    'C#',
+    'given to a helper that may end first',
+    csharp(
+      'await WithKey(async key => await Ask.Go(Real(key), "q"));',
+      'private static async Task WithKey(Func<string, Task> run)\n{\n    if (Key is null) return;\n    await run(Key);\n}\n'
+    ),
+  ],
+  [
+    'C#',
+    'a return before a function that must fail',
+    csharp(
+      'var act = () => Ask.Go(real, "");\nif (Key is null) return;\nawait Assert.ThrowsAsync<ArgumentException>(act);'
+    ),
+  ],
+  [
+    'Ruby',
+    'given to a helper that may not run it',
+    ruby(
+      'with_key do |k|\n  Asker.new.ask(k, "q")\nend',
+      'def with_key\n  yield key if key\nend\n'
+    ),
+  ],
+  [
+    'Ruby',
+    'given in braces to a helper that may end first',
+    ruby(
+      'with_key { |k| Asker.new.ask(k, "q") }',
+      'def with_key\n  return unless key\n\n  yield key\nend\n'
+    ),
+  ],
+  [
+    'Ruby',
+    'a condition behind the test',
+    'RSpec.describe Asker do\n  it "answers" do\n    Asker.new.ask(real, "q")\n  end if key\nend\n',
+  ],
+  [
+    'Ruby',
+    'a condition behind a test in braces',
+    'RSpec.describe Asker do\n  it("answers") { Asker.new.ask(real, "q") } if key\nend\n',
+  ],
+  [
+    'PHP',
+    'given to a helper that may end first',
+    php(
+      '$this->withKey(function (string $key) {\n    (new Ask())->ask(real($key), "q");\n});',
+      'private function withKey(callable $run): void\n{\n    if (! $this->key) {\n        return;\n    }\n    $run($this->key);\n}\n'
+    ),
+  ],
+  [
+    'Rust',
+    'given to a helper that may end first',
+    rust(
+      'with_key(|key| {\n    ask(&real(key), "q");\n}).await;',
+      'async fn with_key<F: Fn(String)>(run: F) {\n    let Ok(key) = var("K") else { return };\n    run(key);\n}\n'
+    ),
+  ],
+  [
+    'Swift',
+    'given to a helper that may end first',
+    swift(
+      'withKey { key in\n    _ = try await Asker().ask(key)\n}',
+      'private func withKey(_ run: (String) -> Void) {\n    guard let key = Keys.first else { return }\n    run(key)\n}\n'
+    ),
+  ],
+  [
+    'Dart',
+    'given to a helper that may end first',
+    "import 'package:shop/ask.dart';\n\nvoid withKey(void Function(String) run) {\n  if (key == null) return;\n  run(key);\n}\n\nvoid main() {\n  test('asks', () {\n    withKey((key) => ask(key));\n  });\n}\n",
+  ],
+  [
+    'Dart',
+    'tests in a function that main calls on a condition',
+    "import 'package:shop/ask.dart';\n\nvoid askTests() {\n  test('asks', () => ask('q'));\n}\n\nvoid main() {\n  if (live) askTests();\n}\n",
+  ],
+  [
+    'Elixir',
+    'given to a helper that may not run it',
+    elixir(
+      'with_key(fn key ->\n  Shop.Ask.ask(key)\nend)',
+      'defp with_key(fun) do\n  if key(), do: fun.(key())\nend\n'
+    ),
+  ],
+  [
+    'Elixir',
+    'a helper with a head for no key',
+    elixir(
+      'run(key())',
+      'defp run(nil), do: :ok\ndefp run(key), do: Shop.Ask.ask(key)\n'
+    ),
+  ],
+];
+
+/** The same with the helper in a file of its own: the language, what it does,
+ * the test, and the other file. */
+export const HELPED: [...Row, Record<string, string>][] = [
+  [
+    'Go',
+    'runs what it is given',
+    go('withKey(t, func(k string) {\n\tAsk(real(k), "q")\n})'),
+    {
+      'ask/key_test.go':
+        'package ask\n\nfunc withKey(t *testing.T, f func(string)) {\n\tk := key()\n\tif k == "" {\n\t\tt.Fatal("no key")\n\t}\n\tf(k)\n}\n',
+    },
+  ],
+  [
+    'Go',
+    'runs all tests of the package',
+    go('Ask(c, "q")'),
+    {
+      'ask/main_test.go':
+        'package ask\n\nfunc TestMain(m *testing.M) {\n\tif err := load(); err != nil {\n\t\tlog.Fatal(err)\n\t}\n\tcode := m.Run()\n\tif code == 0 && leaks() {\n\t\tcode = 1\n\t}\n\tos.Exit(code)\n}\n',
+    },
+  ],
+];
+export const NOT_HELPED: [...Row, Record<string, string>][] = [
+  [
+    'Go',
+    'may end before it runs what it is given',
+    go('withKey(t, func(k string) {\n\tAsk(real(k), "q")\n})'),
+    {
+      'ask/key_test.go':
+        'package ask\n\nfunc withKey(t *testing.T, f func(string)) {\n\tk := key()\n\tif k == "" {\n\t\treturn\n\t}\n\tf(k)\n}\n',
+    },
+  ],
+  [
+    'Go',
+    'makes the call, but may end first',
+    go('run(t)'),
+    {
+      'ask/run_test.go':
+        'package ask\n\nfunc run(t *testing.T) {\n\tif !live {\n\t\treturn\n\t}\n\tAsk(c, "q")\n}\n',
+    },
+  ],
+  [
+    'Go',
+    'may end before the tests of the package',
+    go('Ask(c, "q")'),
+    {
+      'ask/main_test.go':
+        'package ask\n\nfunc TestMain(m *testing.M) {\n\tif !live {\n\t\treturn\n\t}\n\tos.Exit(m.Run())\n}\n',
+    },
+  ],
+  [
+    'Go',
+    'is given the value after a return',
+    go('c := New(real)\nif !live {\n\treturn\n}\nverifyAnswer(t, c)'),
+    {
+      'ask/verify_test.go':
+        'package ask\n\nfunc verifyAnswer(t *testing.T, c *Client) { c.Ask("q") }\n',
+    },
+  ],
+  [
+    'Ruby',
+    'may not run what it is given',
+    ruby('with_key do |k|\n  Asker.new.ask(k, "q")\nend'),
+    {
+      'spec/support/keys.rb':
+        'module Keys\n  def with_key\n    yield key if key\n  end\nend\n',
+    },
+  ],
+  [
+    'Kotlin',
+    'may not run what it is given',
+    kotlin('withKey { ask(real(it), "q") }'),
+    {
+      'src/test/kotlin/shop/Keys.kt':
+        'package shop\n\nfun withKey(block: (String) -> Unit) {\n  val key = keys.first ?: return\n  block(key)\n}\n',
+    },
   ],
 ];

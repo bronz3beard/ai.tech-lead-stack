@@ -23,8 +23,8 @@ interface Part {
   /** Whether something inside it may have left it. */
   isLeft: boolean;
   isTest: boolean;
-  /** Whether a test stands inside it. */
-  holdsTests: boolean;
+  /** Holds tests or functions: the file, a class, a group of tests. */
+  isHolder: boolean;
   /** What `CONDITION` said about the first `size` signs of its text. */
   asks: { size: number; isCondition: boolean };
 }
@@ -43,7 +43,7 @@ const MAX_USES = 1_000;
 /** Ends the test, the function or a round of the loop. What only fails a test,
  * such as `t.Fatal`, is not in here: a failed test is seen. */
 const LEAVES =
-  /(?<![.\w$@:])(?:return|break|continue)\b|(?<![.\w$@:])next\s{0,9}(?:$|if\b|unless\b)|\b(?:[eE]xit|die)\s{0,9}(?:\(|$|if\b|unless\b)/;
+  /(?<![.\w$@:])(?:return|break|continue|goto)\b|(?<![.\w$@:])next\s{0,9}(?:$|if\b|unless\b)|\b(?:[eE]xit|die)\s{0,9}(?:\(|$|if\b|unless\b)/;
 /** Runs what it is given only when there is a value. */
 const WITH_A_VALUE = '\\bOptional\\.|\\.(?:ifPresent|and_then|map_or)';
 /** What stands inside may not run. */
@@ -59,6 +59,8 @@ const CLOSURE =
 /** A `;` in the first line of a block: `if err := f(); err != nil {`. */
 const GOES_ON = /^\s*(?:else\s+)?(?:(?:if|switch)\s+[^(\s]|for\b)/;
 const ATTRIBUTE = /^\s*(?:@[\w.:]+\s*(?:\([\s\S]*\))?|#?!?\[[\s\S]*\])\s*$/;
+const TYPE =
+  /^\s*(?:(?:public|private|protected|internal|abstract|final|open|sealed|static|partial|data|export|pub(?:\([^()]*\))?)\s+)*(?:class|module|object|companion|interface|trait|extension|namespace|defmodule|impl|mod|struct|enum)\b/;
 const IGNORED_LINE = /^\s*#(?:pragma|region|endregion|nullable)\b/;
 
 /** In a statement, what follows one of these may not run. */
@@ -69,7 +71,12 @@ const ASKS =
   /(?<![.\w$@])(?:if|unless|while|until|switch|case|match|when|guard|els?e?if)\b/g;
 /** Statements that only show or compare a value: nothing is called with it. */
 const SHOWS =
-  /assert|expect|require|should|equal|verify|check|print|log|error|fatal|fail|diff|panic|throw|nil\b/i;
+  /(?:(?<![a-zA-Z])|(?=[A-Z]))(?:[aA]ssert|[eE]xpect|[rR]equire|[sS]hould|[eE]quals?|[vV]erify|[cC]heck|[SF]?[pP]rint|[lL]og|[eE]rror|[fF]atal|[fF]ail|[dD]iff|[pP]anic|[tT]hrow)(?:f|ln|s|ed)?(?![a-z])|\bnil\b/;
+/** Starts code that runs only when something calls it. */
+const LATER = /[=-]>|\bfunc(?:tion)?\b|\bfn\b|\|[^|]*\|/;
+/** A parameter that is a function, by its type. */
+const TAKES =
+  /\bfunc\(|->|(?:Function|Func|Action|Callback|Closure|[cC]allable|Consumer|Supplier|Runnable|Executable)\b|^\s*&(?!self\b)\w+\s*$/;
 /** Runs before every test. */
 const SETS_UP = /\b(?:before|set_?up|around)/i;
 
@@ -111,6 +118,11 @@ function mayNotRun({ before, after }: { before: string; after: string }) {
 }
 /** The names that a statement gives to what it makes. */
 function namesIn(text: string): string[] {
+  const each =
+    /\bfor(?:each)?\b[^=:]{0,99}?(\w+)\s{0,9}(?::=\s{0,9}range|:|in|of)\s/.exec(
+      text
+    );
+  if (each) return [each[1]];
   const left = /^([\s\S]*?)(?::=|(?<![=!<>])=(?![=>~]))/.exec(text)?.[1];
   return [
     left && /(\w+)\W*$/.exec(left.split(/[,:]/, 1)[0])?.[1],
@@ -128,6 +140,25 @@ function namesIn(text: string): string[] {
   ].filter((name): name is string => !!name && name !== '_');
 }
 
+/** `f func(string)` of `func withKey(t *testing.T, f func(string)) error`. */
+function lastParameter(text: string, name: string) {
+  const opening = /\s{0,9}(?:<.{0,200}?>)?\(/y;
+  let from = 0;
+  for (let at = text.indexOf(name); at >= 0 && !from;) {
+    opening.lastIndex = at + name.length;
+    if (opening.test(text)) from = opening.lastIndex;
+    at = text.indexOf(name, at + 1);
+  }
+  if (!from) return '';
+  let depth = 0;
+  for (const { 0: sign, index } of text.matchAll(/[-=]>|[()<>[\],]/g)) {
+    if (index < from || sign.length > 1) continue;
+    if (sign === ',' && depth === 0) from = index + 1;
+    else if (/[(<[]/.test(sign)) depth++;
+    else if (sign !== ',' && --depth < 0) return text.slice(from, index);
+  }
+  return text.slice(from);
+}
 function addTo<K>(lists: Map<K, number[]>, key: K, at: number) {
   const list = lists.get(key);
   if (list) list.push(at);
@@ -145,7 +176,7 @@ const newPart = (more: Pick<Part, 'parent' | 'indent' | 'isClear'>): Part => ({
   hasBlock: false,
   isLeft: false,
   isTest: false,
-  holdsTests: false,
+  isHolder: false,
   asks: { size: 0, isCondition: false },
   ...more,
 });
@@ -164,6 +195,7 @@ function piecesOf({ code, lexed, language }: Code): Piece[] | null {
   // The file: it stays open, and what leaves it leaves all that follows.
   const root = newPart({ parent: null, indent: -1, isClear: true });
   root.opens = 1;
+  root.isHolder = true;
   let top = root;
   /** The open braces. `wasLeft` is there for one that starts a closure. */
   const braces: { part: Part; wasLeft?: boolean }[] = [];
@@ -173,9 +205,10 @@ function piecesOf({ code, lexed, language }: Code): Piece[] | null {
     const { text, parent } = top;
     if (!parent) return;
     top.isTest ||= mark.test(text);
+    top.isHolder ||= TYPE.test(text);
     if (top.isTest)
-      for (let p: Part | null = parent; p && !p.holdsTests; p = p.parent)
-        p.holdsTests = true;
+      for (let p: Part | null = parent; p && !p.isHolder; p = p.parent)
+        p.isHolder = true;
     isMarked =
       (top.isTest || isMarked) && (!/\w/.test(text) || ATTRIBUTE.test(text));
     const goesThrough =
@@ -232,16 +265,48 @@ function piecesOf({ code, lexed, language }: Code): Piece[] | null {
   return pieces;
 }
 
-/** For the places where a file names something: whether a test in it surely
- * comes to them and to each use of what is made there, also through the fields
- * and functions of the file. Where the place itself is the call (`isCall`), what
- * comes after it does not matter. In a file without tests, any function will
- * do. */
-export function waysIn({ language, lexed, code: source }: Code) {
+/** What a file for tests declares, or all of them together. */
+export interface Helpers {
+  /** The names of its functions that are no tests. */
+  functions: ReadonlySet<string>;
+  /** Those that may not run a function they are given:
+   * `func withKey(f func()) { if … { return }; f() }`. */
+  mayDrop: ReadonlySet<string>;
+}
+export interface Ways extends Helpers {
+  /** For the places where the file names something: whether a test in it surely
+   * comes to them and to each use of what is made there, also through the
+   * fields and functions of the file. Where the place itself is the call
+   * (`isCall`), what comes after it does not matter. In a file without tests,
+   * any function will do. */
+  comesTo: (starts: readonly number[], isCall?: boolean) => boolean;
+}
+/** How one function or test was reached. */
+interface Body {
+  /** What other code calls it by. */
+  names: string[];
+  isCalled: boolean;
+  isClear: boolean;
+  /** Whether no use is known that comes after one in it. */
+  isEnd: boolean;
+  through: Set<string>;
+}
+
+/** Reads a file for tests. `others` is what the ones next to it declare. */
+export function waysIn(
+  { language, lexed, code: source }: Code,
+  others: Helpers = { functions: new Set(), mayDrop: new Set() }
+): Ways {
+  const functions = new Set<string>();
+  const mayDrop = new Set<string>();
   // Kotlin: fun `asks if the key is set`() { … }
   const code = source.replace(/`[^`\n]+`/g, (m) => 'x'.repeat(m.length));
   const pieces = piecesOf({ language, lexed, code });
-  if (!pieces?.length) return () => false;
+  // Ruby: a condition behind a whole test, as in `end if key`.
+  const isBehind =
+    language === 'ruby' && /(?:^[ \t]*end|\})[ \t]+(?:if|unless)\b/m.test(code);
+  if (!pieces?.length || isBehind)
+    return { functions, mayDrop, comesTo: () => false };
   const hasTests = pieces.some((p) => p.part.isTest);
   /** The statement around a place, before and after it. */
   const around = (at: number) => {
@@ -259,32 +324,29 @@ export function waysIn({ language, lexed, code: source }: Code) {
       after: part.text.slice(cut),
     };
   };
-  /** The test or function that a statement is in; null between those. */
-  const bodyOf = (part: Part) => {
-    let body: Part | null = null;
-    for (let p: Part | null = part; p && !p.holdsTests; p = p.parent) body = p;
-    return body;
-  };
-  /** What a statement and those around it make:
-   * `s := &Server{asker: New(fake)}`. */
-  const madeAt = (at: number) => {
-    const { part, before, after } = around(at);
-    const names = namesIn(before);
-    const body = bodyOf(part);
-    if (part !== body)
-      for (let p = part.parent; p && p !== body && !p.holdsTests; p = p.parent)
-        names.push(...namesIn(p.text));
-    // `a: Asker`, `a *Asker` and `Asker a`
-    const typed = [
-      /(\w+)\s{0,9}:?\s{0,9}[*&?[\]]{0,9}$/.exec(before)?.[1],
-      /^[\w.]+(?:<[^<>]*>)?[?!*&[\]]*\s+(\w+)/.exec(after)?.[1],
-    ];
-    return [...names, ...typed.filter((name) => name !== undefined)];
-  };
   const isClearAt = (at: number) => {
     const place = around(at);
     return place.part.isClear && !mayNotRun(place);
   };
+  /** The test or function that a statement is in; null between those. */
+  const bodyOf = (part: Part) => {
+    let body: Part | null = null;
+    for (let p: Part | null = part; p && !p.isHolder; p = p.parent) body = p;
+    return body;
+  };
+  const bodyAt = (at: number) => bodyOf(around(at).part);
+  const helpers = new Set<Part>();
+  for (const { part } of pieces) {
+    const body = bodyOf(part);
+    if (body && !body.isTest) helpers.add(body);
+  }
+  /** Elixir: `defp run(nil), do: :ok` is one of several heads. */
+  const isOneOfMany = new Set<string>();
+  for (const { text } of helpers)
+    for (const name of namesIn(text)) {
+      if (language === 'elixir' && functions.has(name)) isOneOfMany.add(name);
+      functions.add(name);
+    }
   let words: Map<string, number[]> | undefined;
   const placesOf = (name: string) => {
     if (!words) {
@@ -307,38 +369,102 @@ export function waysIn({ language, lexed, code: source }: Code) {
     const { before } = around(at);
     const end = at + name.length;
     return (
-      /[(,:=]\s{0,9}[&*$@]{0,2}$/.test(before) &&
+      /(?:[(,:=]|\b(?:range|in|of))\s{0,9}[&*$@]{0,2}$/.test(before) &&
       /^\s{0,3}(?:[,;)\]}]|$)/m.test(code.slice(end, end + 5)) &&
-      !SHOWS.test(before) &&
       // `options = append(options, more)`
       !namesIn(before).includes(name)
     );
   };
-  /** Where something may be called on a value, by the body it is in. */
-  const uses = new Map<string, Map<Part | null, number[]>>();
+  /** Whether a statement only shows or compares what it is given. */
+  const onlyShows = (at: number) => {
+    const { before } = around(at);
+    return (
+      SHOWS.test(before) &&
+      !(before.match(/\w+/g) ?? []).some(
+        (word) => functions.has(word) || others.functions.has(word)
+      )
+    );
+  };
+  /** Where something may be called on a value, by the body it is in. `shown` are
+   * those that count only when the value is a function. */
+  type Uses = Map<Part | null, number[]>;
+  const uses = new Map<string, { called: Uses; shown: Uses }>();
   const usesOf = (name: string) => {
-    let byBody = uses.get(name);
-    if (!byBody) {
-      byBody = new Map();
+    let found = uses.get(name);
+    if (!found) {
+      found = { called: new Map(), shown: new Map() };
       for (const at of placesOf(name))
-        if (isCalledOn(name, at) || isGivenAway(name, at))
-          addTo(byBody, bodyOf(around(at).part), at);
-      uses.set(name, byBody);
+        if (isCalledOn(name, at)) addTo(found.called, bodyAt(at), at);
+        else if (isGivenAway(name, at))
+          addTo(onlyShows(at) ? found.shown : found.called, bodyAt(at), at);
+      uses.set(name, found);
     }
-    return byBody;
+    return found;
+  };
+  /** What a statement and those around it make: `s := &Server{a: New(fake)}`.
+   * `isKept` is there for a function that has still to be called. */
+  const madeAt = (at: number) => {
+    const { part, before, after } = around(at);
+    const body = bodyOf(part);
+    const isKept = (text: string) => LATER.test(text.replace(/^[^=]*:?=/, ''));
+    const made = namesIn(before).map((name) => ({
+      name,
+      isKept: isKept(before),
+    }));
+    if (part !== body)
+      for (let p = part.parent; p && p !== body && !p.isHolder; p = p.parent)
+        for (const name of namesIn(p.text))
+          made.push({ name, isKept: isKept(p.text) });
+    // `a: Asker`, `a *Asker` and `Asker a`
+    for (const typed of [
+      /(\w+)\s{0,9}:?\s{0,9}[*&?[\]]{0,9}$/.exec(before)?.[1],
+      /^[\w.]+(?:<[^<>]*>)?[?!*&[\]]*\s+(\w+)/.exec(after)?.[1],
+    ])
+      if (typed) made.push({ name: typed, isKept: false });
+    return made;
+  };
+  for (const body of helpers)
+    for (const name of namesIn(body.text)) {
+      const last = lastParameter(body.text, name);
+      // Rust: `<F: Fn(String)>(run: F)`.
+      const isTyped = TAKES.test(last) || /\bFn(?:Mut|Once)?\b/.test(body.text);
+      const given = (last.match(/\w+/g) ?? [])
+        .flatMap((word) => usesOf(word).called.get(body) ?? [])
+        // Elixir names no types: `fun.(key)`.
+        .filter((at) => isTyped || /^\w+\.\(/.test(around(at).after));
+      const yields = placesOf('yield').filter((at) => bodyAt(at) === body);
+      if (![...given, ...yields].every(isClearAt)) mayDrop.add(name);
+    }
+  /** Whether a place is in a function that is given to one of those. */
+  const isDropped = (at: number) => {
+    const { part, before } = around(at);
+    const body = bodyOf(part);
+    const drops = (text: string) =>
+      (text.match(/\w+/g) ?? []).some(
+        (name) =>
+          mayDrop.has(name) ||
+          (others.mayDrop.has(name) && !functions.has(name))
+      );
+    if (LATER.test(before) && drops(before)) return true;
+    for (let p = part.parent; p; p = p.parent)
+      if ((p !== body || p.isTest) && drops(p.text)) return true;
+    return false;
+  };
+  /** Dart: whether the function that holds a test surely runs. */
+  const isStarted = (test: Part) => {
+    let holder = test;
+    while (holder.parent?.parent) holder = holder.parent;
+    const name = /^\s*(?:[\w<>]+\s+)?(\w+)\s*\([^()]*\)\s*(?:async\s*)?$/.exec(
+      holder.text
+    )?.[1];
+    if (language !== 'dart' || holder === test || !name || name === 'main')
+      return true;
+    const calls = placesOf(name).filter((at) => around(at).part !== holder);
+    return calls.length > 0 && calls.every(isClearAt);
   };
 
-  return (starts: readonly number[], isCall = false): boolean => {
+  const comesTo = (starts: readonly number[], isCall = false): boolean => {
     if (starts.length > MAX_USES) return false;
-    interface Body {
-      /** What other code calls it by. */
-      names: string[];
-      isCalled: boolean;
-      isClear: boolean;
-      /** Whether no use is known that comes after one in it. */
-      isEnd: boolean;
-      through: Set<string>;
-    }
     const bodies = new Map<Part, Body>();
     const queue: { at: number; through: string }[] = [];
     const seen = new Set<string>();
@@ -352,16 +478,19 @@ export function waysIn({ language, lexed, code: source }: Code) {
     add(starts);
     for (const { at, through } of queue) {
       if (queue.length > MAX_USES) return false;
-      const own = bodyOf(around(at).part);
+      const own = bodyAt(at);
       let isEnd = true;
-      for (const name of isCall ? [] : madeAt(at)) {
+      for (const { name, isKept } of isCall ? [] : madeAt(at)) {
         if (placesOf(name).length > MAX_USES) return false;
-        // What a test makes for itself, no other test uses.
-        const later = own?.isTest
-          ? (usesOf(name).get(own) ?? [])
-          : [...usesOf(name).values()].flat();
-        if (later.some((other) => other !== at)) isEnd = false;
-        add(later);
+        const { called, shown } = usesOf(name);
+        for (const found of isKept ? [called, shown] : [called]) {
+          // What a test makes for itself, no other test uses.
+          const later = own?.isTest
+            ? (found.get(own) ?? [])
+            : [...found.values()].flat();
+          if (later.some((other) => other !== at)) isEnd = false;
+          add(later);
+        }
       }
       if (!own) {
         // `describe Asker do … described_class.new`
@@ -376,20 +505,18 @@ export function waysIn({ language, lexed, code: source }: Code) {
         body = {
           names,
           isCalled: false,
-          isClear: true,
+          isClear: !names.some((name) => isOneOfMany.has(name)),
           isEnd: false,
           through: new Set(),
         };
         bodies.set(own, body);
         for (const name of names) {
-          const calls = placesOf(name).filter(
-            (other) => bodyOf(around(other).part) !== own
-          );
+          const calls = placesOf(name).filter((other) => bodyAt(other) !== own);
           if (calls.length > 0) body.isCalled = true;
           add(calls, name);
         }
       }
-      body.isClear &&= isClearAt(at);
+      body.isClear &&= isClearAt(at) && !isDropped(at);
       body.isEnd ||= isEnd;
       body.through.add(through);
     }
@@ -408,23 +535,39 @@ export function waysIn({ language, lexed, code: source }: Code) {
         body.isClear &&
         body.isEnd &&
         !body.isCalled &&
-        (!hasTests || part.isTest || SETS_UP.test(part.text))
+        (!hasTests || (part.isTest ? isStarted(part) : SETS_UP.test(part.text)))
     );
   };
+  return { functions, mayDrop, comesTo };
 }
 
+/** What several files for tests declare. */
+export function helpersOf(units: readonly Unit[]): Helpers {
+  const [functions, mayDrop] = [new Set<string>(), new Set<string>()];
+  for (const unit of units) {
+    const ways = waysIn({ ...unit, code: unit.body });
+    for (const name of ways.functions) functions.add(name);
+    for (const name of ways.mayDrop) mayDrop.add(name);
+  }
+  return { functions, mayDrop };
+}
 /** The files that a test file, or a helper of tests, surely comes to. `names`
  * says which name in it leads to which file. */
-export function clearUses(
-  unit: Unit,
-  names: ReadonlyMap<string, string>
-): string[] {
+export function clearUses({
+  unit,
+  names,
+  helpers,
+}: {
+  unit: Unit;
+  names: ReadonlyMap<string, string>;
+  helpers: Helpers;
+}): string[] {
   const starts = new Map<string, number[]>();
   for (const { 0: name, index } of unit.body.matchAll(PATH)) {
     const file = names.get(name);
     if (file) addTo(starts, file, index);
   }
   if (starts.size === 0) return [];
-  const comesTo = waysIn({ ...unit, code: unit.body });
+  const { comesTo } = waysIn({ ...unit, code: unit.body }, helpers);
   return [...starts].filter(([, at]) => comesTo(at)).map(([file]) => file);
 }

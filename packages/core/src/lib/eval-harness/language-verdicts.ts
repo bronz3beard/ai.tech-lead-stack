@@ -30,7 +30,7 @@ import {
   withoutTextBlocks,
 } from './language-links';
 import { isProjectFile, runsTest } from './language-runs';
-import { clearUses, waysIn } from './language-ways';
+import { clearUses, type Helpers, helpersOf, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
 import type { Note } from './note';
 import { isParsed } from './required-controls';
@@ -59,6 +59,7 @@ interface Place {
   maybeUsers: ReadonlySet<string>;
   /** Those that a test surely comes to it through. */
   comeTo: ReadonlySet<string>;
+  helpers: Helpers;
   /** Files of its language that could not be read. */
   unread: readonly string[];
   /** Tests in other languages that call a running program. */
@@ -181,6 +182,23 @@ const FOR_ALL =
 const maySkipUsers = (u: Unit) =>
   maySkip(u) || /\bdisabled\(/.test(u.lexed.code);
 const TEST_MAIN = /^func TestMain\(/m;
+/** Whether a `TestMain` may end before it runs the tests, or drops the result
+ * of `m.Run()`. */
+function mayEndFirst(u: Unit) {
+  const starts = [
+    ...u.body.matchAll(
+      /^func \w+\((\w+) \*testing\.M\)(?:.*\}$|[\s\S]*?^\})/gm
+    ),
+  ].flatMap((main) =>
+    [...main[0].matchAll(new RegExp(`\\b${main[1]}\\b(?! \\*)`, 'g'))].map(
+      (m) => main.index + m.index
+    )
+  );
+  return (
+    /Exit\(0\)/.test(u.body) ||
+    !waysIn({ ...u, code: u.body }).comesTo(starts, true)
+  );
+}
 
 const PROGRAM =
   /\bexec\.Command\b|\bProcessBuilder\b|\bgetRuntime\b|\bProcess(?:\.(?:Start|start|run)\b|\()|\bCommand::|\bsubprocess\b|\bPopen\b|\bchild_process\b|\bSystem\.cmd\b|\bOpen3\b|\b(?:proc_open|shell_exec|passthru|system|spawn|popen)\b|\bcargo_bin\b|\bassert_cmd\b/;
@@ -275,7 +293,10 @@ function testVerdicts(p: Place): Verdict[] {
     ({ unit, file, isSure }) =>
       isSure &&
       (file === t.file
-        ? waysIn({ ...unit, code: unit.lexed.code })(inFile(unit), true)
+        ? waysIn({ ...unit, code: unit.lexed.code }, p.helpers).comesTo(
+            inFile(unit),
+            true
+          )
         : p.comeTo.has(unit.file))
   );
   const verdict = verdictOn(t);
@@ -608,8 +629,7 @@ export function languageVerdicts({
     /** Folders whose tests start in a `TestMain` that may end early. */
     const mains = new Set(
       found
-        .filter(({ unit: { lexed } }) => TEST_MAIN.test(lexed.code))
-        .filter((x) => x.isSwitch || /Exit\(0\)/.test(x.unit.lexed.code))
+        .filter(({ unit }) => TEST_MAIN.test(unit.body) && mayEndFirst(unit))
         .map((x) => path.posix.dirname(x.file))
     );
     return found.map((x) => ({
@@ -622,22 +642,31 @@ export function languageVerdicts({
         !mains.has(path.posix.dirname(x.file)),
     }));
   });
+  /** The files of a language that are there for its tests, with what they
+   * declare. */
+  const helpersIn = once((language) => {
+    const tests = new Set(testsOf(language).map((x) => x.unit));
+    const found = units.filter(
+      (u) => u.language === language && (tests.has(u) || isHelper(u))
+    );
+    return { files: new Set(found), ...helpersOf(found) };
+  });
   /** Who uses a file, where a test counts only when it surely comes to it.
    * Other code may make its calls on a condition: that is its work. */
   const comesTo = once((language) => {
-    const tests = new Set(testsOf(language).map((x) => x.unit.file));
-    return reversed(
-      new Map(
-        units
-          .filter((u) => u.language === language)
-          .map((u) => [
-            u.file,
-            (tests.has(u.file)
-              ? clearUses(u, through.get(u.file) ?? new Map())
-              : sure.get(u.file)) ?? [],
-          ])
-      )
-    );
+    const helpers = helpersIn(language);
+    const clear = units
+      .filter((u) => u.language === language)
+      .map((unit): [string, string[]] => {
+        const names = through.get(unit.file) ?? new Map();
+        return [
+          unit.file,
+          helpers.files.has(unit)
+            ? clearUses({ unit, names, helpers })
+            : (sure.get(unit.file) ?? []),
+        ];
+      });
+    return reversed(new Map(clear));
   });
   const strangers = [...texts, ...otherTests].filter(isStranger);
   const composer = once((dir) =>
@@ -711,6 +740,7 @@ export function languageVerdicts({
         ...at,
         own,
         comeTo: reachedFrom({ graph: comesTo(language), from: [file] }),
+        helpers: helpersIn(language),
         tests: testsOf(language),
         unread: unread.filter((f) => languageOf(f) === language),
         strangers: strangers
