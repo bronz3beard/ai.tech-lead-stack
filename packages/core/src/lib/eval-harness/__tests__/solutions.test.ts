@@ -165,6 +165,9 @@ const LIMITED: [TouchpointClass, string][] = [
     "const { data } = await client.embeddings.create({ model: 'nomic-embed-text', input: <<prompt>> });\nreturn data[0].embedding;",
   ],
 ];
+/** The name of the call in `own` when it streams. */
+const streamIn = (own: string) =>
+  /stream(?:Text|Object)|chat\.completions\.stream/.exec(own)?.[0];
 /** Calls whose answer may not fit: the class, the call, and what it gives. */
 const RETRIED: [TouchpointClass, string, string][] = [
   [
@@ -174,8 +177,18 @@ const RETRIED: [TouchpointClass, string, string][] = [
   ],
   [
     'structured-output',
-    'const stream = streamText({ model, output: Output.object({ schema }), system, prompt });',
-    'await stream.output',
+    'const result = streamText({ model, output: Output.object({ schema }), system, prompt });',
+    'await result.output',
+  ],
+  [
+    'structured-output',
+    'const result = streamObject({ model, schema, system, prompt });',
+    'await result.object',
+  ],
+  [
+    'structured-output',
+    "const stream = client.chat.completions.stream({ model: 'qwen3:8b', response_format: { type: 'json_schema', json_schema: {} }, messages: [{ role: 'user', content: prompt }] });\nconst text = (await stream.finalContent()) ?? '';",
+    'JSON.parse(text)',
   ],
   [
     'structured-output',
@@ -200,7 +213,7 @@ const OPENAI = `declare module 'openai' {
   type Message = { role: 'user' | 'system'; content: string };
   export default class OpenAI {
     constructor(options: { baseURL: string });
-    chat: { completions: { create(o: { model: string; messages: Message[]; response_format?: object; tools?: object[] }): Promise<{ choices: { message: { content: string | null; tool_calls?: { function: { arguments: string } }[] } }[] }> } };
+    chat: { completions: { stream(o: object): { finalContent(): Promise<string | null> }; create(o: { model: string; messages: Message[]; response_format?: object; tools?: object[] }): Promise<{ choices: { message: { content: string | null; tool_calls?: { function: { arguments: string } }[] } }[] }> } };
     embeddings: { create(o: { model: string; input: string | string[] }): Promise<{ data: { embedding: number[] }[] }> };
   }
 }`;
@@ -275,6 +288,7 @@ const ROWS: Row[] = [
     return {
       cls,
       requirement: 'LR7-retry',
+      callee: streamIn(own),
       file: F,
       repo: { [F]: call(`${SCHEMA}\n${inPlace}`), 'package.json': PKG },
       body: (code) => call(`${SCHEMA}\n${code}\n${inPlace}`),
@@ -286,9 +300,9 @@ const ROWS: Row[] = [
             `return ${cls === 'tool-use' ? 'result' : 'answer'};`
           )
           .replace(/throw new Error\('Not written yet'\);.*/, () =>
-            cls === 'tool-use' ? own : inPlace
+            cls === 'tool-use' || streamIn(own) ? own : inPlace
           )
-          .replace(/^ {2}\/\/ (?=const |if |return )/gm, '')
+          .replace(/^ {2}\/\/ (?=const |if |for |return )/gm, '')
       ),
     };
   }),
@@ -1316,13 +1330,13 @@ const textParts = (text: string) => [
 ];
 
 /** Runs `program` with the real AI SDK. Its `model` gives the next of `streams`
- * for a call that streams, else the next of `says`; `ran` counts the tool runs. */
+ * for a call that streams (null: the request fails), else the next of `says`; `ran` counts the tool runs. */
 function runWithAi(
   {
     files,
     streams = [],
     says = [],
-  }: { files: Files; streams?: object[][]; says?: string[] },
+  }: { files: Files; streams?: (object[] | null)[]; says?: string[] },
   program: string
 ) {
   const lib = path.dirname(require.resolve('ai/package.json'));
@@ -1341,13 +1355,12 @@ const streams = ${JSON.stringify(streams)};
 const says = ${JSON.stringify(says)};
 const usage = { inputTokens: { total: 1 }, outputTokens: { total: 1 } };
 const model = new MockLanguageModelV4({
-  doStream: async () => ({
-    stream: convertArrayToReadableStream([
-      { type: 'stream-start', warnings: [] },
-      ...streams.shift(),
-      { type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage },
-    ]),
-  }),
+  doStream: async () => {
+    const parts = streams.shift();
+    if (!parts) throw new Error('refused');
+    const finish = { type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage };
+    return { stream: convertArrayToReadableStream([{ type: 'stream-start', warnings: [] }, ...parts, finish]) };
+  },
   doGenerate: async () => ({
     content: [{ type: 'text', text: says.shift() }],
     finishReason: { unified: 'stop', raw: undefined },
@@ -1439,6 +1452,112 @@ await f({ model, tools, prompt: 'x' }).then(
       const [{ code }] = solutionFor({ place, requirement: 'CL-TYPE' }).files;
       expect(code).not.toMatch(/stream|await/);
     }
+  });
+});
+
+describe('the retry of an answer that streams', () => {
+  const filesFor = (callee: string, file = F) => {
+    const place = {
+      class: 'structured-output',
+      file,
+      line: 1,
+      callee,
+    } as const;
+    return solutionFor({ place, requirement: 'LR7-retry' }).files;
+  };
+  const OBJECT = 'streamObject({ model, schema, prompt })';
+  const OUTPUT_OF =
+    'streamText({ model, output: Output.object({ schema }), prompt, onError() {} })';
+  const [GOOD, BAD] = ['{"a":"x"}', '{"a":7}'].map(textParts);
+
+  it.each([
+    [OBJECT, 'a good answer', [GOOD], 'gives {"a":"x"} after 1'],
+    [
+      OBJECT,
+      'a bad one, then a good one',
+      [BAD, GOOD],
+      'gives {"a":"x"} after 2',
+    ],
+    [
+      OBJECT,
+      'two bad ones',
+      [BAD, BAD, GOOD],
+      'throws AI_NoObjectGeneratedError after 2',
+    ],
+    [OBJECT, 'a request that fails', [null, GOOD], 'throws Error after 1'],
+    [OUTPUT_OF, 'a good answer', [GOOD], 'gives {"a":"x"} after 1'],
+    [
+      OUTPUT_OF,
+      'a bad one, then a good one',
+      [BAD, GOOD],
+      'gives {"a":"x"} after 2',
+    ],
+    [
+      OUTPUT_OF,
+      'two bad ones',
+      [BAD, BAD, GOOD],
+      'throws AI_NoObjectGeneratedError after 2',
+    ],
+    // As its text says: the SDK does not tell why there is no answer.
+    [
+      OUTPUT_OF,
+      'a request that fails',
+      [null, GOOD],
+      'gives {"a":"x"} after 2',
+    ],
+  ])('asks %s again for %s: %s', (own, _, streams, expected) => {
+    const [helper, { code }] = filesFor(streamIn(own)!, 'src/f.mjs');
+    const inPlace = code
+      .replace(
+        /throw new Error\('Not written yet'\);.*/,
+        `const result = ${own};`
+      )
+      .replace(/^ {2}\/\/ (?=for |return )/gm, '');
+    const { output } = runWithAi(
+      {
+        files: {
+          [helper.path]: helper.code,
+          'src/f.mjs': `import { Output, streamObject, streamText } from 'ai';
+import { z } from 'zod';
+import { withRetry } from './with-retry.mjs';
+export async function f(model, prompt) {
+  const schema = z.object({ a: z.string() });
+  ${inPlace}
+  return answer;
+}
+`,
+        },
+        streams,
+      },
+      `import { f } from './src/f.mjs';
+await f(model, 'x').then(
+  (value) => console.log('gives', JSON.stringify(value), 'after', model.doStreamCalls.length),
+  (error) => console.log('throws', error.name, 'after', model.doStreamCalls.length)
+);`
+    );
+    expect(/^(?:gives|throws) .*/m.exec(output)?.[0]).toBe(expected);
+  });
+
+  it.each(['streamText', 'streamObject', 'models.generateContentStream'])(
+    'says first for which stream it is, and what to do for another one: %s',
+    (callee) => {
+      const { code } = filesFor(callee).at(-1)!;
+      expect(code).toMatch(
+        /^\/\/ Only for an answer that nobody reads while it comes: /
+      );
+      expect(code).toMatch(
+        /second call that does not stream\. [^]*goes on naming this gap\./
+      );
+      expect(code.includes('request that failed')).toBe(
+        callee === 'streamText'
+      );
+    }
+  );
+
+  it('says first that the other recipe is for a call that does not stream', () => {
+    // The option `stream` of an OpenAI call is not in its name.
+    const { code } = filesFor('chat.completions.create').at(-1)!;
+    expect(code).toMatch(/^\/\/ For a call that does not stream: /);
   });
 });
 

@@ -454,8 +454,38 @@ const answer = await withRetry(async () => {
   throw new Error('Not written yet'); // your call goes here; then return its answer
 });`;
 
-const NOT_A_STREAM = `// For a call that does not stream: a stream cannot be asked again.
+const NOT_A_STREAM = `// For a call that does not stream: what a reader has seen cannot be asked again.
 `;
+/** What is left for an answer that is shown while it comes. */
+const SECOND_CALL = `ask for a bad one again in a
+// second call that does not stream. The report does not see that the second call belongs
+// to this one, so it goes on naming this gap.`;
+
+/** A stream reports a bad answer only to who waits for the end of it, so that
+ * has to happen inside the callback. */
+function retryAnswer(place: Place) {
+  if (!isStream(place))
+    return retryIn({ place, code: RETRY_ANSWER, first: NOT_A_STREAM });
+  const { said, code, mustBeRead } = answerOf(place);
+  const first = `// Only for an answer that nobody reads while it comes: what a reader has seen cannot be
+// asked again. Else check the answer when the stream has ended, and ${SECOND_CALL}
+`;
+  const hidden = `
+// The AI SDK does not say why there is no answer, so a request that failed is sent again too.`;
+  const read = `
+  // for await (const _ of result.textStream); // the answer comes when this has been read`;
+  return retryIn({
+    place,
+    first,
+    code: `// Put your own call in here as it is, and wait for its whole answer in here too: only there
+// a bad one throws.${place.callee === 'streamText' ? hidden : ''}
+const answer = await withRetry(async () => {
+  throw new Error('Not written yet'); // your call goes here
+  // ${said}. Take the comment off:${mustBeRead ? read : ''}
+  // return ${code};
+});`,
+  });
+}
 
 const RETRY_TOOL_CALL = `// Put your own call in here as it is. The second try runs the tools again: use it only
 // when that does no harm.
@@ -511,9 +541,7 @@ const REPAIR_IN_STREAM = `// A stream cannot be asked again, because the reader 
 const STREAM_IN_WORDS = `// A stream cannot be asked again, because the reader has seen its first part, and this
 // SDK has nothing that repairs a tool call in it. Does nobody read the text as it comes?
 // Then make this call without streaming, and ask for this recipe again. Else check each
-// tool call with a schema when the stream has ended, and ask for a bad one again in a
-// second call that does not stream. The report does not see that the second call belongs
-// to this one, so it goes on naming this gap.`;
+// tool call with a schema when the stream has ended, and ${SECOND_CALL}`;
 
 /** How to ask again for a tool call. */
 function retryToolCall(place: Place) {
@@ -870,7 +898,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
     doneWhen: 'Breaking this file turns a pull request red.',
   },
   'LR7-context-budget': LIMIT_INPUT,
-  'LR7-retry': retry((place) => retryIn({ place, code: RETRY_ANSWER })),
+  'LR7-retry': retry(retryAnswer),
   'tool-use LR7-retry': retry(retryToolCall),
   'LR7-schema-tools': {
     need: 'harness',
