@@ -366,7 +366,9 @@ function testVerdicts(p: Place): Verdict[] {
 const PROGRAMS: Readonly<Record<string, RegExp>> = {
   go: /^func main\(\)/m,
   jvm: /\bvoid[ \t]{1,9}main\b|\bfun[ \t]{1,9}main[ \t]{0,9}\(|\bextends[ \t]{1,9}App\b/,
-  dotnet: /\b(?:void|int|Task(?:<int>)?)[ \t]{1,9}Main\b|<EntryPoint>/,
+  // Or statements outside of any class.
+  dotnet:
+    /\b(?:void|int|Task(?:<int>)?)[ \t]{1,9}Main\b|<EntryPoint>|^(?:(?:var|await|foreach|return)\b|[A-Z][\w.]{0,200}\()/m,
   rust: /^(?:pub[ \t]+)?(?:async[ \t]+)?fn[ \t]+main\b/m,
   swift: /@main\b/,
   dart: /^[\w<>? \t]{0,60}\bmain\(/m,

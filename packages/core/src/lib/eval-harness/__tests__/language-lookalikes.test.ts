@@ -308,6 +308,16 @@ const ROWS: [string, string, Files, Want][] = [
     changed(name, (t) => t.replace(from, to)),
     'present',
   ]),
+  [
+    'Kotlin: a test of Kotest in words with capitals',
+    'Kotlin',
+    changed(
+      'Kotlin',
+      () =>
+        'package shop\nclass AskTest : BehaviorSpec({\n  Given("a question") {\n    When("asked") {\n      Then("answers") { ask(fake, "q") }\n    }\n  }\n})\n'
+    ),
+    'present',
+  ],
   ...SWITCHED_OFF.map(
     ([name, what, change, files]): [string, string, Files, Want] => [
       `${name}: ${what}`,
@@ -959,6 +969,24 @@ describe('files that look like an eval', () => {
       'Elixir',
       { 'evals/run.exs': 'Enum.each(["a"], &Shop.Ask.ask/1)\n' },
       'present evals/run.exs',
+    ],
+    [
+      'a C# program without a class',
+      'C#',
+      {
+        'evals/Program.cs':
+          'using Shop;\n\nvar client = new ChatClient("m", key);\nforeach (var q in new[] { "a", "b" })\n{\n    Console.WriteLine(await Ask.Go(client, q));\n}\n',
+      },
+      'present evals/Program.cs',
+    ],
+    [
+      'a C# class that nothing starts',
+      'C#',
+      {
+        'evals/Runner.cs':
+          'using Shop;\nnamespace Evals;\n\npublic class Runner\n{\n    public Task Run() => Ask.Go(client, "q");\n}\n',
+      },
+      'unknown evals/Runner.cs',
     ],
     [
       'a server of Echo',

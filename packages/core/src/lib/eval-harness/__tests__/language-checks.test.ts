@@ -169,6 +169,12 @@ describe('ciFor', () => {
     ['jvm', 'sbt test'],
     ['dotnet', 'dotnet test'],
     ['dotnet', 'dotnet test -c Release --no-build --logger "trx"'],
+    ['dotnet', 'dotnet test ./tests/Shop.Tests/Shop.Tests.csproj --no-build'],
+    ['dotnet', 'dotnet test src/Shop.sln'],
+    [
+      'dotnet',
+      'dotnet test /p:CollectCoverage=true "/p:CoverletOutputFormat=opencover,lcov" -p:Threshold=80',
+    ],
     // The way to leave slow evals out of a pull request.
     ['dotnet', 'dotnet test --filter "kind!=eval"'],
     ['ruby', 'bundle exec rspec'],
@@ -210,6 +216,10 @@ describe('ciFor', () => {
     ['jvm', 'mvn -fn verify'],
     ['dotnet', 'dotnet test tests/Total.Tests'],
     ['dotnet', 'dotnet test --filter Total'],
+    ['dotnet', 'dotnet test a/A.csproj b/B.csproj'],
+    ['dotnet', 'dotnet test /p:VSTestTestCaseFilter=Total'],
+    ['dotnet', 'dotnet test -p:IsTestProject=false'],
+    ['dotnet', 'dotnet test /p:CollectCoverage=true || true'],
     ['ruby', 'bundle exec rspec spec/total_spec.rb'],
     ['ruby', 'bundle exec rspec --tag ~ai'],
     ['php', 'vendor/bin/phpunit --exclude-group=ai'],

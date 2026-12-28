@@ -87,6 +87,28 @@ it.each<[string, ...Row]>([
     },
   ],
   [
+    'a C# project that is named by its file',
+    'dotnet test ./tests/Shop.Tests/Shop.Tests.csproj',
+    'tests/Shop.Tests/Ai/AskTests.cs',
+    { 'tests/Shop.Tests/Shop.Tests.csproj': '<Project/>' },
+  ],
+  [
+    'a C# project that is named from the folder of the step',
+    'dotnet test Shop.Tests/Shop.Tests.csproj',
+    'tests/Shop.Tests/AskTests.cs',
+    { 'tests/Shop.Tests/Shop.Tests.csproj': '<Project/>' },
+    'tests',
+  ],
+  [
+    'a project of a solution in another folder',
+    'dotnet test src/Shop.sln',
+    'src/Shop.Tests/AskTests.cs',
+    {
+      'src/Shop.sln': SLN('Shop.Tests\\Shop.Tests.csproj'),
+      'src/Shop.Tests/Shop.Tests.csproj': '<Project/>',
+    },
+  ],
+  [
     'a suite of PHPUnit',
     'vendor/bin/phpunit',
     'tests/Unit/AskTest.php',
@@ -266,6 +288,31 @@ it.each<[string, ...Row]>([
       'Shop.sln': SLN('src\\Shop\\Shop.csproj'),
       'tests/Shop.Tests/Shop.Tests.csproj': '<Project/>',
     },
+  ],
+  [
+    'a C# project next to the one that is named',
+    'dotnet test tests/Shop.Tests/Shop.Tests.csproj',
+    'tests/Ask.Tests/AskTests.cs',
+    {
+      'tests/Shop.Tests/Shop.Tests.csproj': '<Project/>',
+      'tests/Ask.Tests/Ask.Tests.csproj': '<Project/>',
+    },
+  ],
+  [
+    'a C# project of its own under the one that is named',
+    'dotnet test tests/Tests.csproj',
+    'tests/Ask/AskTests.cs',
+    {
+      'tests/Tests.csproj':
+        '<Project><ProjectReference Include="Ask\\Ask.csproj" /></Project>',
+      'tests/Ask/Ask.csproj': '<Project/>',
+    },
+  ],
+  [
+    'a C# project whose file is not there',
+    'dotnet test tests/Old.csproj',
+    'tests/AskTests.cs',
+    { 'tests/Tests.csproj': '<Project/>' },
   ],
   [
     'a project in the folder of the solution that does not name it',

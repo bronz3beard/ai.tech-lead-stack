@@ -222,10 +222,16 @@ export function runsTest(texts: readonly Text[]) {
     file: string;
     language: string;
   }): boolean => {
-    const top = run.dir || '.';
+    /** `dotnet test a/Shop.sln` runs what that file names, and nothing else. */
+    const target = / ([\w./\\-]+\.(?:slnx?|\w{2}proj))(?= |$)/
+      .exec(run.command)?.[1]
+      .replaceAll('\\', '/');
+    const top = path.posix.join(run.dir, path.posix.dirname(target ?? '.'));
     const rule = RULES[language];
     const named = (dir: string, pattern?: RegExp) =>
       (byDir.get(dir) ?? []).filter((f) => pattern?.test(f.name));
+    const isTarget = (f: { name: string }) =>
+      !target || f.name === path.posix.basename(target);
     let rel = path.posix.relative(top, file);
     // At the top of an umbrella `mix test` runs the tests of its apps only.
     if (named(top, /^mix\.exs$/).some((f) => /\bapps_path:/.test(f.text))) {
@@ -259,12 +265,9 @@ export function runsTest(texts: readonly Text[]) {
       );
     const inRun = above.slice(0, above.indexOf(top) + 1);
     const project = inRun.find((d) => named(d, rule.project).length > 0) ?? top;
-    /** `dotnet test Shop.sln` runs what that file names, and nothing else. */
-    const solution = / ([\w.-]+\.slnx?)(?= |$)/.exec(run.command)?.[1];
-    if (project === top) return !solution;
-    const lists = named(top, rule.lists).filter(
-      (f) => !solution || f.name === solution
-    );
+    if (project === top)
+      return !target || named(top, rule.project).some(isTarget);
+    const lists = named(top, rule.lists).filter(isTarget);
     const isOnlyRoot =
       language === 'rust' &&
       !/ --(?:workspace|all)\b/.test(run.command) &&

@@ -174,7 +174,7 @@ const TOOLS: Readonly<Record<string, readonly Tool[]>> = {
   ],
   dotnet: [
     tool({
-      is: /^dotnet test(?: [\w.-]+\.slnx?)?(?= |$)/,
+      is: /^dotnet test(?: [\w./\\-]+\.(?:slnx?|\w{2}proj))?(?= |$)/,
       flags: '--no-restore --no-build --nologo --blame',
       values:
         '-c --configuration -v --verbosity --logger -l --collect --results-directory',
@@ -234,10 +234,11 @@ const TOOLS: Readonly<Record<string, readonly Tool[]>> = {
 /** Settings before a command that leave no test out; `GOFLAGS` may. */
 const KNOWN_ENV =
   /^\s*(?:(?:CI|CGO_ENABLED|RAILS_ENV|RACK_ENV|APP_ENV|MIX_ENV|RUST_BACKTRACE|CARGO_TERM_COLOR)=\S*\s+)*(?!\s|\w+=)/;
-/** `dotnet test --filter "kind!=eval"` runs all tests but the slow evals, and
- * `mvn test --file pom.xml` names the file that Maven reads anyway. */
+/** `dotnet test --filter "kind!=eval"` runs all tests but the slow evals,
+ * `mvn test --file pom.xml` names the file that Maven reads anyway, and these
+ * properties of .NET only say how to build and what to measure. */
 const LEAVES_NONE_OUT =
-  / (?:--filter (["']?)kind!=eval\1|(?:--file|-f)[ =](?:\.\/)?pom\.xml)(?=\s|$)/g;
+  / (?:--filter (["']?)kind!=eval\1|(?:--file|-f)[ =](?:\.\/)?pom\.xml|["']?[/-]p(?:roperty)?:(?:CollectCoverage|Coverlet\w{1,30}|Threshold\w{0,30}|Configuration|ContinuousIntegrationBuild|TreatWarningsAsErrors|UseSourceLink|Version)=[\w.,%\\"'/-]*)(?=\s|$)/g;
 /** A line that runs the `test` script of `composer.json`. */
 const COMPOSER_TEST = /^[ \t]*composer (?:run(?:-script)? )?test[ \t]*$/m;
 
@@ -363,7 +364,7 @@ export function ciFor({
 export const TEST_MARKS: Readonly<Record<string, RegExp>> = {
   go: /^func (?:Test|Fuzz|Example)\w*\(/m,
   // The last one is Kotest: `class AskTest : FunSpec({ test("asks") { … } })`.
-  jvm: /@(?:\w+\.)*(?:Test|ParameterizedTest|RepeatedTest|TestFactory)\b|\bextends\s+(?:TestCase|\w*(?:Suite|Spec))\b|^(?=[\s\S]*?:\s{0,9}(?:Fun|Describe|Behavior|Should|Feature|Expect)Spec\()[\s\S]*?\b(?:test|it|then|should|scenario|expect)\(/,
+  jvm: /@(?:\w+\.)*(?:Test|ParameterizedTest|RepeatedTest|TestFactory)\b|\bextends\s+(?:TestCase|\w*(?:Suite|Spec))\b|^(?=[\s\S]*?:\s{0,9}(?:Fun|Describe|Behavior|Should|Feature|Expect)Spec\()[\s\S]*?\b(?:test|it|[tT]hen|should|scenario|expect)\(/,
   dotnet: /\[<?\s*(?:\w+\.)*(?:Fact|Theory|Test|TestCase|TestMethod)\s*[\](,>]/,
   ruby: /^[ \t]*(?:(?:it|specify|test)[ \t(]|def test_)/m,
   php: /\bfunction\s+test\w*\s*\(|#\[\s*Test\b|^[ \t]*(?:it|test)\s*\(/m,
