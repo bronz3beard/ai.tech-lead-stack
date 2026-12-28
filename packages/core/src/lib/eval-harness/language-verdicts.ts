@@ -33,6 +33,7 @@ import {
 } from './language-links';
 import { foldersAbove, isProjectFile, runsTest } from './language-runs';
 import { mayRunOne } from './language-singles';
+import { handsOwnObject } from './language-stand-ins';
 import { type Helpers, helpersOf, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
 import { isUnwritten } from './not-written';
@@ -819,6 +820,22 @@ export function languageVerdicts({
   const usersOf = once((file) =>
     reachedFrom({ graph: sureUsers, from: [file] })
   );
+  const isBeside = (file: string) =>
+    isTestPath(file) || isSurelyNamedEval(file);
+  const handsOwn = once((file) => {
+    const near = reachedFrom({ graph: sure, from: [file] });
+    const isNear = (f: string) =>
+      near.has(f) || path.posix.dirname(f) === path.posix.dirname(file);
+    const own = byFile.get(file)!;
+    const units = [...byFile.values()].filter(
+      (u) =>
+        u !== own &&
+        u.language === own.language &&
+        isBeside(u.file) &&
+        isNear(u.file)
+    );
+    return handsOwnObject({ units: [own, ...units], through, isBeside });
+  });
   const isEval = new Set(evals);
   const evalFiles = [
     ...units
@@ -842,7 +859,7 @@ export function languageVerdicts({
     proves:
       e.language === 'python'
         ? pythonProves(e.id, { isEval: true })
-        : () => true,
+        : () => !handsOwn(e.id),
   }));
   const pythonTestFiles = [...pythonLinks.keys()].filter(
     (f) => isTestPath(f) && !isEval.has(f)
