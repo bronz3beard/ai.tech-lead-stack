@@ -1,0 +1,1211 @@
+=== ask/ask.go
+--- go.mod
+module example.com/shop
+
+go 1.24
+
+require github.com/openai/openai-go v1.12.0
+--- ask/ask.go
+package ask
+
+import (
+	"context"
+
+	"github.com/openai/openai-go"
+)
+
+func Ask(ctx context.Context, client openai.Client, question string) (string, error) {
+	res, err := client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
+		Model:    openai.ChatModelGPT4o,
+		Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage(question)},
+	})
+	if err != nil {
+		return "", err
+	}
+	return res.Choices[0].Message.Content, nil
+}
+>>> eval tick: Go, an eval that counts the right answers
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"strings"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+func main() {
+	client := openai.NewClient()
+	good := 0
+	for q, want := range map[string]string{"What is the capital of France?": "Paris"} {
+		answer, err := ask.Ask(context.Background(), client, q)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if strings.Contains(answer, want) {
+			good++
+		}
+	}
+	fmt.Println("right:", good)
+	if good < 1 {
+		os.Exit(1)
+	}
+}
+>>> eval tick: Go, a helper that scores the answers of a list
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+func main() {
+	client := openai.NewClient()
+	answers := map[string]string{}
+	for _, q := range []string{"What is the capital of France?"} {
+		answer, err := ask.Ask(context.Background(), client, q)
+		if err != nil {
+			log.Fatal(err)
+		}
+		answers[q] = answer
+	}
+	total := 0.0
+	for q, a := range answers {
+		total += score(q, a)
+	}
+	fmt.Printf("score %.2f\n", total/float64(len(answers)))
+}
+--- evals/score.go
+package main
+
+import "strings"
+
+func score(question, answer string) float64 {
+	if strings.Contains(answer, "Paris") {
+		return 1
+	}
+	return 0
+}
+>>> eval tick: Go, answers in a file for another step
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"os"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+func main() {
+	answer, err := ask.Ask(context.Background(), openai.NewClient(), "What is the capital of France?")
+	if err != nil {
+		log.Fatal(err)
+	}
+	out, _ := json.Marshal(map[string]string{"answer": answer})
+	if err := os.WriteFile("answers.json", out, 0o644); err != nil {
+		log.Fatal(err)
+	}
+}
+>>> eval tick: Go, a function for a kit
+--- evals/main.go
+package main
+
+import (
+	"context"
+
+	"example.com/shop/ask"
+	"example.org/evalkit"
+	"github.com/openai/openai-go"
+)
+
+func main() {
+	client := openai.NewClient()
+	evalkit.Run("cases.json", func(ctx context.Context, q string) (string, error) {
+		return ask.Ask(ctx, client, q)
+	})
+}
+>>> eval tick: Go, a test that asserts
+--- evals/ask_test.go
+package evals
+
+import (
+	"context"
+	"testing"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+	"github.com/stretchr/testify/require"
+)
+
+func TestCapital(t *testing.T) {
+	answer, err := ask.Ask(context.Background(), openai.NewClient(), "What is the capital of France?")
+	require.NoError(t, err)
+	require.Contains(t, answer, "Paris")
+}
+>>> eval tick: Go, a judge that is another model
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"fmt"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+func main() {
+	ctx := context.Background()
+	client := openai.NewClient()
+	answer, _ := ask.Ask(ctx, client, "What is the capital of France?")
+	verdict, _ := client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
+		Model:    openai.ChatModelGPT4o,
+		Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage("Is this right? " + answer)},
+	})
+	fmt.Println(verdict.Choices[0].Message.Content)
+}
+>>> eval tick: Go, table with a struct and a regexp
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"regexp"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+type testCase struct {
+	question string
+	pattern  *regexp.Regexp
+}
+
+func main() {
+	ctx := context.Background()
+	client := openai.NewClient()
+	cases := []testCase{{"What is the capital of France?", regexp.MustCompile("Paris")}}
+	failed := false
+	for _, tc := range cases {
+		got, err := ask.Ask(ctx, client, tc.question)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			failed = true
+			continue
+		}
+		if !tc.pattern.MatchString(got) {
+			fmt.Printf("FAIL %s: %s\n", tc.question, got)
+			failed = true
+		}
+	}
+	if failed {
+		os.Exit(1)
+	}
+}
+>>> eval tick: Go, answers over a channel
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+func main() {
+	client := openai.NewClient()
+	results := make(chan string, 2)
+	var wg sync.WaitGroup
+	for _, q := range []string{"What is the capital of France?"} {
+		wg.Add(1)
+		go func(q string) {
+			defer wg.Done()
+			a, _ := ask.Ask(context.Background(), client, q)
+			results <- a
+		}(q)
+	}
+	wg.Wait()
+	close(results)
+	good := 0
+	for a := range results {
+		if strings.Contains(a, "Paris") {
+			good++
+		}
+	}
+	fmt.Println(good)
+}
+>>> eval tick: Go, a file by its writer
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+func main() {
+	f, _ := os.Create("answers.txt")
+	defer f.Close()
+	a, _ := ask.Ask(context.Background(), openai.NewClient(), "What is the capital of France?")
+	fmt.Fprintf(f, "%s\n", a)
+}
+>>> eval tick: Go, an answer that is read as JSON and compared
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+type reply struct {
+	City string `json:"city"`
+}
+
+func main() {
+	a, err := ask.Ask(context.Background(), openai.NewClient(), "What is the capital of France? As JSON.")
+	if err != nil {
+		log.Fatal(err)
+	}
+	var r reply
+	if err := json.Unmarshal([]byte(a), &r); err != nil {
+		log.Fatal(err)
+	}
+	if r.City != "Paris" {
+		log.Fatalf("got %q", r.City)
+	}
+}
+=== src/main/java/shop/Asker.java
+--- src/main/java/shop/Asker.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+
+public class Asker {
+    private final OpenAIClient client = OpenAIOkHttpClient.fromEnv();
+
+    public String ask(String question) {
+        var params = ResponseCreateParams.builder().model("gpt-4o-mini").input(question).build();
+        return client.responses().create(params).outputText();
+    }
+}
+>>> eval tick: Java, a method that counts the right answers
+--- src/main/java/evals/AnswersEval.java
+package evals;
+
+import java.util.Map;
+import shop.Asker;
+
+public class AnswersEval {
+    static boolean isRight(String answer, String want) {
+        return answer.contains(want);
+    }
+
+    public static void main(String[] args) {
+        Asker asker = new Asker();
+        int right = 0;
+        for (var e : Map.of("What is the capital of France?", "Paris").entrySet()) {
+            if (isRight(asker.ask(e.getKey()), e.getValue())) right++;
+        }
+        System.out.println("right: " + right);
+    }
+}
+>>> eval tick: Java, answers in a file for another step
+--- src/main/java/evals/AnswersEval.java
+package evals;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import shop.Asker;
+
+public class AnswersEval {
+    public static void main(String[] args) throws Exception {
+        String answer = new Asker().ask("What is the capital of France?");
+        Files.writeString(Path.of("answers.txt"), answer);
+    }
+}
+>>> eval tick: Java, a test that asserts
+--- src/test/java/evals/AnswersEvalTest.java
+package evals;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
+import shop.Asker;
+
+class AnswersEvalTest {
+    @Test
+    void capital() {
+        assertThat(new Asker().ask("What is the capital of France?")).contains("Paris");
+    }
+}
+>>> eval tick: Java, a verdict of another model that is printed
+--- src/main/java/evals/AnswersEval.java
+package evals;
+
+import quality.Judge;
+import shop.Asker;
+
+public class AnswersEval {
+    public static void main(String[] args) {
+        String question = "What is the capital of France?";
+        System.out.println(new Judge().grade(question, new Asker().ask(question)));
+    }
+}
+>>> eval tick: Java, a stream that counts
+--- src/main/java/evals/AnswersEval.java
+package evals;
+
+import java.util.Map;
+import shop.Asker;
+
+public class AnswersEval {
+    public static void main(String[] args) {
+        Asker asker = new Asker();
+        long right = Map.of("What is the capital of France?", "Paris").entrySet().stream()
+            .filter(e -> asker.ask(e.getKey()).contains(e.getValue()))
+            .count();
+        System.out.println(right);
+    }
+}
+>>> eval tick: Java, JUnit with a message and a supplier
+--- src/test/java/evals/AnswersEvalTest.java
+package evals;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import shop.Asker;
+
+class AnswersEvalTest {
+    @ParameterizedTest
+    @CsvSource({"What is the capital of France?,Paris"})
+    void answers(String question, String want) {
+        var answer = new Asker().ask(question);
+        assertTrue(answer.contains(want), () -> "got " + answer);
+    }
+}
+>>> eval tick: Java, a scorer of the eval in another file
+--- src/main/java/evals/AnswersEval.java
+package evals;
+
+import shop.Asker;
+
+public class AnswersEval {
+    public static void main(String[] args) {
+        var scorer = new Scorer();
+        String answer = new Asker().ask("What is the capital of France?");
+        double score = scorer.score(answer);
+        System.out.printf("%.2f%n", score);
+    }
+}
+--- src/main/java/evals/Scorer.java
+package evals;
+
+public class Scorer {
+    double score(String answer) {
+        return answer.contains("Paris") ? 1 : 0;
+    }
+}
+>>> eval tick: Java, a writer of a file
+--- src/main/java/evals/AnswersEval.java
+package evals;
+
+import java.io.PrintWriter;
+import shop.Asker;
+
+public class AnswersEval {
+    public static void main(String[] args) throws Exception {
+        try (PrintWriter out = new PrintWriter("answers.txt")) {
+            for (String q : args) out.println(new Asker().ask(q));
+        }
+    }
+}
+>>> eval tick: Java, both answers side by side
+--- src/main/java/evals/AnswersEval.java
+package evals;
+
+import java.util.Objects;
+import shop.Asker;
+
+public class AnswersEval {
+    public static void main(String[] args) {
+        Asker asker = new Asker();
+        String first = asker.ask("What is the capital of France?");
+        String second = asker.ask("Name the capital of France.");
+        System.out.println(Objects.equals(first, second));
+    }
+}
+>>> eval tick: Java, a store of answers
+--- src/main/java/evals/AnswersEval.java
+package evals;
+
+import shop.Asker;
+import shop.Store;
+
+public class AnswersEval {
+    public static void main(String[] args) {
+        Store store = Store.open();
+        store.save(new Asker().ask("What is the capital of France?"));
+    }
+}
+>>> no eval tick: Java, dropped
+--- src/main/java/evals/AnswersEval.java
+package evals;
+
+import shop.Asker;
+
+public class AnswersEval {
+    public static void main(String[] args) {
+        long start = System.currentTimeMillis();
+        for (int i = 0; i < 10; i++) {
+            new Asker().ask("What is the capital of France?");
+        }
+        System.out.println(System.currentTimeMillis() - start);
+    }
+}
+=== src/main/kotlin/shop/Asker.kt
+--- src/main/kotlin/shop/Asker.kt
+package shop
+
+import com.openai.client.OpenAIClient
+
+class Asker(private val client: OpenAIClient) {
+  fun ask(question: String): String {
+    val params = ResponseCreateParams.builder().model("gpt-4o-mini").input(question).build()
+    return client.responses().create(params).outputText()
+  }
+}
+>>> eval tick: Kotlin, an eval that counts the right answers
+--- src/main/kotlin/evals/AnswersEval.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import shop.Asker
+
+fun main() {
+  val asker = Asker(OpenAIOkHttpClient.fromEnv())
+  val cases = mapOf("What is the capital of France?" to "Paris")
+  val right = cases.count { (question, want) -> want in asker.ask(question) }
+  println("$right of ${cases.size}")
+}
+>>> eval tick: Kotlin, a test with its own words
+--- src/test/kotlin/evals/AnswersEvalTest.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import io.kotest.matchers.string.shouldContain
+import org.junit.jupiter.api.Test
+import shop.Asker
+
+class AnswersEvalTest {
+  @Test
+  fun capital() {
+    val answer = Asker(OpenAIOkHttpClient.fromEnv()).ask("What is the capital of France?")
+    answer shouldContain "Paris"
+  }
+}
+>>> eval tick: Kotlin, require with a message
+--- src/main/kotlin/evals/AnswersEval.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import shop.Asker
+
+fun main() {
+  val answer = runCatching { Asker(OpenAIOkHttpClient.fromEnv()).ask("What is the capital of France?") }.getOrElse { "" }
+  require("Paris" in answer) { "wrong: $answer" }
+}
+>>> eval tick: Kotlin, a function of the same name that is compared
+--- src/main/kotlin/evals/AnswersEval.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import shop.Asker
+
+private val asker = Asker(OpenAIOkHttpClient.fromEnv())
+
+fun ask(question: String) = asker.ask(question)
+
+fun main() {
+  println(if (ask("Yes or no?") == "yes") "ok" else "wrong")
+}
+>>> eval tick: Kotlin, a class that a kit runs
+--- src/main/kotlin/evals/AnswersEval.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import org.kit.EvalTask
+import shop.Asker
+
+class Capitals : EvalTask {
+  private val asker = Asker(OpenAIOkHttpClient.fromEnv())
+  override fun answer(input: String): String = asker.ask(input)
+}
+
+fun main() {
+  org.kit.run(Capitals(), "cases.json")
+}
+>>> eval tick: Kotlin, a function that a kit gets by its name
+--- src/main/kotlin/evals/AnswersEval.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import org.kit.runCases
+import shop.Asker
+
+private val asker = Asker(OpenAIOkHttpClient.fromEnv())
+
+fun answer(question: String): String = asker.ask(question)
+
+fun main() {
+  runCases("cases.json", ::answer)
+}
+=== src/Asker.cs
+--- tests/Tests.csproj
+<Project/>
+--- src/Asker.cs
+using OpenAI.Chat;
+namespace Shop;
+public class Asker
+{
+    private readonly ChatClient _client;
+    public Asker(ChatClient client) { _client = client; }
+    public async Task<string> Ask(string question)
+    {
+        var res = await _client.CompleteChatAsync(question);
+        return res.Value.Content[0].Text;
+    }
+}
+>>> eval tick: C#, an eval that counts the right answers
+--- evals/Program.cs
+using OpenAI.Chat;
+using Shop;
+
+var asker = new Asker(new ChatClient("gpt-4o-mini", Environment.GetEnvironmentVariable("OPENAI_API_KEY")));
+var good = 0;
+foreach (var (question, want) in new[] { ("What is the capital of France?", "Paris") })
+{
+    var answer = await asker.Ask(question);
+    var isRight = answer.Contains(want);
+    if (isRight) good++;
+}
+Console.WriteLine($"{good} right");
+return good > 0 ? 0 : 1;
+>>> eval tick: C#, a test that asserts
+--- tests/AnswersEval.cs
+using OpenAI.Chat;
+using Shop;
+using Xunit;
+
+public class AnswersEval
+{
+    [Fact]
+    public async Task Capital()
+    {
+        var asker = new Asker(new ChatClient("gpt-4o-mini", Environment.GetEnvironmentVariable("OPENAI_API_KEY")));
+        Assert.Contains("Paris", await asker.Ask("What is the capital of France?"));
+    }
+}
+>>> eval tick: C#, answers in a file for another step
+--- evals/Program.cs
+using OpenAI.Chat;
+using Shop;
+
+var asker = new Asker(new ChatClient("gpt-4o-mini", Environment.GetEnvironmentVariable("OPENAI_API_KEY")));
+await File.WriteAllTextAsync("answers.txt", await asker.Ask("What is the capital of France?"));
+>>> eval tick: C#, a scorer of the eval
+--- evals/Program.cs
+using OpenAI.Chat;
+using Shop;
+
+public static class Program
+{
+    private static double Score(string answer, string want) => answer.Contains(want) ? 1.0 : 0.0;
+
+    public static async Task<int> Main()
+    {
+        var asker = new Asker(new ChatClient("gpt-4o-mini", Environment.GetEnvironmentVariable("OPENAI_API_KEY")));
+        var answer = await asker.Ask("What is the capital of France?");
+        var score = Score(answer, "Paris");
+        Console.WriteLine(score);
+        return score < 0.5 ? 1 : 0;
+    }
+}
+>>> eval tick: C#, FluentAssertions
+--- tests/AnswersEval.cs
+using FluentAssertions;
+using OpenAI.Chat;
+using Shop;
+using Xunit;
+
+public class AnswersEval
+{
+    [Theory]
+    [InlineData("What is the capital of France?", "Paris")]
+    public async Task Answers(string question, string want)
+    {
+        var asker = new Asker(new ChatClient("gpt-4o-mini", Environment.GetEnvironmentVariable("OPENAI_API_KEY")));
+        var answer = await asker.Ask(question);
+        answer.Should().Contain(want);
+    }
+}
+=== lib/replier.rb
+--- lib/replier.rb
+require "openai"
+
+class Replier
+  def initialize(client: OpenAI::Client.new)
+    @client = client
+  end
+
+  def reply(text)
+    @client.chat(parameters: { model: "gpt-4o-mini", messages: [{ role: "user", content: text }] })
+  end
+end
+>>> eval tick: Ruby, an eval that counts the right answers
+--- evals/run.rb
+require_relative "../lib/replier"
+
+cases = { "What is the capital of France?" => "Paris" }
+right = cases.count do |question, want|
+  answer = Replier.new.reply(question)
+  answer.include?(want)
+end
+puts "#{right} of #{cases.size}"
+exit(1) if right < cases.size
+>>> eval tick: Ruby, a spec that expects
+--- spec/evals/replier_eval_spec.rb
+require_relative "../../lib/replier"
+
+RSpec.describe Replier do
+  subject(:answer) { Replier.new.reply("What is the capital of France?") }
+
+  it { expect(answer).to include("Paris") }
+end
+>>> eval tick: Ruby, answers in a file for another step
+--- evals/run.rb
+require "json"
+require_relative "../lib/replier"
+
+answers = ["What is the capital of France?"].map { |q| Replier.new.reply(q) }
+File.write("answers.json", JSON.generate(answers))
+>>> eval tick: Ruby, a scorer in a lambda
+--- evals/run.rb
+require_relative "../lib/replier"
+
+score = ->(answer) { answer.include?("Paris") ? 1 : 0 }
+total = ["What is the capital of France?"].sum { |q| score.call(Replier.new.reply(q)) }
+puts "score: #{total}"
+>>> eval tick: Ruby, a case with patterns
+--- evals/run.rb
+require_relative "../lib/replier"
+
+case Replier.new.reply("What is the capital of France?")
+when /Paris/ then puts "ok"
+else
+  warn "wrong"
+  exit 1
+end
+>>> eval tick: Ruby, results with a flag
+--- evals/run.rb
+require_relative "../lib/replier"
+
+CASES = [{ q: "What is the capital of France?", want: "Paris" }].freeze
+
+results = CASES.map do |c|
+  answer = Replier.new.reply(c[:q])
+  { question: c[:q], answer: answer, ok: answer.include?(c[:want]) }
+end
+results.each { |r| puts "#{r[:ok] ? 'PASS' : 'FAIL'} #{r[:question]}" }
+>>> eval tick: Ruby, a judge that is asked with the answer
+--- evals/run.rb
+require "openai"
+require_relative "../lib/replier"
+
+client = OpenAI::Client.new
+answer = Replier.new.reply("What is the capital of France?")
+verdict = client.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: "Is this answer right? #{answer}" }] })
+puts verdict.dig("choices", 0, "message", "content")
+>>> no eval tick: Ruby, a method that shows one, without brackets
+--- evals/run.rb
+require_relative "../lib/replier"
+
+def show(question)
+  puts "Q: #{question}"
+  puts "A: #{Replier.new.reply question}"
+rescue OpenAI::Error => e
+  warn e.message
+end
+
+show "What is the capital of France?"
+show "And of Italy?"
+>>> no eval tick: Ruby, a table that is printed
+--- evals/run.rb
+require_relative "../lib/replier"
+
+QUESTIONS = ["What is the capital of France?", "And of Italy?"].freeze
+
+def ask_all(replier)
+  QUESTIONS.to_h { |q| [q, replier.reply(q)] }
+end
+
+rows = ask_all(Replier.new)
+width = rows.keys.map(&:length).max
+rows.each do |question, answer|
+  puts question.ljust(width) + " | " + answer
+end
+puts
+>>> eval tick: Ruby, an assertion of its own
+--- evals/run.rb
+require_relative "../lib/replier"
+
+def check(name, ok)
+  puts "#{ok ? 'ok' : 'FAIL'} #{name}"
+  @failed = true unless ok
+end
+
+answer = Replier.new.reply("What is the capital of France?")
+check "capital", answer.include?("Paris")
+exit 1 if @failed
+>>> eval tick: Ruby, an answer in a condition behind
+--- evals/run.rb
+require_relative "../lib/replier"
+
+answer = Replier.new.reply("What is the capital of France?")
+abort "wrong: #{answer}" unless answer =~ /Paris/
+puts "ok"
+>>> eval tick: Ruby, a spec on one line
+--- spec/evals/replier_eval_spec.rb
+require_relative "../../lib/replier"
+
+RSpec.describe Replier do
+  it("answers") { expect(Replier.new.reply("What is the capital of France?")).to include("Paris") }
+end
+=== src/Asker.php
+--- src/Asker.php
+<?php
+namespace Shop;
+use OpenAI\Client;
+final class Asker
+{
+    public function __construct(private Client $client) {}
+
+    public function ask(string $question): string
+    {
+        $res = $this->client->responses()->create(['model' => 'gpt-4o-mini', 'input' => $question]);
+        return $res->outputText;
+    }
+}
+>>> eval tick: PHP, an eval that counts the right answers
+--- evals/run.php
+<?php
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use Shop\Asker;
+
+$asker = new Asker(OpenAI::client(getenv('OPENAI_API_KEY')));
+$right = 0;
+foreach (['What is the capital of France?' => 'Paris'] as $question => $want) {
+    $answer = $asker->ask($question);
+    $right += str_contains($answer, $want) ? 1 : 0;
+}
+echo "$right right\n";
+exit($right > 0 ? 0 : 1);
+>>> eval tick: PHP, a test that asserts
+--- tests/evals/AnswersEvalTest.php
+<?php
+
+use PHPUnit\Framework\TestCase;
+use Shop\Asker;
+
+final class AnswersEvalTest extends TestCase
+{
+    public function testCapital(): void
+    {
+        $asker = new Asker(OpenAI::client(getenv('OPENAI_API_KEY')));
+        $this->assertStringContainsString('Paris', $asker->ask('What is the capital of France?'));
+    }
+}
+>>> eval tick: PHP, array_map and a filter
+--- evals/run.php
+<?php
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use Shop\Asker;
+
+$asker = new Asker(OpenAI::client(getenv('OPENAI_API_KEY')));
+$cases = json_decode(file_get_contents(__DIR__ . '/cases.json'), true);
+$results = array_map(fn (array $case) => [
+    'question' => $case['question'],
+    'answer' => $asker->ask($case['question']),
+    'want' => $case['want'],
+], $cases);
+$failed = array_filter($results, fn (array $r) => stripos($r['answer'], $r['want']) === false);
+echo count($failed) . " failed\n";
+exit($failed === [] ? 0 : 1);
+>>> eval tick: PHP, a function that scores
+--- evals/run.php
+<?php
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use Shop\Asker;
+
+function score(string $answer, string $want): int
+{
+    return preg_match('/' . $want . '/i', $answer);
+}
+
+$asker = new Asker(OpenAI::client(getenv('OPENAI_API_KEY')));
+$total = 0;
+foreach (['What is the capital of France?' => 'Paris'] as $question => $want) {
+    $total += score($asker->ask($question), $want);
+}
+printf("%d right\n", $total);
+>>> eval tick: PHP, a file for another step
+--- evals/run.php
+<?php
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use Shop\Asker;
+
+$asker = new Asker(OpenAI::client(getenv('OPENAI_API_KEY')));
+$answers = [];
+foreach (file(__DIR__ . '/questions.txt', FILE_IGNORE_NEW_LINES) as $question) {
+    $answers[] = ['question' => $question, 'answer' => $asker->ask($question)];
+}
+file_put_contents(__DIR__ . '/answers.json', json_encode($answers));
+=== src/ask.rs
+--- Cargo.toml
+[package]
+name = "shop"
+--- src/lib.rs
+pub mod ask;
+--- src/ask.rs
+use async_openai::Client;
+
+pub async fn ask<C: Config>(client: &Client<C>, question: &str) -> Result<String, OpenAIError> {
+    let res = client.responses().create(request(question)).await?;
+    Ok(res.output_text())
+}
+>>> eval tick: Rust, an eval that ensures the answer
+--- examples/evals.rs
+use async_openai::Client;
+use shop::ask;
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let answer = ask::ask(&Client::new(), "What is the capital of France?").await?;
+    anyhow::ensure!(answer.contains("Paris"), "wrong: {answer}");
+    Ok(())
+}
+>>> eval tick: Rust, an eval that counts the right answers
+--- examples/evals.rs
+use async_openai::Client;
+use shop::ask;
+
+#[tokio::main]
+async fn main() {
+    let client = Client::new();
+    let mut right = 0;
+    for (question, want) in [("What is the capital of France?", "Paris")] {
+        match ask::ask(&client, question).await {
+            Ok(answer) if answer.contains(want) => right += 1,
+            Ok(answer) => println!("wrong: {answer}"),
+            Err(e) => eprintln!("{e}"),
+        }
+    }
+    println!("{right} right");
+}
+>>> eval tick: Rust, a match that gives the text
+--- examples/evals.rs
+use async_openai::Client;
+use shop::ask;
+
+struct Case { question: &'static str, want: &'static str }
+
+const CASES: &[Case] = &[Case { question: "What is the capital of France?", want: "Paris" }];
+
+#[tokio::main]
+async fn main() -> std::process::ExitCode {
+    let client = Client::new();
+    let mut failed = 0;
+    for case in CASES {
+        let answer = match ask::ask(&client, case.question).await {
+            Ok(text) => text,
+            Err(e) => {
+                eprintln!("{e}");
+                failed += 1;
+                continue;
+            }
+        };
+        let ok = answer.to_lowercase().contains(&case.want.to_lowercase());
+        println!("{} {}", if ok { "PASS" } else { "FAIL" }, case.question);
+        if !ok { failed += 1; }
+    }
+    if failed > 0 { std::process::ExitCode::FAILURE } else { std::process::ExitCode::SUCCESS }
+}
+>>> eval tick: Rust, a test that is an eval
+--- tests/evals.rs
+use async_openai::Client;
+use shop::ask;
+
+#[tokio::test]
+async fn capital() {
+    let answer = ask::ask(&Client::new(), "What is the capital of France?").await.expect("the model answers");
+    assert!(answer.contains("Paris"), "got {answer}");
+}
+>>> eval tick: Rust, a function that scores
+--- examples/evals.rs
+use async_openai::Client;
+use shop::ask;
+
+fn score(answer: &str, want: &str) -> f64 {
+    if answer.contains(want) { 1.0 } else { 0.0 }
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let client = Client::new();
+    let answers = futures::future::try_join_all(["What is the capital of France?"].iter().map(|q| ask::ask(&client, q))).await?;
+    let total: f64 = answers.iter().map(|a| score(a, "Paris")).sum();
+    println!("{total}");
+    Ok(())
+}
+=== Sources/App/Asker.swift
+--- Package.swift
+let package = Package(name: "App", targets: [.target(name: "App"), .executableTarget(name: "evals")])
+--- Sources/App/Asker.swift
+import OpenAI
+
+public struct Asker {
+    let client: OpenAIProtocol
+
+    public func ask(_ question: String) async throws -> String {
+        let query = ChatQuery(messages: [.user(.init(content: .string(question)))], model: .gpt4_o)
+        return try await client.chats(query: query).choices[0].message.content ?? ""
+    }
+}
+>>> eval tick: Swift, an eval that counts the right answers
+--- Sources/evals/main.swift
+import App
+import Foundation
+import OpenAI
+
+let asker = Asker(client: OpenAI(apiToken: key))
+var right = 0
+for (question, want) in ["What is the capital of France?": "Paris"] {
+    let answer = try await asker.ask(question)
+    if answer.contains(want) { right += 1 }
+}
+print("\(right) right")
+exit(right > 0 ? 0 : 1)
+>>> eval tick: Swift, a test that expects
+--- Tests/evals/AnswersEvalTests.swift
+import App
+import OpenAI
+import Testing
+
+@Test func capital() async throws {
+    let answer = try await Asker(client: OpenAI(apiToken: key)).ask("What is the capital of France?")
+    #expect(answer.contains("Paris"))
+}
+>>> eval tick: Swift, a filter and an exit
+--- Sources/evals/main.swift
+import App
+import Foundation
+import OpenAI
+
+struct Case { let question: String; let want: String }
+
+let cases = [Case(question: "What is the capital of France?", want: "Paris")]
+let asker = Asker(client: OpenAI(apiToken: key))
+var failures = 0
+for c in cases {
+    guard let answer = try? await asker.ask(c.question) else {
+        failures += 1
+        continue
+    }
+    if !answer.localizedCaseInsensitiveContains(c.want) {
+        print("FAIL \(c.question): \(answer)")
+        failures += 1
+    }
+}
+exit(failures == 0 ? 0 : 1)
+>>> eval tick: Swift, a scorer beside it
+--- Sources/evals/main.swift
+import App
+import OpenAI
+
+let asker = Asker(client: OpenAI(apiToken: key))
+let answer = try await asker.ask("What is the capital of France?")
+let result = Scorer().score(answer: answer, want: "Paris")
+print(result)
+--- Sources/evals/Scorer.swift
+struct Scorer {
+    func score(answer: String, want: String) -> Double {
+        answer.contains(want) ? 1 : 0
+    }
+}
+=== lib/asker.dart
+--- pubspec.yaml
+name: shop
+--- lib/asker.dart
+import 'package:dart_openai/dart_openai.dart';
+
+class Asker {
+  Asker(this.client);
+  final OpenAI client;
+
+  Future<String> ask(String question) async {
+    final res = await client.chat.create(model: 'gpt-4o-mini', messages: [message(question)]);
+    return res.choices.first.message.content!.first.text!;
+  }
+}
+>>> eval tick: Dart, an eval that counts the right answers
+--- evals/run.dart
+import 'dart:io';
+
+import 'package:dart_openai/dart_openai.dart';
+import 'package:shop/asker.dart';
+
+void main() async {
+  final asker = Asker(OpenAI.instance);
+  var right = 0;
+  final cases = {'What is the capital of France?': 'Paris'};
+  for (final c in cases.entries) {
+    final answer = await asker.ask(c.key);
+    if (answer.contains(c.value)) right++;
+  }
+  print('$right of ${cases.length}');
+  exit(right == cases.length ? 0 : 1);
+}
+>>> eval tick: Dart, a test that expects
+--- test/evals/asker_eval_test.dart
+import 'package:dart_openai/dart_openai.dart';
+import 'package:shop/asker.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('capital', () async {
+    expect(await Asker(OpenAI.instance).ask('What is the capital of France?'), contains('Paris'));
+  });
+}
+>>> eval tick: Dart, a map with checks
+--- evals/run.dart
+import 'dart:io';
+
+import 'package:dart_openai/dart_openai.dart';
+import 'package:shop/asker.dart';
+
+final checks = <String, bool Function(String)>{
+  'What is the capital of France?': (a) => a.contains('Paris'),
+};
+
+Future<void> main() async {
+  final asker = Asker(OpenAI.instance);
+  var failed = 0;
+  for (final MapEntry(key: question, value: check) in checks.entries) {
+    final answer = await asker.ask(question);
+    if (!check(answer)) failed++;
+  }
+  exitCode = failed == 0 ? 0 : 1;
+}
+=== lib/shop/ask.ex
+--- lib/shop/ask.ex
+defmodule Shop.Ask do
+  def ask(question) do
+    client = OpenaiEx.new(System.fetch_env!("OPENAI_API_KEY"))
+    {:ok, res} = OpenaiEx.Chat.Completions.create(client, %{model: "gpt-4o-mini", messages: [%{role: "user", content: question}]})
+    res["choices"]
+  end
+end
+>>> eval tick: Elixir, an eval that counts the right answers
+--- evals/run.exs
+cases = [{"What is the capital of France?", "Paris"}]
+
+right =
+  Enum.count(cases, fn {question, want} ->
+    question |> Shop.Ask.ask() |> String.contains?(want)
+  end)
+
+IO.puts("#{right} of #{length(cases)}")
+if right < length(cases), do: System.halt(1)
+>>> eval tick: Elixir, a test that asserts
+--- test/evals/ask_eval_test.exs
+defmodule Shop.AskEvalTest do
+  use ExUnit.Case
+
+  test "capital" do
+    assert Shop.Ask.ask("What is the capital of France?") =~ "Paris"
+  end
+end
+>>> eval tick: Elixir, answers in a file for another step
+--- evals/run.exs
+answers = Enum.map(["What is the capital of France?"], &Shop.Ask.ask/1)
+File.write!("answers.json", Jason.encode!(answers))
+>>> eval tick: Elixir, a module with a score
+--- evals/run.exs
+defmodule Evals.Run do
+  @cases [%{question: "What is the capital of France?", want: "Paris"}]
+
+  def run do
+    results = Enum.map(@cases, fn c -> Map.put(c, :answer, Shop.Ask.ask(c.question)) end)
+    passed = Enum.count(results, &passed?/1)
+    IO.puts("#{passed}/#{length(results)}")
+    if passed < length(results), do: System.halt(1)
+  end
+
+  defp passed?(%{answer: answer, want: want}), do: String.contains?(answer, want)
+end
+
+Evals.Run.run()
+>>> eval tick: Elixir, a regular expression in a cond
+--- evals/run.exs
+answer = Shop.Ask.ask("What is the capital of France?")
+
+cond do
+  answer =~ ~r/Paris/ -> IO.puts("ok")
+  true -> raise "wrong: #{answer}"
+end
+>>> eval tick: Elixir, tasks and a filter
+--- evals/run.exs
+wrong =
+  ["What is the capital of France?"]
+  |> Task.async_stream(&Shop.Ask.ask/1, timeout: 60_000)
+  |> Enum.map(fn {:ok, answer} -> answer end)
+  |> Enum.reject(&String.contains?(&1, "Paris"))
+
+if wrong != [], do: exit({:shutdown, 1})

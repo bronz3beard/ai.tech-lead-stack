@@ -595,6 +595,12 @@ function askingIn(unit: Unit, through: ReadonlyMap<string, string>) {
   return { asksOf, mayFake, makersOf, mayReplace, around };
 }
 
+/** Where a file asks something that leads to the call. */
+export interface AskedAt {
+  file: string;
+  at: number;
+  lead: Lead;
+}
 /** One on the way from the call to a test. */
 interface Step {
   lead: Lead;
@@ -661,8 +667,9 @@ export function asksIn({
   return ({ file, line }: { file: string; line: number }) => {
     const asking = new Set<string>();
     const coming = new Set<string>();
+    const asks: AskedAt[] = [];
     const own = byFile.get(file);
-    if (!own) return { asking, coming };
+    if (!own) return { asking, coming, asks };
     let start = 0;
     for (let n = 1; n < line; n++) start = own.body.indexOf('\n', start) + 1;
     const next = own.body.indexOf('\n', start);
@@ -683,7 +690,7 @@ export function asksIn({
     if (first) add({ lead: first, given: [], way: [] });
     for (const { lead, given, way: before } of queue) {
       if (queue.length > MAX_LEADS)
-        return { asking, coming: new Set<string>() };
+        return { asking, coming: new Set<string>(), asks };
       const files = new Set([lead.file, ...(users.get(lead.file) ?? [])]);
       const makers = lead.type ? makersOf(lead, files) : [];
       for (const from of files) {
@@ -694,7 +701,10 @@ export function asksIn({
         const hasHeirs = !HAS_NO_HEIRS.has(unit.language);
         for (const ask of reader.asksOf(lead, makers)) {
           const all = ask.isGiven && hasHeirs ? [...given, lead] : given;
-          if (ask.isRun) asking.add(from);
+          if (ask.isRun) {
+            asking.add(from);
+            asks.push({ file: from, at: ask.at, lead });
+          }
           // An address that is only named is no function.
           const way = ask.isRun ? [...before, lead] : before;
           const isSure =
@@ -711,6 +721,6 @@ export function asksIn({
         }
       }
     }
-    return { asking, coming };
+    return { asking, coming, asks };
   };
 }

@@ -350,7 +350,7 @@ describe('known limits', () => {
       'CL-EVAL',
       {
         'cmd/eval-worker/main.go':
-          'package main\nimport "example.com/x/ask"\nfunc main() { for range jobs { ask.Ask(c, "q") } }\n',
+          'package main\nimport "example.com/x/ask"\nfunc main() { for range jobs { store.Save(ask.Ask(c, "q")) } }\n',
       },
       'present cmd/eval-worker/main.go',
     ],

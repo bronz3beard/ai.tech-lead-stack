@@ -10,7 +10,7 @@ import { runsOn, type Workflow } from './detect-gates';
 import { HIDES_MARK, MAY_MARK, usesMadeMark } from './dotnet-marks';
 import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
-import { asksIn } from './language-asks';
+import { type AskedAt, asksIn } from './language-asks';
 import {
   type Ci,
   ciFor,
@@ -33,6 +33,7 @@ import {
 } from './language-links';
 import { foldersAbove, isProjectFile, runsTest } from './language-runs';
 import { mayRunOne } from './language-singles';
+import { onlyShows } from './language-shown';
 import { handsOwnObject } from './language-stand-ins';
 import { type Helpers, helpersOf, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
@@ -822,7 +823,8 @@ export function languageVerdicts({
   );
   const isBeside = (file: string) =>
     isTestPath(file) || isSurelyNamedEval(file);
-  const handsOwn = once((file) => {
+  /** The file of an eval, and what stands beside it. */
+  const nearOf = (file: string) => {
     const near = reachedFrom({ graph: sure, from: [file] });
     const isNear = (f: string) =>
       near.has(f) || path.posix.dirname(f) === path.posix.dirname(file);
@@ -834,8 +836,24 @@ export function languageVerdicts({
         isBeside(u.file) &&
         isNear(u.file)
     );
-    return handsOwnObject({ units: [own, ...units], through, isBeside });
-  });
+    return [own, ...units];
+  };
+  const handsOwn = once((file) =>
+    handsOwnObject({ units: nearOf(file), through, isBeside })
+  );
+  /** Whether nothing in an eval may judge the answers it asks for. */
+  const shows = ({ id, language }: EvalFile, asks: readonly AskedAt[]) =>
+    language !== 'python' &&
+    onlyShows({
+      units: nearOf(id),
+      asked: asks
+        .filter((a) => !isBeside(a.lead.file))
+        .map(({ file, at, lead }) => ({
+          file,
+          at,
+          name: lead.name || lead.type,
+        })),
+    });
   const isEval = new Set(evals);
   const evalFiles = [
     ...units
@@ -883,7 +901,7 @@ export function languageVerdicts({
         own,
         evals,
         code: evalFiles.filter((e) => e.language === language),
-        asks: (e) => !asks || asks.asking.has(e.id),
+        asks: (e) => !asks || (asks.asking.has(e.id) && !shows(e, asks.asks)),
         startsUse: ({ id, top, isScript }) =>
           isScript ||
           [id, ...(links.get(id) ?? []).filter((f) => users.has(f))].some((f) =>

@@ -974,7 +974,7 @@ describe('files that look like an eval', () => {
       'Rust',
       {
         'src/evals.rs':
-          'pub fn x() {}\n#[test]\nfn a() { crate::ask::ask(real); }\n',
+          'pub fn x() {}\n#[test]\nfn a() { assert!(crate::ask::ask(real)); }\n',
       },
       'present src/evals.rs',
     ],
@@ -1061,7 +1061,7 @@ describe('files that look like an eval', () => {
       'PHP',
       {
         'evals/run.php':
-          '<?php\nuse Shop\\Ask;\n$ask = app(Ask::class)->ask($c, "q");\n',
+          '<?php\nuse Shop\\Ask;\n$ask = app(Ask::class)->ask($c, "q");\nassert($ask === "a");\n',
       },
       'present evals/run.php',
     ],
@@ -1070,14 +1070,14 @@ describe('files that look like an eval', () => {
       'Ruby',
       {
         'evals/run.rb':
-          'require_relative "../lib/ask"\ndef run_all\n  Asker.new.ask(real, "q")\nend\n\nrun_all\n',
+          'require_relative "../lib/ask"\ndef run_all\n  exit 1 if Asker.new.ask(real, "q").empty?\nend\n\nrun_all\n',
       },
       'present evals/run.rb',
     ],
     [
       'a script that gives the call to a loop',
       'Elixir',
-      { 'evals/run.exs': 'Enum.each(["a"], &Shop.Ask.ask/1)\n' },
+      { 'evals/run.exs': 'true = Enum.all?(["a"], &Shop.Ask.ask/1)\n' },
       'present evals/run.exs',
     ],
     [
@@ -1085,7 +1085,7 @@ describe('files that look like an eval', () => {
       'C#',
       {
         'evals/Program.cs':
-          'using Shop;\n\nvar client = new ChatClient("m", key);\nforeach (var q in new[] { "a", "b" })\n{\n    Console.WriteLine(await Ask.Go(client, q));\n}\n',
+          'using Shop;\n\nvar client = new ChatClient("m", key);\nforeach (var q in new[] { "a", "b" })\n{\n    Check(await Ask.Go(client, q));\n}\n',
       },
       'present evals/Program.cs',
     ],
@@ -1119,7 +1119,7 @@ describe('files that look like an eval', () => {
       'PHP',
       {
         'evals/run.php':
-          '<?php\nuse Shop\\Ask;\nfunction total($n)\n{\n    return $n;\n}\n(new Ask())->ask($c, "q");\n',
+          '<?php\nuse Shop\\Ask;\nfunction total($n)\n{\n    return $n;\n}\nassert((new Ask())->ask($c, "q") === "a");\n',
       },
       'present evals/run.php',
     ],
@@ -1169,7 +1169,7 @@ describe('files that look like an eval', () => {
     ],
   ])('a C# eval with a mark: %s', (_, mark, more, want) => {
     const file = 'tests/AnswersEval.cs';
-    const text = `using Shop;\npublic class AnswersEval\n{\n    ${mark} public void A() { Ask.Go(real, "q"); }\n    ${more}\n}\n`;
+    const text = `using Shop;\npublic class AnswersEval\n{\n    ${mark} public void A() { Assert.Equal("a", Ask.Go(real, "q")); }\n    ${more}\n}\n`;
     expect(judge('C#', { [file]: text })).toBe(`${want} ${file}`);
   });
   it('an eval in which nothing runs gives no tick, unless one more runs', () => {
@@ -1177,7 +1177,7 @@ describe('files that look like an eval', () => {
       expect(judge(name, { [file]: text })).toBe(`unknown ${file}`);
       const more = text.replace(
         /end\n$/,
-        '  it("b") { Asker.new.ask(c, "r") }\nend\n'
+        '  it("b") { expect(Asker.new.ask(c, "r")).to eq "a" }\nend\n'
       );
       expect(judge(name, { [file]: more })).toBe(`present ${file}`);
     }
