@@ -71,6 +71,56 @@ export const topEntries = (graph: GraphFile): Entry[] =>
 export const needOf = (requirement: string): 'eval' | 'harness' =>
   ['CL-EVAL', 'CL-JUDGE'].includes(requirement) ? 'eval' : 'harness';
 
+type Place = GraphFile['touchpoints'][number];
+
+/** The ids of the checks the script could not see at a place. An unknown blast
+ * radius is not a check. */
+export const unseenChecks = (place: Place) =>
+  place.unknown
+    .filter((u) => u !== 'blast')
+    .map((u) => u.replace(/^control:/, '').replace(/^lr7:/, 'LR7-'));
+
+/** Every check that could not be told, in one entry per folder, class and
+ * requirement, the most places first. `evidence` is what most of its places
+ * share: something that may do the check, or the place itself. */
+export function unseenEntries(graph: GraphFile) {
+  const groups = new Map<string, { places: Place[]; requirement: string }>();
+  for (const place of graph.touchpoints)
+    for (const requirement of unseenChecks(place)) {
+      const key = [folderOf(place.file), place.class, requirement].join('\n');
+      const group = groups.get(key);
+      if (group) group.places.push(place);
+      else groups.set(key, { places: [place], requirement });
+    }
+  return [...groups]
+    .sort(([a, x], [b, y]) => y.places.length - x.places.length || code(a, b))
+    .map(([, { places, requirement }]) => {
+      const seen = new Map<string, number>();
+      for (const { id, file, line } of places) {
+        const reasons = graph.notes
+          .filter((n) => n.touchpointId === id && n.rung === requirement)
+          .flatMap((n) => n.evidence);
+        for (const reason of reasons.length ? reasons : [`${file}:${line}`]) {
+          const isName = /^[\w$]+$/.test(reason);
+          const item = isName ? `${reason} ${file}:${line}` : reason;
+          seen.set(item, (seen.get(item) ?? 0) + 1);
+        }
+      }
+      const [[evidence]] = [...seen].sort(
+        ([a, x], [b, y]) => y - x || code(a, b)
+      );
+      const [{ file, class: cls }] = places;
+      return {
+        folder: folderOf(file),
+        class: cls,
+        requirement,
+        places,
+        evidence,
+        moreEvidence: seen.size - 1,
+      };
+    });
+}
+
 /** One entry in short, for `summary` and the report. */
 export function entryView({ gaps, ...group }: Entry) {
   const [first] = gaps;

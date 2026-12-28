@@ -80,9 +80,10 @@ describe('priorityText', () => {
     const p = {
       priority: 4,
       lowerBound: true,
-      unknownInputs: ['exposure:clean-code'],
+      unknownInputs: ['control:CL-GATE'],
     };
-    expect(priorityText(p)).toBe('≥ 4 (unknown: exposure:clean-code)');
+    expect(priorityText(p)).toBe('≥ 4 (unknown: control:CL-GATE)');
+    expect(priorityText({ ...p, unknownInputs: [] })).toBe('≥ 4');
     expect(priorityText({ ...p, priority: 1 / 3, lowerBound: false })).toBe(
       '0.33'
     );
@@ -252,10 +253,53 @@ describe('renderReport', () => {
     );
   });
 
-  it('prints a lower-bound priority as one, and its unknown inputs in the matrix', () => {
+  it('prints a lower-bound priority as one, and says once which audits did not run', () => {
     expect(report).not.toMatch(/priority 6\b|\| 6 \|/);
     expect(entries.every(([head]) => head.includes('priority ≥ 6'))).toBe(true);
-    expect(report).toContain('| ≥ 6 (unknown: exposure:clean-code) |');
+    expect(report).toContain('| ≥ 6 |');
+    expect(report).not.toContain('exposure:');
+    const why = report.split('\n').filter((l) => l.startsWith('≥ marks'));
+    expect(why).toHaveLength(1);
+    expect(why[0]).toContain('can rise but not fall');
+    expect(why[0]).toContain('`/tls:clean-code-audit`');
+    expect(why[0]).not.toContain('/tls:security-audit');
+  });
+
+  it('lists what could not be told, with a file to open for each', () => {
+    const server = touchpoint({ class: 'mcp-tool-surface' });
+    const gate = (rungs: string[]) =>
+      renderReport({
+        graph: buildGraph({
+          ...input,
+          touchpoints: [server],
+          controls: rungs.map((rung) => control(rung)),
+          notes: [
+            {
+              touchpointId: server.id,
+              rung: 'CL-GATE',
+              state: 'unknown',
+              evidence: ['scripts/smoke.test.ts', 'x.test.ts'],
+            },
+          ],
+        }),
+        kinds,
+      });
+    const text = gate([]);
+    const section = text.slice(
+      text.indexOf('## Could not tell'),
+      text.indexOf('## Where AI is used')
+    );
+    expect(section).toContain('1 check at 1 place');
+    expect(section).toContain(
+      '| `CL-GATE` | Test this file on every pull request | `src` | mcp-tool-surface | 1 | `scripts/smoke.test.ts` and 1 more |'
+    );
+    // With nothing else missing, the first screen still points to it.
+    expect(gate(['CL-TYPE'])).toContain(
+      '\nNo gap was found, but 1 place has a check that [could not be told](#could-not-tell).\n'
+    );
+    const all = gate(['CL-TYPE', 'CL-GATE']);
+    expect(all).toContain('\nNo gap was found.\n');
+    expect(all).not.toContain('## Could not tell');
   });
 
   it('marks rungs by kind in the coverage matrix', () => {

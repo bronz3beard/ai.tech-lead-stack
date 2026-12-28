@@ -12,7 +12,11 @@ import {
   gapEntries,
   needOf,
   topEntries,
+  unseenChecks,
+  unseenEntries,
 } from './gap-groups';
+import { gapText } from './gap-text';
+import { unknownInputs } from './graph-joins';
 import type { GraphFile } from './graph-schema';
 import { type ModelPass, passTargets } from './model-pass';
 import { COVERAGE_TEXT, manifestText } from '../stack/stack';
@@ -148,15 +152,16 @@ const table = (head: readonly string[], rows: readonly string[][]) => [
 ];
 const num = (n: number) => String(Number(n.toFixed(2)));
 
-/** A priority as a number, or `≥ n (unknown: …)` when it is a lower bound. */
+/** A priority as a number, or `≥ n` with its unknown inputs when it is a lower
+ * bound. */
 export function priorityText(p: {
   priority: number;
   lowerBound: boolean;
   unknownInputs: readonly string[];
 }): string {
-  return p.lowerBound
-    ? `≥ ${num(p.priority)} (unknown: ${p.unknownInputs.join(', ')})`
-    : num(p.priority);
+  if (!p.lowerBound) return num(p.priority);
+  const why = p.unknownInputs.join(', ');
+  return `≥ ${num(p.priority)}${why ? ` (unknown: ${why})` : ''}`;
 }
 
 /** A link from the report, four folders below the repository, to `<file>:<line>`;
@@ -203,15 +208,14 @@ function entryLines(entry: Entry, i: number): string[] {
 
 type Place = GraphFile['touchpoints'][number];
 
-/** The ids of the checks the script could not see at a place. An unknown blast
- * radius is not a check. */
-const unseenChecks = (place: Place) =>
-  place.unknown
-    .filter((u) => u !== 'blast')
-    .map((u) => u.replace(/^control:/, '').replace(/^lr7:/, 'LR7-'));
+/** How many places have a check that could not be told. */
+const unseenPlaces = ({ touchpoints }: GraphFile) =>
+  touchpoints.filter((t) => unseenChecks(t).length > 0).length;
+const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 /** How many places use AI, and how many of them lack what. */
-function usageLine({ touchpoints, gaps }: GraphFile): string {
+function usageLine(graph: GraphFile): string {
+  const { touchpoints, gaps } = graph;
   const lacking = (need: 'eval' | 'harness') =>
     new Set(
       gaps
@@ -222,8 +226,7 @@ function usageLine({ touchpoints, gaps }: GraphFile): string {
     `${n} ${n === 1 ? 'needs' : 'need'} ${what}`;
   const n = touchpoints.length;
   if (n === 0) return 'No place that uses AI was found.';
-  const unseen = touchpoints.filter((t) => unseenChecks(t).length > 0).length;
-  return `AI is used in ${n} ${n === 1 ? 'place' : 'places'}: ${needs(lacking('eval'), 'an eval')}, ${needs(lacking('harness'), 'a harness check')}, ${unseen} could not be told.`;
+  return `AI is used in ${count(n, 'place')}: ${needs(lacking('eval'), 'an eval')}, ${needs(lacking('harness'), 'a harness check')}, ${unseenPlaces(graph)} could not be told.`;
 }
 
 /** One row per folder and class: how many places, which checks they have, need,
@@ -273,26 +276,67 @@ function usageRows(
     });
 }
 
+/** Why priorities are lower bounds, said once: the inputs that miss for every
+ * place, and what to do about them. */
+function lowerBoundLines({ gaps, sources }: GraphFile): string[] {
+  if (!gaps.some((g) => g.lowerBound)) return [];
+  const missing = sources
+    .filter((s) => unknownInputs([s]).length > 0)
+    .map((s) => `\`${s.command ?? s.id}\``)
+    .join(', ');
+  return [
+    '',
+    `≥ marks a priority that can rise but not fall: a check that could not be told counts as there${missing ? `, and there are no findings from ${missing} yet` : ''}.`,
+  ];
+}
+
 /** The first ten entries, with a count of what they leave out. */
 function whatToBuild(graph: GraphFile): string[] {
   const gaps = graph.gaps.length;
+  const unseen = unseenPlaces(graph);
   if (!gaps)
     return [
-      graph.touchpoints.some((t) => unseenChecks(t).length > 0)
-        ? 'No ranked gaps. Some controls are unknown (? in the matrix).'
-        : 'No gaps.',
+      unseen
+        ? `No gap was found, but ${count(unseen, 'place')} ${unseen === 1 ? 'has' : 'have'} a check that [could not be told](#could-not-tell).`
+        : 'No gap was found.',
     ];
   const all = gapEntries(graph).length;
   const top = topEntries(graph);
   const shown = top.reduce((n, e) => n + e.gaps.length, 0);
-  const count =
+  const shownOf =
     top.length === all
       ? `All ${gaps} gaps, in ${all} entries.`
       : `The first ${top.length} of ${all} entries, with ${shown} of ${gaps} gaps.`;
   return [
     ...top.flatMap(entryLines),
     '',
-    `${count} [graph.json](graph.json) lists every gap one by one.`,
+    `${shownOf} [graph.json](graph.json) lists every gap one by one.`,
+    ...lowerBoundLines(graph),
+  ];
+}
+
+/** Every check that may be there but was not proven, with a file to open. */
+function couldNotTell(graph: GraphFile): string[] {
+  const entries = unseenEntries(graph);
+  if (!entries.length) return [];
+  const checks = entries.reduce((n, e) => n + e.places.length, 0);
+  return [
+    '## Could not tell',
+    '',
+    `${count(checks, 'check')} at ${count(unseenPlaces(graph), 'place')}. The file named may hold the check, or the script cannot read the code there. Open it: when the check is there, nothing is missing; when it is not, build it.`,
+    '',
+    ...table(
+      ['Check', 'What it does', 'Folder', 'Kind', 'Places', 'Open'],
+      entries.map((e) => [
+        `\`${e.requirement}\``,
+        gapText({ cls: e.class, requirement: e.requirement }).cheapestControl,
+        `\`${e.folder}\``,
+        e.class,
+        String(e.places.length),
+        `\`${e.evidence}\`${e.moreEvidence ? ` and ${e.moreEvidence} more` : ''}`,
+      ])
+    ),
+    '',
   ];
 }
 
@@ -369,7 +413,7 @@ export function renderReport({
       ...byKind,
       lr7.join(', ') || '·',
       unvetted.join(', ') || '·',
-      priorityText(t.score),
+      priorityText({ ...t.score, unknownInputs: t.unknown }),
     ];
   });
   const checks = graph.checks.map((c) => [
@@ -393,7 +437,7 @@ export function renderReport({
     '',
     usageLine(graph),
     '',
-    'An **eval** is a set of known cases that shows whether the answers are still good. A **harness check** is code around the model, such as a schema, a test on every pull request or an input limit. A place counts once under each need it has, and under "could not be told" when at least one of its checks may be there but was not proven. [Where AI is used](#where-ai-is-used) shows them by folder. Below, one entry is one fix for every place it counts.',
+    'An **eval** is a set of known cases that shows whether the answers are still good. A **harness check** is code around the model, such as a schema, a test on every pull request or an input limit. A place counts once under each need, and as "could not be told" when a check may be there but was not proven. [Where AI is used](#where-ai-is-used) shows them by folder. Below, one entry is one fix for all its places.',
     '',
     '## What to build first',
     '',
@@ -421,6 +465,7 @@ export function renderReport({
         ]
       : []),
     '',
+    ...couldNotTell(graph),
     '## Where AI is used',
     '',
     ...(graph.touchpoints.length

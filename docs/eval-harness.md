@@ -622,11 +622,12 @@ When a findings source is `invalid` or `not-run`, or the retro ledger is
 `partial`, that input is counted as 0; a requirement the script cannot see is
 counted as met (`control:<rung>`, `lr7:<check>`), and an unseen blast radius as
 what the path gives (`blast`). If it could raise the priority, the priority is a
-**lower bound**, printed `≥ n (unknown: exposure:<source>, …)`, never as a bare
-number; a priority with coverage 1 and nothing unknown cannot rise, so it is
-exact. Gaps are ranked by priority, then touchpoint id, then the rung's ladder
-order (LR7 checks last). The weights and tables are a proposal, changed only by
-a reviewed code change.
+**lower bound**, printed `≥ n`, never as a bare number; `graph.json` lists the
+unknown inputs (`exposure:<source>`, `recurrence:retro` and those above); a
+priority with coverage 1 and nothing unknown cannot rise, so it is exact. Gaps
+are ranked by priority, then touchpoint id, then the rung's ladder order (LR7
+checks last). The weights and tables are a proposal, changed only by a reviewed
+code change.
 
 ## What to build
 
@@ -718,7 +719,9 @@ effort. The second says what goes wrong and links to the first place; up to
 three more places, or handlers a detector found unchecked, follow, and the rest
 is counted. A path without a folder is in the folder of the entry. The third
 line is the fix. A line below says how many entries and gaps are shown of how
-many; `graph.json` lists every gap.
+many; `graph.json` lists every gap. A last line explains `≥` and names, once for
+the whole report, the audits whose findings are not there. With no gap, the
+report says so, and how many places have a check that could not be told.
 
 Then come:
 
@@ -726,14 +729,19 @@ Then come:
    discovered language with its files, manifests and how it is read, then "Not
    parsed: <languages> (<n> files). Touchpoints there are found by fixed rules,
    and the controls marked ? are unknown, not absent." when any are.
-2. **Where AI is used**: one row per folder and touchpoint class, with the
+2. **Could not tell**, only when there is something to list: every check that
+   may be there but was not proven, in one row per check, folder and touchpoint
+   class, with the number of places and one file to open. That file is the one
+   most of the places share in the `notes` of `graph.json`; without a note it is
+   the place itself. The rows add up to the unknown checks of the graph.
+3. **Where AI is used**: one row per folder and touchpoint class, with the
    number of places, the checks they have, need, and could not be told, each
    with its number of places.
-3. **Coverage matrix**: one row per touchpoint with its rungs grouped by ladder
+4. **Coverage matrix**: one row per touchpoint with its rungs grouped by ladder
    kind (✓ present, ✗ missing, ? unknown), its LR7 checks, unvetted rungs and
-   priority.
-4. **Checks**: the judge checks (P15, P21).
-5. **What I could not see**: detector gaps, each language not parsed again (from
+   priority, with what is unknown about that touchpoint only.
+5. **Checks**: the judge checks (P15, P21).
+6. **What I could not see**: detector gaps, each language not parsed again (from
    `couldNotSee`), known CI files other than GitHub Actions (named, not read),
    sources with their status and command or file, the ai-impact line and the
    detector-limits table. P16–P18 are listed there as not computed in v1.

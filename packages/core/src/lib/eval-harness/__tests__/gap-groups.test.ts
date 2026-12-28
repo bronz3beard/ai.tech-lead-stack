@@ -1,4 +1,9 @@
-import { entryView, gapEntries, topEntries } from '../gap-groups';
+import {
+  entryView,
+  gapEntries,
+  topEntries,
+  unseenEntries,
+} from '../gap-groups';
 import { buildGraph } from '../graph';
 import type { Note } from '../note';
 import { ladderV1, touchpoint } from './fixtures/inputs';
@@ -73,6 +78,55 @@ describe('gapEntries', () => {
       'CL-EVAL',
       2,
     ]);
+  });
+});
+
+describe('unseenEntries', () => {
+  const unknown = (file: string, rung: string, evidence: string[]): Note => ({
+    touchpointId: `${file}#mcp-tools:1`,
+    rung,
+    state: 'unknown',
+    evidence,
+  });
+  const graph = graphOf(
+    [place('a/1.ts'), place('a/2.ts'), place('b/1.ts'), place('b/ask.go')],
+    [
+      unknown('a/1.ts', 'CL-GATE', ['a.test.ts', 'ci.yml']),
+      unknown('a/2.ts', 'CL-GATE', ['ci.yml']),
+      unknown('b/1.ts', 'CL-TYPE', ['parseInput']),
+    ]
+  );
+
+  it('groups what could not be told, with the evidence most places share', () => {
+    expect(
+      unseenEntries(graph).map((e) => [
+        e.folder,
+        e.requirement,
+        e.places.length,
+        e.evidence,
+        e.moreEvidence,
+      ])
+    ).toEqual([
+      ['a', 'CL-GATE', 2, 'ci.yml', 1],
+      ['b', 'CL-TYPE', 2, 'b/ask.go:1', 1],
+      ['b', 'CL-GATE', 1, 'b/ask.go:1', 0], // no detector gave a reason
+    ]);
+  });
+
+  it('adds the place to a reason that is only a name', () => {
+    const one = graphOf(
+      [place('b/1.ts')],
+      [unknown('b/1.ts', 'CL-TYPE', ['parseInput'])]
+    );
+    expect(unseenEntries(one)[0].evidence).toBe('parseInput b/1.ts:1');
+  });
+
+  it('counts every unknown check of the graph once', () => {
+    const places = unseenEntries(graph).flatMap((e) => e.places);
+    const checks = graph.touchpoints.flatMap((t) =>
+      t.unknown.filter((u) => u !== 'blast')
+    );
+    expect(places).toHaveLength(checks.length);
   });
 });
 
