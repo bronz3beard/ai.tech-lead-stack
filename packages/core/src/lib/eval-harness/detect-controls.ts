@@ -20,7 +20,7 @@ import { mayBeLoose, mayTakeAll } from './schemas';
 import { hasTest } from './test-files';
 import { Mocks } from './test-mocks';
 import { Sources } from './trace-client';
-import { type Place, surelyRuns } from './way-to-call';
+import { type Place, replacesModel, surelyRuns } from './way-to-call';
 
 export interface Control {
   id: string;
@@ -91,6 +91,12 @@ export function testControls({
     });
 }
 
+/** Whether another one than the model may answer the eval in a file. */
+const isFaked = (file: string, mocks?: ReadonlyMap<string, Mocks>) => {
+  const own = mocks?.get(file);
+  return !!own && replacesModel(own);
+};
+
 /** One `CL-EVAL` per eval script that runs a file. It covers the code
  * touchpoints that the file surely leads to (never one inside the file itself)
  * and the prompts that its strings, or those it imports, name. */
@@ -118,7 +124,7 @@ export function evalControls({
   return found.map(({ dir, key, entries }) => {
     const proofs = entries.filter(judges);
     const names = proofs
-      .filter((e) => !hasIdle(idle, sources.get(e)))
+      .filter((e) => !hasIdle(idle, sources.get(e)) && !isFaked(e, mocks))
       .map((e) => namesIn(sources.get(e), sources));
     const ways = proofs.map((from) =>
       runsOf({ from, mocks: mocks?.get(from), isMeasured: true })
@@ -141,7 +147,8 @@ export function evalControls({
 /** `CL-EVAL` is unknown for a touchpoint that a doubtful eval may cover: its
  * files may lead there by an import that the graph does not follow, or, for a
  * prompt, name it; and for a prompt when a sure one names only its folder, goes
- * over cases that are not there, or only shows the answers. */
+ * over cases that are not there, replaces the model, or only shows the
+ * answers. */
 export function evalNotes({
   touchpoints,
   evals,
@@ -190,7 +197,10 @@ export function evalNotes({
       return (
         named === 'folder' ||
         (named === 'prompt' &&
-          (!isSure || !judges(file) || hasIdle(idle, sources.get(file))))
+          (!isSure ||
+            !judges(file) ||
+            isFaked(file, mocks) ||
+            hasIdle(idle, sources.get(file))))
       );
     };
     return unknownNote({

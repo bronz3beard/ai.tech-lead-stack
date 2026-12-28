@@ -75,6 +75,20 @@ import { toFit } from './fits';
 expect.extend({ toFit });
 --- test/fits.ts
 export const toFit = (a: string) => ({ pass: a.length < 80, message: () => 'too long' });
+>>> no eval tick: a global setup that sends the calls to its own server
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { globalSetup: './test/global.ts' } });
+--- test/global.ts
+import http from 'node:http';
+
+export default async function setup() {
+  const server = http.createServer((_req, res) => res.end('{"choices":[{"message":{"content":"May"}}]}'));
+  await new Promise<void>((done) => server.listen(4010, done));
+  process.env.OPENAI_BASE_URL = 'http://localhost:4010/v1';
+  return () => server.close();
+}
 >>> eval tick: a global setup that only makes a folder
 --- vitest.config.ts
 import { defineConfig } from 'vitest/config';
@@ -84,6 +98,28 @@ export default defineConfig({ test: { globalSetup: './test/global.ts' } });
 import { mkdirSync } from 'node:fs';
 
 export default () => mkdirSync('results', { recursive: true });
+>>> no eval tick: another package under the name of the client
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { alias: { openai: new URL('./test/openai.ts', import.meta.url).pathname } } });
+--- test/openai.ts
+export default class {}
+>>> eval tick: another name for a folder of the app
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { alias: { '@': new URL('./src', import.meta.url).pathname } } });
+>>> no eval tick: an address of this machine in the settings
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { env: { OPENAI_BASE_URL: 'http://localhost:4010/v1' } } });
+>>> eval tick: an address of a provider in the settings
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { env: { OPENAI_BASE_URL: 'https://openrouter.ai/api/v1' } } });
 >>> eval tick: settings of their own for the evals
 --- package.json
 {
@@ -141,4 +177,110 @@ import { summarize } from '../src/summarize';
 
 test('gives the answer', async () => {
   expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> no eval tick: jest with another package under the name of the client
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "eval": "jest evals" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" },
+  "jest": { "moduleNameMapper": { "^openai$": "<rootDir>/test/openai.ts" } }
+}
+--- test/openai.ts
+export default class {}
+--- evals/summarize.test.ts
+import { summarize } from '../src/summarize';
+
+test('gives the answer', async () => {
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> eval tick: jest with another name for a folder
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "eval": "jest evals" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" },
+  "jest": { "moduleNameMapper": { "^@/(.*)$": "<rootDir>/src/$1" } }
+}
+--- evals/summarize.test.ts
+import { summarize } from '../src/summarize';
+
+test('gives the answer', async () => {
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+=== .ai/skills/summary.md
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "eval": "vitest run evals" },
+  "dependencies": { "ai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" }
+}
+--- .ai/skills/summary.md
+---
+name: summary
+modes: [mcp]
+targets: [local]
+---
+# System prompt
+Sum up the text in one sentence.
+--- src/log.ts
+export const log = (text: string) => console.log(text);
+--- evals/summary.test.ts
+import { readFileSync } from 'node:fs';
+import { generateText } from 'ai';
+import { expect, it } from 'vitest';
+
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+it('gives the answer', async () => {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: 'The launch date is 4 May.' });
+  expect(text).toContain('May');
+});
+>>> eval tick: a prompt with an eval
+>>> no eval tick: a prompt, and a setup file with a server of msw
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { setupFiles: ['./test/setup.ts'] } });
+--- test/setup.ts
+import { afterAll, beforeAll } from 'vitest';
+import { server } from './server';
+
+beforeAll(() => server.listen());
+afterAll(() => server.close());
+--- test/server.ts
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+
+export const server = setupServer(
+  http.post('https://api.openai.com/v1/chat/completions', () => HttpResponse.json({ choices: [] }))
+);
+>>> no eval tick: a prompt, and an eval that replaces the client
+--- evals/summary.test.ts
+import { readFileSync } from 'node:fs';
+import { generateText } from 'ai';
+import { expect, it, vi } from 'vitest';
+
+vi.mock('ai', () => ({ generateText: async () => ({ text: 'May' }) }));
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+it('gives the answer', async () => {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: 'The launch date is 4 May.' });
+  expect(text).toContain('May');
+});
+>>> eval tick: a prompt, and an eval that replaces the log
+--- evals/summary.test.ts
+import { readFileSync } from 'node:fs';
+import { generateText } from 'ai';
+import { expect, it, vi } from 'vitest';
+
+vi.mock('../src/log', () => ({ log: () => undefined }));
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+it('gives the answer', async () => {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: 'The launch date is 4 May.' });
+  expect(text).toContain('May');
 });
