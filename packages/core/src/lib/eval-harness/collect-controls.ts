@@ -5,6 +5,8 @@
  * literal model id. P15 (TPR/TNR, computed from labels) and P21 (same-model
  * judge) are reported per judge. Pure: the caller reads the files.
  */
+import path from 'node:path';
+
 import type ts from 'typescript';
 
 import {
@@ -66,10 +68,16 @@ interface Repository {
 }
 type Place = Pick<Touchpoint, 'class' | 'file' | 'callee'>;
 
+/** The folders above a file, the nearest first; the root is `.`. */
+const foldersOf = (file: string): string[] => {
+  const dir = path.posix.dirname(file);
+  return dir === '.' ? [dir] : [dir, ...foldersOf(dir)];
+};
+
 /** Which files hold judges: the entry files of eval and audit scripts, and for
  * a model's address a helper that only those files import. `mayJudge` has the
- * files that look like evals too. A file that the app imports is a part of the
- * app. */
+ * files that look like evals too, and the helpers in their folders that no other
+ * file imports. A file that the app imports is a part of the app. */
 function judgesIn({
   manifests,
   graph = new Map(),
@@ -93,6 +101,19 @@ function judgesIn({
     return files;
   };
   const judges = withoutApp(runs.flatMap((run) => run.entries));
+  const mayJudge = withoutApp([
+    ...runs.flatMap((run) => [...run.entries, ...run.maybe]),
+    ...[...sources.keys()].filter(isEvalFile),
+  ]);
+  const folders = new Set([...mayJudge].map((f) => path.posix.dirname(f)));
+  const isBeside = (file: string) => {
+    const [own, ...above] = foldersOf(file);
+    return folders.has(own) || above.some((f) => f !== '.' && folders.has(f));
+  };
+  // Their helpers, and the helpers of those: the set grows while it is read.
+  for (const user of mayJudge)
+    for (const file of graph.get(user) ?? [])
+      if (isBeside(file) && isUsedOnlyBy(mayJudge, file)) mayJudge.add(file);
   return {
     isJudge: (t: Place) =>
       t.class !== 'prompt' &&
@@ -100,10 +121,7 @@ function judgesIn({
         (t.callee === 'endpoint' &&
           importers.has(t.file) &&
           isUsedOnlyBy(judges, t.file))),
-    mayJudge: withoutApp([
-      ...runs.flatMap((run) => [...run.entries, ...run.maybe]),
-      ...[...sources.keys()].filter(isEvalFile),
-    ]),
+    mayJudge,
   };
 }
 
