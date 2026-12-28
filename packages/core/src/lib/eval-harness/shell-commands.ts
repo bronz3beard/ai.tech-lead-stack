@@ -79,6 +79,8 @@ const RUNS = list('run run-script foreach');
 const EXECS = list('exec dlx x');
 /** Package-manager commands that are not scripts. */
 const BUILTINS = list('exec dlx install i ci add x');
+/** `npm t` is `npm test`, but `npm run t` runs the script `t`. */
+const NPM_TEST = list('t tst');
 const NAME = /^\w[\w:.-]*$/;
 /** After `npm run` every word is one, but not a variable or the pattern of pnpm. */
 const NAME_AFTER_RUN = /^[^/$*`{(][^$*`{(]*$/;
@@ -134,7 +136,8 @@ function scriptCall(words: readonly string[], here: string | null) {
           : !NAME.test(flag) || (!isRun && BUILTINS.has(flag))
       )
         break;
-      name = manager === 'npm' && flag === 't' ? 'test' : flag;
+      const isTest = manager === 'npm' && !isRun && NPM_TEST.has(flag);
+      name = isTest ? 'test' : flag;
     }
   }
   return {
