@@ -29,4 +29,13 @@ describe('readCapped', () => {
       ],
     });
   });
+
+  it('drops the byte order mark that some editors put first', async () => {
+    const mark = String.fromCharCode(0xfeff);
+    await writeFile(path.join(root, 'Ask.cs'), `${mark}using OpenAI;`);
+    expect(await readCapped({ root, files: ['Ask.cs'] })).toEqual({
+      texts: [{ file: 'Ask.cs', text: 'using OpenAI;' }],
+      skipped: [],
+    });
+  });
 });
