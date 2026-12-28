@@ -2,8 +2,9 @@
  * Whether git ignores a file. The scripts here start no program, so this reads
  * the ignore lists itself: the user's list in the home folder, the private list
  * of the clone and every `.gitignore` from the top of the repository down to the
- * file. In doubt the file counts as ignored. Not read: a list that the user's
- * git settings or `XDG_CONFIG_HOME` put somewhere else. Async reads only.
+ * file. In doubt the file counts as ignored, for example when only the letter
+ * case differs. Not read: a list that the user's git settings or
+ * `XDG_CONFIG_HOME` put somewhere else. Async reads only.
  */
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import os from 'node:os';
@@ -31,7 +32,7 @@ function ruleOf(raw: string): Rule[] {
   if (back) line = line.slice(1);
   // Node reads these signs in other ways than git: such a rule ignores as
   // written, but it never takes a file back.
-  if (back && /[\\{}()]/.test(line)) return [];
+  if (back && /[\\{}()]|\[:/.test(line)) return [];
   line = line.replaceAll('\\', '');
   const folderOnly = line.endsWith('/');
   if (folderOnly) line = line.slice(0, -1);
@@ -57,6 +58,17 @@ function fits(names: readonly string[], parts: readonly string[]): boolean {
     names.length > 0 && nameFits(names[0], part) && fits(names.slice(1), rest)
   );
 }
+
+const lower = (text: string) => text.toLowerCase();
+/** Capitals as signs that have no letter case: Node's globs ignore it on macOS. */
+const withCase = (text: string) =>
+  text.replace(/[A-Z]/g, (c) => String.fromCharCode(0xe000 + c.charCodeAt(0)));
+
+/** Whether a rule is about these names. Git may look at letter case or not, by
+ * a setting that is not read, so only a rule that takes a file back does. */
+const isAbout = ({ parts, back }: Rule, names: readonly string[]) =>
+  fits(names.map(withCase), parts.map(withCase)) ||
+  (!back && fits(names.map(lower), parts.map(lower)));
 
 /** The folder with `.git`, from `dir` upwards; `dir` itself without one. */
 async function topOf(dir: string): Promise<string> {
@@ -111,7 +123,7 @@ export async function gitIgnores({
         rules.filter(
           (r) =>
             (isFolder || !r.folderOnly) &&
-            fits(names.slice(first, depth + 1), r.parts)
+            isAbout(r, names.slice(first, depth + 1))
         )
       )
       .at(-1);

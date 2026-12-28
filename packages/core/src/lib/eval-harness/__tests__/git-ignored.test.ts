@@ -176,6 +176,25 @@ describe('gitIgnores', () => {
     expect(await gitIgnores({ root: wt, file: 'b.ts' })).toBe(false);
   });
 
+  // Git looks at letter case or not, by a setting that is not read here.
+  it.each([
+    ['a name', 'SECRETS.ts', 'secrets.ts', true],
+    ['a star', '*.LOCAL.ts', 'a.local.ts', true],
+    ['a folder', 'private/', 'Private/a.ts', true],
+    ['a character class', '[A-C].ts', 'b.ts', true],
+    ['a class without a letter', '[!A].ts', 'a.ts', true],
+    ['a name that is taken back', '*.ts\n!A.ts', 'a.ts', true],
+    ['a star that takes back', '*.ts\n!A*.ts', 'a1.ts', true],
+    ['a class that takes back', '*.ts\n![![:upper:]].ts', 'A.ts', true],
+    ['the same case taken back', '*.ts\n!A*.ts', 'A1.ts', false],
+  ])(
+    'ignores a file in doubt about letter case: %s',
+    async (_name, rules, file, expected) => {
+      await write('.gitignore', rules);
+      expect(await gitIgnores({ root, file })).toBe(expected);
+    }
+  );
+
   it('keeps a file ignored when the rule that takes it back is not understood', async () => {
     await write('.gitignore', '*.ts\n!{a,b}.ts\n');
     expect(await gitIgnores({ root, file: 'a.ts' })).toBe(true);

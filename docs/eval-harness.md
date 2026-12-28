@@ -805,10 +805,11 @@ because `merge` exits 2 with no pass files. Per place:
    why, when the file is named like one that holds secrets (`.env*`, `*.key` and
    the like), when it is a link, or when git ignores it. For that the script
    reads the `.gitignore` files, `.git/info/exclude` and `~/.config/git/ignore`
-   itself. It does not read a list that `core.excludesFile` in your git settings
-   names, nor one under your own `XDG_CONFIG_HOME`. If you use one of those, put
-   the file in the project's own `.gitignore`, or run without full mode
-   (`--model-class small`). In the code that is shown, `…` stands for each
+   itself, without looking at letter case: `SECRETS.ts` in a list also hides
+   `secrets.ts`. It does not read a list that `core.excludesFile` in your git
+   settings names, nor one under your own `XDG_CONFIG_HOME`. If you use one of
+   those, put the file in the project's own `.gitignore`, or run without full
+   mode (`--model-class small`). In the code that is shown, `…` stands for each
    string of six characters or more behind a name such as `password`, `apiKey`
    or `authorization`, on the same line or the next one, and for a value without
    quotes there. It also stands for each key of a known form, each run of 16 or
