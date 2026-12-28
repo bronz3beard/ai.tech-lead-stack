@@ -682,8 +682,10 @@ TypeScript or JavaScript test, eval or judge file that stops with the words
 recipe of "What to build" puts such a line where a person still has to write
 something (`not-written.ts`). When the file also has a test that is written,
 only the test with that line is left out; with the line outside the tests (in a
-helper, a `beforeEach`), what the file covers is `?`. The same words in a
-comment or in a text of the program itself change nothing.
+helper, a `beforeEach`), what the file covers is `?`. Only a line that always
+stops counts so (`throw new Error(…)`, `expect.fail(…)`): the same words under a
+condition (`if (!text) throw new Error('Not written yet')`), in a `catch`, in a
+comment or in another text change nothing.
 
 | Rung       | Present for a code touchpoint when                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | For a prompt                                                                                                                                                                                                                                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -971,11 +973,12 @@ JUnit 4 tests of a project stop running beside JUnit 5, unless the project files
 show that there are none. What a language has no code for is told in steps, as a
 comment in that language, and an eval also gets its cases file,
 `evals/<name>.json`, which is the same everywhere (`language-solutions.ts`). A
-test or an eval that stops with the words `Not written yet`
+test or an eval that always stops with the words `Not written yet`
 (`raise NotImplementedError("Not written yet")`, `panic("Not written yet")`)
 counts as not there in these languages too (`not-written.ts`): taking the
-comment mark off the other lines is not enough. The same words in a comment or
-in a text of the program itself change nothing.
+comment mark off the other lines is not enough. Whether the line is under a
+condition is told by the lines above it with less space before them. The same
+words in a comment or in a text of the program itself change nothing.
 
 | Language | Test tool      | Told in steps                                                                                                                |
 | -------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------- |

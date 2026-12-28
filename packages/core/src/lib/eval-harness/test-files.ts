@@ -13,7 +13,7 @@ import {
   unwrap,
 } from './ast';
 import { declaredAs } from './classify-provider';
-import { isUnwritten } from './not-written';
+import { NOT_WRITTEN } from './not-written';
 
 /** The names of a callee, from the left: `it`, `each` for `it.each(rows)(…)`
  * and `` it.each`…`(…) ``; none for another form. */
@@ -60,19 +60,61 @@ const leavesOut = (settings: ts.ObjectLiteralExpression) =>
 /** `it('x', …)`, `it.each(rows)('x', …)`, `t.test('x', …)`; not `test.step`. */
 const NAMES_TEST =
   /(?:^|\.)[xf]?(?:it|test|specify)(?!\.(?:describe|step|extend|before|after))(?:\.|$)/;
-/** Whether a file or a test stops at a line that a person still has to write,
- * apart from the tests in it: those are read one by one. */
-export const isOpen = oncePer((node: ts.Node): boolean => {
-  let text = node.getText();
-  const cutTests = (n: ts.Node): void => {
-    const names = ts.isCallExpression(n) ? namesOf(n.expression) : [];
-    if (NAMES_TEST.test(names.map((name) => name.text).join('.')))
-      text = text.replace(n.getText(), () => '');
-    else ts.forEachChild(n, cutTests);
-  };
-  if (isUnwritten(text)) ts.forEachChild(node, cutTests);
-  return isUnwritten(text);
-});
+const isTestCall = (n: ts.Node) =>
+  ts.isCallExpression(n) &&
+  NAMES_TEST.test(
+    namesOf(n.expression)
+      .map((name) => name.text)
+      .join('.')
+  );
+
+/** `throw new Error('Not written yet')`, `expect.fail('Not written yet')` */
+function isOpenLine(n: ts.Node): boolean {
+  const stop = ts.isThrowStatement(n) ? n.expression : n;
+  const isStop =
+    ts.isThrowStatement(n) ||
+    (ts.isCallExpression(n) && lastName(n) === 'fail');
+  if (!isStop || !(ts.isCallExpression(stop) || ts.isNewExpression(stop)))
+    return false;
+  const [says] = stop.arguments ?? [];
+  const text = says && (ts.isTemplateExpression(says) ? says.head : says);
+  return (
+    !!text &&
+    (ts.isStringLiteralLike(text) || ts.isTemplateHead(text)) &&
+    text.text.startsWith(NOT_WRITTEN)
+  );
+}
+
+/** What of `n` runs whatever the values are; all of it when null. */
+function sureParts(n: ts.Node): ts.Node[] | null {
+  if (ts.isIfStatement(n) || ts.isSwitchStatement(n)) return [n.expression];
+  if (ts.isConditionalExpression(n)) return [n.condition];
+  if (ts.isCatchClause(n)) return [];
+  return ts.isBinaryExpression(n) &&
+    /^(?:&&|\|\||\?\?)$/.test(n.operatorToken.getText())
+    ? [n.left]
+    : null;
+}
+
+const findsOpenLine = (n: ts.Node, skips: (n: ts.Node) => boolean): boolean => {
+  const next = (c: ts.Node) => !skips(c) && findsOpenLine(c, skips);
+  return (
+    isOpenLine(n) ||
+    (sureParts(n)?.some(next) ?? ts.forEachChild(n, next) ?? false)
+  );
+};
+/** Whether a file has a line that a person still has to write, and that no
+ * condition can pass by. */
+export const hasOpenLine = oncePer(
+  (sf: ts.SourceFile): boolean =>
+    sf.text.includes(NOT_WRITTEN) && findsOpenLine(sf, () => false)
+);
+/** The same for a file or a test, apart from the tests in it: those are read
+ * one by one. */
+export const isOpen = oncePer(
+  (node: ts.Node): boolean =>
+    hasOpenLine(node.getSourceFile()) && findsOpenLine(node, isTestCall)
+);
 
 /** Whether a call is a test or a group of tests, and runs by its own words. */
 function kindOf(call: ts.CallExpression): 'test' | 'group' | null {

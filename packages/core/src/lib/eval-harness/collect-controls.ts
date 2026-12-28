@@ -48,13 +48,12 @@ import {
   ratesIn,
 } from './judge-calibration';
 import { mcpArguments } from './mcp-arguments';
-import { isUnwritten } from './not-written';
 import { type Note, unknownNote } from './note';
 import { CODE_FILE, type Manifest } from './package-scripts';
 import type { PythonTests } from './python-tests';
 import type { RepoMeta } from './repo-meta';
 import { isParsed } from './required-controls';
-import { hasTest, isOpen } from './test-files';
+import { hasOpenLine, hasTest, isOpen } from './test-files';
 import { mocksOf } from './test-mocks';
 import { testNameNotes } from './test-names';
 import { settingsOf, type SettingsOf } from './test-settings';
@@ -369,7 +368,7 @@ export function collectControls({
     ...evals.flatMap((run) => run.entries),
   ]) {
     const sf = sources.get(file);
-    if (!sf || !isUnwritten(sf.text)) continue;
+    if (!sf || !hasOpenLine(sf)) continue;
     if (!hasTest(sf)) unwritten.add(file);
     if (!hasTest(sf) || isOpen(sf)) unproven.add(file);
   }
