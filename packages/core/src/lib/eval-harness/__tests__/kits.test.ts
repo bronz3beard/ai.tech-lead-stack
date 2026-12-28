@@ -351,6 +351,50 @@ describe('the names a language can use', () => {
   });
 });
 
+describe('a name that a command could read as something else', () => {
+  const CODE = 'namespace Shop;\nclass Ask {}\n';
+  const filesOf = (requirement: string, repo: Files) => {
+    const [file] = Object.keys(repo);
+    const place = { class: 'text-generation', file, line: 1 } as const;
+    return solutionFor({ place, requirement, sources: sourcesIn(repo) }).files;
+  };
+
+  it.each<[string, Files]>([
+    ['the solution', { 'Ask.cs': CODE, 'My Shop.sln': '', 'App.csproj': '' }],
+    ['the solution', { 'Ask.cs': CODE, '$(id).sln': '', 'App.csproj': '' }],
+    ['the project', { 'src/A/Ask.cs': CODE, 'src/A/A $(id).csproj': '' }],
+    [
+      'the folder of the tests',
+      { 'src/A/Ask.cs': CODE, 'src/A/A.csproj': '', 't;id/A.Tests.csproj': '' },
+    ],
+    [
+      'the folder of the tests, as an option',
+      { 'src/A/Ask.cs': CODE, 'src/A/A.csproj': '', '-t/A.Tests.csproj': '' },
+    ],
+    [
+      'the folder that setuptools looks for',
+      { 'a"]x/ask.py': '', 'pyproject.toml': '' },
+    ],
+  ])('gives no code when it is %s', (_, repo) => {
+    for (const requirement of ['CL-GATE', 'CL-EVAL']) {
+      const files = filesOf(requirement, repo);
+      expect(files).toHaveLength(1);
+      expect(files[0].path).toMatch(/^[^:]+:1$/);
+      expect(files[0].code).toContain('There is no code here');
+    }
+  });
+
+  it('does no harm when no command names it', () => {
+    const [test, workflow] = filesOf('CL-GATE', {
+      'src/A/Ask.cs': CODE,
+      'My Shop.sln': '',
+      'src/A/A.csproj': '',
+    });
+    expect(test.path).toBe('tests/A.Tests/AskTests.cs');
+    expect(workflow.code).toMatch(/run: dotnet test$/m);
+  });
+});
+
 it.each([
   ['src/main/java/Ask.java', 'class Ask {}\n', 'pom.xml', '<!--'],
   [

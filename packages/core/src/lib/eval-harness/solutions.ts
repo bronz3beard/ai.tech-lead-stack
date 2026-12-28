@@ -10,6 +10,7 @@ import ts from 'typescript';
 
 import { MODELS } from '../ai/constants';
 import type { Touchpoint } from './inventory-schema';
+import { isPlain, NO_CODE } from './kits/kit';
 import { languageFiles } from './language-solutions';
 import { NOT_WRITTEN } from './not-written';
 import { placeOf } from './prompt-names';
@@ -206,11 +207,6 @@ const script = ({
   path: path.posix.join(folder, 'package.json'),
   code: `// ${where}:\n${JSON.stringify(key)}: ${JSON.stringify(command)}`,
 });
-
-/** A command and a workflow read a path of letters, in any language, digits and
- * these signs as itself. Any other one could start a program there, or be two
- * paths. */
-const isPlain = (file: string) => /^(?!-)[\p{L}\p{M}\p{N}_./@-]*$/u.test(file);
 
 /** A workflow that runs `steps` in `folder`, the last one being the check. A step
  * goes in as it is, so a path in it has to be plain. Its name is not `ci.yml`,
@@ -998,9 +994,6 @@ const BREAKS_OUT = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}'"`\\]|\$\{\{/gu;
 const NAMES_FILE: readonly string[] = ['CL-GATE', 'CL-EVAL'];
 /** In an import these start something else, or stand for another sign. */
 const NOT_IN_IMPORT = /[#?%]/;
-const NO_CODE = `There is no code here: the path of this file has a sign in it that code or a command
-could read as something else, such as a quote, a space or a line break. An import cannot
-name "#", "?" or "%". Rename the file or folder and ask again, or build it by hand.`;
 
 /** The recipe with the files for `place`, in any language: a path that could
  * break out of code goes into none. */
@@ -1023,20 +1016,26 @@ export function solutionFor({
   const recipe = recipeFor({ cls: place.class, requirement });
   const isOurs = place.class === 'prompt' || isParsed(place.file);
   const shown = place.file.replace(BREAKS_OUT, '?');
-  // `$`, `#`, `?>` or a space mean something in one of the other languages, and
-  // their commands name the file. In ours a test imports it by its name, and an
-  // eval by its path.
+  // A test imports the file by its name, and an eval by its path. The other
+  // languages look at their own paths.
   const imported =
     requirement === 'CL-GATE' ? path.posix.basename(shown) : shown;
   const isRisky =
+    isOurs &&
+    place.class !== 'prompt' &&
     NAMES_FILE.includes(requirement) &&
-    (isOurs
-      ? place.class !== 'prompt' && NOT_IN_IMPORT.test(imported)
-      : !isPlain(shown));
+    NOT_IN_IMPORT.test(imported);
   if (shown !== place.file || isRisky)
     return {
       ...recipe,
-      files: [{ path: `${shown}:${place.line}`, code: NO_CODE }],
+      files: [
+        {
+          path: `${shown}:${place.line}`,
+          code: isRisky
+            ? `${NO_CODE}\nAn import cannot name "#", "?" or "%".`
+            : NO_CODE,
+        },
+      ],
     };
   const at = `${place.file}:${place.line}`;
   const files = isOurs

@@ -9,8 +9,10 @@ import type { Touchpoint } from './inventory-schema';
 import {
   codeAtCall,
   type Files,
+  isPlain,
   type Kit,
   kitPlace,
+  NO_CODE,
   projectOf,
   workflow,
 } from './kits/kit';
@@ -35,6 +37,9 @@ const KITS: Readonly<Record<string, Kit>> = {
   '.rb': ruby,
   '.rs': rust,
 };
+
+/** What names files of the project in its code and in its command. */
+const NAMES_FILES: readonly string[] = ['CL-GATE', 'CL-EVAL'];
 
 /** By `<class> <requirement>`, or by `<requirement>` for any call. */
 const STEPS: Readonly<Record<string, string>> = {
@@ -118,6 +123,11 @@ export function languageFiles({
     typeof part === 'string'
       ? atPlace(comment(part ? `${part}\n${steps}` : steps))
       : part.map((f) => ({ ...f, path: inProject(f.path) }));
+  // `$`, `#`, `?>` or a space mean something in one of these languages, or in the
+  // shell that gets the command.
+  const names = [file, place.file, ...(kit?.names?.(place) ?? [])];
+  if (NAMES_FILES.includes(requirement) && !names.every(isPlain))
+    return atPlace(NO_CODE);
   if (kit && requirement === 'CL-GATE')
     return [
       ...filesOf(kit.test(place)),

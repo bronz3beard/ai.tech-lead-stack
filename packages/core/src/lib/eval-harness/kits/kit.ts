@@ -54,6 +54,8 @@ export interface Kit {
   /** Two tries. In place of the call it stops with `NOT_WRITTEN`, and only the
    * error of a wrong shape leads to the second one. */
   retry: string;
+  /** Names of other files that stand in its code and in its commands. */
+  names?: (place: KitPlace) => string[];
   /** A starting test, or why there can be no code: the steps follow it. */
   test: (place: KitPlace) => Files | string;
   /** The steps of a workflow, the last one runs the tests. */
@@ -63,6 +65,14 @@ export interface Kit {
    * failed, and exits with 1 then. */
   eval: (place: KitPlace) => Files | string;
 }
+
+/** A command and a workflow read such a path as itself. Any other one could
+ * start a program there, or be two paths. */
+export const isPlain = (file: string) => /^(?!-)[\w./@-]*$/.test(file);
+
+export const NO_CODE = `There is no code here: the path of this file, or the name of its solution, project or
+test folder, has a sign in it that code or a command could read as something else, such as a
+quote, a space or a line break. Rename it and ask again, or build it by hand.`;
 
 export const NOT_WRITTEN = 'Not written yet';
 /** Fewer than 3 cases, or one without a word in `must`, prove nothing. */

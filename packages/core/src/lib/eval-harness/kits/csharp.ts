@@ -127,6 +127,7 @@ for (var attempt = 1; attempt <= 2; attempt++)
         // The answer does not fit: once more.
     }
 }`,
+  names: (place) => [solutionOf(place).trim(), testsOf(place)?.folder ?? ''],
   test: (place) => {
     const start = startOf(place);
     if (typeof start === 'string') return start;
