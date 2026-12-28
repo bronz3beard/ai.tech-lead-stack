@@ -1,6 +1,6 @@
 /**
- * Which model an eval runs on: a cloud model with a key, else the strongest
- * model in Ollama on this computer. Neither a key nor Ollama is required: with
+ * Which model an eval runs on: the one asked for, else a cloud model with a
+ * key, else the strongest model in Ollama on this computer. Neither a key nor Ollama is required: with
  * none of them there is a warning and no run.
  */
 import { spawnSync } from 'node:child_process';
@@ -44,6 +44,14 @@ export function strongest(run: Ollama): { name: string; size: string }[] {
 const isLoaded = (run: Ollama, name: string) =>
   rows(run(['ps'])).some(([n]) => n === name);
 
+/** Loads the model unless it is loaded; false when it does not fit or fails.
+ * Nothing here stops a model: the developer may be using it. */
+function load(run: Ollama, name: string, say: (line: string) => void) {
+  if (isLoaded(run, name)) return true;
+  say(`Loading ${name} in Ollama. A large model can take minutes.`);
+  return run(['run', name, '']) !== null && isLoaded(run, name);
+}
+
 const address = () => {
   const host = process.env.OLLAMA_HOST?.trim() || 'localhost';
   // Like Ollama itself: a host without a scheme and a port gets its own port.
@@ -56,11 +64,14 @@ const address = () => {
 /** The model to use, or null when there is none. For a local one it also sets
  * the settings the rest of the toolbox reads, for this process only. */
 export function evalModel({
+  wanted,
   cloud,
   keys,
   run = ollama,
   say = console.warn,
 }: {
+  /** `--model`. */
+  wanted?: string;
   /** The first cloud model that has a key. */
   cloud?: string;
   /** Names of the keys that would give one. */
@@ -68,11 +79,26 @@ export function evalModel({
   run?: Ollama;
   say?: (line: string) => void;
 }): { id: string; isLocal: boolean } | null {
-  if (cloud) return { id: cloud, isLocal: false };
-  say(`Warning: no API key is set (${keys}). Trying a model in Ollama.`);
-  for (const { name, size } of strongest(run)) {
-    if (!isLoaded(run, name)) continue;
-    say(`Using ${name} (${size} parameters) in Ollama.`);
+  if (cloud && (!wanted || wanted === cloud))
+    return { id: cloud, isLocal: false };
+  if (!wanted)
+    say(`Warning: no API key is set (${keys}). Trying a model in Ollama.`);
+  const found = strongest(run);
+  const choice = wanted ? found.filter((m) => m.name === wanted) : found;
+  if (wanted && !choice.length)
+    throw new Error(
+      `${wanted} is not a model here. Set its key, or choose one of: ${found.map((m) => m.name).join(', ') || 'none in Ollama'}.`
+    );
+  for (const { name, size } of choice) {
+    if (!load(run, name, say)) {
+      say(
+        `Warning: ${name} did not load.${wanted ? '' : ' Trying the next one.'}`
+      );
+      continue;
+    }
+    say(
+      `Using ${name} (${size} parameters) in Ollama. Choose another with --model <name>.`
+    );
     process.env.LOCAL_MODEL_ENDPOINT = address();
     process.env.LOCAL_MODEL_NAME = name;
     const context = rows(run(['ps']))

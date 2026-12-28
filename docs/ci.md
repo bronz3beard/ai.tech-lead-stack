@@ -87,14 +87,16 @@ An eval sends the cases to a real model. It is optional, and CI does not run it.
 [`packages/core/scripts/eval-model.ts`](../packages/core/scripts/eval-model.ts)
 chooses the model:
 
-| On this computer                       | What happens                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------ |
-| An API key is set                      | The cloud model is used, and Ollama is never called. This costs money.   |
-| No key, Ollama has a model loaded      | A warning, then the loaded model with the most parameters. This is free. |
-| No key, and no such model or no Ollama | Two warnings. Nothing is measured, and that is not an error.             |
+| On this computer        | What happens                                                                                                                                                          |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An API key is set       | The cloud model is used, and Ollama is never called. This costs money.                                                                                                |
+| No key, Ollama is there | A warning, then the local model with the most parameters. It is loaded if needed, which can take minutes; when it does not load, the next one is tried. This is free. |
+| No key, no Ollama       | Two warnings. Nothing is measured, and that is not an error.                                                                                                          |
+| `--model <name>`        | Exactly that model, even when a key is set. An unknown name lists the choices.                                                                                        |
 
-It respects `OLLAMA_HOST`, tells the toolbox the address, name and context
-length of the local model for that one run, and never prints a key.
+It never stops a model. It respects `OLLAMA_HOST`, tells the toolbox the
+address, name and context length of the local model for that one run, and never
+prints a key.
 
 ## Pro-Tip: The "Profile Locked" Error
 

@@ -8,7 +8,7 @@ const SHOW: Record<string, string> = {
   'embed:latest': '137M',
   'far:cloud': '671B',
 };
-function fake({ loaded = [] as string[] } = {}) {
+function fake({ loaded = [] as string[], broken = [] as string[] } = {}) {
   const calls: string[] = [];
   const run: Ollama = (args) => {
     calls.push(args.join(' '));
@@ -16,7 +16,11 @@ function fake({ loaded = [] as string[] } = {}) {
     if (verb === 'ls') return LS;
     if (verb === 'ps')
       return `NAME    ID    SIZE    PROCESSOR    CONTEXT    UNTIL\n${loaded.map((n) => `${n}    x    1 GB    100% GPU    32768    Forever\n`).join('')}`;
-    return `  Model\n    parameters    ${SHOW[name]}\n  Capabilities\n    ${name.startsWith('embed') ? 'embedding' : 'completion'}\n`;
+    if (verb === 'show')
+      return `  Model\n    parameters    ${SHOW[name]}\n  Capabilities\n    ${name.startsWith('embed') ? 'embedding' : 'completion'}\n`;
+    if (broken.includes(name)) return null;
+    loaded.push(name);
+    return '';
   };
   return { run, calls };
 }
@@ -64,4 +68,29 @@ it('without a key and without Ollama it warns and does not fail', () => {
   const { chosen, said } = choose({ run: () => null });
   expect(chosen).toBeNull();
   expect(said).toMatch(/optional/);
+});
+it('loads the strongest model when it is not loaded, and says so first', () => {
+  const { run, calls } = fake();
+  const { chosen, said } = choose({ run });
+  expect(calls).toContain('run big:95b ');
+  expect(chosen).toEqual({ id: 'big:95b', isLocal: true });
+  expect(said).toMatch(/Loading big:95b/);
+});
+it('does not load a model that is loaded, and never stops one', () => {
+  const { run, calls } = fake({ loaded: ['big:95b'] });
+  expect(choose({ run }).chosen?.id).toBe('big:95b');
+  expect(calls.filter((c) => /^(run|stop) /.test(c))).toEqual([]);
+});
+it('takes the next one when the strongest does not load', () => {
+  const { chosen, said } = choose({ run: fake({ broken: ['big:95b'] }).run });
+  expect(chosen?.id).toBe('small:4b');
+  expect(said).toMatch(/big:95b did not load/);
+});
+it('--model picks a local model even with a key, and names the choices when it is unknown', () => {
+  expect(
+    choose({ cloud: 'claude', wanted: 'small:4b', run: fake().run }).chosen
+  ).toEqual({ id: 'small:4b', isLocal: true });
+  expect(() => choose({ wanted: 'nope', run: fake().run })).toThrow(
+    /big:95b, small:4b/
+  );
 });
