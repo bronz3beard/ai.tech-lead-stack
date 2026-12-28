@@ -851,6 +851,7 @@ describe('Handlers.evaluateHooks', () => {
     mockFsService.loadGraph.mockResolvedValue({
       nodes: [{ id: 'deploy-skill', phase: 'deploy', kind: 'skill' }],
     });
+    mockFsService.getRepoRoot.mockReturnValue(tmpDir);
 
     const handlers = new Handlers(
       mockFsService,

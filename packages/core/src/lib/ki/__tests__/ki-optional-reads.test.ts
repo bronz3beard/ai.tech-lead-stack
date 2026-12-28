@@ -35,7 +35,10 @@ describe('hook reads with a bad KI_HOME', () => {
     process.env.KI_HOME = 'relative/store';
     const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     const hooks = new HookHandlers(
-      { loadGraph: async () => graph } as unknown as FileSystemService,
+      {
+        loadGraph: async () => graph,
+        getRepoRoot: () => REPO_ROOT,
+      } as unknown as FileSystemService,
       new KiService()
     );
     try {
@@ -51,7 +54,10 @@ describe('hook reads with a bad KI_HOME', () => {
 
   const hooks = () =>
     new HookHandlers(
-      { loadGraph: async () => graph } as unknown as FileSystemService,
+      {
+        loadGraph: async () => graph,
+        getRepoRoot: () => REPO_ROOT,
+      } as unknown as FileSystemService,
       new KiService()
     );
   const build = () =>

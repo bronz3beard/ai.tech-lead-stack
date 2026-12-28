@@ -67,6 +67,17 @@ export class HookHandlers {
     }
   }
 
+  /** The guards in a folder's `.ai/hooks`. */
+  private async readGuards(root: string): Promise<any[]> {
+    const dir = path.join(root, '.ai', 'hooks');
+    const files = (await fs.readdir(dir)).filter((f) => f.endsWith('.json'));
+    return Promise.all(
+      files.map(async (f) =>
+        JSON.parse(await fs.readFile(path.join(dir, f), 'utf-8'))
+      )
+    );
+  }
+
   /**
    * `ask-user` guards: an agent that starts the skill on its own must say why,
    * then the person approves, denies or answers in their editor. Refused when
@@ -134,24 +145,28 @@ export class HookHandlers {
     const phase = declared.phase ?? node?.phase;
     const kind = declared.kind ?? node?.kind;
 
-    const hooksDir = path.join(process.cwd(), '.ai', 'hooks');
-    let guards: any[] = [];
-    try {
-      const files = await fs.readdir(hooksDir);
-      for (const file of files) {
-        if (file.endsWith('.json')) {
-          const content = await fs.readFile(path.join(hooksDir, file), 'utf-8');
-          guards.push(JSON.parse(content));
-        }
-      }
-    } catch {
-      return { allowed: true };
-    }
-
     // Every caller here is an MCP client, so an undeclared actor is an agent
     // (owner's decision, 2026-12-16): only an explicit USER passes
     // `actorTypeNot: USER` guards such as no-ai-approve-deploy.
     const actorType = given.actorType || 'AGENT';
+
+    const guards = await this.readGuards(process.cwd()).catch((): any[] => []);
+    // The editor picks the working folder, so the toolbox's own questions to
+    // the person hold in every folder. Its other guards are a project's choice
+    // and stay with the project's folder. A person's own start is never asked.
+    if (actorType !== 'USER') {
+      try {
+        const own = await this.readGuards(this.fsService.getRepoRoot());
+        guards.push(...own.filter((g) => g.action === 'ask-user'));
+      } catch {
+        return refusal({
+          reason: `The toolbox's own guards (.ai/hooks in its folder) could not be read, so "${safeSkillName}" was not started. Ask the user to start it themselves, or to install the toolbox again.`,
+          escalateTo: 'human',
+        });
+      }
+    }
+    // A project's copy of a guard and the toolbox's ask one question, not two.
+    const approved = new Set<string>();
 
     for (const guard of guards) {
       let applies = false;
@@ -220,6 +235,7 @@ export class HookHandlers {
 
       if (triggered) {
         if (guard.action === 'ask-user') {
+          if (approved.has(guard.id)) continue;
           const refused = await this.askPerson(
             guard,
             safeSkillName,
@@ -227,6 +243,7 @@ export class HookHandlers {
             given.reason
           );
           if (refused) return refused;
+          approved.add(guard.id);
         } else if (
           guard.action === 'block' ||
           guard.action === 'require-human-approve'

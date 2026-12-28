@@ -56,6 +56,22 @@ Guards map strongly to the ownership axis:
   upstream specification KI is not `human-approved`).
 - They enforce protective boundaries around critical paths (auth, payments).
 
+## Which guards apply where
+
+A `get_skills` call is checked against the guards in two folders:
+
+- **The toolbox's own `.ai/hooks`** (your clone, or the installed package): only
+  the guards with the action `ask-user`, which today is `no-ai-approve-deploy`.
+  They always apply, in every project and in a folder without `.ai/hooks`. When
+  they cannot be read, an agent's call is refused; a person's own start goes on.
+- **`.ai/hooks` in the folder the server runs in**, your project: all of its
+  guards. `build-requires-approved-spec` works only here, so it holds build
+  skills back only in a project that has it (`install.sh` links the folder).
+  `protected-paths` is not part of this check; see `apply_patch` below.
+
+A guard with the same `id` in both folders asks the person once. A project's
+copy cannot switch the question off, but it can be stricter (`block`).
+
 ## What each guard covers
 
 Each enforcement point sees only its own input. A change that reaches none of
@@ -80,16 +96,16 @@ them is not checked.
   call's `actorType` argument; a call without one counts as `AGENT`, so a
   deploy- or scale-phase skill runs only if the call declares `USER` or the
   person approves it in their editor (`ask-user`, above). The launchers in
-  `.agents/workflows/` for those skills declare `USER`, because a person typed
-  the command; the usage event carries it only as a claim (`claimedUser`). The
-  declaration is not authenticated: an agent can pass `USER` too. A skill picked
-  as an MCP prompt (a `/tls:<name> (MCP)` slash command) goes through the same
-  guards with the actor `USER`, set by the server because the prompt itself
-  shows a person picked it (`handlers/prompts.ts`): this guard passes, the
-  build-phase spec gate still applies, and it is recorded as started by you. A
-  refused prompt returns the guard's reason and records nothing.
-  `scripts/enforce-hooks.mjs` ignores this condition, so the guard never fires
-  at commit or in CI.
+  `.agents/workflows`, `.agents/hr-workflows` and `.agents/pm-workflows` declare
+  `USER`, because a person typed the command; the usage event carries it only as
+  a claim (`claimedUser`). The declaration is not authenticated: an agent can
+  pass `USER` too. A skill picked as an MCP prompt (a `/tls:<name> (MCP)` slash
+  command) goes through the same guards with the actor `USER`, set by the server
+  because the prompt itself shows a person picked it (`handlers/prompts.ts`):
+  this guard passes, the build-phase spec gate still applies, and it is recorded
+  as started by you. A refused prompt returns the guard's reason and records
+  nothing. `scripts/enforce-hooks.mjs` ignores this condition, so the guard
+  never fires at commit or in CI.
 - **Which skill a `get_skills` call asks for** is read in one place
   (`packages/core/src/mcp-server/handlers/get-skill-args.ts`) by the guard and
   the loader, so `name`, `names` and `skillNames` are guarded like `skillName`.
