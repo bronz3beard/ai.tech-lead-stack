@@ -192,6 +192,14 @@ bun x vitest run
 deno test -A --no-check
 >>> met: npx jest --coverageDirectory out src
 npx jest --coverageDirectory out src
+>>> met: npx jest --testPathPattern src
+npx jest --testPathPattern src
+>>> met: npx jest --testPathPatterns=a.test --ci
+npx jest --testPathPatterns=a.test --ci
+>>> met: npx vitest run --dir src
+npx vitest run --dir src
+>>> met: npx mocha --spec "src/**/*.test.ts"
+npx mocha --spec "src/**/*.test.ts"
 >>> gap: npx depcheck --ignores jest-junit
 npx depcheck --ignores jest-junit
 >>> gap: node scripts/build.mjs

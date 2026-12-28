@@ -200,6 +200,8 @@ const ALONE =
   /^(?:-[Aiub]|--(?:ci|coverage|run|runInBand|in-band|silent|verbose|quiet|json|bail|exit|force-?exit|detectOpenHandles|passWithNoTests|watch(?:All)?|recursive|parallel|serial|globals|colors?|check-leaks|forbid-only|fail-fast|headless|expand|logHeapUsage|(?:clear|reset|restore)Mocks|collectCoverage|testLocationInResults|randomize|full-trace|sequence\.\w+|typecheck|no-?(?:\w|-)*|(?:experimental|allow|enable|trace)-.*|unhandled-rejections|test-(?:force-exit|coverage-.*|isolation|update-snapshots)|max-old-space-size|env-file|conditions))$/;
 const HAS_VALUE =
   /^(?:-[wjr]|--(?:(?:max|min)-?workers|workers|jobs|reporters?|outputFile(?:\.\w+)?|(?:test-?|hook-?)?timeout|env|environment|pool|coverage(?:[A-Z]\w*|\.\w+)|collectCoverageFrom|seed|ui|slow|transformIgnorePatterns|retry|retries|require|import|loader|preload|test-(?:reporter(?:-destination)?|concurrency|timeout)|logLevel|extension|cacheDirectory|browser|trace))$/i;
+/** Flags whose value names tests, as a word without a flag does. */
+const NAMES_PATHS = /^--(?:testPathPatterns?|dir|spec)$/;
 const LEAVES_OUT = /^--(?:testPathIgnorePatterns|exclude|ignore)$/;
 const CONFIG = /^(?:-c|--config)$/;
 /** The config that a runner takes by itself; one with another name may choose
@@ -234,16 +236,15 @@ function choiceOf({
       out.paths.push(flag);
       continue;
     }
+    if (flag === '--' || ALONE.test(flag)) continue;
     const isUsual =
       (HAS_VALUE.test(flag) && !(name === 'vitest' && flag === '-r')) ||
       // Each part of the tests has its own run.
       (flag === '--shard' && value.includes('$'));
-    if (LEAVES_OUT.test(flag)) out.leavesOut.push(value);
+    if (NAMES_PATHS.test(flag)) out.paths.push(value);
+    else if (LEAVES_OUT.test(flag)) out.leavesOut.push(value);
     else if (CONFIG.test(flag)) out.configs.push(value);
-    else if (!isUsual) {
-      out.isUnclear ||= flag !== '--' && !ALONE.test(flag);
-      continue;
-    }
+    else if (!isUsual) out.isUnclear = true;
     if (inline === undefined && !value.startsWith('-')) i += 1;
   }
   // Without a path mocha reads only this folder.
