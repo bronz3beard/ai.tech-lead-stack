@@ -14,7 +14,8 @@ const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const target = fs.mkdtempSync(path.join(os.tmpdir(), 'eh-cli-'));
 fs.writeFileSync(
   path.join(target, 'chat.ts'),
-  "import { generateText } from 'ai';\nexport const go = (model) => generateText({ model });\n"
+  // It writes a file, so it needs a gate: a gap that is ranked, as evals are not.
+  "import { generateText } from 'ai';\nimport { writeFileSync } from 'node:fs';\nexport const go = (model) => generateText({ model });\nexport const save = (text) => writeFileSync('a.txt', text);\n"
 );
 
 const seed = JSON.parse(
@@ -280,6 +281,12 @@ test('summary opens with at most ten grouped entries and cuts them last', () => 
   assert.equal(all.top?.length, 10);
   assert.ok(all.entryCount > 10);
   assert.equal(all.top[0].places, 1);
+  // The evals to add are not among the entries, and counted.
+  assert.ok(all.evalsToAdd > 0);
+  assert.equal(
+    all.evalsToAdd,
+    all.gaps.filter((g) => /^CL-(EVAL|JUDGE)$/.test(g.requirement)).length
+  );
   // Room for the entries and nothing else, less one byte: one entry goes.
   const cut = ['couldNotSee', 'gaps'].map((field) => ({
     field,
@@ -392,8 +399,7 @@ function promptFor(files, id) {
   assert.equal(r.status, 0, r.stderr);
   return fs.readFileSync(r.stdout.trim().replace(/^prompt: /, ''), 'utf8');
 }
-const CALL =
-  "import { generateText } from 'ai';\nexport const go = (model) => generateText({ model });\n";
+const CALL = fs.readFileSync(path.join(target, 'chat.ts'), 'utf8');
 
 test('pass-prompt shows the code of the place', () => {
   const text = promptFor({ 'chat.ts': CALL }, ID);

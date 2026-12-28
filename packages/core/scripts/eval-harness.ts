@@ -27,7 +27,7 @@ import { readLadderFile } from '../src/lib/control-ladder/ladder-file';
 import { CapExceeded, capJson } from '../src/lib/eval-harness/cap';
 import {
   entryView,
-  gapEntries,
+  rankedEntries,
   topEntries,
 } from '../src/lib/eval-harness/gap-groups';
 import { gitIgnores } from '../src/lib/eval-harness/git-ignored';
@@ -194,6 +194,7 @@ async function summary(root: string, maxBytes: number) {
   const graph = await readLatestGraph(root).catch((error: Error) =>
     fail(2, error.message)
   );
+  const ranked = rankedEntries(graph);
   const value = {
     generatedAt: graph.generatedAt,
     mode: graph.mode,
@@ -202,8 +203,11 @@ async function summary(root: string, maxBytes: number) {
       ? { modelChecks: passTargets(graph).map((t) => t.touchpointId) }
       : {}),
     gapCount: graph.gaps.length,
-    entryCount: gapEntries(graph).length,
+    entryCount: ranked.length,
     top: topEntries(graph).map(entryView),
+    // Gaps that are not in an entry: the report lists them by file.
+    evalsToAdd:
+      graph.gaps.length - ranked.reduce((n, e) => n + e.gaps.length, 0),
     gaps: graph.gaps,
     checks: graph.checks,
     couldNotSee: graph.couldNotSee,

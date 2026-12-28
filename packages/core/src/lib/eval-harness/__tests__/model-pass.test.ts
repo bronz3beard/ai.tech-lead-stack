@@ -46,7 +46,8 @@ const input: Parameters<typeof buildGraph>[0] = {
   unseenPrompts: new Set<string>(),
 };
 const graph = buildGraph(input);
-/** Only the gap on `CL-JUDGE`, which is not deterministic. */
+/** Only the gap on `CL-JUDGE`, which is not deterministic. A finding points at
+ * its place, so it is ranked. */
 const judged = buildGraph({
   ...input,
   touchpoints: [touchpoint({ id: tps[0].id, file: 'src/a.ts' })],
@@ -54,6 +55,17 @@ const judged = buildGraph({
     ...control(rung),
     attachedTo: [tps[0].id],
   })),
+  findings: [
+    {
+      id: 'f1',
+      source: 'clean-code',
+      file: 'src/a.ts',
+      category: 'c',
+      severity: 'high',
+      kind: 'judgement',
+      evidence: 'e',
+    },
+  ],
 });
 
 /** The text of each file, as the CLI hands it over. */

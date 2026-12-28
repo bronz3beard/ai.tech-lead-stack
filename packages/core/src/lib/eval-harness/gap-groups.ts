@@ -32,9 +32,11 @@ export const folderOf = (file: string) => {
 
 const code = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Every gap of the graph in one entry each. The highest priority comes first,
- * then the most places, then the key; the order does not depend on a locale. */
-export function gapEntries(graph: GraphFile): Entry[] {
+/** Each of `gaps` in one entry. The highest priority comes first, then the most
+ * places, then the key; the order does not depend on a locale. */
+export function gapEntries(
+  graph: Pick<GraphFile, 'touchpoints' | 'gaps'>
+): Entry[] {
   const places = new Map(graph.touchpoints.map((t) => [t.id, t]));
   const entries = new Map<string, Entry>();
   for (const gap of graph.gaps) {
@@ -63,13 +65,30 @@ export function gapEntries(graph: GraphFile): Entry[] {
     .map(([, entry]) => entry);
 }
 
-export const topEntries = (graph: GraphFile): Entry[] =>
-  gapEntries(graph).slice(0, MAX_ENTRIES);
-
 /** An eval shows whether the answers are still good; every other check is code
  * around the model. */
 export const needOf = (requirement: string): 'eval' | 'harness' =>
   ['CL-EVAL', 'CL-JUDGE'].includes(requirement) ? 'eval' : 'harness';
+
+/** The gaps to build first. A missing eval is one of them only when a finding
+ * or a past problem points at its place; the others are in `evalsToAdd`. */
+export function rankedEntries({ touchpoints, gaps }: GraphFile): Entry[] {
+  const pointedAt = new Set(
+    touchpoints
+      .filter((t) => t.score.exposure > 0 || t.score.recurrence > 0)
+      .map((t) => t.id)
+  );
+  return gapEntries({
+    touchpoints,
+    gaps: gaps.filter(
+      (g) =>
+        needOf(g.requirement) === 'harness' || pointedAt.has(g.touchpointId)
+    ),
+  });
+}
+
+export const topEntries = (graph: GraphFile): Entry[] =>
+  rankedEntries(graph).slice(0, MAX_ENTRIES);
 
 type Place = GraphFile['touchpoints'][number];
 
@@ -80,13 +99,39 @@ export const unseenChecks = (place: Place) =>
     .filter((u) => u !== 'blast')
     .map((u) => u.replace(/^control:/, '').replace(/^lr7:/, 'LR7-'));
 
-/** Every check that could not be told, in one entry per folder, class and
- * requirement, the most places first. `evidence` is what most of its places
- * share: something that may do the check, or the place itself. */
+/** What may hold a check that could not be told at `places`: the evidence that
+ * most of them share, or the place itself, and how many others there are. */
+function evidenceOf({
+  graph,
+  places,
+  requirement,
+}: {
+  graph: GraphFile;
+  places: readonly Place[];
+  requirement: string;
+}) {
+  const seen = new Map<string, number>();
+  for (const { id, file, line } of places) {
+    const reasons = graph.notes
+      .filter((n) => n.touchpointId === id && n.rung === requirement)
+      .flatMap((n) => n.evidence);
+    for (const reason of reasons.length ? reasons : [`${file}:${line}`]) {
+      const isName = /^[\w$]+$/.test(reason);
+      const item = isName ? `${reason} ${file}:${line}` : reason;
+      seen.set(item, (seen.get(item) ?? 0) + 1);
+    }
+  }
+  const [[evidence]] = [...seen].sort(([a, x], [b, y]) => y - x || code(a, b));
+  return { evidence, moreEvidence: seen.size - 1 };
+}
+
+/** Every harness check that could not be told, in one entry per folder, class
+ * and requirement, the most places first. */
 export function unseenEntries(graph: GraphFile) {
   const groups = new Map<string, { places: Place[]; requirement: string }>();
   for (const place of graph.touchpoints)
     for (const requirement of unseenChecks(place)) {
+      if (needOf(requirement) === 'eval') continue;
       const key = [folderOf(place.file), place.class, requirement].join('\n');
       const group = groups.get(key);
       if (group) group.places.push(place);
@@ -94,31 +139,40 @@ export function unseenEntries(graph: GraphFile) {
     }
   return [...groups]
     .sort(([a, x], [b, y]) => y.places.length - x.places.length || code(a, b))
-    .map(([, { places, requirement }]) => {
-      const seen = new Map<string, number>();
-      for (const { id, file, line } of places) {
-        const reasons = graph.notes
-          .filter((n) => n.touchpointId === id && n.rung === requirement)
-          .flatMap((n) => n.evidence);
-        for (const reason of reasons.length ? reasons : [`${file}:${line}`]) {
-          const isName = /^[\w$]+$/.test(reason);
-          const item = isName ? `${reason} ${file}:${line}` : reason;
-          seen.set(item, (seen.get(item) ?? 0) + 1);
-        }
-      }
-      const [[evidence]] = [...seen].sort(
-        ([a, x], [b, y]) => y - x || code(a, b)
-      );
-      const [{ file, class: cls }] = places;
-      return {
-        folder: folderOf(file),
-        class: cls,
-        requirement,
-        places,
-        evidence,
-        moreEvidence: seen.size - 1,
-      };
-    });
+    .map(([, { places, requirement }]) => ({
+      folder: folderOf(places[0].file),
+      class: places[0].class,
+      requirement,
+      places,
+      ...evidenceOf({ graph, places, requirement }),
+    }));
+}
+
+/** Every place that lacks an eval and is not in `rankedEntries`, and every
+ * place whose eval was not proven, with the evidence to open. */
+export function evalsToAdd(graph: GraphFile) {
+  const ranked = new Set(rankedEntries(graph).flatMap((e) => e.gaps));
+  const missing = graph.touchpoints.flatMap((place) => {
+    const requirements = graph.gaps
+      .filter((g) => g.touchpointId === place.id && !ranked.has(g))
+      .map((g) => g.requirement);
+    return requirements.length ? [{ place, requirements }] : [];
+  });
+  const unproven = graph.touchpoints.flatMap((place) => {
+    const requirements = unseenChecks(place).filter(
+      (id) => needOf(id) === 'eval'
+    );
+    if (!requirements.length) return [];
+    const [requirement] = requirements;
+    return [
+      {
+        place,
+        requirements,
+        ...evidenceOf({ graph, places: [place], requirement }),
+      },
+    ];
+  });
+  return { missing, unproven };
 }
 
 /** One entry in short, for `summary` and the report. */

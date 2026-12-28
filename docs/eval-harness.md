@@ -723,25 +723,35 @@ many; `graph.json` lists every gap. A last line explains `≥` and names, once f
 the whole report, the audits whose findings are not there. With no gap, the
 report says so, and how many places have a check that could not be told.
 
+A missing eval (`CL-EVAL`, `CL-JUDGE`) is one of these entries only when a
+finding or a retro entry points at its place, so harness checks come first. The
+line below the entries says how many gaps are evals to add, and links to their
+own list.
+
 Then come:
 
 1. **Stack**: when and in which mode the report was made, and a table of each
    discovered language with its files, manifests and how it is read, then "Not
    parsed: <languages> (<n> files). Touchpoints there are found by fixed rules,
    and the controls marked ? are unknown, not absent." when any are.
-2. **Could not tell**, only when there is something to list: every check that
-   may be there but was not proven, in one row per check, folder and touchpoint
-   class, with the number of places and one file to open. That file is the one
-   most of the places share in the `notes` of `graph.json`; without a note it is
-   the place itself. The rows add up to the unknown checks of the graph.
-3. **Where AI is used**: one row per folder and touchpoint class, with the
+2. **Evals to add**, only when there is something to list: **every** place that
+   lacks an eval and is not ranked above, one row each, then every place whose
+   eval was not proven, with the file to open. Nothing here is folded into a
+   count.
+3. **Could not tell**, only when there is something to list: every other check
+   that may be there but was not proven, in one row per check, folder and
+   touchpoint class, with the number of places and one file to open. That file
+   is the one most of the places share in the `notes` of `graph.json`; without a
+   note it is the place itself. These rows and the not proven evals add up to
+   the unknown checks of the graph.
+4. **Where AI is used**: one row per folder and touchpoint class, with the
    number of places, the checks they have, need, and could not be told, each
    with its number of places.
-4. **Coverage matrix**: one row per touchpoint with its rungs grouped by ladder
+5. **Coverage matrix**: one row per touchpoint with its rungs grouped by ladder
    kind (✓ present, ✗ missing, ? unknown), its LR7 checks, unvetted rungs and
    priority, with what is unknown about that touchpoint only.
-5. **Checks**: the judge checks (P15, P21).
-6. **What I could not see**: detector gaps, each language not parsed again (from
+6. **Checks**: the judge checks (P15, P21).
+7. **What I could not see**: detector gaps, each language not parsed again (from
    `couldNotSee`), known CI files other than GitHub Actions (named, not read),
    sources with their status and command or file, the ai-impact line and the
    detector-limits table. P16–P18 are listed there as not computed in v1.
@@ -750,8 +760,9 @@ Then come:
 tokens on any tokenizer. When the JSON is too big, whole lists are cut from the
 end in a fixed order and each cut is recorded in `truncated`. `summary` cuts
 `couldNotSee`, then `checks`, then the lowest-priority gaps, then the last
-entries of `top`; `sources`, `gapCount` and `entryCount` always stay. `show`
-cuts `retroEntries`, `findings`, `controls`, `checks`, `notes`, then `gaps`.
+entries of `top`; `sources` and the counts always stay: `gapCount`, `entryCount`
+and `evalsToAdd`, the gaps that are in no entry. `show` cuts `retroEntries`,
+`findings`, `controls`, `checks`, `notes`, then `gaps`.
 
 ## Model passes (full mode)
 

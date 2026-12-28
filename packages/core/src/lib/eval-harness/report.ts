@@ -7,11 +7,12 @@
  */
 import {
   type Entry,
+  MAX_ENTRIES,
   entryView,
+  evalsToAdd,
   folderOf,
-  gapEntries,
   needOf,
-  topEntries,
+  rankedEntries,
   unseenChecks,
   unseenEntries,
 } from './gap-groups';
@@ -278,8 +279,7 @@ function usageRows(
 
 /** Why priorities are lower bounds, said once: the inputs that miss for every
  * place, and what to do about them. */
-function lowerBoundLines({ gaps, sources }: GraphFile): string[] {
-  if (!gaps.some((g) => g.lowerBound)) return [];
+function lowerBoundLines({ sources }: GraphFile): string[] {
   const missing = sources
     .filter((s) => unknownInputs([s]).length > 0)
     .map((s) => `\`${s.command ?? s.id}\``)
@@ -290,40 +290,105 @@ function lowerBoundLines({ gaps, sources }: GraphFile): string[] {
   ];
 }
 
+/** No gap at all: say where the checks are that could not be told. */
+function noGap(graph: GraphFile): string {
+  const unseen = unseenPlaces(graph);
+  if (!unseen) return 'No gap was found.';
+  const where = [
+    ...(unseenEntries(graph).length
+      ? ['[Could not tell](#could-not-tell)']
+      : []),
+    ...(evalsToAdd(graph).unproven.length
+      ? ['[Evals to add](#evals-to-add)']
+      : []),
+  ];
+  return `No gap was found, but ${count(unseen, 'place')} ${unseen === 1 ? 'has' : 'have'} a check that could not be told. See ${where.join(' and ')}.`;
+}
+
 /** The first ten entries, with a count of what they leave out. */
 function whatToBuild(graph: GraphFile): string[] {
   const gaps = graph.gaps.length;
-  const unseen = unseenPlaces(graph);
-  if (!gaps)
+  if (!gaps) return [noGap(graph)];
+  const all = rankedEntries(graph);
+  const top = all.slice(0, MAX_ENTRIES);
+  const gapsIn = (entries: readonly Entry[]) =>
+    entries.reduce((n, e) => n + e.gaps.length, 0);
+  const ranked = gapsIn(all);
+  const evals = gaps - ranked;
+  if (!ranked)
     return [
-      unseen
-        ? `No gap was found, but ${count(unseen, 'place')} ${unseen === 1 ? 'has' : 'have'} a check that [could not be told](#could-not-tell).`
-        : 'No gap was found.',
+      `Nothing to rank: ${evals === 1 ? 'the only gap is an [eval' : `all ${evals} gaps are [evals`} to add](#evals-to-add).`,
     ];
-  const all = gapEntries(graph).length;
-  const top = topEntries(graph);
-  const shown = top.reduce((n, e) => n + e.gaps.length, 0);
-  const shownOf =
-    top.length === all
-      ? `All ${gaps} gaps, in ${all} entries.`
-      : `The first ${top.length} of ${all} entries, with ${shown} of ${gaps} gaps.`;
+  const what = `${ranked} ${evals ? 'ranked ' : ''}${ranked === 1 ? 'gap' : 'gaps'}`;
+  const shown =
+    top.length === all.length
+      ? `${ranked === 1 ? '' : 'All '}${what}, in ${all.length} ${all.length === 1 ? 'entry' : 'entries'}.`
+      : `The first ${top.length} of ${all.length} entries, with ${gapsIn(top)} of ${what}.`;
+  const others = evals
+    ? ` The other ${evals === 1 ? 'gap is an [eval' : `${evals} gaps are [evals`} to add](#evals-to-add).`
+    : '';
   return [
     ...top.flatMap(entryLines),
     '',
-    `${shownOf} [graph.json](graph.json) lists every gap one by one.`,
-    ...lowerBoundLines(graph),
+    `${shown}${others} [graph.json](graph.json) lists every gap one by one.`,
+    ...(top.some((e) => e.gaps[0].lowerBound) ? lowerBoundLines(graph) : []),
   ];
 }
 
-/** Every check that may be there but was not proven, with a file to open. */
+const openCell = (e: { evidence: string; moreEvidence: number }) =>
+  `\`${e.evidence}\`${e.moreEvidence ? ` and ${e.moreEvidence} more` : ''}`;
+
+/** Every place that needs an eval and is not ranked, by file: first those with
+ * none, then those where one may be there. */
+function evalLines(graph: GraphFile): string[] {
+  const { missing, unproven } = evalsToAdd(graph);
+  if (!missing.length && !unproven.length) return [];
+  const cells = ({ place, requirements }: (typeof missing)[number]) => {
+    const at = `${place.file}:${place.line}`;
+    const build = requirements.map(
+      (id) =>
+        `${gapText({ cls: place.class, requirement: id }).cheapestControl} (\`${id}\`)`
+    );
+    return [placeLink(at, at), place.class, build.join('; ')];
+  };
+  return [
+    '## Evals to add',
+    '',
+    'No finding and no past problem points at these places, so they are listed by file and not ranked. Without an eval, nobody sees when a new wording or another model makes the answers worse.',
+    '',
+    ...(missing.length
+      ? [
+          `**Not found** at ${count(missing.length, 'place')}. Add one before you next change the prompt or the model there.`,
+          '',
+          ...table(['Place', 'Kind', 'What to build'], missing.map(cells)),
+          '',
+        ]
+      : []),
+    ...(unproven.length
+      ? [
+          `**Not proven** at ${count(unproven.length, 'place')}. The file to open runs an eval but does not name the place, or the script cannot read the code there. When the eval covers the place, nothing is missing; when it does not, add one.`,
+          '',
+          ...table(
+            ['Place', 'Kind', 'What to build', 'Open'],
+            unproven.map((u) => [...cells(u), openCell(u)])
+          ),
+          '',
+        ]
+      : []),
+  ];
+}
+
+/** Every harness check that may be there but was not proven, with a file to
+ * open. */
 function couldNotTell(graph: GraphFile): string[] {
   const entries = unseenEntries(graph);
   if (!entries.length) return [];
   const checks = entries.reduce((n, e) => n + e.places.length, 0);
+  const places = new Set(entries.flatMap((e) => e.places));
   return [
     '## Could not tell',
     '',
-    `${count(checks, 'check')} at ${count(unseenPlaces(graph), 'place')}. The file named may hold the check, or the script cannot read the code there. Open it: when the check is there, nothing is missing; when it is not, build it.`,
+    `${count(checks, 'check')} at ${count(places.size, 'place')}. The file named may hold the check, or the script cannot read the code there. Open it: when the check is there, nothing is missing; when it is not, build it.`,
     '',
     ...table(
       ['Check', 'What it does', 'Folder', 'Kind', 'Places', 'Open'],
@@ -333,7 +398,7 @@ function couldNotTell(graph: GraphFile): string[] {
         `\`${e.folder}\``,
         e.class,
         String(e.places.length),
-        `\`${e.evidence}\`${e.moreEvidence ? ` and ${e.moreEvidence} more` : ''}`,
+        openCell(e),
       ])
     ),
     '',
@@ -465,6 +530,7 @@ export function renderReport({
         ]
       : []),
     '',
+    ...evalLines(graph),
     ...couldNotTell(graph),
     '## Where AI is used',
     '',

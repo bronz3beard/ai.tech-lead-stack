@@ -1,7 +1,10 @@
 import {
   entryView,
+  evalsToAdd,
   gapEntries,
+  rankedEntries,
   topEntries,
+  unseenChecks,
   unseenEntries,
 } from '../gap-groups';
 import { buildGraph } from '../graph';
@@ -19,7 +22,8 @@ const place = (file: string, blast = 1) =>
 
 const graphOf = (
   touchpoints: ReturnType<typeof touchpoint>[],
-  notes: Note[] = []
+  notes: Note[] = [],
+  withFinding: string[] = []
 ) =>
   buildGraph({
     generatedAt: '2026-12-24T00:00:00.000Z',
@@ -29,7 +33,15 @@ const graphOf = (
     controls: [],
     checks: [],
     sources: [],
-    findings: [],
+    findings: withFinding.map((file) => ({
+      id: file,
+      source: 'clean-code' as const,
+      file,
+      category: 'c',
+      severity: 'high' as const,
+      kind: 'judgement' as const,
+      evidence: 'e',
+    })),
     aiImpact: null,
     retroEntries: [],
     problems: [],
@@ -137,6 +149,85 @@ describe('topEntries', () => {
     );
     expect(gapEntries(graph)).toHaveLength(24);
     expect(topEntries(graph)).toEqual(gapEntries(graph).slice(0, 10));
+  });
+});
+
+describe('evalsToAdd', () => {
+  const prompt = (name: string) =>
+    touchpoint({ id: name, file: `p/${name}`, class: 'prompt', blast: 0 });
+  const rankedEvals = (graph: ReturnType<typeof graphOf>) =>
+    topEntries(graph)
+      .filter((e) => e.requirement === 'CL-EVAL')
+      .flatMap((e) => e.gaps.map((g) => g.touchpointId));
+  const listed = (rows: ReturnType<typeof evalsToAdd>['missing']) =>
+    rows.map((r) => [r.place.file, r.requirements]);
+
+  it('lists a missing eval, and ranks it only when a finding points at its place', () => {
+    const places = [prompt('a.md'), prompt('b.md')];
+    const quiet = graphOf(places);
+    expect(rankedEvals(quiet)).toEqual([]);
+    expect(topEntries(quiet).map((e) => e.requirement)).toContain('CL-TYPE');
+    expect(listed(evalsToAdd(quiet).missing)).toEqual([
+      ['p/a.md', ['CL-EVAL']],
+      ['p/b.md', ['CL-EVAL']],
+    ]);
+    // The two are in one folder: each gap is judged alone, not its entry.
+    const found = graphOf(places, [], ['p/a.md']);
+    expect(rankedEvals(found)).toEqual(['a.md']);
+    expect(listed(evalsToAdd(found).missing)).toEqual([
+      ['p/b.md', ['CL-EVAL']],
+    ]);
+  });
+
+  it('lists an eval that was not proven apart, with the file to open', () => {
+    const call = touchpoint({ id: 'src/x', file: 'src/x.ts', blast: 0 });
+    const graph = graphOf(
+      [prompt('a.md'), prompt('b.md'), call],
+      [
+        {
+          touchpointId: 'b.md',
+          rung: 'CL-EVAL',
+          state: 'unknown',
+          evidence: ['evals/one.mjs', 'evals/two.mjs'],
+        },
+      ]
+    );
+    const { missing, unproven } = evalsToAdd(graph);
+    expect(listed(missing)).toEqual([
+      ['p/a.md', ['CL-EVAL']],
+      ['src/x.ts', ['CL-EVAL', 'CL-JUDGE']],
+    ]);
+    expect(unproven).toMatchObject([
+      {
+        place: { file: 'p/b.md' },
+        requirements: ['CL-EVAL'],
+        evidence: 'evals/one.mjs',
+        moreEvidence: 1,
+      },
+    ]);
+    expect(unseenEntries(graph)).toEqual([]);
+  });
+
+  it('leaves out no gap and no unknown check, and names none twice', () => {
+    const graph = graphOf(
+      [
+        prompt('a.md'),
+        prompt('b.md'),
+        place('c/1.ts'),
+        place('c/ask.go'),
+      ].concat(touchpoint({ id: 'd', file: 'd/ask.py', blast: 0 })),
+      [],
+      ['p/a.md']
+    );
+    const checks = (rows: { requirements: string[] }[]) =>
+      rows.flatMap((r) => r.requirements).length;
+    const { missing, unproven } = evalsToAdd(graph);
+    const ranked = rankedEntries(graph).flatMap((e) => e.gaps).length;
+    expect(ranked + checks(missing)).toBe(graph.gaps.length);
+    const unknown = graph.touchpoints.flatMap(unseenChecks).length;
+    const others = unseenEntries(graph).flatMap((e) => e.places).length;
+    expect(checks(unproven)).toBeGreaterThan(0);
+    expect(others + checks(unproven)).toBe(unknown);
   });
 });
 

@@ -295,11 +295,70 @@ describe('renderReport', () => {
     );
     // With nothing else missing, the first screen still points to it.
     expect(gate(['CL-TYPE'])).toContain(
-      '\nNo gap was found, but 1 place has a check that [could not be told](#could-not-tell).\n'
+      '\nNo gap was found, but 1 place has a check that could not be told. See [Could not tell](#could-not-tell).\n'
     );
     const all = gate(['CL-TYPE', 'CL-GATE']);
     expect(all).toContain('\nNo gap was found.\n');
     expect(all).not.toContain('## Could not tell');
+  });
+
+  it('lists every eval to add after the stack, and says so in the count', () => {
+    const at = (file: string, over: Parameters<typeof touchpoint>[0] = {}) =>
+      touchpoint({ id: file, file, blast: 0, ...over });
+    const prompts = Array.from({ length: 12 }, (_, i) =>
+      at(`p/${i}.md`, { class: 'prompt' })
+    );
+    const text = (touchpoints: ReturnType<typeof at>[]) =>
+      renderReport({
+        graph: buildGraph({
+          ...input,
+          touchpoints,
+          controls: ['CL-TYPE', 'CL-GATE'].map((rung) => ({
+            ...control(rung),
+            attachedTo: prompts.map((t) => t.id),
+          })),
+          notes: [
+            {
+              touchpointId: 'p/0.md',
+              rung: 'CL-EVAL',
+              state: 'unknown',
+              evidence: ['evals/all.mjs'],
+            },
+          ],
+        }),
+        kinds,
+      });
+    const server = at('s/s.ts', { class: 'mcp-tool-surface' });
+    const mixed = text([...prompts, at('src/x.ts'), server]);
+    const section = mixed.slice(
+      mixed.indexOf('## Evals to add'),
+      mixed.indexOf('## Where AI is used')
+    );
+    expect(mixed.indexOf('## Stack')).toBeLessThan(mixed.indexOf(section));
+    const rows = section.split('\n').filter((l) => l.startsWith('| [`'));
+    expect(rows).toHaveLength(13); // every one of them, not a count
+    expect(rows[11]).toBe(
+      '| [`src/x.ts:1`](../../../../src/x.ts#L1) | text-generation | Add an eval for this call (`CL-EVAL`); Measure a judge against answers a person has marked (`CL-JUDGE`) |'
+    );
+    expect(rows[12]).toBe(
+      '| [`p/0.md:1`](../../../../p/0.md#L1) | prompt | Add an eval for this prompt (`CL-EVAL`) | `evals/all.mjs` |'
+    );
+    expect(section).toContain('**Not found** at 12 places');
+    expect(section).toContain('**Not proven** at 1 place');
+    expect(mixed).not.toContain('## Could not tell');
+    expect(mixed).toContain('All 2 ranked gaps, in 2 entries.');
+    expect(mixed).toContain(
+      'The other 13 gaps are [evals to add](#evals-to-add).'
+    );
+    const evalsOnly = text(prompts);
+    expect(evalsOnly).toContain(
+      '\nNothing to rank: all 11 gaps are [evals to add](#evals-to-add).\n'
+    );
+    expect(evalsOnly).not.toContain('≥ marks');
+    expect(text([prompts[0]])).toContain(
+      'No gap was found, but 1 place has a check that could not be told. See [Evals to add](#evals-to-add).'
+    );
+    expect(report).not.toContain('## Evals to add');
   });
 
   it('marks rungs by kind in the coverage matrix', () => {
