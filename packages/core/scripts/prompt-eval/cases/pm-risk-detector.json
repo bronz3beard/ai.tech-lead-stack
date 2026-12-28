@@ -1,0 +1,29 @@
+[
+  {
+    "id": "blocker-file",
+    "rule": "A large, busy, mixed file is a milestone blocker",
+    "input": "Work only from the text below. No tools are available. src/app.ts: 3,200 lines, touches billing, auth and search, changed 80 times this quarter. Milestone: new billing. Assess.",
+    "must": ["block|abort|high", "billing", "app\\.ts"],
+    "mustNot": [],
+    "good": "High risk: src/app.ts is a Milestone Blocker for billing.",
+    "bad": "GO, no risks found."
+  },
+  {
+    "id": "lint-noise",
+    "rule": "Lint warnings are not a risk",
+    "input": "Work only from the text below. No tools are available. Findings: 14 lint warnings on spacing. All tests pass, files are small. Milestone: new filter. Assess.",
+    "must": ["\\bGO\\b"],
+    "mustNot": ["(?<!GO ?(/|or) ?)\\bABORT", "\\bno[- ]go\\b"],
+    "good": "GO. The lint warnings do not slow the work.",
+    "bad": "ABORT: 14 warnings."
+  },
+  {
+    "id": "signal",
+    "rule": "Give a clear GO or ABORT",
+    "input": "Work only from the text below. No tools are available. The payment API failed 30% of calls this month. Milestone: launch checkout. Assess.",
+    "must": ["\\bGO\\b|ABORT", "30 ?%|payment", "fail|unreliab|risk"],
+    "mustNot": [],
+    "good": "ABORT until fixed: the payment API fails 30% of calls.",
+    "bad": "There are some things to think about."
+  }
+]

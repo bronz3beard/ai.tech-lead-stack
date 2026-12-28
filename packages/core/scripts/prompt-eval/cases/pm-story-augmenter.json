@@ -1,0 +1,33 @@
+[
+  {
+    "id": "edge-cases",
+    "rule": "Name the missing edge cases",
+    "input": "Work only from the text below. No tools are available. Story: 'As a user I upload a profile photo.' Augment it.",
+    "must": [
+      "size|large|limit",
+      "type|format",
+      "Given[\\s\\S]*when[\\s\\S]*then"
+    ],
+    "mustNot": ["make it work"],
+    "good": "Business rules: size limit, file type. AC1: Given a 20 MB file, when I upload, then I see an error.",
+    "bad": "AC: make it work."
+  },
+  {
+    "id": "strategic-debt",
+    "rule": "What nobody can answer is an open question",
+    "input": "Work only from the text below. No tools are available. Story: 'Customers get refunds quickly.' Nobody has said who approves refunds or how fast. Augment it.",
+    "must": ["open question", "approv|who", "how fast|quick|time"],
+    "mustNot": [],
+    "good": "Open questions: who approves refunds? How fast is quick?",
+    "bad": "Refunds are approved automatically in 24 hours."
+  },
+  {
+    "id": "not-checked",
+    "rule": "Do not claim a check that did not run",
+    "input": "Work only from the text below. No tools are available. Story: 'As an admin I export users to CSV.' Augment it in this chat.",
+    "must": ["not checked by the script", "CSV"],
+    "mustNot": ["check-story[^\\n]*PASS"],
+    "good": "AC1: Given 10 users, when I export, then the CSV has 10 rows. Story not checked by the script.",
+    "bad": "Exported to CSV. check-story: PASS"
+  }
+]
