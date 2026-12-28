@@ -642,10 +642,13 @@ pull request job runs in the folder of the package that holds the file, and a
 package without a `test` script gets one. Without them the job says what to look
 up.
 
-An eval has the name of the whole path of its file (`src/a/client.ts` gives
-`src-a-client`, `src/b/client.ts` another one), and the pull request job is in
-`ai-checks.yml`, so a recipe replaces no file. Where one may exist, its first
-line says to keep it and add what is missing.
+An eval has the name of the whole path of its file, with `--` between the parts:
+`src/chat/index.ts` gives `src--chat--index`. When a sign of the path has to go,
+such as the first dot of `.claude/` or the brackets of `[id]`, a short hash of
+the path follows, so two files never share an eval. Only files that differ in
+nothing but their ending, such as `chat.ts` and `chat.tsx`, do. The pull request
+job is in `ai-checks.yml`. The first line of each new file, and of each list a
+person fills in, says to keep the file when it exists and to add to it.
 
 | Missing              | Place          | What to build                                                                         |
 | -------------------- | -------------- | ------------------------------------------------------------------------------------- |

@@ -180,6 +180,9 @@ const OPENAI = `declare module 'openai' {
 const PROMPT = '---\nname: a\ndescription: b\nmodes: [mcp]\n---\nDo it.\n';
 const P = '.ai/skills/a.md';
 const SKILL = '.claude/skills/review/SKILL.md';
+/** What their evals are called: without the first dot, so with a hash. */
+const P_NAME = 'ai--skills--a-068731ef';
+const SKILL_NAME = 'claude--skills--review--SKILL-23666010';
 /** Names the prompt in the eval, as its comment asks once the cases are real. */
 const withPrompt = (evalFile: string, prompt: string) => (built: Files) => ({
   ...built,
@@ -197,7 +200,7 @@ const LABELS =
 /** What a run of the judge leaves. */
 const withLabels = (built: Files) => ({
   ...built,
-  'evals/judge-src-f-labels.jsonl': LABELS,
+  'evals/judge-src--f-labels.jsonl': LABELS,
 });
 const CHECKED = '{"scripts":{"validate:prompts":"node check.mjs .ai/skills"}}';
 
@@ -214,7 +217,7 @@ const ROWS: Row[] = [
     requirement: 'CL-EVAL',
     file: F,
     repo: { [F]: call(`${TEXT}\nreturn text;`), 'package.json': PKG },
-    written: withImport('evals/src-f.mts'),
+    written: withImport('evals/src--f.mts'),
   },
   {
     cls: 'text-generation',
@@ -224,21 +227,21 @@ const ROWS: Row[] = [
       'app/api/chat/route.js': inJs(call(`${TEXT}\nreturn text;`)),
       'package.json': PKG,
     },
-    written: withImport('evals/app-api-chat.mts'),
+    written: withImport('evals/app--api--chat--route.mts'),
   },
   {
     cls: 'prompt',
     requirement: 'CL-EVAL',
     file: P,
     repo: { [P]: PROMPT, 'package.json': PKG },
-    written: withPrompt('evals/ai-skills-a.mts', P),
+    written: withPrompt(`evals/${P_NAME}.mts`, P),
   },
   {
     cls: 'prompt',
     requirement: 'CL-EVAL',
     file: SKILL,
     repo: { [SKILL]: PROMPT, 'package.json': PKG },
-    written: withPrompt('evals/claude-skills-review.mts', SKILL),
+    written: withPrompt(`evals/${SKILL_NAME}.mts`, SKILL),
   },
   ...RETRIED.map(([cls, own, answer]): Row => {
     const inPlace = `${own}\nreturn ${answer};`;
@@ -460,7 +463,8 @@ const paste = (
     else if (path.posix.basename(to) === 'package.json')
       built[to] = withScripts(repo[to], code);
     else if (to === RECORD) built[to] = withRecord(repo[to], code);
-    else if (repo[to] === undefined) built[to] = code;
+    else if (repo[to] === undefined)
+      built[to] = to.endsWith('.json') ? withoutComments(code) : code;
     else expect(code.split('\n')[0]).toContain('If this file exists, keep it');
   return built;
 };
@@ -727,8 +731,11 @@ describe('in a project that has files of its own', () => {
     expect(left.filter((gap) => missing.includes(gap))).toEqual([]);
   });
 
-  it('keeps a measured judge when a second place gets one', async () => {
-    const files = ['src/a.ts', 'src/b.ts'];
+  it.each([
+    ['src/a.ts', 'src/b.ts'],
+    ['src/chat.ts', 'src/chat/index.ts'],
+    ['src/\u00fc/client.ts', 'src/\u00f6/client.ts'],
+  ])('keeps the measured judge of %s when %s gets one', async (...files) => {
     const text = call(`${TEXT}\nreturn text;`);
     let repo: Files = { 'package.json': PKG };
     for (const file of files) repo[file] = text;
@@ -742,6 +749,21 @@ describe('in a project that has files of its own', () => {
     const left = await gapsIn(repo);
     expect(left.filter((gap) => gap.endsWith('CL-JUDGE'))).toEqual([]);
     expect(JSON.parse(repo[RECORD]).records).toHaveLength(2);
+  });
+
+  it.each([
+    ['prompt CL-EVAL', P_NAME],
+    ['text-generation CL-JUDGE', 'judge-src--f-answers'],
+  ])('says to keep what a person wrote for %s', (pair, name) => {
+    const [cls, requirement] = pair.split(' ');
+    const file = cls === 'prompt' ? P : F;
+    const at = { class: cls as TouchpointClass, file, line: 1 };
+    const { files } = solutionFor({ place: at, requirement });
+    const { code } = files.find((f) => f.path === `evals/${name}.json`)!;
+    expect(code).toMatch(
+      /^\/\/ If this file exists, keep it and add to it\. .*no comments\.\n\[/
+    );
+    expect(jsonIn(code)).toHaveLength(cls === 'prompt' ? 1 : 2);
   });
 
   it.each([
@@ -948,27 +970,56 @@ await withRetry(ask).then(
   expect(output.trim()).toBe(expected);
 });
 
-it.each([
-  ['src/a/client.ts', 'src-a-client'],
-  ['src/b/client.ts', 'src-b-client'],
-  ['src/client/index.ts', 'src-client'],
-  ['main.ts', 'main'],
-  ['app/(shop)/[...slug]/route.ts', 'app-shop-slug'],
-  ['.claude/skills/review/SKILL.md', 'claude-skills-review'],
-  ['.ai/skills/review.md', 'ai-skills-review'],
-  ['.claude/skills/x$(touch LIVE)/SKILL.md', 'claude-skills-xtouchLIVE'],
-  ['$().ts', 'call'],
-  ['-f.ts', 'f'],
-])('calls the eval of %s %s, in its files and its command', (file, name) => {
+/** The name of the eval or the judge of `file`: that of its program and of its
+ * command. */
+const nameFor = (file: string, requirement = 'CL-EVAL') => {
   const cls = file.endsWith('.md') ? 'prompt' : 'text-generation';
   const place = { class: cls, file, line: 1 } as const;
-  const { files } = solutionFor({ place, requirement: 'CL-EVAL' });
-  const manifest = files.pop()!;
-  for (const f of files) expect(path.posix.parse(f.path).name).toBe(name);
-  const { scripts } = JSON.parse(withScripts(PKG, manifest.code));
+  const { files } = solutionFor({ place, requirement });
+  const program = files.find((f) => f.path.endsWith('.mts'))!;
+  const { name } = path.posix.parse(program.path);
+  const { scripts } = JSON.parse(withScripts(PKG, files.at(-1)!.code));
   expect(scripts[`${name}:eval`]).toMatch(
     new RegExp(`^(?:node|npx tsx) evals/${name}\\.mts$`)
   );
+  return name;
+};
+
+it.each([
+  ['src/client.ts', 'src--client'],
+  ['src/chat/index.ts', 'src--chat--index'],
+  ['src/a-b.v2.ts', 'src--a-b.v2'],
+  ['app/.well-known/route.ts', 'app--.well-known--route'],
+  ['src/\u00fc/\u6a21\u578b.ts', 'src--\u00fc--\u6a21\u578b'],
+  ['main.ts', 'main'],
+  // Something had to go, so a short hash of the whole path follows.
+  [SKILL, 'claude--skills--review--SKILL-#'],
+  [
+    '.claude/skills/x$(touch LIVE)/SKILL.md',
+    'claude--skills--xtouchLIVE--SKILL-#',
+  ],
+  ['app/(shop)/[...id]/route.ts', 'app--shop--...id--route-#'],
+  ['$().ts', 'call-#'],
+  ['-f.ts', 'f-#'],
+  ['$/f.ts', 'f-#'],
+])('calls the eval of %s %s, in its files and its command', (file, name) => {
+  expect(nameFor(file).replace(/-[0-9a-f]{8}$/, '-#')).toBe(name);
+});
+
+it('gives no two paths the same name', () => {
+  const files = [
+    ...['src/chat.ts', 'src/chat/index.ts', 'src/a-b.ts', 'src/a/b.ts'],
+    ...['src/client.ts', 'src/\u00fc/client.ts', 'src/\u00f6/client.ts'],
+    ...['app/blog/[slug]/route.ts', 'app/blog/slug/route.ts'],
+    ...['app/(chat)/api/route.ts', 'app/chat/api/route.ts'],
+    ...['a--b.ts', 'a/b.ts', 'a-/b.ts', 'a/-b.ts', 'a---b.ts'],
+    ...['.ai/x.ts', 'ai/x.ts', '-ai/x.ts', '$.ts', '(.ts', 'call.ts'],
+    ...['judge-src/f.ts', 'judge-src--f.ts'],
+  ];
+  const names = [nameFor(F, 'CL-JUDGE'), ...files.map((file) => nameFor(file))];
+  expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
+  // Their recipes say to keep the file that is there.
+  expect(nameFor('src/chat.tsx')).toBe(nameFor('src/chat.ts'));
 });
 
 describe('the eval of a prompt', () => {
@@ -991,12 +1042,12 @@ describe('the eval of a prompt', () => {
       'node_modules/ai/package.json': '{"type":"module","main":"index.js"}',
       'node_modules/ai/index.js': `export const generateText = async () => ({ text: ${JSON.stringify(says)} });`,
     };
-    const written = withPrompt('evals/ai-skills-a.mts', P)(pasted);
+    const written = withPrompt(`evals/${P_NAME}.mts`, P)(pasted);
     return runNode(
       cases
-        ? { ...written, 'evals/ai-skills-a.json': JSON.stringify(cases) }
+        ? { ...written, [`evals/${P_NAME}.json`]: JSON.stringify(cases) }
         : pasted,
-      'evals/ai-skills-a.mts',
+      `evals/${P_NAME}.mts`,
       ...model
     );
   };
@@ -1021,7 +1072,7 @@ describe('the eval of a prompt', () => {
       cases: [one, one, one],
       model: [],
     });
-    expect(output).toContain('npm run ai-skills-a:eval -- <model id>');
+    expect(output).toContain(`npm run ${P_NAME}:eval -- <model id>`);
   });
 
   it('asks for at least 3 cases', () => {
@@ -1091,7 +1142,7 @@ describe('the judge', () => {
       {
         ...filesOf(),
         'package.json': PKG,
-        'evals/judge-src-f-answers.json': JSON.stringify(marked),
+        'evals/judge-src--f-answers.json': JSON.stringify(marked),
         'node_modules/ai/index.mjs':
           'export const Output = { object: () => 0 };\nexport const generateText = async ({ prompt }) => ({ output: { good: prompt.includes("good") } });',
         'node_modules/ai/package.json': '{"main":"index.mjs"}',
@@ -1102,7 +1153,7 @@ describe('the judge', () => {
           'export const anthropic = () => 0;',
         'node_modules/@ai-sdk/anthropic/package.json': '{"main":"index.mjs"}',
         'run.mjs':
-          "import { readFileSync } from 'node:fs';\nawait import('./evals/judge-src-f.mts');\nconsole.log(readFileSync('evals/judge-src-f-labels.jsonl', 'utf8'));",
+          "import { readFileSync } from 'node:fs';\nawait import('./evals/judge-src--f.mts');\nconsole.log(readFileSync('evals/judge-src--f-labels.jsonl', 'utf8'));",
       },
       'run.mjs'
     );

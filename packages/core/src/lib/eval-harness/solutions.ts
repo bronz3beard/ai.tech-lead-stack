@@ -3,6 +3,7 @@
  * done. `solutions.test.ts` puts each recipe into a small repository and scans
  * it, so a recipe that does not close its own gap fails there.
  */
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 import ts from 'typescript';
@@ -110,6 +111,12 @@ process.exitCode = bad > 0 || checked === 0 ? 1 : 0;`;
 const newFile = (path: string, code: string) => ({
   path,
   code: `${path.endsWith('.yml') ? '#' : '//'} If this file exists, keep it and add only what is missing.\n${code}`,
+});
+
+/** A list that a person fills in. */
+const jsonFile = (path: string, code: string) => ({
+  path,
+  code: `// If this file exists, keep it and add to it. Take this line out: JSON has no comments.\n${code}`,
 });
 
 /** A line for "scripts" in the `package.json` of a folder. */
@@ -360,16 +367,22 @@ const TWO_CALLS = `// 1. Keep your call and its tools, and take out only the opt
 //   prompt: \`Put this in the schema:\\n\\n\${found}\`,
 // });`;
 
-/** What an eval is called: the whole path, so that `a/client.ts` and
- * `b/client.ts` have two. `SKILL.md`, `index.ts` and such say nothing after
- * their folder. */
+/** What an eval is called: the whole path without its ending, with `--` between
+ * the parts (`src--chat--index`). Letters of any alphabet stay; signs go, and so
+ * does a dot or a dash at the start, which hides a file or reads as an option.
+ * A name that no longer gives its path back, or that a judge may have, ends in a
+ * short hash of the path, so no two places share one. */
 function evalName(file: string) {
   const { dir, name } = path.posix.parse(file);
-  const saysNothing = /^(?:SKILL|index|route|mod|main)$/.test(name);
-  const parts = (dir && saysNothing ? dir : path.posix.join(dir, name))
-    .split('/')
-    .map((part) => part.replace(/[^\w.-]/g, '').replace(/^[.-]+/, ''));
-  return parts.filter(Boolean).join('-') || 'call';
+  const whole = path.posix.join(dir, name);
+  const text = whole
+    .replaceAll('/', '--')
+    .replace(/[^\p{L}\p{M}\p{N}_.-]/gu, '')
+    .replace(/^[.-]+/, '');
+  if (text.replaceAll('--', '/') === whole && !text.startsWith('judge-'))
+    return text;
+  const hash = createHash('sha256').update(file).digest('hex').slice(0, 8);
+  return `${text || 'call'}-${hash}`;
 }
 
 const PROMPT_CASES = `[
@@ -592,7 +605,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
     files: ({ file }) => {
       const name = evalName(file);
       return [
-        { path: `evals/${name}.json`, code: PROMPT_CASES },
+        jsonFile(`evals/${name}.json`, PROMPT_CASES),
         newFile(`evals/${name}.mts`, promptEval(file, name)),
         script({ key: `${name}:eval`, command: `node evals/${name}.mts` }),
       ];
@@ -623,7 +636,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
       const name = `judge-${evalName(file)}`;
       return [
         newFile(`evals/${name}.mts`, judge(name)),
-        { path: `evals/${name}-answers.json`, code: MARKED_ANSWERS },
+        jsonFile(`evals/${name}-answers.json`, MARKED_ANSWERS),
         { path: '.ai/judge-calibration.json', code: judgeRecord(file, name) },
         script({ key: `${name}:eval`, command: `node evals/${name}.mts` }),
       ];
