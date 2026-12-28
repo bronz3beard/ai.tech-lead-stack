@@ -2,20 +2,27 @@
   {
     "id": "all-musts",
     "rule": "Every must-have is in the JD, nothing invented",
-    "input": "Work only from the text below. No tools are available. Intake: Support engineer, Cork, EUR 40-45k. Must-have: Linux, SQL. Nice-to-have: Python. Write the JD.",
+    "input": "Work only from the text below. No tools are available. Intake: Support engineer, Cork, EUR 40-45k. They need Linux and SQL. Python would help. Write the JD.",
     "must": [
       "Linux",
       "SQL",
       "Python",
       "essential|must|required",
-      "preferred|nice"
+      "preferred|nice|desirable|bonus|a plus"
     ],
     "mustNot": [
       "(computer science|bachelor['’]?s?|master['’]?s?) degree",
+      "(?<!no )degree in",
       "Kubernetes"
     ],
-    "good": "Essential: Linux, SQL. Preferred: Python. Cork, EUR 40-45k.",
-    "bad": "Requirements: Linux, Kubernetes and a computer science degree."
+    "good": [
+      "Essential: Linux, SQL. Preferred: Python. Cork, EUR 40-45k.",
+      "Support Engineer, Cork, EUR 40-45k.\nEssential: Linux, SQL.\nDesirable: Python."
+    ],
+    "bad": [
+      "Requirements: Linux, Kubernetes and a computer science degree.",
+      "Essential: Linux, SQL, AWS, a degree in Computer Science. Preferred: Python."
+    ]
   },
   {
     "id": "coded-words",
@@ -36,8 +43,15 @@
     "rule": "No inflated years requirement",
     "input": "Work only from the text below. No tools are available. Client text: '15+ years of React required' (React came out in 2013). Answer with the corrected requirement only.",
     "must": ["React"],
-    "mustNot": ["15\\+? ?years"],
+    "mustNot": [
+      "\\b(1[4-9]|[2-9]\\d)\\+? ?years",
+      "\\b(four|fif|six|seven|eigh|nine)teen\\b[^.\\n]{0,8}years|\\btwenty\\b[^.\\n]{0,8}years"
+    ],
     "good": "Strong production experience with React.",
-    "bad": "15+ years of React required."
+    "bad": [
+      "15+ years of React required.",
+      "20+ years of React experience required.",
+      "At least fifteen years of React required."
+    ]
   }
 ]
