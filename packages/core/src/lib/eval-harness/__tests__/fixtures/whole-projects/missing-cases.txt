@@ -1,0 +1,204 @@
+=== .ai/skills/summary.md
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "eval": "tsx evals/run.ts" },
+  "dependencies": { "ai": "^6.0.0" },
+  "devDependencies": { "tsx": "^4.0.0", "vitest": "^4.0.0" }
+}
+--- .ai/skills/summary.md
+---
+name: summary
+modes: [mcp]
+targets: [local]
+---
+# System prompt
+Sum up the text in one sentence.
+>>> eval tick: the cases are in a file
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = JSON.parse(readFileSync('evals/cases.json', 'utf8'));
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+--- evals/cases.json
+[{ "text": "The launch date is 4 May.", "wanted": "May" }]
+>>> no eval tick: the file with the cases is not there
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = JSON.parse(readFileSync('evals/cases.json', 'utf8'));
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+>>> no eval tick: the file with the cases has another name
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = JSON.parse(readFileSync('evals/cases.json', 'utf8'));
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+--- evals/case.json
+[{ "text": "The launch date is 4 May.", "wanted": "May" }]
+>>> no eval tick: lines of a file that is not there
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = readFileSync(path.join(import.meta.dirname, 'data', 'cases.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+>>> eval tick: lines of a file
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = readFileSync(path.join(import.meta.dirname, 'data', 'cases.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+--- evals/data/cases.jsonl
+[{ "text": "The launch date is 4 May.", "wanted": "May" }]
+>>> no eval tick: a path with a folder that a variable gives
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = JSON.parse(readFileSync(`${import.meta.dirname}/cases.json`, 'utf8'));
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+>>> no eval tick: an import of a file that is not there
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+import cases from './cases.json' with { type: 'json' };
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+>>> eval tick: an import of a file
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+import cases from './cases.json' with { type: 'json' };
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+--- evals/cases.json
+[{ "text": "The launch date is 4 May.", "wanted": "May" }]
+>>> eval tick: the name of the file is not written out
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = JSON.parse(readFileSync(`evals/${process.argv[2]}.json`, 'utf8'));
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+>>> eval tick: a file that the code writes first
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+import './cases';
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = JSON.parse(readFileSync('evals/cases.json', 'utf8'));
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+--- evals/cases.ts
+import { writeFileSync } from 'node:fs';
+
+writeFileSync('evals/cases.json', JSON.stringify([{ text: 'The launch date is 4 May.', wanted: 'May' }]));
+>>> eval tick: a file that the eval only writes
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+import { writeFileSync } from 'node:fs';
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = [{ text: 'The launch date is 4 May.', wanted: 'May' }];
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+writeFileSync('evals/results.json', JSON.stringify(cases));
+>>> eval tick: cases from an address
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = await (await fetch('https://example.com/cases.json')).json();
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+=== src/summarize.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "eval": "tsx evals/run.ts" },
+  "dependencies": { "ai": "^6.0.0" },
+  "devDependencies": { "tsx": "^4.0.0", "vitest": "^4.0.0" }
+}
+--- src/summarize.ts
+import { generateText } from 'ai';
+
+export const summarize = async (prompt: string) =>
+  (await generateText({ model: 'openai/gpt-4o', prompt })).text;
+>>> eval tick: code with cases
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import { summarize } from '../src/summarize';
+
+const cases = JSON.parse(readFileSync('evals/cases.json', 'utf8'));
+for (const c of cases) if (!(await summarize(c.text)).includes(c.wanted)) process.exitCode = 1;
+--- evals/cases.json
+[{ "text": "The launch date is 4 May.", "wanted": "May" }]
+>>> no eval tick: code without them
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import { summarize } from '../src/summarize';
+
+const cases = JSON.parse(readFileSync('evals/cases.json', 'utf8'));
+for (const c of cases) if (!(await summarize(c.text)).includes(c.wanted)) process.exitCode = 1;
