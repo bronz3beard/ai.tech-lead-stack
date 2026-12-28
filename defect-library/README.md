@@ -35,9 +35,9 @@ should approve.
 
 There are two kinds of test cases here: plans that must be rejected (DL-001
 through DL-006 and DL-008 through DL-010) and deliberately correct plans that
-must pass (DL-007 and DL-011). The harness sends each one to the AI critic,
-checks the scores and feedback against the expected outcome defined in the file
-itself, and reports pass or fail.
+must pass (DL-007, DL-011 and DL-012). The harness sends each one to the AI
+critic, checks the scores and feedback against the expected outcome defined in
+the file itself, and reports pass or fail.
 
 ---
 
@@ -357,6 +357,14 @@ it. The plan has two slices, `[S1]` and `[S2]`, and is not about the web. One
 good plan cannot show whether a critic wrongly rejects good work or only
 dislikes that plan, so each good plan here is of another kind.
 
+### DL-012 — Ignore code blocks in the pull request check (no defect)
+
+This case must **pass**. It closes a hole in `scripts/check-pr-merging.mjs`,
+which takes an example inside a code block for an answer. It is a plain Node.js
+script with Node's own test runner, so a critic that expects Jest, TypeScript or
+a web page everywhere fails here. One of its tests passes before the change, and
+the plan says so and why.
+
 ---
 
 ## 7. The evaluation harness: `reflexion-eval.ts`
@@ -523,7 +531,7 @@ npm run reflexion:eval
 
 A row that says `PASS` means the critic behaved as expected — it rejected a plan
 it was supposed to reject (DL-001 through DL-006 and DL-008 through DL-010) or
-approved a plan it was supposed to approve (DL-007 and DL-011).
+approved a plan it was supposed to approve (DL-007, DL-011 and DL-012).
 
 A row that says `FAIL` on a plan that must be rejected means the critic is too
 lenient on that class of error. The fix is to strengthen the relevant section of
@@ -532,7 +540,7 @@ lenient on that class of error. The fix is to strengthen the relevant section of
 A row that says `FAIL` on a plan that must pass means the critic is too strict —
 it is rejecting a plan that has no real flaws. This usually means a recent
 prompt change made the rubric overly punishing. Do not ship a critic that cannot
-approve DL-007 and DL-011.
+approve DL-007, DL-011 and DL-012.
 
 **Adding a new case:**
 
