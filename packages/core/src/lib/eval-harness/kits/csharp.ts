@@ -23,7 +23,7 @@ const referencesOf = ({ file, text }: { file: string; text: string }) =>
 
 /** The project that holds the tests of a file, and the commands that make it
  * when there is none; null when the project of the file is not known. */
-function testsOf({ file, sources, marker }: KitPlace) {
+function testsOf({ file, sources, folder: root, marker }: KitPlace) {
   const projects = sources
     .filter((s) => s.file.endsWith('.csproj'))
     .map((s) => ({ ...path.posix.parse(s.file), ...s }));
@@ -53,7 +53,7 @@ function testsOf({ file, sources, marker }: KitPlace) {
   ];
   return {
     folder,
-    needs: ` in a test project of its own. Make it first:\n${make.map((line) => `//   ${line}`).join('\n')}`,
+    needs: ` in a test project of its own. Make it first, in ${root || 'the folder of the repository'}:\n${make.map((line) => `//   ${line}`).join('\n')}`,
   };
 }
 

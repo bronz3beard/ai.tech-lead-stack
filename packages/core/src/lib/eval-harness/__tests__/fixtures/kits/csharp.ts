@@ -125,7 +125,7 @@ public static class Ask
       test: TEST,
       eval: EVAL,
       holds: [
-        '//   dotnet new xunit -o tests/Shop.Tests\n',
+        'Make it first, in the folder of the repository:\n//   dotnet new xunit -o tests/Shop.Tests\n',
         '//   dotnet add tests/Shop.Tests reference src/Shop\n',
         '//   dotnet sln add tests/Shop.Tests\n',
         '\n// using Shop.Ai;\n',
@@ -211,6 +211,16 @@ public static class Ask
       test: 'test/shop.tests/AskTests.cs',
       eval: 'test/shop.tests/AskEval.cs',
       holds: ['- run: dotnet test test/shop.tests'],
+    },
+    {
+      file: 'api/src/Shop/Ask.cs',
+      code: 'namespace Shop;\n\npublic static class Ask { }\n',
+      project: { 'api/Shop.sln': '', 'api/src/Shop/Shop.csproj': '' },
+      test: 'api/tests/Shop.Tests/AskTests.cs',
+      eval: 'api/tests/Shop.Tests/AskEval.cs',
+      holds: [
+        'Make it first, in api:\n//   dotnet new xunit -o tests/Shop.Tests\n',
+      ],
     },
     {
       file: 'Ask.cs',
