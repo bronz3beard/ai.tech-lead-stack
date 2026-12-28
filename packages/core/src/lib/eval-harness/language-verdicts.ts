@@ -32,6 +32,7 @@ import {
 import { isProjectFile, runsTest } from './language-runs';
 import { clearUses, type Helpers, helpersOf, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
+import { isUnwritten } from './not-written';
 import type { Note } from './note';
 import type { PythonTests } from './python-tests';
 import { isParsed } from './required-controls';
@@ -611,7 +612,11 @@ export function languageVerdicts({
   /** CI files that are not read. */
   otherCi: readonly string[];
 }): Verdict[] {
-  const units = unitsOf(texts.flatMap(splitTests));
+  const parts = texts.flatMap(splitTests);
+  const units = unitsOf(parts);
+  const unwritten = new Set(
+    parts.filter((t) => isUnwritten(t.text)).map((t) => t.file)
+  );
   const byFile = new Map(units.map((u) => [u.file, u]));
   const textOf = new Map(texts.map((t) => [t.file, t.text]));
   const { sure, maybe, through } = linksOf(units);
@@ -699,7 +704,8 @@ export function languageVerdicts({
         )
         .map((x) => path.posix.dirname(x.file))
     );
-    return found.map((x) => ({
+    const written = found.filter((x) => !unwritten.has(x.unit.file));
+    return written.map((x) => ({
       ...x,
       isSure:
         x.isSure &&

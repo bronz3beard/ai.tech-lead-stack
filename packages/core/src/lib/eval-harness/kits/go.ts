@@ -1,11 +1,11 @@
 import path from 'node:path';
 
 import { lex } from '../lex';
+import { NOT_WRITTEN } from '../not-written';
 import {
   type Kit,
   type KitPlace,
   nameInPackage,
-  NOT_WRITTEN,
   packageOf,
   runWith,
   TOO_FEW,

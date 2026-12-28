@@ -27,11 +27,11 @@ const FOLLOWED: Readonly<
 > = {
   'CL-GATE': {
     python: 'gap',
-    go: 'could not tell',
+    go: 'gap',
     java: 'gap',
     kotlin: 'gap',
     csharp: 'gap',
-    ruby: 'could not tell',
+    ruby: 'gap',
     rust: 'gap',
   },
   'CL-EVAL': {
@@ -235,6 +235,46 @@ describe.each(LANGUAGES)(
       }
     );
 
+    /** The repository with only this check pasted, and with it written. */
+    const checkedBy = (requirement: string) => {
+      const start: Files = { ...rows.project, [file]: code };
+      const pasted = paste({ repo: start, file, requirement });
+      return { pasted, built: edited(pasted, rows.written[requirement]) };
+    };
+    const STOPS = 'Not written yet';
+
+    it.each(['CL-GATE', 'CL-EVAL'])(
+      'proves nothing for %s until all of it is written',
+      async (requirement) => {
+        const { pasted, built } = checkedBy(requirement);
+        const edits = rows.written[requirement];
+        // The call takes the place of the line that stops the program.
+        const only = (isCall: boolean) =>
+          edited(
+            pasted,
+            edits.filter(([, from]) => from.includes(STOPS) === isCall)
+          );
+        const ask = (repo: Files) => stateOf({ repo, file, requirement });
+        const given = await ask(pasted);
+        expect(given).not.toBe('present');
+        expect(await ask(only(false))).toBe(given);
+        expect(await ask(only(true))).not.toBe('present');
+        if (FOLLOWED[requirement][language])
+          expect(await ask(built)).toBe('present');
+        // Also in a comment these words would take the tick away.
+        expect(JSON.stringify(built)).not.toContain(STOPS);
+      }
+    );
+
+    it('keeps its test while the call has a part that is not written', async () => {
+      const { built } = checkedBy('CL-GATE');
+      const repo = paste({ repo: built, file, requirement: 'LR7-retry' });
+      expect(repo[file]).toContain(STOPS);
+      const requirement = 'CL-GATE';
+      if (FOLLOWED[requirement][language])
+        expect(await stateOf({ repo, file, requirement })).toBe('present');
+    });
+
     it('gives a limit that knows nothing of the call but its text', () => {
       const [{ code: text }] = filesFor({
         file,
@@ -264,6 +304,7 @@ describe.each(LANGUAGES)(
           paste({ repo, file, requirement }),
           rows.written[requirement]
         );
+        expect(built[file]).not.toContain('Not written yet');
         const text = built[file].replace(
           /fit_?to_?context\((\$?prompt), 3000\)\??/gi,
           '$1'

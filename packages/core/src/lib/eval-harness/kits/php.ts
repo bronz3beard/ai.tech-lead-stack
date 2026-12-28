@@ -1,7 +1,7 @@
+import { NOT_WRITTEN } from '../not-written';
 import {
   type Kit,
   type KitPlace,
-  NOT_WRITTEN,
   packageOf,
   pascal,
   runWith,

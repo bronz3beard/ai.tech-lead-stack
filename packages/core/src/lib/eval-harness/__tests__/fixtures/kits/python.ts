@@ -35,12 +35,22 @@ ${indented('    ', CALL)}    # AFTER
         '# from app.ask import',
         'from app.ask import',
       ],
+      [
+        'tests/test_app_ask_ee470481.py',
+        'raise NotImplementedError("Not written yet")',
+        'assert "ok" in ask("a question")',
+      ],
     ],
     'CL-EVAL': [
       [
         'evals/eval_app_ask_ee470481.py',
         '# from app.ask import',
         'from app.ask import',
+      ],
+      [
+        'evals/eval_app_ask_ee470481.py',
+        'raise NotImplementedError("Not written yet")',
+        'return ask(question)',
       ],
     ],
     'CL-TYPE': [

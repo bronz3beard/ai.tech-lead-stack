@@ -1,12 +1,12 @@
 import path from 'node:path';
 
 import { kotlinClassOf } from '../language-links';
+import { NOT_WRITTEN } from '../not-written';
 import {
   classOf,
   type Kit,
   type KitPlace,
   nameInPackage,
-  NOT_WRITTEN,
   ownerOf,
   packageOf,
   runWith,

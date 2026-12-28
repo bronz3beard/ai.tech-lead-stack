@@ -93,7 +93,6 @@ export const NO_CODE = `There is no code here: the path of this file, or the nam
 test folder, has a sign in it that code or a command could read as something else, such as a
 quote, a space or a line break. Rename it and ask again, or build it by hand.`;
 
-export const NOT_WRITTEN = 'Not written yet';
 /** Fewer than 3 cases, or one without a word in `must`, prove nothing. */
 export const TOO_FEW =
   'Write at least 3 cases, each with words in must: the main rule, a missing fact and a real failure.';

@@ -825,7 +825,10 @@ it was tried with. In Java and Kotlin it also names the engine without which the
 JUnit 4 tests of a project stop running beside JUnit 5, unless the project files
 show that there are none. What a language has no code for is told in steps, as a
 comment in that language, and an eval also gets its cases file,
-`evals/<name>.json`, which is the same everywhere (`language-solutions.ts`).
+`evals/<name>.json`, which is the same everywhere (`language-solutions.ts`). A
+test or an eval that has the words `Not written yet` counts as not there in
+these languages too (`not-written.ts`): a line without its comment mark is not
+enough.
 
 | Language | Test tool      | Told in steps                                                                                                                |
 | -------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------- |

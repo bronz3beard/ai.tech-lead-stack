@@ -1,11 +1,5 @@
-import {
-  type Kit,
-  type KitPlace,
-  NOT_WRITTEN,
-  runWith,
-  snake,
-  TOO_FEW,
-} from './kit';
+import { NOT_WRITTEN } from '../not-written';
+import { type Kit, type KitPlace, runWith, snake, TOO_FEW } from './kit';
 
 /** Names an `import` cannot have, as in `lambda/ask.py`. */
 const KEYWORDS = new Set(

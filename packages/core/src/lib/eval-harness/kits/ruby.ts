@@ -1,11 +1,5 @@
-import {
-  type Kit,
-  type KitPlace,
-  NOT_WRITTEN,
-  runWith,
-  snake,
-  TOO_FEW,
-} from './kit';
+import { NOT_WRITTEN } from '../not-written';
+import { type Kit, type KitPlace, runWith, snake, TOO_FEW } from './kit';
 
 /** The line that loads `file` from a folder of the project, as a comment. */
 const loadOf = ({ file }: KitPlace) =>
