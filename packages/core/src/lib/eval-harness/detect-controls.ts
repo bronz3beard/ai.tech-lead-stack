@@ -62,15 +62,13 @@ export function testControls({
     const sf = sources.get(test);
     return !sf || hasTest(sf);
   };
-  const leads = surelyRuns({ graph, sources });
+  const runsOf = surelyRuns({ graph, sources });
   return tests
     .filter(runs)
     .sort()
     .flatMap((test) => {
-      const without = mocks.get(test)?.some;
-      const hit = codeTargets(touchpoints)
-        .filter((t) => leads({ from: test, to: t, without }))
-        .filter(proves(test));
+      const leadsTo = runsOf({ from: test, without: mocks.get(test)?.some });
+      const hit = codeTargets(touchpoints).filter(leadsTo).filter(proves(test));
       if (hit.length === 0) return [];
       const files = [...new Set(hit.map((t) => t.file))].sort();
       return [
@@ -103,17 +101,16 @@ export function evalControls({
   mocks?: ReadonlyMap<string, Mocks>;
 }): Control[] {
   const found = evals.filter(({ entries }) => entries.length > 0);
-  const leads = surelyRuns({ graph, sources });
+  const runsOf = surelyRuns({ graph, sources });
   return found.map(({ dir, key, entries }) => {
     const names = entries.map((e) => namesIn(sources.get(e), sources));
+    const ways = entries.map((from) =>
+      runsOf({ from, without: mocks?.get(from)?.some })
+    );
     const hit = touchpoints.filter((t) =>
       t.class === 'prompt'
         ? names.some((texts) => namedIn(texts, t.file) === 'prompt')
-        : entries.some(
-            (from) =>
-              from !== t.file &&
-              leads({ from, to: t, without: mocks?.get(from)?.some })
-          )
+        : ways.some((leadsTo) => leadsTo(t))
     );
     return {
       id: `CL-EVAL:${manifestFile(dir)}:${key}`,

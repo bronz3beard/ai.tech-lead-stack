@@ -357,10 +357,9 @@ export function collectControls({
   const proof = { graph: written(graph), sources: written(sources) };
   const testsFound = testControls({
     touchpoints,
-    graph: proof.graph,
     tests: [...tests, ...(python?.tests ?? [])],
-    sources,
     mocks,
+    ...proof,
     proves: (test) =>
       python?.tests.includes(test) ? python.proves(test) : () => true,
   });

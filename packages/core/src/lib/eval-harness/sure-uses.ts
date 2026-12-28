@@ -10,15 +10,17 @@ import { oncePer } from './ast';
 import { bindingOf, declaredAs } from './classify-provider';
 import { isSkip, lastName, namesOf, runsCode } from './test-files';
 
-/** A part of a module that surely runs: its exported name, `*` for all. */
+/** A part of a module that a file uses. */
 export interface Use {
   specifier: string;
+  /** Its exported name; `*` for all, empty when the module is only loaded. */
   name: string;
 }
 
-/** A name where it stands for its value, not where it is given, nor in a type. */
-const namesUsedIn = oncePer((sf: ts.SourceFile) => {
-  const out = new Map<string, ts.Identifier[]>();
+/** The names in `root` that stand for a value: not where one is given, nor in a
+ * type. */
+export function valueNamesIn(root: ts.Node): ts.Identifier[] {
+  const out: ts.Identifier[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node)) return;
     if (ts.isHeritageClause(node)) {
@@ -31,15 +33,21 @@ const namesUsedIn = oncePer((sf: ts.SourceFile) => {
         propertyName?: ts.Node;
       };
       const isGiven = name === node || propertyName === node;
-      if (!isGiven || ts.isShorthandPropertyAssignment(node.parent)) {
-        const all = out.get(node.text);
-        if (all) all.push(node);
-        else out.set(node.text, [node]);
-      }
+      if (!isGiven || ts.isShorthandPropertyAssignment(node.parent))
+        out.push(node);
     }
     ts.forEachChild(node, visit);
   };
-  visit(sf);
+  visit(root);
+  return out;
+}
+const byName = oncePer((sf: ts.SourceFile) => {
+  const out = new Map<string, ts.Identifier[]>();
+  for (const id of valueNamesIn(sf)) {
+    const all = out.get(id.text);
+    if (all) all.push(id);
+    else out.set(id.text, [id]);
+  }
   return out;
 });
 
@@ -49,9 +57,15 @@ const usesOfName = (
   name: ts.Identifier,
   declared: ReturnType<typeof declaredAs>
 ) =>
-  (namesUsedIn(name.getSourceFile()).get(name.text) ?? []).filter(
+  (byName(name.getSourceFile()).get(name.text) ?? []).filter(
     (id) => declaredAs(id) === declared
   );
+/** The same for a parameter or the variable of a loop. */
+const usesInside = (scope: ts.Node) => (name: ts.Identifier) =>
+  usesOfName(name, null).filter(
+    (id) => id.pos >= scope.pos && id.end <= scope.end
+  );
+const usesInFile = (name: ts.Identifier) => usesOfName(name, declaredAs(name));
 
 /** `(x)`, `await x`, `x!`, `x as T` */
 const isAround = (n: ts.Node) =>
@@ -186,7 +200,7 @@ export function isRun(node: ts.Node): boolean {
 }
 
 /** The names that a declaration or an assignment gives to a value. */
-const givenIn = (name: ts.Node | undefined): ts.Identifier[] => {
+export const givenIn = (name: ts.Node | undefined): ts.Identifier[] => {
   if (!name) return [];
   if (ts.isIdentifier(name)) return [name];
   if (ts.isShorthandPropertyAssignment(name)) return [name.name];
@@ -194,6 +208,8 @@ const givenIn = (name: ts.Node | undefined): ts.Identifier[] => {
   if (ts.isBindingElement(name)) return givenIn(name.name);
   if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name))
     return name.elements.flatMap(givenIn);
+  if (ts.isVariableDeclarationList(name))
+    return name.declarations.flatMap((d) => givenIn(d.name));
   return ts.isObjectLiteralExpression(name)
     ? name.properties.flatMap(givenIn)
     : [];
@@ -208,6 +224,8 @@ function namesGiven(e: ts.Node): ts.Identifier[] | null {
     parent.operatorToken.kind === ts.SyntaxKind.EqualsToken;
   return isAssigned ? givenIn(unwrapped(parent.left)) : null;
 }
+const isFunction = (e: ts.Node) =>
+  ts.isArrowFunction(e) || ts.isFunctionExpression(e);
 const unwrapped = (e: ts.Expression): ts.Expression =>
   ts.isParenthesizedExpression(e) ? unwrapped(e.expression) : e;
 
@@ -227,6 +245,11 @@ export function isUsed(e: ts.Node): boolean {
     return (
       isRun(parent) && given.some((name) => isCalled(declaredAs(name) ?? name))
     );
+  // `for (const tool of TOOLS) tool.run()`
+  if (ts.isForOfStatement(parent) && parent.expression === e)
+    return givenIn(parent.initializer)
+      .flatMap(usesInside(parent.statement))
+      .some(isUsed);
   // The caller gets it.
   if (ts.isReturnStatement(parent) || ts.isArrowFunction(parent))
     return isRun(parent);
@@ -250,33 +273,45 @@ interface Part {
   /** Where the file uses it. */
   node: ts.Node;
 }
+/** The parts of a module that is given to `name`. */
+const partsGiven = (
+  name: ts.BindingName,
+  uses: (name: ts.Identifier) => ts.Node[],
+  seen: Set<ts.Node>
+): Part[] =>
+  ts.isObjectBindingPattern(name)
+    ? name.elements.flatMap((e) =>
+        givenIn(e)
+          .flatMap(uses)
+          .map((node) => ({ name: (e.propertyName ?? e.name).getText(), node }))
+      )
+    : givenIn(name)
+        .flatMap(uses)
+        .flatMap((n) => partsOf(n, seen));
+
 /** The parts that a file takes of a module that is the value of `e`: `ask` in
- * `(await import('./a')).ask`, in `const { ask } = require('./a')` and in
- * `m.ask()` after `m = await import('./a')`. */
-function partsOf(e: ts.Node, seen = new Set<ts.Node>()): Part[] {
+ * `(await import('./a')).ask`, in `const { ask } = require('./a')`, in `m.ask()`
+ * after `m = await import('./a')` and in `import('./a').then((m) => m.ask())`. */
+export function partsOf(e: ts.Node, seen = new Set<ts.Node>()): Part[] {
   const { parent } = e;
   // `a = b; b = a`
   if (seen.has(e)) return [];
   seen.add(e);
   if (isAround(parent)) return partsOf(parent, seen);
-  if (ts.isPropertyAccessExpression(parent))
-    return [{ name: parent.name.text, node: parent }];
-  const isPattern =
-    ts.isVariableDeclaration(parent) && ts.isObjectBindingPattern(parent.name);
-  if (isPattern)
-    return parent.name.elements.flatMap((el) =>
-      givenIn(el).flatMap((given) =>
-        usesOfName(given, declaredAs(given)).map((node) => ({
-          name: (el.propertyName ?? el.name).getText(),
-          node,
-        }))
-      )
-    );
+  if (ts.isPropertyAccessExpression(parent)) {
+    const then =
+      parent.name.text === 'then' && ts.isCallExpression(parent.parent)
+        ? parent.parent.arguments[0]
+        : undefined;
+    return then && isFunction(then) && then.parameters[0]
+      ? partsGiven(then.parameters[0].name, usesInside(then), seen)
+      : [{ name: parent.name.text, node: parent }];
+  }
+  if (ts.isVariableDeclaration(parent))
+    return partsGiven(parent.name, usesInFile, seen);
   const given = namesGiven(e);
   return given
-    ? given.flatMap((name) =>
-        usesOfName(name, declaredAs(name)).flatMap((n) => partsOf(n, seen))
-      )
+    ? given.flatMap(usesInFile).flatMap((n) => partsOf(n, seen))
     : [{ name: '*', node: e }];
 }
 
@@ -291,28 +326,35 @@ function partsOfImport({ importClause }: ts.ImportDeclaration): Part[] {
       ? []
       : ts.isNamespaceImport(bindings)
         ? usesOfName(bindings.name, undefined).flatMap((n) => partsOf(n))
-        : bindings.elements.flatMap((e) =>
-            used(e.name, (e.propertyName ?? e.name).text)
-          )),
+        : bindings.elements
+            .filter((e) => !e.isTypeOnly)
+            .flatMap((e) => used(e.name, (e.propertyName ?? e.name).text))),
   ];
 }
+
+/** `import('./a')`, `require('./a')` */
+export const loadsModule = (node: ts.Node): node is ts.CallExpression =>
+  ts.isCallExpression(node) &&
+  (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+    node.expression.getText() === 'require');
 
 /** The parts of other modules that surely run when the file is loaded. */
 export const sureUses = oncePer((sf: ts.SourceFile): Use[] => {
   const out: Use[] = [];
   const add = (from: ts.Expression | undefined, parts: Part[]) => {
     if (!from || !ts.isStringLiteralLike(from)) return;
+    const { text: specifier } = from;
+    out.push({ specifier, name: '' });
     for (const { name, node } of parts)
-      if (isUsed(node)) out.push({ specifier: from.text, name });
+      if (isUsed(node)) out.push({ specifier, name });
   };
   const visit = (node: ts.Node): void => {
-    if (ts.isImportDeclaration(node))
-      add(node.moduleSpecifier, partsOfImport(node));
-    else if (
-      ts.isCallExpression(node) &&
-      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-        node.expression.getText() === 'require')
-    )
+    if (ts.isImportDeclaration(node)) {
+      if (!node.importClause?.isTypeOnly)
+        add(node.moduleSpecifier, partsOfImport(node));
+    } else if (ts.isExportDeclaration(node)) {
+      if (!node.isTypeOnly) add(node.moduleSpecifier, []);
+    } else if (loadsModule(node) && isRun(node))
       add(node.arguments[0], partsOf(node));
     ts.forEachChild(node, visit);
   };

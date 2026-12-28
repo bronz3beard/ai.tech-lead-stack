@@ -55,10 +55,10 @@ const POSTED = call(
   `${TEXT}\nawait fetch('https://x.example', { method: 'POST', body: text });`
 );
 const JS = 'src/g.js';
-/** What is left to the developer in a new test or eval: the import, and the call
- * in the place of the line that stops the program. */
+/** What is left to the developer in a new test or eval: the import of their own
+ * function, and the call in the place of the line that stops the program. */
 const IMPORT = (text: string) =>
-  text.replace('// import { ask }', 'import { ask }');
+  text.replace('// import { ask }', 'import { f as ask }');
 const CALL = (text: string) =>
   text.replace(/throw new Error\(.Not written yet.*\);/, "return ask('x');");
 const withOwn = (file: string) => (built: Files) => ({
