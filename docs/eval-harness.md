@@ -260,11 +260,14 @@ tests and gates.
   `dart_test.yaml`, …) gives `?`.
 - **A test that may not run** gives `?`: it has a skip mark, a build line, or a
   mark that ties it to a system or a setting (`[Platform("Win")]`,
-  `#[RequiresPhp]`, `@Test(enabled = false)`, an attribute of your own such as
-  `[LiveFact]`), or a base class, a helper or a `TestMain` may switch it off. So
-  does a file that Go does not read (`_ask_test.go`) or reads on one system only
-  (`ask_windows_test.go`), a Dart test for the browser, and a test class that is
-  abstract.
+  `#[RequiresPhp]`, `@Test(enabled = false)`), or a base class, a helper or a
+  `TestMain` may switch it off. So does a file that Go does not read
+  (`_ask_test.go`) or reads on one system only (`ask_windows_test.go`), a Dart
+  test for the browser, and a test class that is abstract. In C# only the
+  attributes of xUnit, NUnit and MSTest prove a test: another one, such as
+  `[LiveFact]` or `[RetryFact]`, may ask for something first. An eval may have
+  one that its own file makes from those
+  (`class LiveFactAttribute : FactAttribute`).
 - **A test inside a Rust file** counts when it calls the function around the AI
   call by its name, by a path to this module (`super::ask`), or on a value made
   from its type. The same name on another value (`tx.send(1)`) or by another

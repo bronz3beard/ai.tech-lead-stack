@@ -7,6 +7,7 @@ import path from 'node:path';
 
 import type { Control } from './detect-controls';
 import { runsOn, type Workflow } from './detect-gates';
+import { HIDES_MARK, MAY_MARK, usesMadeMark } from './dotnet-marks';
 import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import {
@@ -182,10 +183,6 @@ const mayNotRun = (u: Unit, text: string) =>
   // pull requests leaves out the others.
   (u.language === 'dotnet' &&
     (/\bExplicit\b/.test(u.lexed.code) ||
-      // An attribute of the project's own may ask for a key first.
-      /\[\s{0,9}(?!(?:Xunit\.)?(?:Retry)?(?:Fact|Theory)\b)(?:\w{1,60}\.){0,9}\w{0,60}(?:Fact|Theory)\b/.test(
-        u.lexed.code
-      ) ||
       /"kind"\s{0,9},\s{0,9}"eval"/.test(u.lexed.uncommented))) ||
   (u.language === 'jvm' && isOffInKotest(u.lexed));
 
@@ -426,8 +423,10 @@ function evalFile({
   language,
   lexed,
   unit,
+  hidesMarks = false,
 }: Pick<EvalFile, 'id' | 'language' | 'unit'> & {
   lexed: Lexed;
+  hidesMarks?: boolean;
 }): Omit<EvalFile, 'isProduct'> {
   const program = PROGRAMS[language];
   const code =
@@ -436,7 +435,8 @@ function evalFile({
       : lexed.code;
   const file = fileOf({ file: id });
   const isTest =
-    (TEST_MARKS[language]?.test(code) ?? false) ||
+    (!hidesMarks && (TEST_MARKS[language]?.test(code) ?? false)) ||
+    (language === 'dotnet' && usesMadeMark(code)) ||
     (unit !== undefined && holdsTests(unit));
   const isOff =
     language === 'ruby' &&
@@ -613,13 +613,25 @@ export function languageVerdicts({
   const project = runsTest(texts);
   // An unread setting may leave any test out.
   const isBlind = unread.some(isProjectFile);
+  /** Whether `[Fact]` may be an attribute of the project. */
+  const hidesMarks = once(
+    (language) =>
+      language === 'dotnet' &&
+      units.some(
+        (u) =>
+          u.language === language && u.names.some((n) => HIDES_MARK.test(n))
+      )
+  );
   const testsOf = once((language) => {
+    const isHidden = hidesMarks(language);
     const found = units
       .filter((u) => u.language === language)
       .flatMap((unit): Test[] => {
+        const { code } = unit.lexed;
+        const isMarked =
+          holdsTests(unit) || (TEST_MARKS[language]?.test(code) ?? false);
         const holds =
-          holdsTests(unit) ||
-          (TEST_MARKS[language]?.test(unit.lexed.code) ?? false);
+          isMarked || (language === 'dotnet' && MAY_MARK.test(code));
         const file = fileOf(unit);
         const mayReach = isOutside(unit);
         const isSwitch = maySkip(unit);
@@ -634,7 +646,8 @@ export function languageVerdicts({
                 holds,
                 isSwitch,
                 isSure:
-                  holds &&
+                  isMarked &&
+                  !isHidden &&
                   !isSurelyNamedEval(file) &&
                   !mayNotRun(unit, textOf.get(file) ?? ''),
                 isOutside: mayReach,
@@ -746,7 +759,14 @@ export function languageVerdicts({
   const evalFiles = [
     ...units
       .filter((u) => isEval.has(fileOf(u)))
-      .map((unit) => evalFile({ ...unit, id: unit.file, unit })),
+      .map((unit) =>
+        evalFile({
+          ...unit,
+          id: unit.file,
+          unit,
+          hidesMarks: hidesMarks(unit.language),
+        })
+      ),
     ...texts
       .filter((t) => t.file.endsWith('.py') && isEval.has(t.file))
       .map((t) => evalFile({ id: t.file, language: 'python', lexed: lex(t) })),

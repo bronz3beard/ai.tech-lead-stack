@@ -29,6 +29,9 @@ const changed = (name: string, change: (text: string) => string): Files => {
     [c.test[0]]: change(c.test[1]),
   };
 };
+/** A C# test of the call with the mark `mark`. */
+const ownMark = (mark: string, more = '') =>
+  `using Shop;\npublic class AskTests\n{\n    [${mark}] public void A() { Ask.Go(fake, "q"); }\n    ${more}\n}\n`;
 /** A test that reaches the code from outside, or through a container. */
 const outside = (name: string, file: string, text: string): Files => ({
   ...CASES[name].project,
@@ -320,18 +323,79 @@ const ROWS: [string, string, Files, Want][] = [
   ],
   ...(
     [
-      ['[RetryFact]', 'present'],
-      ['[RetryTheory(MaxRetries = 3)]', 'present'],
       ['[Xunit.Fact]', 'present'],
-      // Attributes of the project: they may ask for something first.
+      ['[NUnit.Framework.TestCase("a")]', 'present'],
+      ['[TestMethod]', 'present'],
+      // Attributes of the project or of another package: they may ask for
+      // something first, or be no test at all.
+      ['[RetryFact]', 'unknown'],
+      ['[RetryTheory(MaxRetries = 3)]', 'unknown'],
       ['[LiveFact]', 'unknown'],
       ['[Keys.Fact]', 'unknown'],
+      ['[Keys.Test]', 'unknown'],
+      ['[SmokeTest]', 'unknown'],
       ['[SkippableFact]', 'unknown'],
     ] satisfies [string, Want][]
   ).map(([mark, want]): [string, string, Files, Want] => [
     `C#: a test with the mark ${mark}`,
     'C#',
     changed('C#', (t) => t.replace('[Fact]', mark)),
+    want,
+  ]),
+  ...(
+    [
+      [
+        'its own mark, outside of a folder for tests',
+        { 'Shop.Checks/AskShould.cs': ownMark('LiveFact') },
+        'unknown',
+      ],
+      [
+        'its own mark, next to a test of something else',
+        {
+          'tests/AskTests.cs': ownMark(
+            'LiveFact',
+            '[Fact] public void B() { Total.Of(1); }'
+          ),
+        },
+        'unknown',
+      ],
+      [
+        'its own mark, next to a test of the call',
+        {
+          'tests/AskTests.cs': ownMark(
+            'LiveFact',
+            '[Fact] public void B() { Ask.Go(fake, "r"); }'
+          ),
+        },
+        'present',
+      ],
+      [
+        'a mark of its own with the name of one of xUnit',
+        {
+          'tests/AskTests.cs': ownMark('Fact'),
+          'tests/FactAttribute.cs':
+            'namespace Shop;\npublic class FactAttribute : Attribute { }\n',
+        },
+        'unknown',
+      ],
+      [
+        'a mark of its own in the class that uses it',
+        {
+          'tests/AskTests.cs': ownMark('Fact'),
+          'tests/Live.cs':
+            'namespace Shop;\nstatic class Live { public class FactAttribute : Xunit.FactAttribute { } }\n',
+        },
+        'present',
+      ],
+    ] satisfies [string, Files, Want][]
+  ).map(([name, tests, want]): [string, string, Files, Want] => [
+    `C#: ${name}`,
+    'C#',
+    {
+      ...CASES['C#'].project,
+      [CASES['C#'].file]: CASES['C#'].code,
+      ...tests,
+    },
     want,
   ]),
   // XCTest runs the functions of a class only.
@@ -1081,6 +1145,32 @@ describe('files that look like an eval', () => {
     ],
   ])('%s', (_, name, files, want) => {
     expect(judge(name, files)).toBe(want);
+  });
+  it.each([
+    ['one of xUnit', '[Fact]', '', 'present'],
+    ['one it does not say what it is', '[LiveFact]', '', 'unknown'],
+    [
+      'its own, made from one of xUnit',
+      '[Live.Fact]',
+      'static class Live { public class FactAttribute : Xunit.FactAttribute { } }',
+      'present',
+    ],
+    [
+      'its own with brackets, made from one of xUnit',
+      '[LiveTheory(3)]',
+      'class LiveTheoryAttribute(int times) : TheoryAttribute { }',
+      'present',
+    ],
+    [
+      'its own, made from something else',
+      '[LiveFact]',
+      'class LiveFactAttribute : Attribute { }',
+      'unknown',
+    ],
+  ])('a C# eval with a mark: %s', (_, mark, more, want) => {
+    const file = 'tests/AnswersEval.cs';
+    const text = `using Shop;\npublic class AnswersEval\n{\n    ${mark} public void A() { Ask.Go(real, "q"); }\n    ${more}\n}\n`;
+    expect(judge('C#', { [file]: text })).toBe(`${want} ${file}`);
   });
   it('an eval in which nothing runs gives no tick, unless one more runs', () => {
     for (const [name, file, text] of EVALS_OFF) {
