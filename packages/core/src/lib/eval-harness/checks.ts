@@ -183,7 +183,7 @@ export const regionsOf = oncePer((check: ts.CallExpression) => {
   };
   /** The value is in a variable, or taken apart into some. */
   const hold = (e: ts.Node, v: Value): void => {
-    const reads = readsAfter(e);
+    const reads = readsAfter(e, { mayStartEmpty: false });
     const { name: to } = e.parent as { name?: ts.Node };
     const parts =
       to && ts.isObjectBindingPattern(to)

@@ -156,7 +156,7 @@ export function callsBehind(
   if (!ts.isIdentifier(x) || steps === 0) return [];
   const d = declarationOf(x);
   if (!d || aboutNames(d).has(x.text)) return [];
-  const value = onlyValueOf(d, x.text);
+  const value = onlyValueOf(d, x.text, { mayStartEmpty: true });
   if (value) {
     const known = behindValue(value);
     const all = known.get(steps) ?? [...new Set(callsBehind(value, steps - 1))];

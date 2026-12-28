@@ -61,18 +61,34 @@ const usesIn = oncePer((sf: ts.SourceFile) => {
 const usesOf = (d: ts.VariableDeclaration, name: string) =>
   usesIn(d.getSourceFile()).get(d)?.get(name);
 
-/** The one value a variable gets, or null when it gets more or none. */
-export function onlyValueOf(d: ts.VariableDeclaration, name: string) {
+/** `null`, `undefined`, `''`, `{}` or `[]`. */
+const isEmpty = (e: ts.Expression) =>
+  e.getFullWidth() < 100 &&
+  /^(?:null|undefined|''|""|\{\s*\}|\[\s*\])$/.test(e.getText());
+
+/** The one value a variable gets, or null when it gets more or none. With
+ * `mayStartEmpty` the start of `let data = null` is not one. */
+export function onlyValueOf(
+  d: ts.VariableDeclaration,
+  name: string,
+  { mayStartEmpty }: { mayStartEmpty: boolean }
+) {
   if ((d.parent.flags & ts.NodeFlags.Const) !== 0) return d.initializer ?? null;
   const set = usesOf(d, name)?.set ?? [];
-  if (set.length !== (d.initializer ? 0 : 1)) return null;
-  return d.initializer ?? (set[0].parent as ts.BinaryExpression).right;
+  const first =
+    d.initializer &&
+    !(mayStartEmpty && set.length > 0 && isEmpty(d.initializer))
+      ? d.initializer
+      : null;
+  if (set.length !== (first ? 0 : 1)) return null;
+  return first ?? (set[0].parent as ts.BinaryExpression).right;
 }
 
 /** The reads of the variables that hold `e` or a part of it, by name; null when
  * one of them gets another value too, undefined when `e` is in none. */
 export function readsAfter(
-  e: ts.Node
+  e: ts.Node,
+  options: { mayStartEmpty: boolean }
 ): ReadonlyMap<string, readonly ts.Identifier[]> | null | undefined {
   const p = e.parent;
   const isSet = isAssignment(p) && p.right === e && ts.isIdentifier(p.left);
@@ -81,6 +97,6 @@ export function readsAfter(
     : ts.isVariableDeclaration(p) && p;
   if (!d) return undefined;
   const names = isSet ? [p.left.getText()] : namesIn(d.name);
-  if (names.some((name) => !onlyValueOf(d, name))) return null;
+  if (names.some((name) => !onlyValueOf(d, name, options))) return null;
   return new Map(names.map((name) => [name, usesOf(d, name)?.read ?? []]));
 }

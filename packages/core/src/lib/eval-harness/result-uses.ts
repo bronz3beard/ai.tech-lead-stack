@@ -87,7 +87,7 @@ const rawUses = oncePer((parse: ts.CallExpression): RawUse[] => {
       SCHEMA_CHECKS.has(p.expression.name.text);
     if (done.has(e) || isChecked || isShown(e)) continue;
     done.add(e);
-    const reads = readsAfter(e);
+    const reads = readsAfter(e, { mayStartEmpty: true });
     if (reads)
       for (const all of reads.values()) all.forEach((r) => todo.push(r));
     else if (isPart && ts.isExpressionStatement(p) && ts.isCallExpression(e))
@@ -118,7 +118,7 @@ function isOfPart(check: ts.CallExpression): boolean {
       from = x.expression;
     } else if (ts.isIdentifier(x)) {
       const d = declarationOf(x);
-      from = d ? onlyValueOf(d, x.text) : null;
+      from = d ? onlyValueOf(d, x.text, { mayStartEmpty: true }) : null;
       isPart ||= !!d && !ts.isIdentifier(d.name);
     }
     if (!from) return false;
