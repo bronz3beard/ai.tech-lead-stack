@@ -384,6 +384,61 @@ for (const [name, args, message] of [
 const passesDir = path.join(path.dirname(graphFile), 'passes');
 const ID = 'chat.ts#generateText:1';
 
+/** Runs `run` and `pass-prompt` on a repo of one place; returns the prompt. */
+function promptFor(files, id) {
+  const dir = repo(files);
+  assert.equal(run('run', '--root', dir, '--now', NOW).status, 0);
+  const r = run('pass-prompt', id, '--root', dir, '--model-class', 'large');
+  assert.equal(r.status, 0, r.stderr);
+  return fs.readFileSync(r.stdout.trim().replace(/^prompt: /, ''), 'utf8');
+}
+const CALL =
+  "import { generateText } from 'ai';\nexport const go = (model) => generateText({ model });\n";
+
+test('pass-prompt shows the code of the place', () => {
+  const text = promptFor({ 'chat.ts': CALL }, ID);
+  assert.match(text, /^export const go = \(model\) => generateText/m);
+});
+
+for (const [name, file, extra, reason] of [
+  ['git ignores', 'chat.ts', { '.gitignore': 'chat.ts\n' }, /git ignores it/],
+  ['looks like an environment file', '.env.ts', {}, /can hold secrets/],
+]) {
+  test(`pass-prompt does not show the code of a file that ${name}`, () => {
+    const text = promptFor(
+      { [file]: CALL, ...extra },
+      `${file}#generateText:1`
+    );
+    assert.match(text, /^No code is shown: /m);
+    assert.match(text, reason);
+    assert.doesNotMatch(text, /export const go/);
+  });
+}
+
+test('summary names the places for the model step in full mode', () => {
+  const full = ['--model-class', 'large'];
+  assert.equal(run('run', '--root', target, '--now', NOW, ...full).status, 0);
+  const r = run('summary', '--root', target);
+  assert.deepEqual(JSON.parse(r.stdout).modelChecks, [ID]);
+  const small = ['--now', NOW, '--model-class', 'small'];
+  assert.equal(run('run', '--root', target, ...small).status, 0);
+  const none = run('summary', '--root', target);
+  assert.equal(JSON.parse(none.stdout).modelChecks, undefined);
+});
+
+test('pass-prompt does not follow a link that took the place of the file', () => {
+  const dir = repo({ 'chat.ts': CALL });
+  assert.equal(run('run', '--root', dir, '--now', NOW).status, 0);
+  fs.rmSync(path.join(dir, 'chat.ts'));
+  fs.symlinkSync(secretFile(), path.join(dir, 'chat.ts'));
+  const r = run('pass-prompt', ID, '--root', dir, '--model-class', 'large');
+  assert.equal(r.status, 0, r.stderr);
+  const file = r.stdout.trim().replace(/^prompt: /, '');
+  const text = fs.readFileSync(file, 'utf8');
+  assert.match(text, /^No code is shown: it is a link/m);
+  assert.doesNotMatch(text, new RegExp(SECRET));
+});
+
 test('pass-prompt writes the same prompt file twice for the same graph', () => {
   assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
   const first = run(
@@ -412,9 +467,9 @@ for (const [name, args, message] of [
     /full mode only/,
   ],
   [
-    'pass-prompt for a touchpoint outside the top 5',
+    'pass-prompt for a touchpoint outside the first entries',
     ['pass-prompt', 'nope.ts#x:1', '--model-class', 'large'],
-    /not one of the top 5/,
+    /not one of the first places/,
   ],
 ]) {
   test(`${name} exits 2`, () => {

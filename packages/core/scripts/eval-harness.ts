@@ -13,7 +13,7 @@
  * full mode only: `pass-prompt <touchpointId>` writes one model-pass prompt,
  * `pass-wrap <touchpointId>` wraps the model's raw answer, and `merge` validates the answers and rewrites `report.md` (LR5). No model,
  * network or child process (LR2). */
-import { access, readdir, readFile } from 'node:fs/promises';
+import { access, readdir, readFile, realpath } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +21,7 @@ import { parseArgs } from 'node:util';
 
 import { z } from 'zod';
 
+import { sensitiveReason } from '../src/lib/code-index/sensitive-files';
 import { LADDER_REPO_PATH } from '../src/lib/control-ladder/control-ladder-schema';
 import { readLadderFile } from '../src/lib/control-ladder/ladder-file';
 import { CapExceeded, capJson } from '../src/lib/eval-harness/cap';
@@ -29,6 +30,8 @@ import {
   gapEntries,
   topEntries,
 } from '../src/lib/eval-harness/gap-groups';
+import { gitIgnores } from '../src/lib/eval-harness/git-ignored';
+import type { GraphFile } from '../src/lib/eval-harness/graph-schema';
 import { buildInventory } from '../src/lib/eval-harness/inventory';
 import { resolveModelClass } from '../src/lib/eval-harness/model-class';
 import { assertTableIdsInLadder } from '../src/lib/eval-harness/required-controls';
@@ -39,8 +42,10 @@ import {
   writeTlsFile,
 } from '../src/lib/tls-files';
 import {
+  type CodeOf,
   mergePasses,
   passPrompt,
+  passTargets,
   slugFor,
   wrapAnswer,
 } from '../src/lib/eval-harness/model-pass';
@@ -51,6 +56,7 @@ import {
   runHarness,
   writeOutput,
 } from '../src/lib/eval-harness/run-harness';
+import { readIfPresent } from '../src/lib/eval-harness/sources';
 import { type StackLanguage, stackLine } from '../src/lib/stack/stack';
 import {
   TOUCHPOINT_DROP_ORDER,
@@ -192,6 +198,9 @@ async function summary(root: string, maxBytes: number) {
     generatedAt: graph.generatedAt,
     mode: graph.mode,
     sources: graph.sources.map((s) => ({ id: s.id, status: s.status })),
+    ...(graph.mode === 'full'
+      ? { modelChecks: passTargets(graph).map((t) => t.touchpointId) }
+      : {}),
     gapCount: graph.gaps.length,
     entryCount: gapEntries(graph).length,
     top: topEntries(graph).map(entryView),
@@ -255,6 +264,33 @@ async function passesOf(root: string, command: string, mode: string) {
   return { graph, dir };
 }
 
+/** The text of a place's file, or why a model may not see it. */
+async function codeOfFile(root: string, file: string) {
+  const sensitive = sensitiveReason(file);
+  if (sensitive) return { withheld: sensitive };
+  const full = path.join(await realpath(root), file);
+  const real = await realpath(full).catch(() => null);
+  if (real === null)
+    return { withheld: 'the file is gone, so run eval-harness again' };
+  if (real !== full) return { withheld: 'it is a link, or in a linked folder' };
+  if (await gitIgnores({ root, file })) return { withheld: 'git ignores it' };
+  const text = await readIfPresent(root, file);
+  return text === null ? { withheld: 'the file is gone' } : { text };
+}
+
+/** The code each pass prompt may show. */
+async function passCode(root: string, graph: GraphFile): Promise<CodeOf> {
+  const places = new Map(graph.touchpoints.map((t) => [t.id, t.file]));
+  return new Map(
+    await Promise.all(
+      passTargets(graph).map(
+        async ({ touchpointId: id }) =>
+          [id, await codeOfFile(root, places.get(id)!)] as const
+      )
+    )
+  );
+}
+
 /** Deletes `<dir>/<name>`, a file in the checked `passes/` folder. */
 const removePass = (root: string, dir: string, name: string) =>
   removeTlsFile({
@@ -262,12 +298,13 @@ const removePass = (root: string, dir: string, name: string) =>
     file: path.relative(path.join(root, '.tls'), path.join(dir, name)),
   });
 
-/** Writes the exact prompt for one top-5 touchpoint and prints its path. */
+/** Writes the exact prompt for one of the first places and prints its path. */
 async function writePassPrompt(root: string, id: string, mode: string) {
   const { graph, dir } = await passesOf(root, 'pass-prompt', mode);
+  const code = await orExit2('pass-prompt', passCode(root, graph));
   let text = '';
   try {
-    text = passPrompt({ graph, touchpointId: id });
+    text = passPrompt({ graph, touchpointId: id, code });
   } catch (error) {
     fail(2, `pass-prompt: ${(error as Error).message}`);
   }
@@ -284,9 +321,10 @@ async function writePassWrap(root: string, id: string, mode: string) {
   const answerFile = path.join(dir, `${slugFor(id)}.answer.txt`);
   const answer = await orExit2('pass-wrap', readPass(root, answerFile));
   if (answer === undefined) fail(2, `pass-wrap: no answer file ${answerFile}`);
+  const code = await orExit2('pass-wrap', passCode(root, graph));
   let text = '';
   try {
-    text = wrapAnswer({ graph, touchpointId: id, answer });
+    text = wrapAnswer({ graph, touchpointId: id, answer, code });
   } catch (error) {
     fail(2, `pass-wrap: ${(error as Error).message}`);
   }
@@ -335,7 +373,8 @@ async function mergeCommand(root: string, mode: string, kinds: Kinds) {
       fail(2, `merge: ${file} went away; run merge again`);
     files.push({ name, text });
   }
-  const r = mergePasses({ graph, files, attempts: attempts.data });
+  const code = await orExit2('merge', passCode(root, graph));
+  const r = mergePasses({ graph, code, files, attempts: attempts.data });
   for (const name of r.dropped)
     await orExit2('merge', removePass(root, dir, name));
   const attemptsText = `${JSON.stringify(r.attempts, null, 2)}\n`;
