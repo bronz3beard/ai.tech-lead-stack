@@ -209,7 +209,7 @@ export function pythonTests({
   });
   // A path in a command goes before the folders that the settings name.
   const proves: Proves = (file, by = {}) =>
-    by.isEval || by.run
+    by.isEval || by.isLive || by.run
       ? provenBy(file, by)
       : (call) =>
           provenBy(file)(call) ||

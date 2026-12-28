@@ -511,7 +511,8 @@ export function pythonWays({
     file: string;
     /** What runs before each of them. */
     before: readonly { file: string; block: Block }[];
-    /** An eval has to ask the model itself, and to judge the answer. */
+    /** An eval or a live test has to ask the model itself, and to judge the
+     * answer. */
     mode: Mode;
   }) => {
     const at = {

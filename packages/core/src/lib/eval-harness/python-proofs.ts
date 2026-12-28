@@ -53,6 +53,9 @@ const SKIPS =
   /^(?!\s*@)(?![\s\S]*\bmark\b)[\s\S]*(?:\bskip(?:Test)?\s{0,9}\(|\bSkipTest\b|\bimportorskip\b)/;
 /** A class or a file that says it holds no tests. */
 const NO_TEST = /^\s*__test__\b/;
+/** Gives a recorded answer, or one from a server of the test. */
+const REPLAYS =
+  /\b(?:vcr\w*|\w*cassettes?|betamax|responses\s*\.\s*(?:activate|add\w*)|respx|aioresponses|httpretty|pook|httpserver|make_httpserver|HTTPServer|HttpMocker)\b/;
 /** What runs a test that is `async`. */
 const ASYNC = /asyncio|anyio|trio/i;
 /** Runs before the tests of its file, or of the folder of a `conftest.py`. */
@@ -88,6 +91,12 @@ function oncePerKey<V>(compute: (key: string) => V) {
     return done.get(key)!;
   };
 }
+
+/** The same for something without a key. */
+const once = <V>(compute: () => V) => {
+  const at = oncePerKey(compute);
+  return () => at('');
+};
 
 /** The functions and classes with the AI calls of each file, as names. */
 function holdersOf({
@@ -132,7 +141,13 @@ function leadsOf(
  * also when only `run` starts it. */
 export type Proves = (
   file: string,
-  by?: { isEval?: boolean; run?: TestRun }
+  by?: {
+    isEval?: boolean;
+    /** For a test that is no eval: whether it asks the model itself and judges
+     * the answer, once it has all that it waits for. */
+    isLive?: boolean;
+    run?: TestRun;
+  }
 ) => (call: Place) => boolean;
 /** More commands with tests than this are not read. */
 const MAX_RUNS = 50;
@@ -233,19 +248,24 @@ export function pythonProofs({
    * `client`, `create`, `OpenAI`. Gives the names of the tests that may put
    * something else there, for an eval that starts with the names `from`. */
   const standInsNear = (from: readonly string[]) => {
-    const near = [...reachedFrom({ graph: names.maybe, from })];
-    const doubts = near.filter(
-      (n) =>
-        isInTests.has(n) &&
-        (isLineAt(n, STAND_IN_NAME) ||
-          replacedAt(n).some((r) => r.nodes.length + r.outside.length > 0))
+    const nearby = once(() => [...reachedFrom({ graph: names.maybe, from })]);
+    const doubtsIn = once(() =>
+      nearby().filter(
+        (n) =>
+          isInTests.has(n) &&
+          (isLineAt(n, STAND_IN_NAME) ||
+            replacedAt(n).some((r) => r.nodes.length + r.outside.length > 0))
+      )
     );
     return oncePerKey((to) => {
+      const doubts = doubtsIn();
       if (doubts.length === 0) return new Set<string>();
-      const onTheWay = near.filter(
+      const onTheWay = nearby().filter(
         (n) => leads.get(to)!.has(n) && !isTestSide(fileOf(n))
       );
-      const used = reachedFrom({ graph: names.sure, from: onTheWay });
+      // An address leads there without a name.
+      const from = [...onTheWay, ...holders.get(to)!];
+      const used = reachedFrom({ graph: names.sure, from });
       const called = new Set<string>([ANYTHING]);
       for (const node of used)
         for (const { text } of linesAt(node))
@@ -336,7 +356,8 @@ export function pythonProofs({
       ? standInsNear([...nodes, ...own.blocks.map((b) => nameIn(file, b.name))])
       : null;
     const isReplaced = (to: string, by: readonly string[]) =>
-      by.some((n) => replacing(to).has(n) || standIns?.(to).has(n));
+      by.some((n) => replacing(to).has(n) || standIns?.(to).has(n)) ||
+      (isEval && by.some((n) => isLineAt(n, REPLAYS)));
     const reached = reachedFrom({ graph: imports.graph, from: [file] });
     const found = testsIn(own.blocks);
     // A script is one eval as a whole.
@@ -361,7 +382,10 @@ export function pythonProofs({
       tops,
       calls: calls.filter(
         ({ file: to }) =>
-          to !== file && reached.has(to) && !isReplaced(to, nodes)
+          to !== file &&
+          reached.has(to) &&
+          !nodes.some((n) => replacing(to).has(n)) &&
+          (mode === 'live' || !isReplaced(to, nodes))
       ),
       isOut:
         nodes.some((n) => unfinished.has(n)) ||
@@ -393,13 +417,19 @@ export function pythonProofs({
           isOut:
             by.some((n) => unfinished.has(n)) ||
             (isEval
-              ? by.some((n) => isLineAt(n, IS_OFF) || leaving.has(n))
+              ? by.some(
+                  (n) =>
+                    isLineAt(n, IS_OFF) || (mode === 'eval' && leaving.has(n))
+                )
               : by.some((n) => skipping.has(n)) ||
                 // A class takes it over from the class that it extends.
                 by.slice(1).some((n) => noTests.has(n)) ||
                 (!hasAsync && has(blocks[0], /^\s*async\b/))),
           proves: (call: Call) =>
-            (comesTo ??= comesFrom(blocks))(call) && !isReplaced(call.file, by),
+            (comesTo ??= comesFrom(blocks))(call) &&
+            !isReplaced(call.file, by) &&
+            // Of a live test only few come to a call, and this takes long.
+            (mode !== 'live' || !isReplaced(call.file, nodes)),
         };
       }),
     };
@@ -435,13 +465,14 @@ export function pythonProofs({
     const proven = provenBy(own, by ? runs.get(by) : undefined);
     return new Set([...proven].map((c) => `${c.file}:${c.line}`));
   });
-  return (file, { isEval = false, run } = {}) => {
+  return (file, { isEval, isLive, run } = {}) => {
     const by = run ? JSON.stringify(run) : '';
     if (run && !runs.has(by)) {
       if (runs.size >= MAX_RUNS) return () => false;
       runs.set(by, run);
     }
-    const key = `${isEval ? 'eval' : 'test'} ${file}\n${by}`;
+    const mode: Mode = isEval ? 'eval' : isLive ? 'live' : 'test';
+    const key = `${mode} ${file}\n${by}`;
     return ({ file: to, line }) => provenIn(key).has(`${to}:${line}`);
   };
 }

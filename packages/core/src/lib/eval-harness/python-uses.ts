@@ -62,6 +62,9 @@ function statementsOf(lines: readonly Line[]): Statement[] {
 const STOPS = /\b(?:raises|assertRaises\w*|suppress)\s*\(/;
 const LEAVES_TEST =
   /(?<![.\w])raise\b|\b(?:_exit|quit|skip|skipTest|importorskip)\s*\(/;
+/** `pytest.skip("no key")`: a test may leave so, and a live one goes on when
+ * its setting is there. */
+const NEEDS_MODULE = /\bimportorskip\s*\(/;
 const LEAVES_ROUND = /(?<![.\w])(?:break|continue)\b/;
 /** `raise …`, `sys.exit(1)` and `sys.exit("no key")` */
 const FAILS = /(?<![.\w])raise\b|\b_?exit\s*\(\s*(?:[1-9]|[a-zA-Z]{0,2}["'])/;
@@ -79,16 +82,19 @@ interface Read {
 const newFlow = (): Flow => ({ lines: [], ways: [] });
 
 /** How to read what runs: a `test` runs by itself; an `eval` is started by a
- * person, who sees an error. */
-export type Mode = 'test' | 'eval';
+ * person, who sees an error; a `live` one runs with all that it waits for, such
+ * as a key. */
+export type Mode = 'test' | 'eval' | 'live';
 
 /** What surely runs of some lines. In an eval a branch that ends the run with an
- * error counts for nothing. */
+ * error counts for nothing; in a live test no branch that leaves it does. */
 export function flowOf(lines: readonly Line[], mode: Mode): Flow {
   const endOf = (text: string): End => {
     if (mode !== 'test' && FAILS.test(text)) return 'error';
     if (LEAVES_ROUND.test(text)) return 'round';
-    return LEAVES.test(text) || LEAVES_TEST.test(text) ? 'all' : null;
+    if (mode === 'live' && NEEDS_MODULE.test(text)) return null;
+    if (!LEAVES.test(text) && !LEAVES_TEST.test(text)) return null;
+    return mode === 'live' ? 'error' : 'all';
   };
   const read = (body: readonly Statement[]): Read => {
     const flow = newFlow();
@@ -110,9 +116,10 @@ export function flowOf(lines: readonly Line[], mode: Mode): Flow {
       if (word === 'match') {
         some.push(...inside.map((c) => read(c.body)));
         isOneRun = inside.some((c) => /^\s*case\s+_\s*:/.test(c.line.text));
-      } else if (word === 'if' && !MAIN.test(line.text))
-        some.push(read(inside));
-      else if (word === 'with' && STOPS.test(line.text)) {
+      } else if (word === 'if' && !MAIN.test(line.text)) {
+        const own = read(inside);
+        (mode === 'live' && !own.end ? plain : some).push(own);
+      } else if (word === 'with' && STOPS.test(line.text)) {
         now.ways.push([read(inside.slice(0, 1)).flow]);
         continue;
       } else plain.push(read(inside));

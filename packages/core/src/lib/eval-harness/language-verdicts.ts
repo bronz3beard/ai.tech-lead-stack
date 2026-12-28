@@ -493,6 +493,7 @@ function evalVerdict({
   asks,
   startsUse,
   mayBelong,
+  live,
 }: Pick<Place, 'touchpoint' | 'users' | 'maybeUsers'> & {
   own?: Unit;
   evals: readonly string[];
@@ -505,6 +506,9 @@ function evalVerdict({
   /** Whether any other file may still be its eval, once there is a program
    * that runs evals of something else. */
   mayBelong: (file: string) => boolean;
+  /** The other tests that ask the model itself: each may be an eval under
+   * another name. */
+  live: () => readonly string[];
 }): Verdict {
   const verdict = verdictOn(t);
   // The file of the call is never its own eval.
@@ -550,9 +554,10 @@ function evalVerdict({
         e.isProgram ||
         (e.top.size > 0 && isSurelyNamedEval(path.posix.dirname(e.file))))
   );
-  const maybe = evals.filter((f) =>
+  const other = evals.filter((f) =>
     files.has(f) ? mayUse.has(f) : f === t.file || !hasEval || mayBelong(f)
   );
+  const maybe = other.length > 0 ? other : live();
   return maybe.length
     ? verdict('CL-EVAL', 'unknown', maybe)
     : verdict('CL-EVAL', 'absent', [...files]);
@@ -821,6 +826,9 @@ export function languageVerdicts({
         ? pythonProves(e.id, { isEval: true })
         : () => true,
   }));
+  const pythonTestFiles = [...pythonLinks.keys()].filter(
+    (f) => isTestPath(f) && !isEval.has(f)
+  );
   return touchpoints
     .filter((t) => t.class !== 'prompt' && !isParsed(t.file))
     .flatMap((touchpoint) => {
@@ -847,6 +855,10 @@ export function languageVerdicts({
             namesIn(f).some((name) => top.has(name))
           ),
         mayBelong: (f) => mayBeEval({ file: f, text: textOf.get(f), names }),
+        live: () =>
+          pythonTestFiles.filter(
+            (f) => users.has(f) && pythonProves(f, { isLive: true })(touchpoint)
+          ),
       });
       if (!own) return [evalOne];
       const starts = workflows.map((wf) => runsOn(wf, file));
