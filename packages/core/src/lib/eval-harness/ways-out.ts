@@ -12,11 +12,14 @@ import { namedAs, placesIn, usesOf } from './callers';
 import { outerOf } from './checks';
 import {
   holds,
+  isList,
   NOTHING,
   type Scope,
   UNKNOWN,
+  type Value,
   valuesGiven,
 } from './given-values';
+import { namesOf } from './test-files';
 import type { Sources } from './trace-client';
 import { writtenAt } from './variables';
 
@@ -25,6 +28,7 @@ import { writtenAt } from './variables';
 const MAX_WAYS = 100;
 const MAX_DEPTH = 50;
 const MAX_STEPS = 5_000;
+const FOR_EACH = /^(?:map|flatMap|forEach|filter|some|every|find)$/;
 
 /** `export default ask`, `module.exports = { ask }`: it is only given on. */
 function isGivenOn(e: ts.Node): boolean {
@@ -52,7 +56,9 @@ export function waysOut(sources: Sources) {
     isRun: (n: ts.Node) => boolean;
     isUsed: (n: ts.Node) => boolean;
   }): ((call: ts.Node) => boolean) => {
-    const { valueOf, bound } = valuesGiven(sources, (file) => files.has(file));
+    const { functionOf, valueOf, bound } = valuesGiven(sources, (file) =>
+      files.has(file)
+    );
     let steps = 0;
     let depth = 0;
     let hasLeft = false;
@@ -80,7 +86,14 @@ export function waysOut(sources: Sources) {
         if (is === undefined) return then && other;
         return is ? then : other;
       }
-      return null;
+      // `assertText(text);`
+      const call = ts.isExpressionStatement(s) && s.expression;
+      if (!call || !ts.isCallExpression(call)) return null;
+      const fn = functionOf(call.expression);
+      if (!fn?.body || !ts.isBlock(fn.body)) return null;
+      const given = call.arguments.map((a) => valueOf(a, scope));
+      const end = endIn(fn.body.statements, bound({ fn, given, scope }));
+      return end === 'throw' ? end : null;
     }
     const endIn = (all: readonly ts.Statement[], scope: Scope) => {
       for (const s of all) {
@@ -100,13 +113,33 @@ export function waysOut(sources: Sources) {
       depth += 1;
       const outer = outerOf(fn);
       const by = outer.parent;
-      // `it('…', async () => { … })`
       const isGiven = ts.isCallExpression(by) && by.expression !== outer;
-      const ways = isGiven ? waysTo(by) : waysByUse(fn);
+      const ways = isGiven ? waysByItem(by, fn) : waysByUse(fn);
       depth -= 1;
       const some = ways.length > MAX_WAYS ? [NOTHING] : ways;
       known.set(fn, some);
       return some;
+    }
+    /** `texts.map((text) => …)`, `it.each(rows)('…', (text) => …)` */
+    function waysByItem(by: ts.CallExpression, fn: Fn): Scope[] {
+      const { expression: f } = by;
+      const isEach = ts.isCallExpression(f) && namesOf(f).at(-1);
+      const list =
+        isEach && isEach.text === 'each'
+          ? f.arguments[0]
+          : ts.isPropertyAccessExpression(f) && FOR_EACH.test(f.name.text)
+            ? f.expression
+            : undefined;
+      return waysTo(by).flatMap((scope) => {
+        const all = list ? valueOf(list, scope) : UNKNOWN;
+        if (!isList(all)) return [scope];
+        hasLeft ||= all.items.length === 0;
+        return all.items.map((item) => {
+          const given: readonly Value[] =
+            isEach && isList(item) ? item.items : [item];
+          return bound({ fn, given, scope });
+        });
+      });
     }
     /** Where the files that the check loads ask for a function: `ask`,
      * `llm.ask`, and `ask` of `const { ask } = await import('./llm')`. */
@@ -164,6 +197,24 @@ export function waysOut(sources: Sources) {
       }
       if (ts.isIfStatement(p) && n !== p.expression)
         return only(p.expression, n === p.thenStatement);
+      if (ts.isConditionalExpression(p) && n !== p.condition)
+        return only(p.condition, n === p.whenTrue);
+      if (ts.isBinaryExpression(p) && n === p.right) {
+        const by = p.operatorToken.kind;
+        if (by === ts.SyntaxKind.AmpersandAmpersandToken)
+          return only(p.left, true);
+        if (by === ts.SyntaxKind.BarBarToken) return only(p.left, false);
+      }
+      if (ts.isForOfStatement(p) && n === p.statement) {
+        const list = valueOf(p.expression, scope);
+        const [name] = ts.isVariableDeclarationList(p.initializer)
+          ? p.initializer.declarations.map((d) => d.name)
+          : [];
+        const items: readonly Value[] = isList(list) ? list.items : [UNKNOWN];
+        return name
+          ? items.map((item) => new Map([...scope, [name, item]]))
+          : [scope];
+      }
       return [scope];
     }
     /** The values around a place, for each way to it that does not leave
