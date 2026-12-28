@@ -1406,3 +1406,58 @@ const r = streamText({ model: openai('gpt-4o-mini'), prompt: q, tools: { rm: too
 const r = await generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { rm: tool({ description: 'x', inputSchema: S, execute: async ({ id }) => db.remove(id) }) } }); console.log(r.steps.length, r.toolCalls); return r.text;
 >>> gap: f4 tools, call run by hand
 const { toolCalls } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { rm: tool({ inputSchema: z.any() }) } }); for (const c of toolCalls) await db.remove((c.input as any).id);
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+const S = z.object({ id: z.string() });
+export async function go(q: string, db: any, res: any) {
+const r = await generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: {} });
+@@
+}
+>>> met|unknown: g1 checked when there is a call
+const call = r.toolCalls[0]; if (call) S.parse(call.input); return call.input;
+>>> met|unknown: g2 the same with &&
+const call = r.toolCalls[0]; call && S.parse(call.input); await db.remove(call.input);
+>>> met|unknown: g3 the same with ?:
+const call = r.toolCalls[0]; const input = call ? S.parse(call.input) : null; return r.toolCalls[0].input;
+>>> met|unknown: g4 checked when the list has one
+if (r.toolCalls.length > 0) S.parse(r.toolCalls[0].input); return r.toolCalls[0]?.input;
+>>> met|unknown: g5 checked when it has an input
+const call = r.toolCalls.at(-1); if (call?.input) { S.parse(call.input); } return call?.input;
+>>> gap: g6 checked for another reason
+const call = r.toolCalls[0]; if (q) S.parse(call.input); return call.input;
+>>> gap: g7 the same with &&
+const call = r.toolCalls[0]; q && S.parse(call.input); return call.input;
+>>> gap: g8 read raw before that
+const call = r.toolCalls[0]; await db.remove(call.input.id); if (call) S.parse(call.input);
+>>> met: g9 checked, and that is used
+const call = r.toolCalls[0]; const input = call ? S.parse(call.input) : null; return input;
+>>> met|unknown: g11 a call and a text, each checked when it is there
+const call = r.toolCalls[0]; if (call) S.parse(call.input); const data = r.text ? S.parse(JSON.parse(r.text)) : null; await db.save(call.input, data);
+>>> unknown: g10 the list goes back to the caller
+return r.toolCalls;
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+const S = z.object({ id: z.string() });
+export async function go(q: string, db: any, res: any) {
+const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+const data = JSON.parse(text);
+@@
+}
+>>> met|unknown: h1 checked when there is data
+if (data) S.parse(data); return data.id;
+>>> met|unknown: h2 checked when it is not null
+if (data !== null && data !== undefined) S.parse(data); await db.save(data);
+>>> met|unknown: h3 checked when there is text
+if (text) S.parse(data); return data;
+>>> gap|unknown: h4 checked when it is a list
+if (Array.isArray(data)) S.parse(data); return data;
+>>> gap: h5 checked for one question
+if (q === 'a') S.parse(data); return data;
+>>> gap: h6 checked for one item of the page
+if (res.items[0]) S.parse(data); return data;

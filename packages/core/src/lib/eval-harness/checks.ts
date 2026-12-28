@@ -147,6 +147,16 @@ const isBranch = (n: ts.Node, p: ts.Node) =>
     p.right === n &&
     /^(?:&&|\|\||\?\?)$/.test(p.operatorToken.getText()));
 
+/** What is asked before `n` runs: the `a` of `if (a) n`, `a ? n : …`, `a && n`. */
+export function askedBefore(n: ts.Node): ts.Node[] {
+  const out: ts.Node[] = [];
+  for (let x = n; x.parent && !ts.isFunctionLike(x); x = x.parent) {
+    const first = isBranch(x, x.parent) && ts.forEachChild(x.parent, (c) => c);
+    if (first && first !== x) out.push(first);
+  }
+  return out;
+}
+
 /** The part of a function that runs with `n`: a block, a case, or one side of a
  * condition. A check there says nothing about the other parts. */
 function partOf(n: ts.Node): ts.Node {

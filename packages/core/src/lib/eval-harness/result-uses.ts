@@ -7,6 +7,7 @@ import ts from 'typescript';
 
 import { enclosingFunction, oncePer, unwrap } from './ast';
 import {
+  askedBefore,
   checkedBy,
   type Cover,
   coverOf,
@@ -78,6 +79,8 @@ interface Use extends Value {
 }
 interface Check extends Value {
   call: ts.CallExpression;
+  /** It runs only when the answer is there, or is of some kind. */
+  isAsked: boolean;
 }
 interface Followed {
   checks: Check[];
@@ -219,7 +222,7 @@ function follow({
     // What goes back to the same model call is not used here.
     if (p === call || isLog(p)) return;
     if (checkedBy(p) === e) {
-      if (regionsOf(p)) out.checks.push({ ...v, call: p });
+      if (regionsOf(p)) out.checks.push({ ...v, call: p, isAsked: false });
       return;
     }
     const method = nameOf(f);
@@ -319,6 +322,13 @@ function follow({
     )
       use(v, 'read');
   }
+  for (const check of out.checks) {
+    const asked = askedBefore(check.call);
+    for (let n = asked.pop(); n && !check.isAsked; n = asked.pop()) {
+      check.isAsked = done.has(n) || steps.left-- <= 0;
+      ts.forEachChild(n, (c) => void asked.push(c));
+    }
+  }
   return out;
 }
 
@@ -365,14 +375,14 @@ function useOf({
       return 'unsure';
     return hasData ? 'read' : 'open';
   }
-  const [{ call, isPart }, other] = checks;
+  const [{ call, isPart, isAsked }, other] = checks;
   /** The one check has nothing to do with this use. */
   const isPlain = (u: Use) => {
     if (other || !u.isData || !u.isSure || u.isMaybe) return false;
     if (u.how !== 'read' && u.how !== 'given') return false;
     // A function that gets all of it before the check may give it on to one.
     if (u.at.end <= call.pos) return u.how === 'read' || u.isPart;
-    return u.at.pos >= call.end && !isPart;
+    return u.at.pos >= call.end && !isPart && !isAsked;
   };
   if (uses.some(isPlain)) return 'read';
   return uses.length === 0 && checks.some((c) => c.isSure)
