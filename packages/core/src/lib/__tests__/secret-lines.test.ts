@@ -96,6 +96,12 @@ const NAMED: [string, string, string?][] = [
   ['an apostrophe before it', `// don't: password = "${S}"`],
   ['a value on the next line', `const apiKey =\n  '${S}';`],
   ['a call over three lines', `const token = decode(\n  '${S}'\n);`],
+  [
+    'a value after a comment',
+    `const apiKey = // for the token service\n  '${S}';`,
+  ],
+  ['a fallback after a comment', `process.env.PWD ?? // old\n  '${S}'`],
+  ['a comment of YAML', `password: # of the test user\n  ${S}`],
   ['an entry of a YAML list', `- name: API_KEY\n  value: ${S}`],
   [
     'a block of YAML',
@@ -146,6 +152,7 @@ const PLAIN: [string, string][] = [
   ['maxTokens', 'maxTokens: 4096000,'],
   ['max_tokens', 'max_tokens = 128000000'],
   ['a number with underscores', 'const TOKEN_LIMIT = 1_000_000;'],
+  ['a comment about a token', "ask(token); // one\nask('gpt-5.2-codex');"],
   ['a name before a model', "apiKey,\nmodel: openai('gpt-5.2-codex'),"],
   ['bearer in a sentence', '// uses bearer authentication'],
   ['an apostrophe', "// the user's token isn't read here"],

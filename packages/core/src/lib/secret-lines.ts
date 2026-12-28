@@ -129,6 +129,9 @@ const ENV_NAME = /^[A-Z][A-Z\d]*(?:_[A-Z\d]+)+$/;
 /** Code in a string: `${token}`, `${{ secrets.KEY }}`, `$KEY`, `{api_key}`. */
 const CODE_IN_STRING = /(\$\{\{?[\w.!?\s]*\}\}?|\$[A-Z_]+|\{[A-Za-z_][\w.]*\})/;
 
+/** A comment behind a sign, such as `= // old`; not the `//` of an address. */
+const COMMENT = /(?<=[^\w\s/#*]\s{1,9})(?:\/\/|\/\*|#).*$/;
+
 const hide = (text: string) =>
   text
     .split(CODE_IN_STRING)
@@ -213,8 +216,9 @@ export function blankSecrets(text: string, file = ''): string {
       }
       const bare = isConfig ? blankBehindName(line, { isNext }) : line;
       const blank = blankLine(bare, isNext);
-      const name = secretNames(line).at(-1);
-      const rest = name ? line.slice(name.index + name[0].length) : '';
+      const code = line.replace(COMMENT, '');
+      const name = secretNames(code).at(-1);
+      const rest = name ? code.slice(name.index + name[0].length) : '';
       // Nothing but a sign, a bracket or a type comes after the name.
       isNext =
         name !== undefined &&
