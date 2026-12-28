@@ -228,13 +228,13 @@ CI, a workflow that does not parse, an action outside the known ones), a missing
 `check*` script may also run a TypeScript or JavaScript program, directly or
 through a `.sh` file. When that program names the prompt or its folder, a
 missing `CL-TYPE` is unknown, and so is a missing `CL-GATE` when a pull request
-runs the script: naming a folder does not prove a check. A name in a comment is
-no evidence, and no evidence ever gives ✓. The matrix prints `?`, the score
-counts them as met, and the priority is a lower bound, so an unknown never
-raises a priority and never makes a ranked gap. Each touchpoint in `graph.json`
-lists them in `unknown`, also when its priority is exact. In another language
-the call facts (`usesTools`, `hasRetry`, …) are `false` because they were not
-read.
+runs the script: naming a folder does not prove a check. A test that names the
+prompt or its folder in one path does the same. A name in a comment is no
+evidence, and no evidence ever gives ✓. The matrix prints `?`, the score counts
+them as met, and the priority is a lower bound, so an unknown never raises a
+priority and never makes a ranked gap. Each touchpoint in `graph.json` lists
+them in `unknown`, also when its priority is exact. In another language the call
+facts (`usesTools`, `hasRetry`, …) are `false` because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
@@ -280,7 +280,7 @@ test.
 | Comment and string skipping | code inside an interpolated string; code between a `/*` in a string that spans lines and the next `*/`                                                                                                                                                                                                                               | a call or host written inside a heredoc, or a string that spans lines without a multi-line delimiter                                                            |
 | Tests in other languages    | application code under a `test`, `tests` or `spec` folder                                                                                                                                                                                                                                                                            | tests inside a source file (Rust `#[cfg(test)]`) or named another way                                                                                           |
 | Keys and model ids          | code that names a provider key or model id and reaches the model some other way                                                                                                                                                                                                                                                      | none: neither is a touchpoint by itself                                                                                                                         |
-| Prompt checks elsewhere     | a check in another language that names neither the prompt's file nor its folder, and lists files in a way outside the fixed list (a shell `find`, a library); a folder built from parts in a variable; an eval that names only the folder gives `?`                                                                                  | a string or a program that names the folder for another reason, or code that lists other files, gives `?`; a common file name used for something else can tick  |
+| Prompt checks elsewhere     | a check in another language that names neither the prompt's file nor its folder, and lists files in a way outside the fixed list (a shell `find`, a library); a folder built from parts in a variable; an eval that names only the folder gives `?`                                                                                  | a string, program or test that names the folder for another reason, or code that lists other files, gives `?`; a common file name used elsewhere can tick       |
 | Judges                      | a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record                                                                                                                                                                                                                   | a `chosenAtRun` record whose judge now runs on another model: the script cannot see which one ran                                                               |
 | CI gate                     | runners outside the fixed list; CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt                                                                                                                                                                       | the runner in a pull_request step need not be the one that runs the touchpoint's test                                                                           |
 | Python tests and CI         | a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step outside the fixed list, an import by name or a module found in two places gives `?`                                                                       | the step need not run that test (`pytest other/`, a `paths` filter); a `conftest.py` that is loaded but not used; an import only for types                      |

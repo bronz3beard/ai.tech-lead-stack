@@ -35,6 +35,7 @@ import type { Manifest } from './package-scripts';
 import type { PythonTests } from './python-tests';
 import type { RepoMeta } from './repo-meta';
 import { isParsed } from './required-controls';
+import { testNameNotes } from './test-names';
 
 export interface Check {
   id: 'P15' | 'P21';
@@ -238,6 +239,7 @@ export function collectControls({
     ...evalNotes({ touchpoints, manifests, sources }),
     ...callerBudgetNotes({ touchpoints, graph, sources }),
     ...checkProgramNotes({ touchpoints, ...meta, sources }),
+    ...testNameNotes({ touchpoints, tests, sources, ...meta }),
   ];
   return { touchpoints, controls, checks: judged.checks, notes };
 }

@@ -399,6 +399,25 @@ export function checkProgramNotes({
     });
 }
 
+/** Whether a pull-request step runs a test runner in the package of a test. */
+export function runsTest({
+  file,
+  workflows,
+  manifests,
+}: {
+  file: string;
+  workflows: readonly Workflow[];
+  manifests: readonly Manifest[];
+}): boolean {
+  const dir = packageOf(manifests, file);
+  return workflows.some(
+    (wf) =>
+      !('error' in wf) &&
+      wf.pullRequest &&
+      wf.runs.some((run) => runnerFor({ run, dir, manifests }) !== undefined)
+  );
+}
+
 /** One `CL-GATE` per workflow. A tested touchpoint (one with `CL-TEST`) is
  * attached when a `pull_request` step runs a test runner of its language, after
  * one level of script aliases from the root and the touchpoint's own package. A prompt is

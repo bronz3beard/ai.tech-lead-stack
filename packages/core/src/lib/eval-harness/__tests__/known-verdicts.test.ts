@@ -68,7 +68,7 @@ const CASES: Case[] = [
   ['D3', 'an eval names the prompt by an imported constant', { ...SKILLS, 'package.json': pkg({ eval: 'tsx e.ts' }), 'n.ts': "export const NAME = 'a';\n", 'e.ts': "import { NAME } from './n';\nread('.ai/skills', `${NAME}.md`);\n" }, '.ai/skills/a.md', 'CL-EVAL', 'met'],
   ['D3', 'no eval at all', { ...SKILLS, 'package.json': pkg({}) }, '.ai/skills/a.md', 'CL-EVAL', 'gap'],
   ['D12', 'a CI check runs a program that names the folder', { ...SKILLS, 'package.json': pkg({ 'validate:all': 'bash v.sh' }), [WF]: CI.replace('npm test', 'npm run validate:all'), 'v.sh': './node_modules/.bin/tsx tools/v.ts --check\n', 'tools/v.ts': "read('.ai/skills');\n" }, '.ai/skills/a.md', 'CL-GATE', 'unknown'],
-  ['D12', 'a test names the prompt folder', { ...SKILLS, 'package.json': pkg({ test: 'jest' }), [WF]: CI, 'a.test.ts': "check(join(root, '.ai', 'skills'));\n" }, '.ai/skills/a.md', 'CL-GATE', 'unknown', 'wrong today'],
+  ['D12', 'a test names the prompt folder', { ...SKILLS, 'package.json': pkg({ test: 'jest' }), [WF]: CI, 'a.test.ts': "check(join(root, '.ai', 'skills'));\n" }, '.ai/skills/a.md', 'CL-GATE', 'unknown'],
   ['D12', 'nothing names the prompt folder', { ...SKILLS, 'package.json': pkg({ test: 'jest' }), [WF]: CI, 'a.test.ts': 'check(1);\n' }, '.ai/skills/a.md', 'CL-GATE', 'gap'],
   ['D12', 'a validate script names the folder', { ...SKILLS, 'package.json': pkg({ validate: 'v .ai/skills/*.md' }) }, '.ai/skills/a.md', 'CL-TYPE', 'met'],
   ['D4', 'a CI test starts the built server', { ...SERVER, [WF]: CI, 's.test.mjs': starts('server.mjs') }, 'src/server/index.ts', 'CL-GATE', 'unknown', 'wrong today'],
