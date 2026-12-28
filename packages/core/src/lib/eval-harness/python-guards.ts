@@ -8,8 +8,10 @@ import type { Line } from './python-blocks';
 import { nodeOf, type pythonCalled } from './python-called';
 import {
   CALLS,
+  CONDITION,
   DEF,
   FILLS,
+  LOOP,
   MAKES,
   NAME,
   type pythonFilled,
@@ -220,11 +222,67 @@ export function pythonGuards({
       values.set(name, null);
     for (const [, name] of text.matchAll(AS)) values.set(name, null);
   };
+  /** Reads what may run, or may not. */
+  const readMaybe = (body: readonly Statement[], state: State): End => {
+    const copy = { ...state, values: new Map(state.values) };
+    left -= copy.values.size;
+    if (left < 0 || readBody(body, copy) === 'call') return 'call';
+    for (const [name, value] of copy.values)
+      if (value !== state.values.get(name)) state.values.set(name, null);
+    return null;
+  };
   const readBody = (body: readonly Statement[], state: State): End => {
-    for (const { word, line, body: inside } of body) {
-      const end =
-        readLine(line, state) ?? (word ? readBody(inside, state) : null);
+    const { part } = state;
+    const cut = (inside: readonly Statement[]) =>
+      void (state.isCut ||= leadsIn(part, inside));
+    for (let i = 0; i < body.length; i++) {
+      const { word, line, body: inside } = body[i];
+      let end = readLine(line, state);
       if (end) return end;
+      const next = (words: RegExp) => {
+        const arms: Statement[] = [];
+        while (words.test(body[i + 1]?.word)) arms.push(body[++i]);
+        return arms;
+      };
+      if (word === 'if') {
+        let [isOver, isMaybe] = [false, false];
+        for (const arm of [body[i], ...next(/^el(?:if|se)$/)]) {
+          if (arm.word === 'elif' && !isOver)
+            if (readLine(arm.line, state) === 'call') return 'call';
+          const code = CONDITION.exec(arm.line.text)?.[1];
+          const is = arm.word === 'else' || readFor(state).truthOf(code ?? '');
+          if (isOver || is === false) cut(arm.body);
+          else if (is === null || isMaybe) {
+            isMaybe = true;
+            end = readMaybe(arm.body, state);
+          } else {
+            isOver = true;
+            end = readBody(arm.body, state);
+          }
+          if (end) return end === 'left' ? 'empty' : end;
+        }
+      } else if (word === 'for' || word === 'while') {
+        const [, given, list] = LOOP.exec(line.text) ?? [];
+        const code = list ?? CONDITION.exec(line.text)?.[1] ?? '';
+        const is = readFor(state).truthOf(code);
+        if (given) forget(`${given}=`, state);
+        if (is === false) cut(inside);
+        else if (readMaybe(inside, state)) return 'call';
+      } else if (word === 'try') {
+        end = readBody(inside, state);
+        const [first, ...others] = next(/^except$/);
+        if (end === 'error' && first) {
+          end = readBody(first.body, state);
+          if (end) return end === 'left' ? 'empty' : end;
+        }
+        if (end) return end;
+        if (first && leadsIn(part, [first, ...others])) return 'call';
+      } else if (word === 'match') {
+        for (const one of inside) if (readMaybe(one.body, state)) return 'call';
+      } else if (word) {
+        end = readBody(inside, state);
+        if (end) return end;
+      }
     }
     return null;
   };
