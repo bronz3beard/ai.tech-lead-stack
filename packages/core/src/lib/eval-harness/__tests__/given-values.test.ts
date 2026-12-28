@@ -37,8 +37,16 @@ describe('what an expression gives', () => {
     ['x === ""', "'a'", false],
     ['x == null', '', true],
     ["typeof x !== 'string' || x === ''", "'a'", false],
+    ["typeof x === 'object'", '{}', true],
     ['x && y', "'', 'b'", ''],
     ['x || y', "'', 'b'", 'b'],
+    ['x ? 1 : 2', '[]', 1],
+    ['x.length', '[]', 0],
+    ['x.length', "['', 'a']", 2],
+    ['Array.isArray(x)', '[]', true],
+    ['x.filter(Boolean).length === 0', '[]', true],
+    ['x.text', "{ text: 'a' }", 'a'],
+    ['x.text', '{}', undefined],
     ["x.startsWith('/')", "'/help'", true],
   ])('%s for (%s)', (expression, given, wanted) => {
     expect(valueFor(of(expression), given)).toEqual(wanted);
@@ -47,7 +55,10 @@ describe('what an expression gives', () => {
   it.each<[string, string, unknown]>([
     ['const m = 3;\nfunction f(x) { return x.length < m; }', "'ab'", true],
     ["function f(x = 'a') { return x; }", '', 'a'],
+    ['function f({ q, n = 2 }) { return n; }', "{ q: '' }", 2],
+    ['function f({ q: text }) { return text; }', "{ q: 'a' }", 'a'],
     ['function f(x) { const c = x.trim(); return c; }', "' '", ''],
+    ['function f(x) { x = x.trim(); return x; }', "' '", ''],
     ['const none = (t) => !t;\nfunction f(x) { return none(x); }', "''", true],
   ])('%s for (%s)', (code, given, wanted) => {
     expect(valueFor(code, given)).toEqual(wanted);
@@ -60,12 +71,14 @@ describe('what an expression gives', () => {
     [of('x + y'), "'a', 'b'"],
     [of('/a+/.test(x)'), "'a'"],
     [of('x.repeat(1e9)'), "'a'"],
+    [of('x.text'), '{ ...given }'],
     [of('x[0]'), "['a']"],
     ['function f(...x) { return x; }', "'a'"],
     ["function f(x) { if (y) x = 'b'; return x; }", "'a'"],
     ['let y = 1;\nfunction g() { y = 2; }\nfunction f(x) { return y; }', "'a'"],
     ['let y = 1;\ny++;\nfunction f(x) { return y; }', "'a'"],
     ['let y;\nif (z) y = 1;\nfunction f(x) { return y; }', "'a'"],
+    ["function f(x) { x.text = 'b'; return x.text; }", "{ text: 'a' }"],
     ['const all = [];\nall.push(1);\nfunction f(x) { return all; }', "'a'"],
     ['const a = b;\nconst b = a;\nfunction f(x) { return a; }', "'a'"],
   ])('it is not known: %s for (%s)', (code, given) => {

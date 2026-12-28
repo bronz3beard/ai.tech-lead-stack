@@ -5,24 +5,39 @@
  */
 import ts from 'typescript';
 
-import { unwrap } from './ast';
+import { oncePer, unwrap } from './ast';
 import { functionBehind, returnsOf } from './callees';
-import { declarationOf, literalText } from './classify-provider';
+import { literalText } from './classify-provider';
+import { filledIn } from './empty-cases';
+import { isChanged } from './options';
 import { importedAs, type Sources } from './trace-client';
 import { historyOf, isPartSet, writtenAt } from './variables';
 
 export const UNKNOWN = Symbol('unknown');
+/** An object that is written out, with the values around it. */
+interface Made {
+  object: ts.ObjectLiteralExpression;
+  scope: Scope;
+}
+interface List {
+  items: readonly Value[];
+}
 type Plain = string | number | boolean | null | undefined;
-export type Value = Plain | typeof UNKNOWN;
-/** What each parameter holds, by the place where it is declared. */
+export type Value = Plain | List | Made | typeof UNKNOWN;
+/** What each parameter and each variable of a loop holds, by the place where it
+ * is declared. */
 export type Scope = ReadonlyMap<ts.Node, Value>;
 export const NOTHING: Scope = new Map();
 
+const isPlain = (v: Value): v is Plain =>
+  v === null || (typeof v !== 'object' && v !== UNKNOWN);
 const isNone = (v: Value): v is null | undefined =>
   v === null || v === undefined;
+export const isList = (v: Value): v is List =>
+  typeof v === 'object' && v !== null && 'items' in v;
 /** Whether a condition holds; undefined when that is not known. */
 export const holds = (v: Value): boolean | undefined =>
-  v === UNKNOWN ? undefined : !!v;
+  v === UNKNOWN ? undefined : !isPlain(v) || !!v;
 
 /** So many expressions are read for one question. */
 const MAX_READ = 300;
@@ -41,6 +56,17 @@ const COMPARED: Readonly<Record<string, (a: Plain, b: Plain) => Plain>> = {
   '>=': (a, b) => a! >= b!,
 };
 
+/** `count++`, `({ text } = next)`, `for (text of all)` */
+const isMoved = (id: ts.Identifier) =>
+  isPartSet(id) ||
+  ts.isPostfixUnaryExpression(id.parent) ||
+  (ts.isPrefixUnaryExpression(id.parent) &&
+    id.parent.operator !== ts.SyntaxKind.ExclamationToken);
+const areMoved = oncePer((reads: readonly ts.Identifier[]) =>
+  reads.some(isMoved)
+);
+const historyAt = oncePer(historyOf);
+
 export function valuesGiven(
   sources: Sources,
   /** Whether the code of a file runs: a test may replace it. */
@@ -54,13 +80,41 @@ export function valuesGiven(
     return fn && isHere(fn) ? fn : undefined;
   };
 
-  /** The value of a variable that gets only one. */
+  /** The part `name` of an object. */
+  function partOf(whole: Value, name: string): Value {
+    if (whole === UNKNOWN || isPlain(whole) || isList(whole)) return UNKNOWN;
+    const { properties } = whole.object;
+    if (!properties.every((p) => p.name && !ts.isComputedPropertyName(p.name)))
+      return UNKNOWN;
+    const own = properties.find((p) => p.name!.getText() === name);
+    if (!own) return undefined;
+    if (ts.isShorthandPropertyAssignment(own))
+      return named(own.name, whole.scope);
+    return ts.isPropertyAssignment(own)
+      ? read(own.initializer, whole.scope)
+      : UNKNOWN;
+  }
+
+  /** The value of a variable before a pattern takes a part of it. */
   function heldBy(id: ts.Identifier, at: ts.BindingName, scope: Scope): Value {
-    const { read: reads, values } = historyOf(id);
-    if (!ts.isIdentifier(at) || reads.some(isPartSet)) return UNKNOWN;
-    if (scope.has(at)) return values.length === 0 ? scope.get(at) : UNKNOWN;
-    const isConst = declarationOf(id)?.parent.flags === ts.NodeFlags.Const;
-    return isConst && values.length === 1 ? read(values[0], scope) : UNKNOWN;
+    const { read: reads, values } = historyAt(id);
+    if (areMoved(reads)) return UNKNOWN;
+    const isMade = !scope.has(at) && ts.isVariableDeclaration(at.parent);
+    const first = isMade ? at.parent.initializer : undefined;
+    const sets = values.filter((v) => v !== first);
+    if (sets.length > 0) {
+      // `text = text.trim();`, one line at the top of the function
+      const line = sets[0].parent.parent;
+      const isLine =
+        sets.length === 1 &&
+        ts.isExpressionStatement(line) &&
+        line.getText().startsWith(`${id.text} =`) &&
+        line.parent.parent === at.parent.parent;
+      if (!isLine) return UNKNOWN;
+      if (line.end <= id.pos) return read(sets[0], scope);
+    }
+    if (first) return read(first, scope);
+    return scope.has(at) ? scope.get(at) : UNKNOWN;
   }
   function named(id: ts.Identifier, scope: Scope): Value {
     if (id.text === 'undefined') return undefined;
@@ -71,7 +125,20 @@ export function valuesGiven(
         ? read(from, NOTHING)
         : UNKNOWN;
     }
-    return heldBy(id, at, scope);
+    const whole = heldBy(id, at, scope);
+    // `const cases = []; cases.push(…)`
+    const isFilled = filledIn(id.getSourceFile()).has(id.text) || isChanged(id);
+    if (isFilled && !isPlain(whole)) return UNKNOWN;
+    if (ts.isIdentifier(at) || whole === UNKNOWN) return whole;
+    const part = at.elements.find(
+      (e) => ts.isBindingElement(e) && e.name.getText() === id.text
+    ) as ts.BindingElement | undefined;
+    if (!part || part.dotDotDotToken || !ts.isObjectBindingPattern(at))
+      return UNKNOWN;
+    const value = partOf(whole, (part.propertyName ?? part.name).getText());
+    return value === undefined && part.initializer
+      ? read(part.initializer, scope)
+      : value;
   }
 
   /** What a function that only gives one value back gives for these. */
@@ -96,9 +163,17 @@ export function valuesGiven(
     const given = () => x.arguments.map((a) => read(a, scope));
     if (!ts.isPropertyAccessExpression(f)) return applied(f, given(), scope);
     const { text: name } = f.name;
+    if (f.getText() === 'Array.isArray') {
+      const [list] = given();
+      return list === UNKNOWN ? UNKNOWN : isList(list);
+    }
     const on = read(f.expression, scope);
     if (isNone(on) && ts.isOptionalChain(x)) return undefined;
-    return typeof on === 'string' ? askedOf(on, name, given()[0]) : UNKNOWN;
+    if (typeof on === 'string') return askedOf(on, name, given()[0]);
+    if (!isList(on) || on.items.length > 0) return UNKNOWN;
+    // Of a list with nothing in it
+    if (/^(?:map|flatMap|filter|slice)$/.test(name)) return on;
+    return name === 'some' ? false : name === 'every' || UNKNOWN;
   }
 
   function either(x: ts.BinaryExpression, scope: Scope): Value {
@@ -114,7 +189,7 @@ export function valuesGiven(
       return isDone ? a : read(x.right, scope);
     }
     const b = read(x.right, scope);
-    return a !== UNKNOWN && b !== UNKNOWN && COMPARED[by]
+    return isPlain(a) && isPlain(b) && COMPARED[by]
       ? COMPARED[by](a, b)
       : UNKNOWN;
   }
@@ -128,6 +203,11 @@ export function valuesGiven(
     if (x.kind === ts.SyntaxKind.TrueKeyword) return true;
     if (x.kind === ts.SyntaxKind.FalseKeyword) return false;
     if (x.kind === ts.SyntaxKind.NullKeyword) return null;
+    if (ts.isObjectLiteralExpression(x)) return { object: x, scope };
+    if (ts.isArrayLiteralExpression(x))
+      return x.elements.some(ts.isSpreadElement)
+        ? UNKNOWN
+        : { items: x.elements.map((item) => read(item, scope)) };
     if (ts.isIdentifier(x)) return named(x, scope);
     if (ts.isPrefixUnaryExpression(x)) {
       const v = holds(read(x.operand, scope));
@@ -136,7 +216,7 @@ export function valuesGiven(
     }
     if (ts.isTypeOfExpression(x)) {
       const v = read(x.expression, scope);
-      return v === UNKNOWN ? UNKNOWN : typeof v;
+      return v === UNKNOWN ? UNKNOWN : isPlain(v) ? typeof v : 'object';
     }
     if (ts.isConditionalExpression(x)) {
       const v = holds(read(x.condition, scope));
@@ -147,9 +227,9 @@ export function valuesGiven(
     if (ts.isPropertyAccessExpression(x)) {
       const on = read(x.expression, scope);
       if (isNone(on)) return ts.isOptionalChain(x) ? undefined : UNKNOWN;
-      return typeof on === 'string' && x.name.text === 'length'
-        ? on.length
-        : UNKNOWN;
+      if (x.name.text !== 'length') return partOf(on, x.name.text);
+      if (isList(on)) return on.items.length;
+      return typeof on === 'string' ? on.length : UNKNOWN;
     }
     return ts.isCallExpression(x) ? called(x, scope) : UNKNOWN;
   }

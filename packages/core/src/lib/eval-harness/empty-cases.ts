@@ -69,7 +69,7 @@ export async function readDataFiles({
 
 /** What a file does with the lists that have a name: `cases.push(…)`,
  * `cases[0] = …`, `fill(cases)`. */
-const filledIn = oncePer((sf: ts.SourceFile) => {
+export const filledIn = oncePer((sf: ts.SourceFile) => {
   const out = new Set<string>();
   const visit = (n: ts.Node): void => {
     if (
