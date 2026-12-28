@@ -1,0 +1,131 @@
+/**
+ * Whether an eval does something with the answer that it asks for: it compares
+ * it, fails by it, or gives it to something that may judge it. One that only
+ * prints it, or keeps it, says nothing about it. Pure.
+ */
+import path from 'node:path';
+
+import type { Line } from './python-blocks';
+import type { Followed, Place, pythonFollow } from './python-follow';
+import { compares, doneBy, saysSomething } from './python-judging';
+import {
+  addTo,
+  oncePer,
+  type Part,
+  type pythonParts,
+  type ReadFile,
+} from './python-parts';
+import { namesIn } from './python-uses';
+
+const FILE_NAME = /[\w-]\.[a-z]\w{1,7}$/;
+const SETS = /^\s*(\w+)[^=(]*=(?!=)|\bas\s+(\w+)/g;
+
+/** More names in one line, or more values for one name, no person wrote. */
+const MAX_NAMES = 50;
+const MAX_DEPTH = 5;
+
+export function pythonAnswers({
+  files,
+  parts: names,
+  follows: { follow, statementsOf },
+}: {
+  files: ReadonlyMap<string, ReadFile>;
+  parts: ReturnType<typeof pythonParts>;
+  follows: ReturnType<typeof pythonFollow>;
+}) {
+  const nextLine = ({ part, line }: Place) => {
+    const from = line.at + line.text.length;
+    const { code } = files.get(part.file)!.lexed;
+    return /^\s*[^\n]*/.exec(code.slice(from, from + 300))![0];
+  };
+  /** The lines that give something a name. */
+  const setsIn = oncePer((part: Part) => {
+    const by = new Map<string, Line[]>();
+    for (const line of part.lines)
+      for (const [, name, file] of line.text.matchAll(SETS))
+        addTo(by, name ?? file, line);
+    return by;
+  });
+  /** The files that name a file, by its last name. */
+  const namedIn = oncePer((_: null) => {
+    const by = new Map<string, Set<string>>();
+    for (const [file, { lexed }] of files)
+      for (const { text } of lexed.strings) {
+        if (!FILE_NAME.test(text)) continue;
+        const name = path.posix.basename(text);
+        by.set(name, (by.get(name) ?? new Set()).add(file));
+      }
+    return by;
+  });
+
+  return ({
+    own,
+    ...asked
+  }: Pick<
+    Followed,
+    'own' | 'fixtures' | 'isSource' | 'members' | 'effort'
+  >): boolean => {
+    const ofEval = new Set([...own].map((p) => p.file));
+    const written = new Map<Line, boolean>();
+    /** Whether what a line writes to a file is there for another program. */
+    const isWrittenFor = (part: Part, line: Line, depth = 0): boolean => {
+      const before = written.get(line);
+      if (before !== undefined || depth > MAX_DEPTH) return before ?? false;
+      // Names that stand for each other come back here.
+      written.set(line, false);
+      const isRead = names.textsIn(part, line).some(({ text }) => {
+        const by = namedIn(null).get(path.posix.basename(text)) ?? [];
+        return [...by].some((f) => !ofEval.has(f));
+      });
+      const isFor =
+        isRead ||
+        namesIn(line.text)
+          .slice(0, MAX_NAMES)
+          .some(({ use: { root } }) =>
+            [part, ...(names.resolve(part, root)?.parts ?? [])].some((p) =>
+              (setsIn(p).get(root) ?? [])
+                .slice(0, MAX_NAMES)
+                .some((l) => isWrittenFor(p, l, depth + 1))
+            )
+          );
+      written.set(line, isFor);
+      return isFor;
+    };
+    const {
+      isFound,
+      isSeen,
+      own: all,
+    } = follow({
+      ...asked,
+      own,
+      endsAt: (place) => {
+        const { use, end } = place.own;
+        const how = use.isCalled ? `.${use.chain.at(-1)}(` : '';
+        return saysSomething({
+          ...place,
+          own: place.line.text.slice(use.at, end),
+          after: `${how}${place.after}`,
+          isLength: place.calls[0]?.name === 'len',
+          next: nextLine(place),
+        });
+      },
+      endsIn: (place, { name }, called) => {
+        if (called.some(asked.isSource)) return false;
+        if (called.some((p) => p.kind !== 'value')) return null;
+        const does = doneBy(name, !place.own.use.isCalled);
+        if (does === 'writes') return isWrittenFor(place.part, place.line);
+        return does === 'judges' ? true : null;
+      },
+    });
+    if (isFound || isSeen) return isFound;
+    // It asks for the answer in another way, such as an address of the app.
+    return all.some((part) =>
+      statementsOf(part).some(
+        ({ line, word }) =>
+          !/^\s*if\s+__name__\b/.test(line.text) &&
+          word !== 'for' &&
+          compares(line.text)
+      )
+    );
+  };
+}
