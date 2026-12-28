@@ -624,6 +624,58 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
   });
 });
 
+describe('plan_pipeline and verify_mission_alignment check their arguments', () => {
+  const setUp = () => {
+    const fsService = new FileSystemService(
+      'root'
+    ) as jest.Mocked<FileSystemService>;
+    fsService.loadGraph.mockResolvedValue({
+      nodes: [{ name: 'plan-skill', phase: 'plan', targets: ['web'] }],
+    });
+    const telemetry = new Telemetry() as jest.Mocked<Telemetry>;
+    telemetry.withAnalytics.mockImplementation(async (_s, _p, _m, _a, _c, fn) =>
+      fn()
+    );
+    const alignment = new AlignmentService(
+      'root'
+    ) as jest.Mocked<AlignmentService>;
+    const handlers = new Handlers(
+      fsService,
+      telemetry,
+      alignment,
+      new KiService() as jest.Mocked<KiService>
+    );
+    return { handlers, alignment };
+  };
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it.each([
+    ['targets', { intent: 'test', targets: 'web' }],
+    ['targets[0]', { intent: 'test', targets: [1] }],
+    ['domain', { intent: 'test', domain: ['eng'] }],
+    ['intent', { intent: { text: 'test' } }],
+    ['intent', {}],
+  ])('plan_pipeline names a bad %s: %j', async (field, args) => {
+    const res = await setUp().handlers.handlePlanPipeline(args);
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain(`→ at ${field}`);
+  });
+
+  it('verify_mission_alignment records nothing for an agent that is not text', async () => {
+    const { handlers, alignment } = setUp();
+    const res = await handlers.handleVerifyMissionAlignment({
+      agent: { name: 'x' },
+      projectName: 'demo',
+    });
+    expect(alignment.recordAlignment).not.toHaveBeenCalled();
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toBe(
+      'Error: Please provide both "agent" and "projectName" to align.'
+    );
+  });
+});
+
 describe('knowledge item tools check their arguments', () => {
   const store = () => {
     const kiService = new KiService() as jest.Mocked<KiService>;

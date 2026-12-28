@@ -1,4 +1,10 @@
+import { z } from 'zod';
 import { AlignmentService } from '../../lib/skills/alignment-service.js';
+
+const alignmentArgs = z.object({
+  agent: z.string().min(1),
+  projectName: z.string().min(1),
+});
 
 export class AlignmentHandlers {
   constructor(private alignmentService: AlignmentService) {}
@@ -7,10 +13,8 @@ export class AlignmentHandlers {
    * Logic for the 'verify_mission_alignment' tool.
    */
   async handleVerifyMissionAlignment(args: Record<string, unknown>) {
-    const agent = args.agent as string | undefined;
-    const projectName = args.projectName as string | undefined;
-
-    if (!agent || !projectName) {
+    const parsed = alignmentArgs.safeParse(args);
+    if (!parsed.success) {
       return {
         content: [
           {
@@ -22,6 +26,7 @@ export class AlignmentHandlers {
       };
     }
 
+    const { agent, projectName } = parsed.data;
     try {
       const result = await this.alignmentService.recordAlignment(
         agent,
