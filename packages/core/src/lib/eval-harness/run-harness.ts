@@ -23,13 +23,15 @@ import {
   type GraphFile,
   graphFileSchema,
 } from './graph-schema';
+import { reaches } from './import-graph';
 import { buildInventory } from './inventory';
-import type { InventoryFile } from './inventory-schema';
+import type { InventoryFile, Touchpoint } from './inventory-schema';
 import { evalEvidence, judgeNotes } from './language-checks';
 import { languageOf } from './language-links';
 import { isProjectFile } from './language-runs';
 import { controlsOf, languageVerdicts, notesOf } from './language-verdicts';
 import { pythonCi } from './detect-gates';
+import { unknownNote } from './note';
 import { mayCheckPrompt } from './prompt-evidence';
 import { pythonTests } from './python-tests';
 import { readCapped, readUnparsed } from './read-capped';
@@ -47,6 +49,8 @@ import { walk } from './walk';
 
 export const OUTPUT_DIR = `${TLS_OUTPUT}/eval-harness`;
 
+const isPythonCall = (t: Pick<Touchpoint, 'class' | 'file'>) =>
+  t.class !== 'prompt' && t.file.endsWith('.py');
 /** The folders with a `pyproject.toml` or `setup.py`. */
 const pythonProjects = (stack: InventoryFile['stack']) =>
   stack
@@ -87,6 +91,7 @@ export async function runHarness({
     unread: others.unread,
     configs,
     projects: pythonProjects(inventory.stack),
+    calls: inventory.touchpoints.filter(isPythonCall),
   });
   const sources = new Map(
     [...parsed.sources, ...parsedTests.sources].map((sf) => [sf.fileName, sf])
@@ -132,11 +137,16 @@ export async function runHarness({
       .filter((c) => c.rung === 'CL-TEST')
       .flatMap((c) => c.attachedTo)
   );
-  // A tested file whose tests may run in CI some other way stays unknown.
-  const maybeGated = new Set(
-    inventory.touchpoints
-      .filter((t) => ci.runs && tested.has(t.id))
-      .map((t) => t.file)
+  // A file whose tests may run in CI some other way, or prove nothing for it,
+  // stays unknown.
+  const testsOf = (file: string) =>
+    python.tests.filter((from) =>
+      reaches({ graph: python.graph, from, to: file })
+    );
+  const maybeGated = new Map(
+    (ci.runs ? inventory.touchpoints.filter(isPythonCall) : [])
+      .map((t) => [t.file, testsOf(t.file)] as const)
+      .filter(([, tests]) => tests.length > 0)
   );
   const seenGates = new Set(
     others.code
@@ -176,6 +186,7 @@ export async function runHarness({
     ...meta,
     evals,
     pythonLinks: python.graph,
+    unprovenBy: python.unprovenBy,
     touchpoints: found.touchpoints,
     texts: [...texts, ...projects.texts],
     unread: [
@@ -197,6 +208,15 @@ export async function runHarness({
     ),
     notes: [
       ...found.notes,
+      ...inventory.touchpoints
+        .filter((t) => !tested.has(t.id))
+        .flatMap((t) =>
+          unknownNote({
+            touchpointId: t.id,
+            rung: 'CL-GATE',
+            evidence: maybeGated.get(t.file) ?? [],
+          })
+        ),
       ...notesOf(verdicts),
       ...judgeNotes({
         touchpoints: found.touchpoints,

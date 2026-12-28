@@ -322,7 +322,7 @@ export function collectControls({
   sources: ReadonlyMap<string, ts.SourceFile>;
   tests: readonly string[];
   /** Python's own import graph and tests. */
-  python?: Pick<PythonTests, 'graph' | 'tests' | 'unittestFits'>;
+  python?: Pick<PythonTests, 'graph' | 'tests' | 'mocks' | 'unittestFits'>;
   meta: RepoMeta;
   /** Settings of test runners in files that are not code. */
   testSettings?: readonly { file: string; text: string }[];
@@ -360,7 +360,7 @@ export function collectControls({
     graph: proof.graph,
     tests: [...tests, ...(python?.tests ?? [])],
     sources,
-    mocks,
+    mocks: new Map([...mocks, ...(python?.mocks ?? [])]),
   });
   const tested = new Set(testsFound.flatMap((c) => c.attachedTo));
   const judged = judgeResults({

@@ -34,6 +34,7 @@ import { isProjectFile, runsTest } from './language-runs';
 import { clearUses, type Helpers, helpersOf, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
 import type { Note } from './note';
+import type { PythonTests } from './python-tests';
 import { isParsed } from './required-controls';
 import { isTestPath } from './walk';
 
@@ -417,6 +418,8 @@ interface EvalFile {
   isScript: boolean;
   /** Code that is no eval and no test uses it. */
   isProduct: boolean;
+  /** The AI files that it leads to, but proves nothing about. */
+  unproven: ReadonlySet<string>;
 }
 function evalFile({
   id,
@@ -427,7 +430,7 @@ function evalFile({
 }: Pick<EvalFile, 'id' | 'language' | 'unit'> & {
   lexed: Lexed;
   hidesMarks?: boolean;
-}): Omit<EvalFile, 'isProduct'> {
+}): Omit<EvalFile, 'isProduct' | 'unproven'> {
   const program = PROGRAMS[language];
   const code =
     language === 'php' || language === 'ruby'
@@ -495,6 +498,7 @@ function evalVerdict({
       users.has(e.id) &&
       !e.isProduct &&
       !e.isDoubtful &&
+      !e.unproven.has(t.file) &&
       (e.isTest ? !isWordOfProduct : e.isProgram || startsUse(e))
   );
   if (proof.length)
@@ -586,6 +590,7 @@ export function languageVerdicts({
   otherTests = [],
   evals,
   pythonLinks = new Map(),
+  unprovenBy = () => new Set(),
   workflows,
   otherCi,
 }: {
@@ -600,6 +605,7 @@ export function languageVerdicts({
   evals: readonly string[];
   /** Which Python file imports which, from `python-tests.ts`. */
   pythonLinks?: ReadonlyMap<string, readonly string[]>;
+  unprovenBy?: PythonTests['unprovenBy'];
   workflows: readonly Workflow[];
   /** CI files that are not read. */
   otherCi: readonly string[];
@@ -775,6 +781,7 @@ export function languageVerdicts({
     isProduct: [...usersOf(e.id)].some(
       (f) => f !== e.id && !isTestPath(f) && !isSurelyNamedEval(f)
     ),
+    unproven: e.language === 'python' ? unprovenBy(e.id) : new Set(),
   }));
   return touchpoints
     .filter((t) => t.class !== 'prompt' && !isParsed(t.file))

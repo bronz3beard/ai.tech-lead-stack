@@ -478,7 +478,10 @@ describe('the detector limits', () => {
     ],
     [
       'Python tests and CI',
-      ['the step need not run that test (`pytest other/`);'],
+      [
+        'the step need not run that test (`pytest other/`);',
+        'a test that ends before the call',
+      ],
     ],
   ];
   const cell = (detector: string, column: number) =>

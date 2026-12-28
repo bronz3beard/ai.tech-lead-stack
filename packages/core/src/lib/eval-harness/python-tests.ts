@@ -8,6 +8,8 @@ import path from 'node:path';
 import { reachedFrom } from './import-graph';
 import { lex } from './lex';
 import { type PythonFile, pythonGraph } from './python-imports';
+import { type Call, pythonProofs } from './python-proofs';
+import type { Mocks } from './test-mocks';
 import { isTestPath } from './walk';
 
 interface Text {
@@ -74,6 +76,10 @@ const PROJECT_NAME = /^\s{0,9}name\s{0,9}=\s{0,9}["']?([\w.-]{1,200})/gm;
 export interface PythonTests {
   graph: Map<string, string[]>;
   tests: string[];
+  /** For each test, the AI files that it proves nothing about. */
+  mocks: Map<string, Mocks>;
+  /** The same for an eval. */
+  unprovenBy: (evalFile: string) => ReadonlySet<string>;
   /** `unittest` runs every test found: it knows no `*_test.py`, no
    * `conftest.py`, no test outside a `TestCase` and no folder without an
    * `__init__.py`. */
@@ -87,6 +93,7 @@ export function pythonTests({
   unread,
   configs = { texts: [], skipped: [] },
   projects,
+  calls = [],
 }: {
   /** Code and tests in any language that is not parsed. */
   texts: readonly Text[];
@@ -94,6 +101,8 @@ export function pythonTests({
   /** `pyproject.toml`, `pytest.ini`, … */
   configs?: { texts: readonly Text[]; skipped: readonly string[] };
   projects: readonly string[];
+  /** The AI calls in Python. */
+  calls?: readonly Call[];
 }): PythonTests {
   const files = texts
     .filter((t) => isPython(t.file))
@@ -108,12 +117,8 @@ export function pythonTests({
       [...c.text.matchAll(PROJECT_NAME)].map((m) => m[1].replace(/[.-]/g, '_'))
     )
   );
-  const { graph, unresolved, fileOf } = pythonGraph({
-    files,
-    unread: missing,
-    projects,
-    names,
-  });
+  const imports = pythonGraph({ files, unread: missing, projects, names });
+  const { graph, unresolved, fileOf } = imports;
   const all = new Set(files.map((f) => f.file));
   const tests = [...all].filter(isCollected).sort();
   const others = files.filter((f) => !isCollected(f.file) && mayTest(f));
@@ -178,9 +183,21 @@ export function pythonTests({
           /\bTestCase\b/.test(lexed.code) &&
           foldersOf(file).every((d) => all.has(`${d}/__init__.py`))
       );
+  const unproven = pythonProofs({
+    files,
+    imports,
+    calls,
+    // pytest loads them, a script does not.
+    conftestsOf: (file) => (isTestPath(file) ? conftests(file, all) : []),
+    settings: configs.texts.map((c) => c.text),
+  });
   return {
     graph,
     tests,
+    mocks: new Map(
+      tests.map((test) => [test, { some: unproven(test), all: new Set() }])
+    ),
+    unprovenBy: (file) => unproven(file, true),
     unittestFits,
     mayReach: (file) => lost || maybe.has(file),
   };

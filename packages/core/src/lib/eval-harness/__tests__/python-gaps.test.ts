@@ -47,7 +47,12 @@ async function gate(files: Record<string, string>) {
   }
 }
 
-const TEST = { 'tests/test_app.py': 'from svc.mid import run\n' };
+const TEST = {
+  'tests/test_app.py':
+    'from svc.mid import run\ndef test_run():\n    run("q")\n',
+};
+const TEST_CASE =
+  'from svc.mid import run\nclass T(unittest.TestCase):\n    def test_run(self):\n        run("q")\n';
 const MID = { 'svc/mid.py': 'from .app import ask\nrun = ask\n' };
 const OTHER = { 'tests/test_x.py': 'import json\ndef test_x(): pass\n' };
 
@@ -194,8 +199,7 @@ describe('CL-GATE of a Python call', () => {
       'unittest, and a TestCase it finds',
       {
         ...MID,
-        'tests/test_app.py':
-          'from svc.mid import run\nclass T(unittest.TestCase): pass\n',
+        'tests/test_app.py': TEST_CASE,
         'tests/__init__.py': '',
         [WF]: CI('python -m unittest'),
       },
@@ -205,8 +209,7 @@ describe('CL-GATE of a Python call', () => {
       'unittest, and a test folder that is no package',
       {
         ...MID,
-        'tests/test_app.py':
-          'from svc.mid import run\nclass T(unittest.TestCase): pass\n',
+        'tests/test_app.py': TEST_CASE,
         [WF]: CI('python -m unittest'),
       },
       '?',
@@ -259,8 +262,7 @@ describe('CL-GATE of a Python call', () => {
       'unittest, and a test only pytest finds',
       {
         ...MID,
-        'tests/app_test.py':
-          'from svc.mid import run\nclass T(unittest.TestCase): pass\n',
+        'tests/app_test.py': TEST_CASE,
         [WF]: CI('python -m unittest'),
       },
       '?',
@@ -283,7 +285,8 @@ describe('CL-GATE of a Python call', () => {
     [
       'a step in the folder of the call',
       {
-        'svc/tests/test_app.py': 'from svc import app\n',
+        'svc/tests/test_app.py':
+          'from svc import app\ndef test_ask():\n    app.ask("q")\n',
         [WF]: `${CI('pytest')}        working-directory: ./svc/\n`,
       },
       '✓',

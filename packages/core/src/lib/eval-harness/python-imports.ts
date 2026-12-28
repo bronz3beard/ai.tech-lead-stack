@@ -18,6 +18,16 @@ interface Imported {
   module: string[];
   /** The names after `import` in a `from` statement. */
   names: string[];
+  /** What the file calls each of them, or the module without a `from`. */
+  locals: string[];
+}
+/** A name that an import gives to something. */
+export interface Bound {
+  /** `*` for every name of a module. */
+  local: string;
+  /** The files here it may be from, and its name there; null for the file
+   * itself. */
+  to: { file: string; name: string | null }[];
 }
 
 /** Code with the line breaks inside brackets and after `\` taken out. */
@@ -38,6 +48,9 @@ function logicalLines(code: string): string[] {
 
 /** `a.b as c` → `a.b`. */
 const target = (part: string) => part.trim().split(/\s+/)[0];
+/** `a.b as c` → `c`, and `a.b` → `a`. */
+const localOf = (part: string) =>
+  /\sas\s+(\w+)/.exec(part)?.[1] ?? target(part).split('.')[0];
 
 /** The import statements of a file, also after `try:` or `if …:`. */
 export function pythonImports({ code }: Pick<Lexed, 'code'>): Imported[] {
@@ -51,23 +64,25 @@ export function pythonImports({ code }: Pick<Lexed, 'code'>): Imported[] {
         text
           .replace(/[()]/g, ' ')
           .split(',')
-          .map(target)
-          .filter((n) => n !== '');
+          .filter((part) => target(part) !== '');
       if (statement.startsWith('import'))
-        return list(statement.slice('import'.length)).map((name) => ({
+        return list(statement.slice('import'.length)).map((part) => ({
           dots: 0,
-          module: name.split('.'),
+          module: target(part).split('.'),
           names: [],
+          locals: [localOf(part)],
         }));
       const split = statement.search(/\bimport\b/);
       const source = statement.slice('from'.length, split).trim();
       const m = split < 0 ? null : /^([. ]*)([\w.]*)$/.exec(source);
       if (!m) return [];
+      const parts = list(statement.slice(split + 'import'.length));
       return [
         {
           dots: m[1].replace(/\s/g, '').length,
           module: m[2] ? m[2].split('.') : [],
-          names: list(statement.slice(split + 'import'.length)),
+          names: parts.map(target),
+          locals: parts.map(localOf),
         },
       ];
     }
@@ -85,6 +100,8 @@ export interface PythonGraph {
   graph: Map<string, string[]>;
   /** Files with an import that could lead somewhere it was not followed to. */
   unresolved: Set<string>;
+  /** What the imports of each file name. */
+  bound: Map<string, Bound[]>;
   /** The file a dotted name (`svc.app.client`) leads to, longest first. */
   fileOf: (dotted: string) => string | null;
 }
@@ -136,8 +153,11 @@ export function pythonGraph({
   };
   const graph = new Map<string, string[]>();
   const unresolved = new Set<string>(unread);
+  const bound = new Map<string, Bound[]>();
   for (const { file, lexed } of files) {
     const to = new Set<string>();
+    const given: Bound[] = [];
+    bound.set(file, given);
     const add = (found: readonly string[]) => {
       if (found.length > 1) unresolved.add(file);
       else
@@ -146,7 +166,7 @@ export function pythonGraph({
       return found.length > 0;
     };
     if (DYNAMIC.test(lexed.code)) unresolved.add(file);
-    for (const { dots, module, names: own } of pythonImports(lexed)) {
+    for (const { dots, module, names: own, locals } of pythonImports(lexed)) {
       let find = places;
       if (dots > 0) {
         const up = Array.from({ length: dots - 1 }, () => '..');
@@ -159,6 +179,20 @@ export function pythonGraph({
       const isLocal = dots > 0 || local.has(module[0]) || names.has(module[0]);
       if (!found && isLocal && (!own.length || modules.length < own.length))
         unresolved.add(file);
+      const homes = find(module);
+      for (const [i, name] of locals.entries()) {
+        const itself = own.length > 0 ? find([...module, own[i]]) : homes;
+        given.push({
+          local: name,
+          to: [
+            ...itself.map((f) => ({ file: f, name: null })),
+            ...(own.length > 0 ? homes : []).map((f) => ({
+              file: f,
+              name: own[i],
+            })),
+          ],
+        });
+      }
     }
     to.delete(file);
     graph.set(file, [...to].sort());
@@ -171,5 +205,5 @@ export function pythonGraph({
     }
     return null;
   };
-  return { graph, unresolved, fileOf };
+  return { graph, unresolved, bound, fileOf };
 }
