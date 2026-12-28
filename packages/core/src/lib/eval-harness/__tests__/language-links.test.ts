@@ -203,6 +203,7 @@ const LINKS: Record<string, LinkCase> = {
       'the full name': 'package t;\nclass T { app.Ask a; }',
       'Windows line ends':
         'package t;\r\nimport app.Ask;\r\nclass T { Ask a; }',
+      'a marked field': 'package app;\nclass T { @Mock Ask a; }',
     },
     not: {
       'an enum member': 'package app;\nenum K { Tell(1), Ask }',
@@ -300,6 +301,7 @@ const LINKS: Record<string, LinkCase> = {
       'a group': '<?php\nuse Shop\\Ai\\{Total, Ask as Q};\nnew Q();',
       'a function': '<?php\nuse function Shop\\Ai\\ask;\necho ask("q");',
       'Windows line ends': '<?php\r\nuse Shop\\Ai\\Ask;\r\nnew Ask();\r\n',
+      'the full name': '<?php\n$a = new \\Shop\\Ai\\Ask();',
     },
     not: {
       'an enum member':
@@ -335,6 +337,8 @@ const LINKS: Record<string, LinkCase> = {
         'module Shop\n  RSpec.describe Ask do\n  end\nend',
       'a constant in it': 'puts Shop::Ask::LIMIT',
       'Windows line ends': 'describe "a" do\r\n  Shop::Ask.new\r\nend\r\n',
+      'a test class of the same module':
+        'class Shop::AskTest < Test\n  def test_a = Shop::Ask.new\nend',
     },
     not: {
       'a word list': 'a = %w[Shop::Ask\n Shop::Ask]',
@@ -382,6 +386,8 @@ const LINKS: Record<string, LinkCase> = {
       'a group': 'alias Shop.{Total, Ask}\nAsk.ask("q")',
       'an import': 'import Shop.Ask\nask("q")',
       'Windows line ends': 'alias Shop.Ask\r\nAsk.ask("q")\r\n',
+      'a test module of the same name':
+        'defmodule Shop.AskTest do\n  test "a", do: Shop.Ask.ask("q")\nend',
     },
     not: {
       'a sigil': 'a = ~s(Shop.Ask now)\nb = ~r/Shop.Ask/',

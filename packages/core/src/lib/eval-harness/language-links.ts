@@ -239,10 +239,13 @@ function ownNames({
           (before === ')' && isCall)
         : order === 'type name' &&
           next !== '.' &&
-          ((isWord(before) && !BEFORE_A_USE.has(before)) ||
+          ((isWord(before) &&
+            !BEFORE_A_USE.has(before) &&
+            // `@Mock Ask ask` uses `Ask`.
+            tokens[i - 2] !== '@') ||
             (isCall && ['>', ']', '?'].includes(before)) ||
             (isCall && callsWithNew && before !== 'new'));
-    const isNamed = !order && DECLARES.has(before);
+    const isNamed = !order && next !== '.' && DECLARES.has(before);
     const isVariable = /^\p{Ll}/u.test(name) && !isCall && next !== '.';
     if (
       [':=', '=', ':'].includes(next) ||
@@ -368,10 +371,10 @@ const phpNames = outerNames(
 );
 function readPhp({ file, lexed }: { file: string; lexed: Lexed }) {
   // One sign for `A\B`, `A::b` and `$a->b`.
-  const code = phpOnly(withoutTextBlocks(lexed, /<<<[ \t]*["']?(\w+)/)).replace(
-    /\\|::|\??->/g,
-    '.'
-  );
+  const code = phpOnly(withoutTextBlocks(lexed, /<<<[ \t]*["']?(\w+)/))
+    // `\A\B` is the full name. `\B` alone belongs to no namespace.
+    .replace(/(?<![\w\\])\\(?=\w+\\)/g, ' ')
+    .replace(/\\|::|\??->/g, '.');
   const imports = new Map<string, string>();
   for (const [, name, alias] of code.matchAll(
     /^use[ \t]+(?:(?:function|const)[ \t]+)?\.?([\w.]+)(?:[ \t]+as[ \t]+(\w+))?[ \t]*;/gm
