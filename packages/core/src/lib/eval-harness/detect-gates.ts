@@ -11,7 +11,7 @@ import { z } from 'zod';
 
 import type ts from 'typescript';
 
-import { CHECK_KEY, type Control, scriptText } from './detect-controls';
+import { CHECK_KEY, type Control } from './detect-controls';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
 import {
@@ -20,6 +20,7 @@ import {
   codeFiles,
   expandAlias,
   type Manifest,
+  scriptParts,
   wordsOf,
 } from './package-scripts';
 import { namedIn, namesIn } from './prompt-names';
@@ -360,13 +361,11 @@ export function checkProgramNotes({
     Object.keys(scripts)
       .filter((key) => CHECK_KEY.test(key))
       .flatMap((key) => {
-        const text = scriptText({
-          manifests,
-          dir,
-          text: scripts[key],
-          shellTexts,
-        });
-        return codeFiles({ dir, text })
+        const text = scripts[key];
+        const files = scriptParts({ manifests, dir, text, shellTexts }).flatMap(
+          (part) => codeFiles({ dir, ...part })
+        );
+        return [...new Set(files)]
           .filter((file) => sources.has(file))
           .map((file) => ({
             file,
@@ -451,8 +450,8 @@ export function ciGateControls({
     const m = selected(manifests, filter);
     const own = m?.scripts[name];
     if (!m || own === undefined || !CHECK_KEY.test(name)) return [];
-    const text = scriptText({ manifests, dir: m.dir, text: own, shellTexts });
-    const words = wordsOf(text);
+    const script = { manifests, dir: m.dir, text: own, shellTexts };
+    const words = scriptParts(script).flatMap((part) => wordsOf(part.text));
     return prompts.filter((p) => namedIn(words, p.file) !== null);
   };
   return workflows

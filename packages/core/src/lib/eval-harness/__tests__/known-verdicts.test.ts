@@ -40,6 +40,11 @@ const SKILLS = {
   '.ai/skills/a.md': prompt('a'),
   '.ai/skills/b.md': prompt('b'),
 };
+const SHELL = {
+  ...SKILLS,
+  'package.json': pkg({ validate: 'bash scripts/v.sh' }),
+  'tools/v.ts': "read('.ai/skills');\n",
+};
 const SKILL = '.claude/skills/a/SKILL.md';
 const CLAUDE = {
   [SKILL]: prompt('a'),
@@ -96,6 +101,12 @@ const CASES: Case[] = [
   ['D3', 'an eval names the prompt below a root in a variable', { ...SKILLS, 'package.json': pkg({ eval: 'node e.mjs' }), 'e.mjs': 'read(`${root}/.ai/skills/a.md`);\n' }, '.ai/skills/a.md', 'CL-EVAL', 'met'],
   ['D3', 'no eval at all', { ...SKILLS, 'package.json': pkg({}) }, '.ai/skills/a.md', 'CL-EVAL', 'gap'],
   ['D12', 'a CI check runs a program that names the folder', { ...SKILLS, 'package.json': pkg({ 'validate:all': 'bash v.sh' }), [WF]: CI.replace('npm test', 'npm run validate:all'), 'v.sh': './node_modules/.bin/tsx tools/v.ts --check\n', 'tools/v.ts': "read('.ai/skills');\n" }, '.ai/skills/a.md', 'CL-GATE', 'unknown'],
+  ['D12', 'a check program found from the folder of its shell file', { ...SHELL, 'scripts/v.sh': 'npx tsx "$(dirname "$0")/../tools/v.ts"\n' }, '.ai/skills/a.md', 'CL-TYPE', 'unknown'],
+  ['D12', 'a check program in the folder a shell file goes to', { ...SHELL, 'scripts/v.sh': 'cd tools\nnpx tsx v.ts\n' }, '.ai/skills/a.md', 'CL-TYPE', 'unknown'],
+  ['D12', 'a check program in the folder a script goes to', { ...SHELL, 'package.json': pkg({ validate: 'cd tools && npx tsx v.ts' }) }, '.ai/skills/a.md', 'CL-TYPE', 'unknown'],
+  ['D12', 'a shell file calls another', { ...SHELL, 'scripts/v.sh': 'bash scripts/in.sh\n', 'scripts/in.sh': 'npx tsx tools/v.ts\n' }, '.ai/skills/a.md', 'CL-TYPE', 'unknown'],
+  ['D12', 'a shell file runs one in its own folder', { ...SHELL, 'scripts/v.sh': '"$(dirname "$0")/in.sh"\n', 'scripts/in.sh': 'bash scripts/v.sh\nnpx tsx tools/v.ts\n' }, '.ai/skills/a.md', 'CL-TYPE', 'unknown'],
+  ['D12', 'a shell file only prints the name of another', { ...SHELL, 'scripts/v.sh': 'echo scripts/in.sh\n# bash scripts/in.sh\n', 'scripts/in.sh': 'npx tsx tools/v.ts\n' }, '.ai/skills/a.md', 'CL-TYPE', 'gap'],
   ['D12', 'a test names the prompt folder', { ...SKILLS, 'package.json': pkg({ test: 'jest' }), [WF]: CI, 'a.test.ts': "check(join(root, '.ai', 'skills'));\n" }, '.ai/skills/a.md', 'CL-GATE', 'unknown'],
   ['D12', 'nothing names the prompt folder', { ...SKILLS, 'package.json': pkg({ test: 'jest' }), [WF]: CI, 'a.test.ts': 'check(1);\n' }, '.ai/skills/a.md', 'CL-GATE', 'gap'],
   ['D12', 'a validate script names the folder', { ...SKILLS, 'package.json': pkg({ validate: 'v .ai/skills/*.md' }) }, '.ai/skills/a.md', 'CL-TYPE', 'met'],

@@ -85,6 +85,36 @@ describe('shellFiles', () => {
       })
     ).toEqual(['b.sh', 'scripts/a.sh']);
   });
+
+  it.each<[string, string[]]>([
+    ['./a.sh --x', ['p/a.sh']],
+    ['for f in *; do bash "a.sh" "$f"; done', ['p/a.sh']],
+    ['cd tools && sh a.sh', ['p/a.sh', 'p/tools/a.sh']],
+    ['cat a.sh; echo a.sh', []],
+  ])('lists the files of %s', (text, expected) => {
+    expect(shellFiles({ dir: 'p', text })).toEqual(expected);
+  });
+
+  it('also looks in the folder of the shell file that has the call', () => {
+    const files = (text: string) =>
+      shellFiles({ dir: 'p', text, from: 'p/scripts/v.sh' });
+    expect(files('source "$HERE/a.sh"')).toEqual([
+      'a.sh',
+      'p/a.sh',
+      'p/scripts/a.sh',
+    ]);
+    expect(files('. "$(dirname "${BASH_SOURCE[0]}")/../a.sh"')).toEqual([
+      'a.sh',
+      'p/a.sh',
+    ]);
+  });
+
+  it('stays fast on one long line of calls', () => {
+    const started = Date.now();
+    for (const part of ['bash ', 'cd a ', 'cd a;b.sh;', '$(dirname '])
+      shellFiles({ dir: '', text: part.repeat(100_000), from: 'x/v.sh' });
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
 });
 
 describe('aliasNames', () => {

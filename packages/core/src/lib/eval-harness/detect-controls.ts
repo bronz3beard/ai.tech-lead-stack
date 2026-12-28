@@ -17,7 +17,7 @@ import {
   entryFile,
   expandAlias,
   type Manifest,
-  shellFiles,
+  scriptParts,
   wordsOf,
 } from './package-scripts';
 import { namedIn, namesIn, placeOf } from './prompt-names';
@@ -281,24 +281,6 @@ export function typeControls({
 
 export const CHECK_KEY = /^(validate|lint|check)/;
 
-/** The text a script runs: its own, one alias level, and the `.sh` files it
- * calls (`shellTexts`, read by the caller). */
-export function scriptText({
-  manifests,
-  dir,
-  text,
-  shellTexts,
-}: {
-  manifests: readonly Manifest[];
-  dir: string;
-  text: string;
-  shellTexts: ReadonlyMap<string, string>;
-}): string {
-  const expanded = expandAlias({ manifests, dir, text });
-  const shells = shellFiles({ dir, text: expanded });
-  return [expanded, ...shells.map((f) => shellTexts.get(f) ?? '')].join('\n');
-}
-
 /** `CL-TYPE` for prompts: a `validate*`, `lint*` or `check*` script whose text
  * names the prompt's folder. Prompts are not imported, so the join is by path. */
 export function promptTypeControls({
@@ -316,13 +298,10 @@ export function promptTypeControls({
       .filter((key) => CHECK_KEY.test(key))
       .sort()
       .flatMap((key) => {
-        const text = scriptText({
-          manifests,
-          dir,
-          text: scripts[key],
-          shellTexts,
-        });
-        const words = wordsOf(text);
+        const text = scripts[key];
+        const words = scriptParts({ manifests, dir, text, shellTexts }).flatMap(
+          (part) => wordsOf(part.text)
+        );
         const hit = prompts.filter((p) => namedIn(words, p.file) !== null);
         if (hit.length === 0) return [];
         const dirs = [...new Set(hit.map((p) => placeOf(p.file).dir))].sort();

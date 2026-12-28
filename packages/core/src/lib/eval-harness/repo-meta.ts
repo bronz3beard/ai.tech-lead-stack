@@ -157,18 +157,7 @@ export async function readRepoMeta({
         `${file}: CI config not read (only .github/workflows is), so its gates are not detected`
       );
     }
-  const shells = [
-    ...new Set(
-      manifests.flatMap(({ dir, scripts }) =>
-        Object.values(scripts).flatMap((text) =>
-          shellFiles({ dir, text: expandAlias({ manifests, dir, text }) })
-        )
-      )
-    ),
-  ].sort();
-  const shellTexts = new Map(
-    (await texts(root, shells)).map(({ file, text }) => [file, text])
-  );
+  const shellTexts = await readShells(root, manifests);
   const calibration = await readCalibration(root, problems);
   const labels = new Map<string, LabelRow[] | null>();
   for (const file of [...new Set(calibration.map((r) => r.labelsFile))].sort())
@@ -183,6 +172,33 @@ export async function readRepoMeta({
     otherCi,
     problems,
   };
+}
+
+/** The `.sh` files that scripts call, and those that these call in turn. */
+async function readShells(root: string, manifests: readonly Manifest[]) {
+  const shellTexts = new Map<string, string>();
+  const seen = new Set<string>();
+  let calls = manifests.flatMap(({ dir, scripts }) =>
+    Object.values(scripts).flatMap((text) =>
+      shellFiles({ dir, text: expandAlias({ manifests, dir, text }) }).map(
+        (file) => ({ dir, file })
+      )
+    )
+  );
+  while (calls.length > 0) {
+    const next = calls.filter(({ dir, file }) => !seen.has(`${dir} ${file}`));
+    next.forEach(({ dir, file }) => seen.add(`${dir} ${file}`));
+    const unread = new Set(next.map((c) => c.file));
+    for (const { file, text } of await texts(root, [...unread]))
+      shellTexts.set(file, text);
+    calls = next.flatMap(({ dir, file: from }) => {
+      const text = shellTexts.get(from);
+      return text === undefined
+        ? []
+        : shellFiles({ dir, text, from }).map((file) => ({ dir, file }));
+    });
+  }
+  return new Map([...shellTexts].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
 async function readCalibration(root: string, problems: string[]) {

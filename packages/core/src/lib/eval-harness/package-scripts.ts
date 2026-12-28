@@ -102,39 +102,98 @@ export function entryFile({
   return null;
 }
 
-/** The `.sh` files `text` runs with `bash` or `sh`, sorted. */
-export function shellFiles({
-  dir,
-  text,
-}: {
-  dir: string;
+/** A script, or a shell file with its path in `from`. */
+export interface ScriptText {
   text: string;
-}): string[] {
-  const files = [...text.matchAll(/\b(?:bash|sh)\s+([^\s;&|]+\.sh)\b/g)]
-    .map((m) => under(dir, m[1]))
-    .filter((f): f is string => f !== null);
-  return [...new Set(files)].sort();
+  from?: string;
 }
 
-/** The words of a script or a shell file, without its comment lines. */
-export const wordsOf = (text: string) =>
+/** A path without a variable at its start: `$ROOT/a.ts` is `a.ts`. */
+const withoutVariable = (word: string) =>
+  word.startsWith('$') ? word.slice(word.indexOf('/') + 1) : word;
+
+/** The commands of a script as words, without its comment lines;
+ * `$(dirname "$0")` counts as a variable. */
+const commandsOf = (text: string): string[][] =>
   text
+    .replace(/\$\(dirname [^()\n]{0,80}\)/g, '$HERE')
     .split('\n')
     .filter((line) => !line.trimStart().startsWith('#'))
-    .flatMap((line) => line.split(/[\s"'`()=;|&<>]+/));
+    .flatMap((line) => line.split(/[;|&]+/))
+    .map((command) => command.split(/[\s"'`()=<>]+/).filter(Boolean));
 
-/** The code files `text` names, comment lines left out, as they may be written
- * from `dir` or the root. A leading `$VAR/` stands for one of the two. */
-export function codeFiles({
+/** The words of a script, without its comment lines. */
+export const wordsOf = (text: string) => commandsOf(text).flat();
+
+/** How many folders of `cd` a script is read with. */
+const MAX_FOLDERS = 20;
+
+/** The folders a path in a script may start from: that of its package, that of
+ * the shell file and the root, and each folder it goes to with `cd`. */
+function foldersOf({ dir, text, from }: ScriptText & { dir: string }) {
+  const own = from === undefined ? [dir] : [dir, path.posix.dirname(from), ''];
+  const targets = commandsOf(text).flatMap((words) => {
+    const at = words.indexOf('cd');
+    return at >= 0 && words[at + 1] ? [withoutVariable(words[at + 1])] : [];
+  });
+  const gone = [...new Set(targets)]
+    .slice(0, MAX_FOLDERS)
+    .flatMap((to) => own.map((folder) => under(folder, to)));
+  return [...new Set([...own, ...gone])].filter((f) => f !== null);
+}
+
+const inFolders = (folders: readonly string[], files: readonly string[]) => {
+  const paths = [...new Set(files)].flatMap((file) =>
+    folders.map((folder) => under(folder, file))
+  );
+  return [...new Set(paths)].filter((f) => f !== null).sort();
+};
+
+const SHELLS = new Set(['bash', 'sh', 'source', '.']);
+
+/** The `.sh` files a script runs, by itself or with `bash`, `sh` or `source`,
+ * wherever they may be, sorted. */
+export function shellFiles(script: ScriptText & { dir: string }): string[] {
+  const files = commandsOf(script.text).flatMap((words) => {
+    const at = words.findIndex((w) => SHELLS.has(w));
+    const named = at < 0 ? words.slice(0, 1) : words.slice(at + 1);
+    const file = named.find((w) => w.endsWith('.sh'));
+    return file ? [withoutVariable(file)] : [];
+  });
+  return inFolders(foldersOf(script), files);
+}
+
+/** The code files a script names, comment lines left out, wherever they may
+ * be. A leading `$VAR/` stands for one of the folders. */
+export function codeFiles(script: ScriptText & { dir: string }): string[] {
+  const words = wordsOf(script.text)
+    .map(withoutVariable)
+    .filter((w) => CODE_FILE.test(w) && !w.includes('*'));
+  return inFolders([...new Set([...foldersOf(script), ''])], words);
+}
+
+/** A script with one alias level, and the `.sh` files it calls, also through
+ * each other (`shellTexts`, read by the caller). */
+export function scriptParts({
+  manifests,
   dir,
   text,
+  shellTexts,
 }: {
+  manifests: readonly Manifest[];
   dir: string;
   text: string;
-}): string[] {
-  const words = wordsOf(text)
-    .map((w) => (w.startsWith('$') ? w.slice(w.indexOf('/') + 1) : w))
-    .filter((w) => CODE_FILE.test(w) && !w.includes('*'));
-  const files = words.flatMap((w) => [under(dir, w), under('', w)]);
-  return [...new Set(files)].filter((f): f is string => f !== null).sort();
+  shellTexts: ReadonlyMap<string, string>;
+}): ScriptText[] {
+  const parts: ScriptText[] = [{ text: expandAlias({ manifests, dir, text }) }];
+  const seen = new Set<string>();
+  // The list grows while it is read.
+  for (const part of parts)
+    for (const file of shellFiles({ dir, ...part })) {
+      const own = shellTexts.get(file);
+      if (own === undefined || seen.has(file)) continue;
+      seen.add(file);
+      parts.push({ text: own, from: file });
+    }
+  return parts;
 }
