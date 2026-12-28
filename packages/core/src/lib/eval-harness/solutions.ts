@@ -272,7 +272,7 @@ const PROMPT_CASES = `[
 const promptEval = (
   file: string,
   name: string
-) => `// Run it with: EVAL_MODEL=<model id> npm run ${name}:eval
+) => `// Run it with: npm run ${name}:eval -- <model id>
 // Needs the "ai" package, and Node 22.18 or later to run a .mts file.
 import { readFileSync } from 'node:fs';
 import { generateText } from 'ai';
@@ -283,8 +283,8 @@ if (!PROMPT) throw new Error('Not written yet: write the cases, then fill in PRO
 
 // "vendor/model" goes through the AI Gateway (AI_GATEWAY_API_KEY). For your own key or a
 // local model, use the provider's function instead, such as anthropic('<model id>').
-const model = process.env.EVAL_MODEL;
-if (!model) throw new Error('Set EVAL_MODEL to the model that runs this prompt.');
+const model = process.argv[2];
+if (!model) throw new Error('Name the model that runs this prompt: npm run ${name}:eval -- <model id>');
 
 type Case = { id: string; input: string; must: string[]; mustNot: string[]; good: string; bad: string };
 const cases: Case[] = JSON.parse(readFileSync('evals/${name}.json', 'utf8'));

@@ -270,12 +270,7 @@ function runNode(files: Files, ...args: string[]) {
       mkdirSync(path.dirname(path.join(cwd, name)), { recursive: true });
       writeFileSync(path.join(cwd, name), text);
     }
-    const env = { ...process.env, EVAL_MODEL: 'stand-in' };
-    const run = spawnSync(process.execPath, args, {
-      cwd,
-      env,
-      encoding: 'utf8',
-    });
+    const run = spawnSync(process.execPath, args, { cwd, encoding: 'utf8' });
     return { status: run.status, output: run.stdout + run.stderr };
   } finally {
     rmSync(cwd, { recursive: true, force: true });
@@ -431,7 +426,15 @@ await withRetry(ask).then(
 
 describe('the eval of a prompt', () => {
   /** The pasted eval, with a stand-in for the model that always gives `says`. */
-  const evalWith = ({ says, cases }: { says: string; cases?: object[] }) => {
+  const evalWith = ({
+    says,
+    cases,
+    model = ['stand-in'],
+  }: {
+    says: string;
+    cases?: object[];
+    model?: string[];
+  }) => {
     const place = { class: 'prompt', file: P, line: 1 } as const;
     const { files } = solutionFor({ place, requirement: 'CL-EVAL' });
     const pasted: Files = {
@@ -444,7 +447,8 @@ describe('the eval of a prompt', () => {
     const written = withPrompt('evals/a.mts', P)(pasted);
     return runNode(
       cases ? { ...written, 'evals/a.json': JSON.stringify(cases) } : pasted,
-      'evals/a.mts'
+      'evals/a.mts',
+      ...model
     );
   };
   const one = {
@@ -460,6 +464,15 @@ describe('the eval of a prompt', () => {
     const { status, output } = evalWith({ says: 'x' });
     expect(status).toBe(1);
     expect(output).toContain('Error: Not written yet');
+  });
+
+  it('asks for the model when the command names none', () => {
+    const { output } = evalWith({
+      says: one.good,
+      cases: [one, one, one],
+      model: [],
+    });
+    expect(output).toContain('npm run a:eval -- <model id>');
   });
 
   it('asks for at least 3 cases', () => {
