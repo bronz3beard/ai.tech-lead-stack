@@ -22,7 +22,6 @@ import {
   ciGateControls,
   hookControls,
 } from './detect-gates';
-import { limitsInput } from './detect-safeguards';
 import {
   filesByName,
   importedOtherwise,
@@ -30,6 +29,7 @@ import {
   importGraph,
   reaches,
 } from './import-graph';
+import { limitsInput } from './input-limits';
 import type { Touchpoint } from './inventory-schema';
 import {
   type CalibrationRecord,
@@ -210,8 +210,9 @@ function unreadCiNotes({
     );
 }
 
-/** A file that imports the call and limits an input may limit this one. What
- * a `fetch` sends is not read, so it may be limited too. */
+/** A limit on a part of the input may be enough. A file that imports the call
+ * and limits an input may limit this one. What a `fetch` sends is not read, so
+ * it may be limited too. */
 function budgetNotes({
   touchpoints,
   graph,
@@ -226,12 +227,14 @@ function budgetNotes({
     unknownNote({
       touchpointId: t.id,
       rung: 'LR7-context-budget',
-      evidence:
-        t.callee === 'fetch'
+      evidence: [
+        ...(t.callee === 'fetch' || t.safeguardEvidence.some((e) => e.isPart)
           ? [`${t.file}:${t.line}`]
-          : (importers.get(t.file) ?? []).filter(
-              (f) => sources.has(f) && limitsInput(sources.get(f)!)
-            ),
+          : []),
+        ...(importers.get(t.file) ?? []).filter(
+          (f) => sources.has(f) && limitsInput(sources.get(f)!)
+        ),
+      ],
     })
   );
 }

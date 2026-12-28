@@ -2,15 +2,11 @@
  * scripts, judge files. Pure: callers pass the import graph and manifests. */
 import ts from 'typescript';
 
-import { callsOf, lineOf, unwrap } from './ast';
+import { callsOf, enclosingFunction, lineOf, unwrap } from './ast';
 import { declarationOf } from './classify-provider';
 import { callAt } from './detect-direct-calls';
 import { agentCommandsOf } from './detect-other';
-import {
-  enclosingFunction,
-  formatParseOfResult,
-  parseOfResult,
-} from './detect-safeguards';
+import { formatParseOfResult, parseOfResult } from './detect-safeguards';
 import { reaches } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';

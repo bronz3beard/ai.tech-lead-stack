@@ -109,6 +109,12 @@ export const requiresOf = (sf: ts.SourceFile): string[] =>
       : [];
   });
 
+export const enclosingFunction = (n: ts.Node) => {
+  let f = n.parent;
+  while (f && !ts.isFunctionLike(f)) f = f.parent;
+  return f;
+};
+
 /** `x` without `await`, parentheses, `as …`, `satisfies …` and `!`. */
 export function unwrap(e: ts.Expression): ts.Expression {
   return ts.isAwaitExpression(e) ||

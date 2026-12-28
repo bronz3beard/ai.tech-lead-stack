@@ -5,34 +5,16 @@
  */
 import ts from 'typescript';
 
-import { callsOf, lineOf, objectKeys, oncePer, unwrap } from './ast';
-import { bindingOf, declarationOf, namesIn } from './classify-provider';
+import { enclosingFunction, lineOf, objectKeys, oncePer, unwrap } from './ast';
+import { declarationOf, namesIn } from './classify-provider';
+import { contextBudget, type InputOptions } from './input-limits';
 import type { Touchpoint } from './inventory-schema';
-import { optionAt } from './options';
 import { importOf, isPackage } from './trace-client';
 
 type Evidence = Touchpoint['safeguardEvidence'][number];
 
 const REPAIR_KEYS = ['experimental_repairText', 'experimental_repairToolCall'];
 const RETRY_WRAPPERS = new Set(['pRetry', 'retry', 'withRetry', 'backoff']);
-const BUDGET_FUNCTIONS = new Set([
-  'countTokens',
-  'estimateTokens',
-  'truncate',
-  'truncateToTokens',
-  'trimToBudget',
-  'fitToContext',
-  'capJson',
-]);
-/** Whether a file calls a listed budget function, for whatever input. */
-export const limitsInput = (sf: ts.SourceFile): boolean =>
-  callsOf(sf).some((c) => BUDGET_FUNCTIONS.has(c.callee));
-
-/** Where an SDK takes its input, and the option that sets the context size. */
-export interface InputOptions {
-  input: readonly string[];
-  contextSize?: string;
-}
 const AI_SDK_INPUT: InputOptions = {
   input: ['prompt', 'messages', 'system'],
   contextSize: 'providerOptions.ollama.num_ctx',
@@ -284,119 +266,6 @@ function loopRetry(
     : null;
 }
 
-/** Identifier references inside `node`; property names are not references. */
-export function referencesIn(
-  node: ts.Node | undefined,
-  out: ts.Identifier[] = []
-) {
-  if (!node) return out;
-  const p = node.parent;
-  const isName =
-    (ts.isPropertyAccessExpression(p) || ts.isPropertyAssignment(p)) &&
-    p.name === node;
-  if (ts.isIdentifier(node) && !isName) out.push(node);
-  ts.forEachChild(node, (c) => void referencesIn(c, out));
-  return out;
-}
-
-export const enclosingFunction = (n: ts.Node) => {
-  let f = n.parent;
-  while (f && !ts.isFunctionLike(f)) f = f.parent;
-  return f;
-};
-
-const isBudgetCall = (n: ts.Node): n is ts.CallExpression =>
-  ts.isCallExpression(n) && BUDGET_FUNCTIONS.has(calleeName(n) ?? '');
-
-/** The calls of a listed budget function written in `n`. One in a callback
- * (`map`) limits a part, not the whole. */
-function budgetCallsIn(
-  n: ts.Node | undefined,
-  out: ts.CallExpression[] = []
-): ts.CallExpression[] {
-  if (!n || ts.isFunctionLike(n)) return out;
-  if (isBudgetCall(n)) out.push(n);
-  ts.forEachChild(n, (c) => void budgetCallsIn(c, out));
-  return out;
-}
-
-/** What limits an input in `e`: a listed budget function called in it, or a
- * `const` it reads that holds the result of one. */
-function limitsIn(e: ts.Expression | undefined) {
-  const held = referencesIn(e).flatMap((ref) => {
-    let init = bindingOf(ref);
-    const at = init?.parent;
-    while (init && ts.isAwaitExpression(init)) init = init.expression;
-    return init && at && isBudgetCall(init) ? [{ limit: init, at }] : [];
-  });
-  return [
-    ...held,
-    ...budgetCallsIn(e).map((limit) => ({ limit, at: limit as ts.Node })),
-  ];
-}
-
-/**
- * The SDK's context-size option on the call, or a listed budget function that
- * one of the call's input options gets or that is spread into them: called
- * there, or held in a `const` of a function around the call (resolved by
- * scope). An output cap is no input budget; a call outside any function has no
- * such `const`.
- */
-function contextBudget(
-  sf: ts.SourceFile,
-  call: ts.CallExpression,
-  { input, contextSize }: InputOptions
-): Evidence | null {
-  const arg = call.arguments[0];
-  if (contextSize && optionAt(arg, contextSize))
-    return {
-      safeguard: 'context-budget',
-      form: 'num_ctx',
-      line: lineOf(sf, call),
-    };
-  // The call may sit in a callback (a retry) of the function that made it.
-  const around = new Set<ts.Node>();
-  for (let f = enclosingFunction(call); f; f = enclosingFunction(f))
-    around.add(f);
-  const options =
-    arg && ts.isObjectLiteralExpression(arg) ? [...arg.properties] : [];
-  const lastAt = new Map(
-    options.map((p, at) => [p.name && nameText(p.name), at] as const)
-  );
-  /** A later property wins over a spread at `at` that limits `limited`. A
-   * system text is short: it takes the place of no other input. */
-  const isReplaced = (at: number, limited: readonly string[]) =>
-    input.some(
-      (k) =>
-        (lastAt.get(k) ?? -1) > at &&
-        (!/^(?:system|instructions)/.test(k) || limited.includes(k))
-    );
-  const given = [
-    ...input.map((k) => ({ e: optionAt(arg, k), at: Infinity })),
-    ...options.flatMap((p, at) =>
-      ts.isSpreadAssignment(p) ? [{ e: p.expression, at }] : []
-    ),
-  ].flatMap(({ e, at }) =>
-    limitsIn(e).map((found) => ({ ...found, spread: at }))
-  );
-  /** In a function around the call, or outside any function in the call. */
-  const isNear = (n: ts.Node) => {
-    const fn = enclosingFunction(n);
-    return fn ? around.has(fn) : n.pos >= call.pos && n.end <= call.end;
-  };
-  const own = given.find(
-    ({ limit, at, spread }) =>
-      isNear(at) && !isReplaced(spread, objectKeys(limit.arguments[0]))
-  );
-  return own
-    ? {
-        safeguard: 'context-budget',
-        form: calleeName(own.limit)!,
-        line: lineOf(sf, own.at),
-      }
-    : null;
-}
-
 export function detectSafeguards({
   sf,
   call,
@@ -411,12 +280,14 @@ export function detectSafeguards({
   const retry: Evidence | null = repair
     ? { safeguard: 'retry', form: repair, line: lineOf(sf, call) }
     : (retryWrapper(sf, call) ?? loopRetry(sf, call));
-  const evidence = [retry, contextBudget(sf, call, options)].filter(
+  const evidence = [retry, contextBudget({ call, ...options })].filter(
     (e): e is Evidence => e !== null
   );
   return {
     hasRetry: evidence.some((e) => e.safeguard === 'retry'),
-    hasContextBudget: evidence.some((e) => e.safeguard === 'context-budget'),
+    hasContextBudget: evidence.some(
+      (e) => e.safeguard === 'context-budget' && !e.isPart
+    ),
     safeguardEvidence: evidence,
   };
 }

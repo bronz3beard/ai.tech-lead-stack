@@ -261,16 +261,20 @@ is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
 wraps the call in its own `try` or parses the call's own result, or a
 `pRetry`/`retry`/`withRetry`/`backoff` callback; `hasContextBudget` is
 `providerOptions.ollama.num_ctx` (`options.num_ctx` for `ollama`), or
-`countTokens`, `estimateTokens`, `truncate`, `truncateToTokens`, `trimToBudget`,
-`fitToContext` or `capJson` in what the call sends (`prompt`, `messages`,
-`system`, `input`, `contents`, …) or spread into the call (`...input`), when no
-later property sets that input again. The function may be called right there or
-in a `const`, which may belong to a function around the call, so a call in a
-`withRetry` callback counts too. A limit in a callback
-(`messages.map((m) => truncate(m))`) cuts each part, not the whole, and does not
-count. When a file that imports the call directly uses one of these functions,
-the budget is unknown (`?`): it may limit this input or another.
-`maxOutputTokens` caps output, not context, so it never counts.
+`truncate`, `truncateToTokens`, `trimToBudget`, `fitToContext` or `capJson` in
+what the call sends (`prompt`, `messages`, `input`, `contents`, …) or spread
+into the call (`...input`), when no later property sets that input again. The
+function may be called right there or in a `const`, which may belong to a
+function around the call, so a call in a `withRetry` callback counts too. Texts
+written in the code may stand beside the cut one. With any other value beside it
+(a template, `+`, the other branch of a condition, one more message), the budget
+is unknown (`?`). A limit on the system text says nothing about the rest, and
+`countTokens` and `estimateTokens` count only in a condition that chooses the
+input. A limit in a callback (`messages.map((m) => truncate(m))`) cuts each
+part, not the whole, and does not count. When a file that imports the call
+directly uses one of these functions, the budget is unknown too: it may limit
+this input or another. `maxOutputTokens` caps output, not context, so it never
+counts.
 
 **Blast radius**, from the touchpoint's own file and the files that import it,
 tests left out (for the MCP surface, also the files it imports): `0` none, `1`
@@ -294,7 +298,7 @@ test.
 | Agent CLI                   | a command in one string (`exec("claude -p …")`), or with its name or arguments in a parameter; in a shell script, more than 200 characters between the command and its prompt flag                                                                                                                                                   | output read through events, in another function or not at all gives `?`; a list or call with such words that runs nothing                                       |
 | MCP tools                   | a handler built at run time, a default export, and a map that is not written out in the same file give `?`                                                                                                                                                                                                                           | another method or export with the same name may be read                                                                                                         |
 | Prompts                     | prompt files outside the fixed globs                                                                                                                                                                                                                                                                                                 | a markdown file with `name` frontmatter that is not a prompt                                                                                                    |
-| Safeguards                  | retries, budgets or shape checks under other names; a limit around all options at once, in a callback, in another function of the file, or two or more files away; a retry in the caller; a caller that limits other data gives `?`                                                                                                  | a listed name that does not actually bound the input; a `.parse` of the result by an object other than `JSON`, `Date`, `YAML` and the like that checks no shape |
+| Safeguards                  | retries, budgets or shape checks under other names; a limit around all options at once, in a callback, in another function of the file, or two or more files away; a retry in the caller; a caller that limits other data, or a limit beside a raw value, gives `?`                                                                  | a listed name that does not actually bound the input; a `.parse` of the result by an object other than `JSON`, `Date`, `YAML` and the like that checks no shape |
 | Context size                | prompts, agent commands and MCP tools are not checked: their call options are not read; an embedding made with `fetch` gives `?`                                                                                                                                                                                                     | none: the check is not required there                                                                                                                           |
 | Small-model class           | small models outside the fixed patterns, and any model chosen at run time                                                                                                                                                                                                                                                            | a large model whose id contains a listed word                                                                                                                   |
 | Stack discovery             | extensions outside the fixed lists (for example `.ipynb`), and scripts with no extension: neither read nor named                                                                                                                                                                                                                     | a file sharing a listed extension with another language (for example a `.fs` shader)                                                                            |
