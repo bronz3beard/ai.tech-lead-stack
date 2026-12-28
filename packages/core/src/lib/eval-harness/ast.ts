@@ -142,7 +142,8 @@ const calleeName = (e: ts.Expression) => {
 };
 const JOINS = new Set(['join', 'resolve']);
 
-/** The module in an import or an export, `import('x')` or `require('x')`. */
+/** The module in an import or an export, `import('x')` (also as a type) or
+ * `require('x')`. */
 const isSpecifier = (node: ts.Node) => {
   const p = node.parent;
   if (ts.isCallExpression(p))
@@ -150,7 +151,11 @@ const isSpecifier = (node: ts.Node) => {
       p.expression.kind === ts.SyntaxKind.ImportKeyword ||
       calleeName(p.expression) === 'require'
     );
-  return ts.isImportDeclaration(p) || ts.isExportDeclaration(p);
+  return (
+    ts.isImportDeclaration(p) ||
+    ts.isExportDeclaration(p) ||
+    (ts.isLiteralTypeNode(p) && ts.isImportTypeNode(p.parent))
+  );
 };
 
 /** The paths a file or a part of it names, in source order: each string literal,

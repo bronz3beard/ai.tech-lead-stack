@@ -1,0 +1,320 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- src/a.test.ts
+import { go } from './a';
+it('x', () => go('q'));
+--- package.json
+{"scripts":{"test":"jest"}}
+--- .github/workflows/ci.yml
+@@
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm ci
+          npm test
+>>> met: pushes and pull requests
+on: [push, pull_request]
+>>> gap: pushes only
+on: push
+>>> gap: pushes to main only
+on:
+  push:
+    branches: [main]
+>>> gap: a schedule only
+on:
+  schedule:
+    - cron: '0 0 * * *'
+>>> gap: by hand only
+on: workflow_dispatch
+>>> met: pull requests to main
+on:
+  pull_request:
+    branches: [main]
+>>> met: a path that the file is in
+on:
+  pull_request:
+    paths: ['src/**']
+>>> gap: another path
+on:
+  pull_request:
+    paths: ['docs/**']
+>>> gap: a path that is left out
+on:
+  pull_request:
+    paths-ignore: ['src/**']
+>>> met: another path is left out
+on:
+  pull_request:
+    paths-ignore: ['docs/**', '**.md']
+>>> gap: all paths but this one
+on:
+  pull_request:
+    paths: ['**', '!src/**']
+>>> gap: closed pull requests only
+on:
+  pull_request:
+    types: [closed]
+>>> gap|unknown: pull requests with a new label only
+on:
+  pull_request:
+    types: [labeled]
+>>> met: the usual events
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+>>> met|unknown: with the rights of the target
+on: pull_request_target
+>>> met: a merge queue too
+on:
+  merge_group:
+  pull_request:
+
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- src/a.test.ts
+import { go } from './a';
+it('x', () => go('q'));
+--- package.json
+{"scripts":{"test":"jest"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  @@
+>>> gap|unknown: a job for pushes
+t:
+  if: github.event_name == 'push'
+  runs-on: ubuntu-latest
+  steps:
+    - uses: actions/checkout@v4
+    - run: npm ci
+    - run: npm test
+>>> gap|unknown: a job that never runs
+t:
+  if: false
+  runs-on: ubuntu-latest
+  steps:
+    - uses: actions/checkout@v4
+    - run: npm ci
+    - run: npm test
+>>> met: a job for each version
+t:
+  runs-on: ubuntu-latest
+  strategy:
+    matrix:
+      node: [20, 22]
+  steps:
+    - uses: actions/checkout@v4
+    - run: npm ci
+    - run: npm test
+>>> met: a job for each system
+t:
+  runs-on: ${{ matrix.os }}
+  strategy:
+    matrix:
+      os: [ubuntu-latest, windows-latest]
+  steps:
+    - uses: actions/checkout@v4
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+    - run: pnpm test
+>>> met: in the folder of the root
+t:
+  runs-on: ubuntu-latest
+  defaults:
+    run:
+      working-directory: .
+  steps:
+    - uses: actions/checkout@v4
+    - run: npm ci
+    - run: npm test
+>>> gap|unknown: in another folder
+t:
+  runs-on: ubuntu-latest
+  defaults:
+    run:
+      working-directory: docs
+  steps:
+    - uses: actions/checkout@v4
+    - run: npm ci
+    - run: npm test
+--- docs/package.json
+{"scripts":{"test":"echo ok"}}
+>>> unknown: a workflow of another repository
+t:
+  uses: acme/shared/.github/workflows/test.yml@v1
+>>> met|unknown: another workflow here
+t:
+  uses: ./.github/workflows/test.yml
+--- .github/workflows/test.yml
+on: workflow_call
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> met|unknown: an action here
+t:
+  runs-on: ubuntu-latest
+  steps:
+    - uses: actions/checkout@v4
+    - uses: ./.github/actions/test
+--- .github/actions/test/action.yml
+runs:
+  using: composite
+  steps:
+    - run: npm test
+      shell: bash
+>>> met|unknown: an action that runs jest
+t:
+  runs-on: ubuntu-latest
+  steps:
+    - uses: ArtiomTr/jest-coverage-report-action@v2
+>>> met|unknown: an action that repeats a command
+t:
+  runs-on: ubuntu-latest
+  steps:
+    - uses: nick-fields/retry@v3
+      with:
+        command: npm test
+>>> met|unknown: an action for a browser
+t:
+  runs-on: ubuntu-latest
+  steps:
+    - uses: cypress-io/github-action@v6
+>>> gap: an action that scans code
+t:
+  runs-on: ubuntu-latest
+  steps:
+    - uses: actions/checkout@v4
+    - uses: github/codeql-action/init@v3
+    - uses: github/codeql-action/analyze@v3
+
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- package.json
+{"scripts":{"test":"jest"}}
+>>> gap: no workflow
+--- src/a.test.ts
+import { go } from './a';
+it('x', () => go('q'));
+>>> gap|unknown: a hook of git only
+--- src/a.test.ts
+import { go } from './a';
+it('x', () => go('q'));
+--- .husky/pre-commit
+npm test
+>>> met: a hook of git and a workflow
+--- src/a.test.ts
+import { go } from './a';
+it('x', () => go('q'));
+--- .husky/pre-commit
+npm run lint
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm test
+>>> gap: no test
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm test
+>>> gap: a test of another file
+--- src/b.ts
+export const x = 1;
+--- src/b.test.ts
+import { x } from './b';
+it('x', () => x);
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm test
+>>> gap: a test that imports a type
+--- src/a.test.ts
+import type { go } from './a';
+it('x', () => {});
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm test
+>>> gap: a test that names a type of it
+--- src/a.test.ts
+let m: typeof import('./a');
+it('x', () => {});
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm test
+>>> met: a test of the app that uses it
+--- src/app.ts
+import express from 'express';
+import { go } from './a';
+export const app = express();
+app.post('/x', async (req, res) => res.json(await go(req.body.q)));
+--- src/app.test.ts
+import request from 'supertest';
+import { app } from './app';
+it('x', async () => { await request(app).post('/x'); });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm test
+>>> gap|unknown: a test in a comment
+--- src/a.test.ts
+// import { go } from './a';
+// it('x', () => go('q'));
+it('noop', () => {});
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm test
