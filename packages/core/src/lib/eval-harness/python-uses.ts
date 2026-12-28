@@ -21,7 +21,7 @@ interface Statement {
 const HOLDS =
   /^\s*(?:async\s+)?(for|while|with|try|finally|if|elif|else|except|match|case)\b/;
 /** Where a sign outside of brackets stands; the end when there is none. */
-function nextSign(text: string, from: number, signs: string): number {
+export function nextSign(text: string, from: number, signs: string): number {
   let depth = 0;
   for (let i = from; i < text.length; i++) {
     const c = text[i];
@@ -31,25 +31,29 @@ function nextSign(text: string, from: number, signs: string): number {
   }
   return text.length;
 }
+/** The word of a line that holds others, and what stands behind its `:`, as in
+ * `if not key: return`. */
+export function splitLine(line: Line): { word: string; parts: Line[] } {
+  const { at, text } = line;
+  const word = HOLDS.exec(text)?.[1] ?? '';
+  const end = word ? nextSign(text, 0, ':') + 1 : 0;
+  if (end === 0 || end > text.length) return { word: '', parts: [line] };
+  if (!/\S/.test(text.slice(end))) return { word, parts: [line] };
+  const rest = { at: at + end, text: text.slice(end) };
+  return { word, parts: [{ at, text: text.slice(0, end) }, rest] };
+}
 function statementsOf(lines: readonly Line[]): Statement[] {
   const root: Statement[] = [];
   const open = [{ indent: -1, body: root }];
   for (const line of lines) {
-    const { at, text } = line;
-    const indent = text.search(/\S/);
+    const indent = line.text.search(/\S/);
     while (open.length > 1 && open.at(-1)!.indent >= indent) open.pop();
-    const word = HOLDS.exec(text)?.[1] ?? '';
-    const end = word ? nextSign(text, 0, ':') + 1 : 0;
-    const holds = end > 0 && end <= text.length;
-    const own: Statement = { word: holds ? word : '', line, body: [] };
+    const { word, parts } = splitLine(line);
+    const own: Statement = { word, line: parts[0], body: [] };
     open.at(-1)!.body.push(own);
-    if (!holds) continue;
+    if (!word) continue;
     open.push({ indent, body: own.body });
-    // `if not key: return`
-    if (!/\S/.test(text.slice(end))) continue;
-    own.line = { at, text: text.slice(0, end) };
-    const rest = { at: at + end, text: text.slice(end) };
-    own.body.push({ word: '', line: rest, body: [] });
+    if (parts[1]) own.body.push({ word: '', line: parts[1], body: [] });
   }
   return root;
 }
@@ -148,8 +152,9 @@ export interface Use {
   /** Whether it is called, or given to something that may call it; otherwise the
    * line only reads it: `a.b == 1`. */
   isUsed: boolean;
-  /** The innermost call that gets it, and where that starts. */
-  within: { name: string; at: number } | null;
+  /** The innermost call that gets it, and where that starts. In `a["b"].c(d)`
+   * the call is of `.c`, and its `owner` is `a`. */
+  within: { name: string; at: number; owner?: string } | null;
   at: number;
 }
 
@@ -224,7 +229,7 @@ interface Piece {
   within: Use['within'];
   depth: number;
 }
-interface Found {
+export interface Found {
   use: Use;
   piece: Piece;
   /** Behind it, and behind the call of it. */
@@ -240,22 +245,31 @@ interface Before {
   owner?: string;
 }
 
-/** Whether a condition stands above or behind a use, in the line itself. */
-function mayStop(text: string, { piece, use, end }: Found): boolean {
-  if (piece.depth > MAX_DEPTH) return true;
+/** What stands before and behind a use in its line, without what else is in the
+ * brackets around it, and the calls that get it, the innermost first; null when
+ * no person wrote it so. */
+export function around(text: string, { piece, use, end }: Found) {
+  if (piece.depth > MAX_DEPTH) return null;
   let [before, after] = ['', ''];
   let [from, to] = [use.at, end];
+  const calls = new Set<NonNullable<Use['within']>>();
   for (let p: Piece | null = piece; p; p = p.outer?.piece ?? null) {
-    if (before.length + after.length + p.to - p.from > MAX_TEXT) return true;
+    if (before.length + after.length + p.to - p.from > MAX_TEXT) return null;
     before = text.slice(p.from, from) + before;
     after += text.slice(to, p.to);
+    if (p.within) calls.add(p.within);
     if (p.outer) [from, to] = [p.outer.from, p.outer.to];
   }
-  return mayNotRun({ before, after });
+  return { before, after, calls: [...calls] };
+}
+/** Whether a condition stands above or behind a use, in the line itself. */
+function mayStop(text: string, found: Found): boolean {
+  const own = around(text, found);
+  return !own || mayNotRun(own);
 }
 
 /** The names in a line without types (`withoutTypes`). */
-function namesIn(text: string): Found[] {
+export function namesIn(text: string): Found[] {
   const size = text.length;
   let piece: Piece = { from: 0, to: size, outer: null, within: null, depth: 0 };
   const open: { inside: Piece; name: Found | null }[] = [];
@@ -309,7 +323,7 @@ function namesIn(text: string): Found[] {
         to: size,
         outer: { piece, from: name?.use.at ?? at, to: size },
         within: isCall
-          ? { name: [root, ...chain].join('.'), at }
+          ? { name: [root, ...chain].join('.'), at, owner: name?.use.owner }
           : piece.within,
         depth: piece.depth + 1,
       };
