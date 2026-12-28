@@ -86,6 +86,11 @@ describe('linksOf: Go', () => {
     ['a comment', '// Ask("q")\n/* Ask("q") */'],
     ['a string', 'var a, b = "Ask()", `\nAsk()\n`'],
     ['a field', 'func TestT(t *testing.T) { cfg.Ask() }'],
+    ['a key', 'var a = cfg{Ask: 1}'],
+    ['a method of a fake', 'func (f fake) Ask(q string) {}'],
+    ['a method of an interface', 'type i interface {\n\tAsk(v interface{})\n}'],
+    ['a field of a struct', 'type s struct {\n\tAsk func()\n\tAsker []int\n}'],
+    ['a variable', 'func TestT(t *testing.T) { askOnce, _ := f(); askOnce() }'],
   ])('is not sure about %s', (_, body) => {
     expect(inPackage(body).sure).toEqual([]);
   });

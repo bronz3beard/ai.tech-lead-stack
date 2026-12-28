@@ -19,6 +19,8 @@ interface Read {
   names: string[];
   /** Its package, as an import would name it. */
   home: string;
+  /** Names with a meaning of their own in this file, such as a variable. */
+  own: Set<string>;
 }
 export interface Unit extends Read {
   file: string;
@@ -32,11 +34,15 @@ export interface Unit extends Read {
 interface Rule {
   /** The file that names the project, where imports start with that name. */
   manifest?: string;
+  /** The part of the code whose names count as used. */
+  code: (code: string) => string;
   read: (q: { file: string; lexed: Lexed; project: Source | null }) => Read;
 }
 
 const LETTER = '\\p{L}\\p{N}_';
 const WORD = new RegExp(`[${LETTER}]+`, 'gu');
+/** A name, a line end or a sign. */
+const TOKEN = new RegExp(`[${LETTER}]+|:=|[=!<>]=|\\n|\\S`, 'gu');
 /** Not after a dot, a `$` or a `:`, where a name belongs to something else. */
 const PATH = new RegExp(
   `(?<![${LETTER}.$@:])[\\p{L}_][${LETTER}]*(?:\\.[\\p{L}_][${LETTER}]*)*`,
@@ -45,6 +51,7 @@ const PATH = new RegExp(
 /** The longest dotted name looked up. */
 const MAX_DEPTH = 20;
 
+const blank = (text: string) => text.replace(/[^\n]/g, ' ');
 const dirOf = (file: string) => path.posix.dirname(file);
 
 export const languageOf = (file: string): string | undefined =>
@@ -79,14 +86,43 @@ function goNames(code: string) {
   return names.filter((n) => !['', '_', 'init', 'main'].includes(n));
 }
 
+/** Go code without its interfaces: a method there looks like a call. */
+const goCode = (code: string) =>
+  code
+    .replace(/\b(?:interface|struct)[ \t]*\{\s?\}/g, blank)
+    .replace(/\binterface[ \t]*\{[^{}]*\}/g, blank);
+/** Variables, fields, keys, parameters and methods. A name with a small letter
+ * must also be called each time: variables have such names too. */
+function goOwn(code: string) {
+  const own = new Set<string>();
+  const tokens = code.match(TOKEN) ?? [];
+  const isWord = (t: string) => /^[\p{L}_]/u.test(t);
+  tokens.forEach((name, i) => {
+    const [before, next, after] = [tokens[i - 1], tokens[i + 1], tokens[i + 2]];
+    if (!isWord(name) || before === '.') return;
+    if (
+      [':=', '=', ':'].includes(next) ||
+      isWord(next ?? '') ||
+      (next === '[' && after === ']') ||
+      (next === '*' && isWord(after ?? '')) ||
+      (before === ')' && next === '(') ||
+      (/^\p{Ll}/u.test(name) && next !== '(' && next !== '.')
+    )
+      own.add(name);
+  });
+  return own;
+}
+
 const RULES: Readonly<Record<string, Rule>> = {
   go: {
     manifest: 'go.mod',
+    code: goCode,
     read: ({ file, lexed, project }) => ({
       names: goNames(lexed.code),
       home:
         goHome(file, project) +
         (/^package[ \t]+\w+_test\b/m.test(lexed.code) ? '_test' : ''),
+      own: goOwn(goCode(lexed.code)),
     }),
   },
 };
@@ -109,7 +145,7 @@ export function unitsOf(files: readonly Source[]): Unit[] {
     const project = rule.manifest ? nearest(f.file, rule.manifest) : null;
     const read = rule.read({ file: f.file, lexed, project });
     const unit = { file: f.file, language, lexed, ...read };
-    const { code } = lexed;
+    const code = rule.code(lexed.code);
     return [
       {
         ...unit,
@@ -140,10 +176,11 @@ export function linksOf(units: readonly Unit[]): { sure: Graph; maybe: Graph } {
     }
   const sure: Graph = new Map();
   for (const from of units) {
-    const { file, language } = from;
+    const { file, language, own } = from;
     const found = new Set<string>();
     for (const dotted of from.paths) {
       const [first, ...rest] = dotted.split('.', MAX_DEPTH);
+      if (own.has(first)) continue;
       let name = `${from.home}.${first}`;
       for (const part of ['', ...rest]) {
         if (part) name += `.${part}`;
