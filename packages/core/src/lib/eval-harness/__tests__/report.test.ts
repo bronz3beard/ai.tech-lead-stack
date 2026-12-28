@@ -641,6 +641,19 @@ describe('renderReport with model passes (full mode)', () => {
       expect(prose.split('\n').filter((l) => l.includes('EVIL'))).toEqual([]);
     });
 
+    it.each([
+      ['a turned text direction', 'bi\u202egnp', 'bi\\u202egnp'],
+      ['a character of no width', 'zero\u200bwidth', 'zero\\u200bwidth'],
+      ['a line separator', 'two\u2028lines', 'two\\u2028lines'],
+      ['a tag of two code units', 'x\u{e0041}y', 'x\\udb40\\udc41y'],
+    ])('writes out %s, and its link opens the file', (_label, name, shown) => {
+      const text = reportFor(name);
+      expect(text).toContain(`in \`${shown}\` ·`);
+      expect(text).not.toMatch(/[\p{Cf}\p{Zl}]/u);
+      const [, url] = /\[`a\.ts:1`\]\((.*?)#L1\)/.exec(text) ?? [];
+      expect(decodeURIComponent(url)).toBe(`../../../../${name}/a.ts`);
+    });
+
     it('is still readable, and its link opens the file', () => {
       const shown =
         'c--\\u003e \\u003cimg src=x onerror=1\\u003e\\u000a# \\u0060Boo';

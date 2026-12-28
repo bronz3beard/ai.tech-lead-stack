@@ -721,14 +721,15 @@ exists and to add to it.
 `report.md` is rendered from `graph.json` by a fixed template. What comes from
 your repository (a path, an id, an error about a file) stands in code marks
 there, so it opens no link and loads no picture. In it, the characters `<`, `>`,
-the backtick and a line break are written as `\u003c` and the like, so that the
-name of a folder cannot change the page; `show` and `summary` give the name as
-it is. Its first line counts the places that use AI: "AI is used in n places: a
-need an eval, b need a harness check, c could not be told." A place counts once
-under each need it has, so a, b and c can add up to more than n; c is the number
-of places with at least one unknown check. Then **What to build first** has at
-most ten entries of three lines each. The first line of an entry says whether
-the places need an eval or a harness check, and gives the folder, the number of
+the backtick, a line break and each character that is not seen, such as one that
+turns the text around, are written as `\u003c` and the like, so that the name of
+a folder cannot change the page; `show` and `summary` give the name as it is.
+Its first line counts the places that use AI: "AI is used in n places: a need an
+eval, b need a harness check, c could not be told." A place counts once under
+each need it has, so a, b and c can add up to more than n; c is the number of
+places with at least one unknown check. Then **What to build first** has at most
+ten entries of three lines each. The first line of an entry says whether the
+places need an eval or a harness check, and gives the folder, the number of
 places, the priority and the effort. The second says what goes wrong and links
 to the first place; up to two more places, or handlers a detector found
 unchecked, follow, and the rest is counted. A path without a folder is in the
