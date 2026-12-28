@@ -1,7 +1,9 @@
 /**
- * Whether an eval only drops the answers of the model, in the languages that
- * are not parsed. Every other use of an answer may judge it: a comparison, a
- * scorer, a file for another step. Read with text patterns. Pure.
+ * Whether an eval only shows the answers of the model, in the languages that
+ * are not parsed. The answers are followed from where the eval asks for them,
+ * through its names. A use that neither shows them nor hands them
+ * on may judge them: a comparison, a scorer, a file for another step. Read with
+ * text patterns. Pure.
  */
 import { ANSWER } from './language-answer';
 import { type Call, callsIn } from './language-expressions';
@@ -19,6 +21,9 @@ const MAX_SIZE = 200_000;
 const MAX_TEXT = 5_000;
 const MAX_CALLS = 20;
 
+/** They show what they are given. */
+const SHOWS =
+  /^(?:(?:System\.(?:out|err)|Console(?:\.(?:Out|Error))?|\$?std(?:out|err)|STD(?:OUT|ERR)|fmt|io|IO|Kernel|\w*[lL]og(?:ger|s|ging)?|LOG(?:GER)?|os\.Std(?:out|err)|slog|Debug|Trace|tb?|this|self)\.)*(?:e?[pP]rint\w*!?|[pP]uts|pp?|Write(?:Line|String)?(?:Async)?|write(?:ln)?|echo|inspect|[iI]nfo\w*!?|[dD]ebug\w*!?|[wW]arn\w*!?|[tT]race\w*!?|(?<=[lL]og\w*\.)[eE]rror\w*|dbg!|[lL]og[f!]?|var_dump|var_export|print_r|dump|dd|NSLog)$/;
 /** Nothing is done with it. */
 const IS_ALONE =
   /^(?:(?:await|try[?!]?|_\s*=|new|\()\s*)*_answer(?:[\w.?!;)\],]|\s*\{\})*$/;
@@ -96,6 +101,22 @@ export function onlyShows({
     }
     return text;
   };
+  /** The statement without the calls that show an answer; null when another
+   * call gets it: that one may judge it. */
+  const reduced = (source: string): string | null => {
+    let text = source;
+    for (let n = 0; n < MAX_CALLS; n++) {
+      const call = callsIn(text).find((c) =>
+        hasAnswer(text.slice(c.from, c.close))
+      );
+      if (!call) break;
+      const isFile = /^[Ff](?:print|write)/.test(call.name);
+      if (!SHOWS.test(call.path) || (isFile && !/^[^,]*std/i.test(call.args)))
+        return null;
+      text = put(text, call, '_own');
+    }
+    return text;
+  };
   /** Statement `i` stands last in its block. */
   const isLast = ({ statements, text }: Code, i: number) => {
     const { parent, end, last } = statements[i];
@@ -104,9 +125,12 @@ export function onlyShows({
   };
   /** Whether statement `i` may judge the answers in it. */
   const mayJudge = ({ code }: Own, i: number, source: string): boolean => {
+    const text = reduced(source)?.trim();
+    if (text === undefined) return true;
+    if (!hasAnswer(text)) return false;
     // What stands last in a block may be given back.
     return (
-      !IS_ALONE.test(source.trim()) ||
+      !IS_ALONE.test(text) ||
       (code.statements[i].parent >= 0 &&
         GIVES_LAST.test(code.syntax) &&
         isLast(code, i))
