@@ -227,7 +227,10 @@ function loopRetry(
 }
 
 /** Identifier references inside `node`; property names are not references. */
-function referencesIn(node: ts.Node | undefined, out: ts.Identifier[] = []) {
+export function referencesIn(
+  node: ts.Node | undefined,
+  out: ts.Identifier[] = []
+) {
   if (!node) return out;
   const p = node.parent;
   const isName =

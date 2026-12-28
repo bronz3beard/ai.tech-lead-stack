@@ -6,6 +6,7 @@ import {
   promptTypeControls,
   testControls,
   typeControls,
+  typeNotes,
 } from '../detect-controls';
 import { importGraph } from '../import-graph';
 import type { TouchpointClass } from '../inventory-schema';
@@ -363,5 +364,82 @@ describe('a root script that runs a package script with --filter', () => {
       'apps/shop/scripts/tutor-audit.ts',
       'apps/shop/scripts/tutor-eval.ts',
     ]);
+  });
+});
+
+describe('an agent command', () => {
+  /** What is found for the command on line 2. */
+  const found = (body: string) => {
+    const text = `import { execFileSync, spawn, spawnSync } from 'node:child_process';\n${body}`;
+    const sf = parseSource({ path: 'a.ts', text });
+    const of = {
+      touchpoints: [
+        {
+          id: 'a.ts#agent-cli:codex:1',
+          file: 'a.ts',
+          line: 2,
+          callee: 'codex',
+          class: 'agent-cli' as TouchpointClass,
+          usesSchema: false,
+        },
+      ],
+      sources: new Map([[sf.fileName, sf]]),
+    };
+    return [
+      ...typeControls(of).map((c) => c.evidence),
+      ...typeNotes(of).map((n) => `${n.rung} ${n.state} ${n.evidence}`),
+    ];
+  };
+  const ARGV = "const argv = ['codex', 'exec', q];";
+  const NOTE = ['CL-TYPE unknown a.ts:2'];
+
+  it.each<[string, string, string[]]>([
+    [
+      'parsed',
+      `${ARGV}\nS.parse(JSON.parse(spawnSync(argv[0], argv.slice(1)).stdout));`,
+      ['parse of the result at line 3'],
+    ],
+    [
+      'parsed, taken apart',
+      "const [bin, ...rest] = ['codex', 'exec', q];\nconst out = cp.execFileSync(bin, rest);\nS.safeParse(out);",
+      ['safeParse of the result at line 4'],
+    ],
+    [
+      'the array in the call',
+      "const r = run(['codex', 'exec', q]);\nS.parse(r);",
+      NOTE,
+    ],
+    [
+      'not parsed',
+      `${ARGV}\nconsole.log(spawnSync(argv[0], argv.slice(1)).stdout);`,
+      [],
+    ],
+    [
+      'one of two runs parsed',
+      `${ARGV}\nspawnSync(argv[0], argv.slice(1));\nS.parse(spawnSync(argv[0], argv.slice(1)).stdout);`,
+      [],
+    ],
+    [
+      'read through events',
+      `${ARGV}\nspawn(argv[0], argv.slice(1)).stdout.on('data', f);`,
+      NOTE,
+    ],
+    [
+      'run in another function',
+      `${ARGV}\nconst go = () => spawnSync(argv[0], argv.slice(1));`,
+      NOTE,
+    ],
+    [
+      'another array runs',
+      `${ARGV}\nspawnSync(other[0], other.slice(1));`,
+      NOTE,
+    ],
+    [
+      'a property',
+      "const o = { argv: ['codex', 'exec', q] };\nspawnSync(o.argv[0]);",
+      NOTE,
+    ],
+  ])('%s', (_label, body, expected) => {
+    expect(found(body)).toEqual(expected);
   });
 });

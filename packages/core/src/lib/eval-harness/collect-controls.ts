@@ -15,6 +15,7 @@ import {
   promptTypeControls,
   testControls,
   typeControls,
+  typeNotes,
 } from './detect-controls';
 import {
   checkProgramNotes,
@@ -240,6 +241,7 @@ export function collectControls({
   const notes = [
     ...unreadCiNotes({ touchpoints, meta }),
     ...evalNotes({ touchpoints, manifests, sources }),
+    ...typeNotes({ touchpoints, sources }),
     ...mcp.notes,
     ...callerBudgetNotes({ touchpoints, graph, sources }),
     ...checkProgramNotes({ touchpoints, ...meta, sources }),

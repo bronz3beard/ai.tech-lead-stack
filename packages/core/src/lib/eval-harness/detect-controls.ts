@@ -2,7 +2,8 @@
  * scripts, judge files. Pure: callers pass the import graph and manifests. */
 import ts from 'typescript';
 
-import { importsOf, lineOf, pathsIn } from './ast';
+import { callsOf, importsOf, lineOf, pathsIn, unwrap } from './ast';
+import { declarationOf } from './classify-provider';
 import { callAt } from './detect-direct-calls';
 import { enclosingFunction, parseOfResult } from './detect-safeguards';
 import { reaches, resolveImport } from './import-graph';
@@ -207,9 +208,71 @@ type Call = Pick<
   'id' | 'file' | 'class' | 'line' | 'callee' | 'usesSchema'
 >;
 
+const RUN_SYNC = new Set(['spawnSync', 'execFileSync', 'execSync']);
+
+/** The calls that run an agent command and give its output back: those in the
+ * same function that get its array, or the `const` that holds it. */
+function agentRuns(sf: ts.SourceFile, t: Call): ts.CallExpression[] {
+  const find = (n: ts.Node): ts.ArrayLiteralExpression | undefined =>
+    ts.isArrayLiteralExpression(n) &&
+    lineOf(sf, n) === t.line &&
+    n.elements[0] &&
+    ts.isStringLiteralLike(n.elements[0]) &&
+    n.elements[0].text === t.callee
+      ? n
+      : ts.forEachChild(n, find);
+  const array = find(sf);
+  if (!array) return [];
+  let held: ts.Node = array;
+  while (ts.isExpression(held)) held = held.parent;
+  const isArray = (n: ts.Node): boolean =>
+    n === array ||
+    (ts.isIdentifier(n) &&
+      ts.isVariableDeclaration(held) &&
+      held.initializer !== undefined &&
+      unwrap(held.initializer) === array &&
+      declarationOf(n) === held);
+  const hasArray = (n: ts.Node): boolean =>
+    isArray(n) || (ts.forEachChild(n, hasArray) ?? false);
+  return callsOf(sf)
+    .filter(
+      (c) =>
+        RUN_SYNC.has(c.callee) &&
+        enclosingFunction(c.node) === enclosingFunction(array) &&
+        c.node.arguments.some(hasArray)
+    )
+    .map((c) => c.node);
+}
+
+/** The calls whose result a touchpoint gives. */
+function resultCalls(sf: ts.SourceFile, t: Call): ts.CallExpression[] {
+  if (t.class === 'agent-cli') return agentRuns(sf, t);
+  const call = callAt(sf, t);
+  return call ? [call] : [];
+}
+
+/** `CL-TYPE` is unknown for an agent command that no call here runs: its output
+ * is read somewhere else, or through events. */
+export function typeNotes({
+  touchpoints,
+  sources,
+}: {
+  touchpoints: readonly Call[];
+  sources: ReadonlyMap<string, ts.SourceFile>;
+}): Note[] {
+  return touchpoints.flatMap((t) => {
+    const sf = sources.get(t.file);
+    if (!sf || t.class !== 'agent-cli' || agentRuns(sf, t).length > 0)
+      return [];
+    const evidence = [`${t.file}:${t.line}`];
+    return unknownNote({ touchpointId: t.id, rung: 'CL-TYPE', evidence });
+  });
+}
+
 /** `CL-TYPE` per touchpoint: a schema key on structured output or an
  * embedding, or a `.parse`/`.safeParse` of the call's own result in the same
- * function body (not in a nested callback). */
+ * function body (not in a nested callback). An agent command needs one for
+ * every call that runs it. */
 export function typeControls({
   touchpoints,
   sources,
@@ -230,12 +293,15 @@ export function typeControls({
     if (['structured-output', 'embedding'].includes(t.class) && t.usesSchema)
       return own('schema key at the call');
     const sf = sources.get(t.file);
-    const call = sf && callAt(sf, t);
-    if (!sf || !call) return [];
-    const fn = enclosingFunction(call);
-    const scope = fn && 'body' in fn && fn.body ? fn.body : sf;
-    const parse = parseOfResult({ scope, call });
-    if (!parse || !ts.isPropertyAccessExpression(parse.expression)) return [];
+    if (!sf) return [];
+    const parses = resultCalls(sf, t).map((call) => {
+      const fn = enclosingFunction(call);
+      const scope = fn && 'body' in fn && fn.body ? fn.body : sf;
+      return parseOfResult({ scope, call });
+    });
+    const [parse] = parses;
+    if (!parse || parses.includes(null)) return [];
+    if (!ts.isPropertyAccessExpression(parse.expression)) return [];
     const how = parse.expression.name.text;
     return own(`${how} of the result at line ${lineOf(sf, parse)}`);
   });
