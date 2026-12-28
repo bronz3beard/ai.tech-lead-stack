@@ -11,7 +11,7 @@ import type { Gap } from './scoring';
 
 export const MAX_ENTRIES = 10;
 /** Evidence items one entry shows; the rest is counted. */
-const MAX_EVIDENCE = 4;
+const MAX_EVIDENCE = 3;
 
 export interface Entry {
   folder: string;

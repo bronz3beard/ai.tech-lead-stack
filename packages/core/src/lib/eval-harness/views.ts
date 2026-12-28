@@ -1,6 +1,7 @@
 /** The JSON a model may see about one touchpoint (`show`, and the model-pass
  * prompt), before the byte cap. Pure. */
 import { unseenChecks } from './gap-groups';
+import { NO_RECIPE } from './gap-text';
 import type { GraphFile } from './graph-schema';
 import { solutionFor } from './solutions';
 
@@ -36,13 +37,13 @@ export function touchpointView(graph: GraphFile, id: string) {
 }
 
 /** What to build for each gap of a touchpoint, and for each check that could not
- * be told in case it is not there. `CL-CAPABILITY` has no recipe yet. */
+ * be told in case it is not there. */
 export function solutionsOf(graph: GraphFile, id: string) {
   const place = graph.touchpoints.find((t) => t.id === id);
   if (!place) return [];
   const build = (state: 'missing' | 'could not tell', ids: string[]) =>
     ids
-      .filter((requirement) => requirement !== 'CL-CAPABILITY')
+      .filter((requirement) => requirement !== NO_RECIPE)
       .map((requirement) => ({
         requirement,
         state,

@@ -271,8 +271,8 @@ describe('entryView', () => {
       effort: 'S',
       failureMode: entry.gaps[0].failureMode,
       cheapestControl: entry.gaps[0].cheapestControl,
-      evidence: ['src/a.ts:1', ...handlers],
-      moreEvidence: 1,
+      evidence: ['src/a.ts:1', ...handlers.slice(0, 2)],
+      moreEvidence: 2,
     });
   });
 });

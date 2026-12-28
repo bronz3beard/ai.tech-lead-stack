@@ -5,6 +5,7 @@
  * output holds no model text: model passes (E3) are merged later inside
  * `<!-- model:<touchpointId> -->` blocks only.
  */
+import { buildLines, buildSteps } from './build-steps';
 import {
   type Entry,
   MAX_ENTRIES,
@@ -16,7 +17,6 @@ import {
   unseenChecks,
   unseenEntries,
 } from './gap-groups';
-import { gapText } from './gap-text';
 import { unknownInputs } from './graph-joins';
 import type { GraphFile } from './graph-schema';
 import { type ModelPass, passTargets } from './model-pass';
@@ -194,7 +194,7 @@ const EFFORT = { S: 'small', M: 'medium', L: 'large' };
 
 /** Three lines: what is needed and where, what was looked for, the fix. Two
  * spaces at the end keep each on a line of its own when it is rendered. */
-function entryLines(entry: Entry, i: number): string[] {
+function entryLines(entry: Entry, i: number, fix: string): string[] {
   const e = entryView(entry);
   const why = entry.gaps[0].whyNotDeterministic;
   const [place, ...others] = e.evidence.map((x) => inFolder(x, e.folder));
@@ -203,7 +203,7 @@ function entryLines(entry: Entry, i: number): string[] {
   return [
     `${i + 1}. **${NEEDS[needOf(e.requirement)]}** (\`${e.requirement}\`) · ${e.class} in \`${e.folder}\` · ${e.places} ${e.places === 1 ? 'place' : 'places'} · priority ${e.lowerBound ? '≥ ' : ''}${num(e.priority)} · ${EFFORT[e.effort]} effort  `,
     `   ${e.failureMode}${why ? ` ${why}` : ''} See ${placeLink(e.evidence[0], place)}${also}${more}.  `,
-    `   Fix: ${e.cheapestControl}`,
+    `   Fix: ${fix}`,
   ];
 }
 
@@ -305,8 +305,10 @@ function noGap(graph: GraphFile): string {
   return `No gap was found, but ${count(unseen, 'place')} ${unseen === 1 ? 'has' : 'have'} a check that could not be told. See ${where.join(' and ')}.`;
 }
 
+type Link = ReturnType<typeof buildSteps>['link'];
+
 /** The first ten entries, with a count of what they leave out. */
-function whatToBuild(graph: GraphFile): string[] {
+function whatToBuild(graph: GraphFile, link: Link): string[] {
   const gaps = graph.gaps.length;
   if (!gaps) return [noGap(graph)];
   const all = rankedEntries(graph);
@@ -328,7 +330,11 @@ function whatToBuild(graph: GraphFile): string[] {
     ? ` The other ${evals === 1 ? 'gap is an [eval' : `${evals} gaps are [evals`} to add](#evals-to-add).`
     : '';
   return [
-    ...top.flatMap(entryLines),
+    ...top.flatMap((e, i) => {
+      const ids = new Set(e.gaps.map((g) => g.touchpointId));
+      const places = graph.touchpoints.filter((t) => ids.has(t.id));
+      return entryLines(e, i, link(places, e.requirement));
+    }),
     '',
     `${shown}${others} [graph.json](graph.json) lists every gap one by one.`,
     ...(top.some((e) => e.gaps[0].lowerBound) ? lowerBoundLines(graph) : []),
@@ -340,15 +346,12 @@ const openCell = (e: { evidence: string; moreEvidence: number }) =>
 
 /** Every place that needs an eval and is not ranked, by file: first those with
  * none, then those where one may be there. */
-function evalLines(graph: GraphFile): string[] {
+function evalLines(graph: GraphFile, link: Link): string[] {
   const { missing, unproven } = evalsToAdd(graph);
   if (!missing.length && !unproven.length) return [];
   const cells = ({ place, requirements }: (typeof missing)[number]) => {
     const at = `${place.file}:${place.line}`;
-    const build = requirements.map(
-      (id) =>
-        `${gapText({ cls: place.class, requirement: id }).cheapestControl} (\`${id}\`)`
-    );
+    const build = requirements.map((id) => `${link([place], id)} (\`${id}\`)`);
     return [placeLink(at, at), place.class, build.join('; ')];
   };
   return [
@@ -380,7 +383,7 @@ function evalLines(graph: GraphFile): string[] {
 
 /** Every harness check that may be there but was not proven, with a file to
  * open. */
-function couldNotTell(graph: GraphFile): string[] {
+function couldNotTell(graph: GraphFile, link: Link): string[] {
   const entries = unseenEntries(graph);
   if (!entries.length) return [];
   const checks = entries.reduce((n, e) => n + e.places.length, 0);
@@ -394,7 +397,7 @@ function couldNotTell(graph: GraphFile): string[] {
       ['Check', 'What it does', 'Folder', 'Kind', 'Places', 'Open'],
       entries.map((e) => [
         `\`${e.requirement}\``,
-        gapText({ cls: e.class, requirement: e.requirement }).cheapestControl,
+        link(e.places, e.requirement),
         `\`${e.folder}\``,
         e.class,
         String(e.places.length),
@@ -458,6 +461,7 @@ export function renderReport({
   kinds: ReadonlyMap<string, Kind>;
   passes?: { merged: readonly ModelPass[]; dropped: readonly string[] };
 }): string {
+  const { steps, link } = buildSteps(graph);
   const matrix = graph.touchpoints.map((t) => {
     const ids = [...new Set([...t.requirements.required, ...t.present])];
     const byKind = KINDS.map((kind) => {
@@ -502,11 +506,11 @@ export function renderReport({
     '',
     usageLine(graph),
     '',
-    'An **eval** is a set of known cases that shows whether the answers are still good. A **harness check** is code around the model, such as a schema, a test on every pull request or an input limit. A place counts once under each need, and as "could not be told" when a check may be there but was not proven. [Where AI is used](#where-ai-is-used) shows them by folder. Below, one entry is one fix for all its places.',
+    'An **eval** is a set of known cases that shows whether the answers are still good. A **harness check** is code around the model, such as a schema, a test on every pull request or an input limit. Below, one entry is one fix for all its places.',
     '',
     '## What to build first',
     '',
-    ...whatToBuild(graph),
+    ...whatToBuild(graph, link),
     '',
     '## Stack',
     '',
@@ -530,15 +534,20 @@ export function renderReport({
         ]
       : []),
     '',
-    ...evalLines(graph),
-    ...couldNotTell(graph),
+    ...evalLines(graph, link),
+    ...couldNotTell(graph, link),
+    ...buildLines(steps),
     '## Where AI is used',
     '',
     ...(graph.touchpoints.length
-      ? table(
-          ['Folder', 'Kind', 'Places', 'Has', 'Needs', 'Could not tell'],
-          usageRows(graph, kinds)
-        )
+      ? [
+          'In the first line of this report a place counts once under each need, and as "could not be told" when a check may be there but was not proven.',
+          '',
+          ...table(
+            ['Folder', 'Kind', 'Places', 'Has', 'Needs', 'Could not tell'],
+            usageRows(graph, kinds)
+          ),
+        ]
       : [usageLine(graph)]),
     '',
     '## Coverage matrix',

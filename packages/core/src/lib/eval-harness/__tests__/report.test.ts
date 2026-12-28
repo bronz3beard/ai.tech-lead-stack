@@ -229,9 +229,12 @@ describe('renderReport', () => {
     );
   });
 
-  it('leaves the folder out only for a file right in it', () => {
+  it.each([
+    ['a src/a.ts:1', 'a a.ts:1'],
+    ['b src/lib/b.ts:2', 'b src/lib/b.ts:2'],
+    ['c lib/src/c.ts:3', 'c lib/src/c.ts:3'],
+  ])('leaves the folder out only for a file right in it: %s', (item, shown) => {
     const server = touchpoint({ class: 'mcp-tool-surface' });
-    const evidence = ['a src/a.ts:1', 'b src/lib/b.ts:2', 'c lib/src/c.ts:3'];
     const text = renderReport({
       graph: buildGraph({
         ...input,
@@ -242,15 +245,13 @@ describe('renderReport', () => {
             touchpointId: server.id,
             rung: 'CL-TYPE',
             state: 'absent',
-            evidence,
+            evidence: [item],
           },
         ],
       }),
       kinds,
     });
-    expect(text).toContain(
-      ', `a a.ts:1`, `b src/lib/b.ts:2`, `c lib/src/c.ts:3`.'
-    );
+    expect(text).toContain(`#L1), \`${shown}\`.  \n`);
   });
 
   it('prints a lower-bound priority as one, and says once which audits did not run', () => {
@@ -291,7 +292,7 @@ describe('renderReport', () => {
     );
     expect(section).toContain('1 check at 1 place');
     expect(section).toContain(
-      '| `CL-GATE` | Test this file on every pull request | `src` | mcp-tool-surface | 1 | `scripts/smoke.test.ts` and 1 more |'
+      '| `CL-GATE` | [Test this file on every pull request](#test-this-file-on-every-pull-request) | `src` | mcp-tool-surface | 1 | `scripts/smoke.test.ts` and 1 more |'
     );
     // With nothing else missing, the first screen still points to it.
     expect(gate(['CL-TYPE'])).toContain(
@@ -338,10 +339,10 @@ describe('renderReport', () => {
     const rows = section.split('\n').filter((l) => l.startsWith('| [`'));
     expect(rows).toHaveLength(13); // every one of them, not a count
     expect(rows[11]).toBe(
-      '| [`src/x.ts:1`](../../../../src/x.ts#L1) | text-generation | Add an eval for this call (`CL-EVAL`); Measure a judge against answers a person has marked (`CL-JUDGE`) |'
+      '| [`src/x.ts:1`](../../../../src/x.ts#L1) | text-generation | [Add an eval for this call](#add-an-eval-for-this-call) (`CL-EVAL`); [Measure a judge against answers a person has marked](#measure-a-judge-against-answers-a-person-has-marked) (`CL-JUDGE`) |'
     );
     expect(rows[12]).toBe(
-      '| [`p/0.md:1`](../../../../p/0.md#L1) | prompt | Add an eval for this prompt (`CL-EVAL`) | `evals/all.mjs` |'
+      '| [`p/0.md:1`](../../../../p/0.md#L1) | prompt | [Add an eval for this prompt](#add-an-eval-for-this-prompt) (`CL-EVAL`) | `evals/all.mjs` |'
     );
     expect(section).toContain('**Not found** at 12 places');
     expect(section).toContain('**Not proven** at 1 place');

@@ -75,7 +75,7 @@ flowchart LR
     C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts,<br/>solutions.ts + test-paths.ts"]
     S["sources.ts + retro-entries.ts<br/>audit findings, ai-impact, retro ledger"] --> G
     G --> J[("graph.json")]
-    J --> R["report.ts<br/>report.md"]
+    J --> R["report.ts + gap-groups.ts, build-steps.ts<br/>report.md"]
     J --> V["views.ts + cap.ts<br/>summary, show"]
     V --> M["model-pass.ts<br/>pass-prompt, pass-wrap, merge"]
     M --> R
@@ -717,13 +717,14 @@ so a, b and c can add up to more than n; c is the number of places with at least
 one unknown check. Then **What to build first** has at most ten entries of three
 lines each. The first line of an entry says whether the places need an eval or a
 harness check, and gives the folder, the number of places, the priority and the
-effort. The second says what goes wrong and links to the first place; up to
-three more places, or handlers a detector found unchecked, follow, and the rest
-is counted. A path without a folder is in the folder of the entry. The third
-line is the fix. A line below says how many entries and gaps are shown of how
-many; `graph.json` lists every gap. A last line explains `≥` and names, once for
-the whole report, the audits whose findings are not there. With no gap, the
-report says so, and how many places have a check that could not be told.
+effort. The second says what goes wrong and links to the first place; up to two
+more places, or handlers a detector found unchecked, follow, and the rest is
+counted. A path without a folder is in the folder of the entry. The third line
+is the fix, a link to its recipe. A line below says how many entries and gaps
+are shown of how many; `graph.json` lists every gap. A last line explains `≥`
+and names, once for the whole report, the audits whose findings are not there.
+With no gap, the report says so, and how many places have a check that could not
+be told.
 
 A missing eval (`CL-EVAL`, `CL-JUDGE`) is one of these entries only when a
 finding or a retro entry points at its place, so harness checks come first. The
@@ -746,14 +747,19 @@ Then come:
    is the one most of the places share in the `notes` of `graph.json`; without a
    note it is the place itself. These rows and the not proven evals add up to
    the unknown checks of the graph.
-4. **Where AI is used**: one row per folder and touchpoint class, with the
+4. **How to build each one**: every recipe of [What to build](#what-to-build)
+   that this repository needs, once, with all its places, the code for the first
+   one and when it is done. The entries, the evals and the unknown checks link
+   to it. Two recipes with one title have the kind of place or the language
+   behind it.
+5. **Where AI is used**: one row per folder and touchpoint class, with the
    number of places, the checks they have, need, and could not be told, each
    with its number of places.
-5. **Coverage matrix**: one row per touchpoint with its rungs grouped by ladder
+6. **Coverage matrix**: one row per touchpoint with its rungs grouped by ladder
    kind (✓ present, ✗ missing, ? unknown), its LR7 checks, unvetted rungs and
    priority, with what is unknown about that touchpoint only.
-6. **Checks**: the judge checks (P15, P21).
-7. **What I could not see**: detector gaps, each language not parsed again (from
+7. **Checks**: the judge checks (P15, P21).
+8. **What I could not see**: detector gaps, each language not parsed again (from
    `couldNotSee`), known CI files other than GitHub Actions (named, not read),
    sources with their status and command or file, the ai-impact line and the
    detector-limits table. P16–P18 are listed there as not computed in v1.

@@ -26,8 +26,9 @@ const EFFORT: Readonly<Record<string, GapText['effort']>> = {
   'LR7-schema-tools': 'M',
 };
 
-/** The ladder only proposes this rung, so no gap needs it and it has no
- * solution yet. */
+/** The seed ladder only proposes this rung, so it has no recipe yet. A ladder of
+ * your own can ask for it. */
+export const NO_RECIPE = 'CL-CAPABILITY';
 const CAPABILITY_FIX =
   'Check an allowlist of tools, commands or paths in code before acting.';
 
@@ -119,7 +120,7 @@ export function gapText({
   if (failureMode === undefined || effort === undefined)
     throw new Error(`no gap text for ${cls} ${requirement}`);
   const cheapestControl =
-    requirement === 'CL-CAPABILITY'
+    requirement === NO_RECIPE
       ? CAPABILITY_FIX
       : recipeFor({ cls, requirement }).title;
   return { failureMode, cheapestControl, effort };
