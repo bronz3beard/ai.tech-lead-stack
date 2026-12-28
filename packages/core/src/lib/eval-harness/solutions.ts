@@ -10,6 +10,7 @@ import ts from 'typescript';
 import { MODELS } from '../ai/constants';
 import type { Touchpoint } from './inventory-schema';
 import { placeOf } from './prompt-names';
+import type { Manifest } from './package-scripts';
 import { isParsed } from './required-controls';
 
 export interface Solution {
@@ -23,7 +24,9 @@ export interface Solution {
 type Place = Pick<Touchpoint, 'class' | 'file' | 'line'>;
 /** A solution for any place: only its files depend on the place. */
 interface Recipe extends Omit<Solution, 'files'> {
-  files: (place: Place) => Solution['files'];
+  /** The manifests are those of the project; without them the files say what
+   * depends on them. */
+  files: (place: Place, manifests?: readonly Manifest[]) => Solution['files'];
 }
 
 // A schema with example fields would look like a check and be none, so in the
@@ -102,39 +105,61 @@ const newFile = (path: string, code: string) => ({
   code: `${path.endsWith('.yml') ? '#' : '//'} If this file exists, keep it and add only what is missing.\n${code}`,
 });
 
-/** A line for "scripts" in `package.json`. */
+/** A line for "scripts" in the `package.json` of a folder. */
 const script = ({
   key,
   command,
   where = 'In "scripts"',
+  folder = '',
 }: {
   key: string;
   command: string;
   where?: string;
+  folder?: string;
 }) => ({
-  path: 'package.json',
+  path: path.posix.join(folder, 'package.json'),
   code: `// ${where}:\n${JSON.stringify(key)}: ${JSON.stringify(command)}`,
 });
 
 /** A command and a workflow read such a path as itself. Any other one could
  * start a program there, or be two paths. */
-const isPlain = (file: string) => /^(?!-)[\w./@-]+$/.test(file);
+const isPlain = (file: string) => /^(?!-)[\w./@-]*$/.test(file);
 
-/** A workflow that runs `steps`, the last one being the check. Its name is not
- * `ci.yml`, which a project may have for something else. */
-const workflow = (...steps: string[]) =>
-  newFile(
+/** A workflow that runs `steps` in `folder`, the last one being the check. Its
+ * name is not `ci.yml`, which a project may have for something else. */
+function workflow({
+  steps,
+  folder = '',
+  note,
+}: {
+  steps: readonly string[];
+  folder?: string;
+  note?: string;
+}) {
+  const notes = [
+    'Another workflow runs on pull requests already? Add only the last step to it.',
+    '"npm" is an example: use your own package manager.',
+    ...(note ? [note] : []),
+    ...(isPlain(folder)
+      ? []
+      : [
+          'Add to every "run": working-directory, with the folder of this package in quotes.',
+        ]),
+  ];
+  const at =
+    folder && isPlain(folder) ? `\n        working-directory: ${folder}` : '';
+  return newFile(
     '.github/workflows/ai-checks.yml',
-    `# Another workflow runs on pull requests already? Add only the last line to its steps.
-# "npm" is an example: use your own package manager.
+    `# ${notes.join('\n').replaceAll('\n', '\n# ')}
 on: pull_request
 jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-${steps.map((step) => `      - ${step}`).join('\n')}`
+${steps.map((step) => `      - run: ${step}${at}`).join('\n')}`
   );
+}
 
 /** The name a file in `dir` imports `file` by: TypeScript leaves the ending out,
  * JavaScript run by Node needs it. */
@@ -148,14 +173,36 @@ function importName(dir: string, file: string) {
 
 /** The import is a comment, so the pasted file alone tests nothing and closes
  * no gap. */
-const startingTest = (from: string) => `// 1. Import the function to test:
+const startingTest = (
+  from: string,
+  isNode: boolean
+) => `// 1. Import the function to test:
 // import { ask } from '${from}';
-// With vitest, also: import { it } from 'vitest'; with node --test: from 'node:test'.
+${
+  isNode
+    ? "import { it } from 'node:test';"
+    : "// With vitest, also: import { it } from 'vitest'; with node --test: from 'node:test'."
+}
 
 it('gives the right result with a fake model', async () => {
   // 2. Call it with a model that always gives the same answer, and check the result.
   throw new Error('Not written yet');
 });`;
+
+const UNKNOWN_PACKAGE = `The steps have to run where the package.json with your "test" script is. Is that not the
+first folder? Add to both: working-directory: <its folder>. No "test" script? Add one.`;
+
+/** The package that holds `file`, by the nearest `package.json` above it. */
+function packageOf(file: string, manifests: readonly Manifest[]) {
+  const above = manifests.filter(
+    ({ dir }) => dir === '' || file.startsWith(`${dir}/`)
+  );
+  const [own] = above.sort((a, b) => b.dir.length - a.dir.length);
+  const test = own?.scripts.test ?? '';
+  // What `npm init` writes stops with an error.
+  const hasTest = test !== '' && !test.includes('no test specified');
+  return { folder: own?.dir ?? '', hasTest };
+}
 
 /** A TypeScript helper in the folder of `file`, without its types when that file
  * is JavaScript, and the line that imports it. */
@@ -507,7 +554,9 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
     need: 'harness',
     title: 'Run the prompt check on every pull request',
     files: () => [
-      workflow('run: npm run validate:prompts # or your own check script'),
+      workflow({
+        steps: ['npm run validate:prompts # or your own check script'],
+      }),
     ],
     doneWhen: 'A broken prompt turns a pull request red.',
   },
@@ -556,14 +605,34 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
   'CL-GATE': {
     need: 'harness',
     title: 'Test this file on every pull request',
-    files: ({ file }) => {
+    files: ({ file }, manifests) => {
       const { dir, name, ext } = path.posix.parse(file);
+      const own = manifests && packageOf(file, manifests);
+      const hasNoTest = own?.hasTest === false;
       return [
         newFile(
-          path.posix.join(dir, `${name}.test${ext}`),
-          startingTest(importName(dir, file))
+          // `tsx --test` finds no `.test.tsx`.
+          path.posix.join(
+            dir,
+            `${name}.test${hasNoTest ? ext.replace('x', '') : ext}`
+          ),
+          startingTest(importName(dir, file), hasNoTest)
         ),
-        workflow('run: npm ci', 'run: npm test'),
+        ...(hasNoTest
+          ? [
+              script({
+                key: 'test',
+                command: 'npx tsx --test',
+                where: 'In "scripts". Have you a test runner? Use that one',
+                folder: own.folder,
+              }),
+            ]
+          : []),
+        workflow({
+          steps: ['npm ci', 'npm test'],
+          folder: own?.folder,
+          note: own ? undefined : UNKNOWN_PACKAGE,
+        }),
       ];
     },
     doneWhen: 'Breaking this file turns a pull request red.',
@@ -631,9 +700,12 @@ folder and ask again, or build it by hand.`;
 export function solutionFor({
   place,
   requirement,
+  manifests,
 }: {
   place: Place;
   requirement: string;
+  /** Every `package.json` of the project, when the caller has them. */
+  manifests?: readonly Manifest[];
 }): Solution {
   const recipe = recipeFor({ cls: place.class, requirement });
   const shown = place.file.replace(BREAKS_OUT, '?');
@@ -646,7 +718,7 @@ export function solutionFor({
   const isSame = place.class === 'prompt' || requirement === 'CL-JUDGE';
   const files =
     isSame || isParsed(place.file)
-      ? recipe.files(place)
+      ? recipe.files(place, manifests)
       : [
           {
             path: `${place.file}:${place.line}`,

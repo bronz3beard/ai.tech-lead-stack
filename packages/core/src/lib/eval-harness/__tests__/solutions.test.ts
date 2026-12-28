@@ -5,9 +5,10 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import ts from 'typescript';
+import { parse as parseYaml } from 'yaml';
 
 import type { TouchpointClass } from '../inventory-schema';
-import { CODE_FILE } from '../package-scripts';
+import { CODE_FILE, type Manifest } from '../package-scripts';
 import { type Solution, solutionFor } from '../solutions';
 import { type Files, graphOf } from './fixtures/graph-of';
 import { typeErrors } from './fixtures/type-errors';
@@ -184,6 +185,7 @@ const withPrompt = (evalFile: string, prompt: string) => (built: Files) => ({
   ...built,
   [evalFile]: built[evalFile].replace("PROMPT = ''", `PROMPT = '${prompt}'`),
 });
+const CI = '.github/workflows/ai-checks.yml';
 const RECORD = '.ai/judge-calibration.json';
 /** Fills in the day the judge ran. */
 const withDate = (built: Files) => ({
@@ -438,6 +440,14 @@ const withRecord = (list: string | undefined, code: string) => {
   });
 };
 
+const manifestsIn = (repo: Files): Manifest[] =>
+  Object.entries(repo)
+    .filter(([file]) => path.posix.basename(file) === 'package.json')
+    .map(([file, text]) => ({
+      dir: path.posix.dirname(file).replace(/^\.$/, ''),
+      scripts: JSON.parse(text).scripts,
+    }));
+
 /** The repository after a developer has put the recipe in, and kept each file
  * that was there, as its first line asks. */
 const paste = (
@@ -447,7 +457,8 @@ const paste = (
   const built = { ...repo };
   for (const { path: to, code } of solution.files)
     if (body && to.startsWith(`${file}:`)) built[file] = body(code);
-    else if (to === 'package.json') built[to] = withScripts(repo[to], code);
+    else if (path.posix.basename(to) === 'package.json')
+      built[to] = withScripts(repo[to], code);
     else if (to === RECORD) built[to] = withRecord(repo[to], code);
     else if (repo[to] === undefined) built[to] = code;
     else expect(code.split('\n')[0]).toContain('If this file exists, keep it');
@@ -521,6 +532,109 @@ it('leaves no type error in the code around it, untouched or filled in', () => {
     }));
   });
   expect(typeErrors(repos)).toEqual([]);
+});
+
+describe('the pull request job', () => {
+  const NONE = '{"scripts":{}}';
+  const APP = 'packages/app/src/f.ts';
+  /** Where the job runs its steps, and the test script there. */
+  const jobOf = (repo: Files, file: string) => {
+    const place = { class: 'text-generation', file, line: 1 } as const;
+    const manifests = manifestsIn(repo);
+    const solution = solutionFor({ place, requirement: 'CL-GATE', manifests });
+    const built = paste({ repo, file }, solution);
+    const { steps } = parseYaml(built[CI]).jobs.checks;
+    const dirs = steps.slice(1).map((s: Record<string, string>) => {
+      return s['working-directory'] ?? '';
+    });
+    const manifest = built[path.posix.join(dirs[0], 'package.json')];
+    return {
+      runs: steps.slice(1).map((s: { run: string }) => s.run),
+      dirs,
+      test: JSON.parse(manifest ?? NONE).scripts.test,
+      built,
+      text: built[CI],
+    };
+  };
+
+  it.each([
+    ['the root', { 'package.json': PKG }, F, '', 'jest'],
+    ['a root without tests', { 'package.json': NONE }, F, '', 'npx tsx --test'],
+    [
+      'the root of npm init',
+      {
+        'package.json':
+          '{"scripts":{"test":"echo \\"Error: no test specified\\" && exit 1"}}',
+      },
+      F,
+      '',
+      'npx tsx --test',
+    ],
+    [
+      'a component of a root without tests',
+      { 'package.json': NONE },
+      'src/f.tsx',
+      '',
+      'npx tsx --test',
+    ],
+    [
+      'a package with tests',
+      { 'package.json': NONE, 'packages/app/package.json': PKG },
+      APP,
+      'packages/app',
+      'jest',
+    ],
+    [
+      'a package without tests',
+      { 'package.json': PKG, 'packages/app/package.json': NONE },
+      APP,
+      'packages/app',
+      'npx tsx --test',
+    ],
+  ])(
+    'runs a test script that is there: %s',
+    async (_, own, file, dir, test) => {
+      const repo = { ...own, [file]: POSTED } as Files;
+      const job = jobOf(repo, file);
+      expect(job.runs).toEqual(['npm ci', 'npm test']);
+      expect(job).toMatchObject({ dirs: [dir, dir], test });
+      // The test of a project without a runner is for the one it gets.
+      const testFile = file.replace(/\.tsx?$/, '.test.ts');
+      const isNode = job.built[testFile].includes(
+        "\nimport { it } from 'node:test';"
+      );
+      expect(isNode).toBe(test !== 'jest');
+      const written = withImport(testFile)(job.built);
+      expect(await gapsIn(written)).not.toContain(`${file} CL-GATE`);
+    }
+  );
+
+  it.each([
+    'my app',
+    'x: y',
+    'a\u00a0b',
+    '$' + '{{ github.token }}',
+    '- name',
+    '#x',
+  ])('says in words where to run for a folder called %s', (name) => {
+    const file = `packages/${name}/f.ts`;
+    const { dirs, text } = jobOf(
+      { [`packages/${name}/package.json`]: PKG, [file]: POSTED },
+      file
+    );
+    expect(dirs).toEqual(['', '']);
+    expect(text).toContain('# Add to every "run": working-directory');
+    expect(text).not.toContain(name);
+  });
+
+  it('says what it does not know when nobody gives it the packages', () => {
+    const place = { class: 'text-generation', file: F, line: 1 } as const;
+    const { files } = solutionFor({ place, requirement: 'CL-GATE' });
+    expect(files.map((f) => f.path)).toEqual(['src/f.test.ts', CI]);
+    expect(files[1].code).toMatch(
+      /^# .*working-directory.*No "test" script\?/m
+    );
+  });
 });
 
 describe('the check of what an agent command printed', () => {

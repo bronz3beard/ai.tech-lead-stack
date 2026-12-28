@@ -636,6 +636,11 @@ could turn into code of its own. A command names a folder only when its name has
 nothing but letters, digits and `_ . / @ -`; for any other the recipe says what
 to add by hand.
 
+`solutionFor` can get the `package.json` files of the project. With them the
+pull request job runs in the folder of the package that holds the file, and a
+package without a `test` script gets one. Without them the job says what to look
+up.
+
 An eval has the name of the whole path of its file (`src/a/client.ts` gives
 `src-a-client`, `src/b/client.ts` another one), and the pull request job is in
 `ai-checks.yml`, so a recipe replaces no file. Where one may exist, its first
