@@ -884,3 +884,45 @@ it.each<[string, string, string]>([
   );
   expect(time).toBeLessThan(8_000);
 });
+
+const MANY = 4_000;
+const each = (text: (i: number) => string) =>
+  Array.from({ length: MANY }, (_, i) => text(i)).join('');
+it.each<[string, string, string, number]>([
+  [
+    'an eval that only prints',
+    'evals/run.py',
+    each((i) => `print(f${i}("q"))\n`),
+    0,
+  ],
+  [
+    'one test',
+    TEST,
+    `def test_a():\n${each((i) => `    assert f${i}("q") == "a"\n`)}`,
+    MANY,
+  ],
+])('stays fast on many AI calls in %s', (_, file, text, want) => {
+  const product = `from openai import OpenAI\n\nclient = OpenAI()\n${each((i) => `\ndef f${i}(q):\n    return client.responses.create(input=q)\n`)}`;
+  const calls = product
+    .split('\n')
+    .flatMap((line, i) =>
+      line.includes('.create(')
+        ? [{ file: FILE, line: i + 1, callee: 'responses.create' }]
+        : []
+    );
+  let proven = 0;
+  const time = timeOf(() => {
+    const proves = pythonTests({
+      texts: [
+        { file: FILE, text: product },
+        { file, text: `from app.ask import *\n\n\n${text}` },
+      ],
+      unread: [],
+      projects: [''],
+      calls,
+    }).proves(file, { isEval: file !== TEST });
+    proven = calls.filter(proves).length;
+  });
+  expect(proven).toBe(want);
+  expect(time).toBeLessThan(3_000);
+});

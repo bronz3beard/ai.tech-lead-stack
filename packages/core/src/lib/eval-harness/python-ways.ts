@@ -605,15 +605,11 @@ export function pythonWays({
     return { seen, classes, waiting, read };
   };
 
-  /** Whether an eval judges what a call gives. */
+  /** Whether an eval judges what the parts on the way to a call give. */
   const judgesIn = (
-    seen: ReadonlySet<Part>,
-    leads: ReadonlySet<string>,
+    leading: readonly Part[],
     asked: Pick<Followed, 'own' | 'fixtures' | 'effort'>
   ) => {
-    const leading = [...seen].filter(
-      (p) => !isTestSide(p.file) && leads.has(nameIn(p.file, p.name))
-    );
     const answers = new Set(
       leading.filter(
         (p) =>
@@ -677,9 +673,16 @@ export function pythonWays({
       }
       const { seen, read } = ran;
       if (at.effort.left <= 0) return () => false;
+      const ofProduct = new Map<string, Part[]>();
+      for (const p of seen)
+        if (!isTestSide(p.file)) addTo(ofProduct, nameIn(p.file, p.name), p);
+      /** What runs of the product on the way to a call. */
+      const onTheWay = oncePer((leads: ReadonlySet<string>) =>
+        [...leads].flatMap((node) => ofProduct.get(node) ?? [])
+      );
       const judges = oncePer(
         (leads: ReadonlySet<string>) =>
-          mode === 'test' || judgesIn(seen, leads, asked)
+          mode === 'test' || judgesIn(onTheWay(leads), asked)
       );
       const comesTo = (call: Call): boolean => {
         const found = statementsIn(call.file).get(call.line);
@@ -703,18 +706,15 @@ export function pythonWays({
               flows('eval').isSureAt(call.file).has(line.at);
       };
       return (call) => {
+        if (!comesTo(call)) return false;
         const { leads, surely } = leadsTo(call);
         return (
-          comesTo(call) &&
           judges(leads) &&
           (mode !== 'test' ||
             (claims.sawAsked(asked.own, chainOf(call)) !== false &&
               !mayBeOff({
                 own: asked.own,
-                onTheWay: [...seen].filter(
-                  (p) =>
-                    !isTestSide(p.file) && leads.has(nameIn(p.file, p.name))
-                ),
+                onTheWay: onTheWay(leads),
                 chain: chainOf(call),
               }))) &&
           !standIns.handsOver({

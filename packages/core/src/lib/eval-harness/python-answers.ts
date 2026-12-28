@@ -105,6 +105,16 @@ export function pythonAnswers({
     return by;
   });
 
+  /** Whether a line of a function compares something, whatever it is. */
+  const doesCompare = oncePer((part: Part) =>
+    statementsOf(part).some(
+      ({ line: { text }, word }) =>
+        !/^\s*(?:if\s+__name__|raise)\b/.test(text) &&
+        word !== 'for' &&
+        comparesText(text)
+    )
+  );
+
   return ({
     own,
     ...asked
@@ -181,13 +191,6 @@ export function pythonAnswers({
     });
     if (isFound || isSeen) return isFound;
     // It asks for the answer in another way, such as an address of the app.
-    return all.some((part) =>
-      statementsOf(part).some(
-        ({ line: { text }, word }) =>
-          !/^\s*(?:if\s+__name__|raise)\b/.test(text) &&
-          word !== 'for' &&
-          comparesText(text)
-      )
-    );
+    return all.some(doesCompare);
   };
 }

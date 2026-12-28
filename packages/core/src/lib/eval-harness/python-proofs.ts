@@ -342,6 +342,8 @@ export function pythonProofs({
     });
   };
 
+  const isReplay = oncePerKey((node) => isLineAt(node, REPLAYS));
+
   /** What runs for each test of a file, or below a `conftest.py`. */
   const forAllIn = oncePerKey((file) =>
     (read.get(file)?.blocks ?? [])
@@ -421,7 +423,7 @@ export function pythonProofs({
       const to = holders.get(call)!;
       return (
         by.some((n) => replacing(to).has(n) || standIns?.(to).has(n)) ||
-        (isEval && by.some((n) => isLineAt(n, REPLAYS)))
+        (isEval && by.some(isReplay))
       );
     };
     const reached = reachedFrom({ graph: imports.graph, from: [file] });

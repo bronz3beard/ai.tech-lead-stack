@@ -87,43 +87,63 @@ export function pythonStandIns({
     return out;
   };
 
-  /** The parameters of a function of the product that it uses instead of
-   * something that surely leads to the calls. */
-  const insteadIn = oncePer((leads: ReadonlySet<string>) => {
-    const known = new Map<Part, Map<string, boolean>>();
-    const isInstead = (part: Part, name: string, depth = 0): boolean => {
-      const all = known.get(part) ?? new Map<string, boolean>();
-      known.set(part, all);
-      const before = all.get(name);
-      if (before !== undefined || depth > MAX_DEPTH) return before ?? false;
-      // Functions that call each other come back here.
-      all.set(name, false);
-      const isLeading = ({ use }: Found) =>
-        names.partsFor(part, use).parts.some((p) => leads.has(nodeOf(p)));
-      /** `reply(question, ask=ask)` */
-      const isHandedOn = (text: string, { use }: Found) =>
-        use.root === name &&
-        use.chain.length === 0 &&
-        use.within !== null &&
-        calledAs(part, use.within.name).some((p) => {
-          const at = { call: use.within!.at, at: use.at };
-          const to = parameterAt({ part: p, text, ...at });
-          return !!to && isInstead(p, to, depth + 1);
-        });
-      const does =
-        insteadOf(part, name).some((code) => namesIn(code).some(isLeading)) ||
-        statementsOf(part).some(({ line, found }) =>
-          found.some((f) => isHandedOn(line.text, f))
-        );
-      all.set(name, does);
-      return does;
+  const known = new Map<Part, Map<string, Set<string>>>();
+  /** What a function of the product uses when it does not get a parameter, by
+   * the names in the graph. */
+  const insteadFor = (part: Part, name: string, depth = 0): Set<string> => {
+    const all = known.get(part) ?? new Map<string, Set<string>>();
+    known.set(part, all);
+    const before = all.get(name);
+    if (before) return before;
+    const nodes = new Set<string>();
+    if (depth > MAX_DEPTH) return nodes;
+    // Functions that call each other come back here.
+    all.set(name, nodes);
+    const add = (node: string) => {
+      if (nodes.size < MAX_NAMES) nodes.add(node);
     };
-    return oncePer((part: Part) =>
-      parametersOf(part)
-        .slice(0, MAX_NAMES)
-        .filter((name) => isInstead(part, name))
-    );
-  });
+    for (const code of insteadOf(part, name))
+      for (const { use } of namesIn(code))
+        for (const p of names.partsFor(part, use).parts) add(nodeOf(p));
+    /** `reply(question, ask=ask)` */
+    for (const { line, found } of statementsOf(part))
+      for (const { use } of found) {
+        const { root, chain, within, at } = use;
+        if (root !== name || chain.length > 0 || !within) continue;
+        const place = { text: line.text, call: within.at, at };
+        for (const p of calledAs(part, within.name)) {
+          const to = parameterAt({ part: p, ...place });
+          if (to) insteadFor(p, to, depth + 1).forEach(add);
+        }
+      }
+    return nodes;
+  };
+  /** The parameters of a function that take the place of something. */
+  const insteadIn = oncePer(
+    (part: Part) =>
+      new Map(
+        parametersOf(part)
+          .slice(0, MAX_NAMES)
+          .map((name) => [name, insteadFor(part, name)] as const)
+          .filter(([, nodes]) => nodes.size > 0)
+      )
+  );
+  /** The calls in a function of a test that may give such a parameter. */
+  const givingIn = oncePer((part: Part) =>
+    statementsOf(part).flatMap(({ line: { text }, found }) =>
+      found.flatMap(({ use, end }) => {
+        if (!use.isCalled) return [];
+        let call = text.indexOf('(', use.at);
+        let called = calledAs(part, [use.root, ...use.chain].join('.'));
+        if (called.length === 0) {
+          called = firstOf(part, found, call);
+          if (called.length > 0) call = nextSign(text, call + 1, ',)');
+        }
+        const taking = called.filter((p) => insteadIn(p).size > 0);
+        return taking.length > 0 ? [{ text, found, call, end, taking }] : [];
+      })
+    )
+  );
 
   type Asked = Pick<Followed, 'fixtures' | 'effort'> & { own: readonly Part[] };
   /** What a class of the test has, also from the classes that it extends. */
@@ -179,7 +199,6 @@ export function pythonStandIns({
     const asked = callee === 'endpoint' ? SENDS : `${last}(?:_\\w+)?`;
     const isAsked = new RegExp(`^(?:${asked}|__getattr__)$`);
     const doesLead = (p: Part) => leads.has(nodeOf(p));
-    const placesOf = insteadIn(surely);
     /** Whether the test also has the names on the way to the method: `responses`
      * of `client.responses.create`. */
     const hasNames = oncePer((_: null) => {
@@ -245,34 +264,22 @@ export function pythonStandIns({
     /** The arguments that take the place of something that leads there. */
     const others: { part: Part; found: Found[]; from: number; to: number }[] =
       [];
-    for (const part of own) {
-      effort.left -= sizeOf(part);
-      for (const { line, found } of statementsOf(part))
-        for (const { use, end } of found) {
-          if (!use.isCalled) continue;
-          const { text } = line;
-          let call = text.indexOf('(', use.at);
-          let called = calledAs(part, [use.root, ...use.chain].join('.'));
-          if (called.length === 0) {
-            called = firstOf(part, found, call);
-            if (called.length > 0) call = nextSign(text, call + 1, ',)');
-          }
-          const taking = called.filter((p) => placesOf(p).length > 0);
-          for (let from = call + 1; taking.length > 0 && from < end;) {
-            const to = nextSign(text, from, ',)');
-            effort.left -= to - call;
-            if (effort.left <= 0) return true;
-            const code = text.slice(from, to).replace(/^\s*\w+\s*=(?!=)/, '');
-            const isInstead = taking.some((part) => {
-              const name = parameterAt({ part, text, call, at: to });
-              return !!name && placesOf(part).includes(name);
-            });
-            if (isInstead && !NOTHING.test(code) && !isNone(code.trim()))
-              others.push({ part, found, from, to });
-            from = to + 1;
-          }
+    for (const part of own)
+      for (const { text, found, call, end, taking } of givingIn(part))
+        for (let from = call + 1; from < end;) {
+          const to = nextSign(text, from, ',)');
+          effort.left -= to - call;
+          if (effort.left <= 0) return true;
+          const code = text.slice(from, to).replace(/^\s*\w+\s*=(?!=)/, '');
+          const isInstead = taking.some((part) => {
+            const name = parameterAt({ part, text, call, at: to }) ?? '';
+            const nodes = insteadIn(part).get(name) ?? [];
+            return [...nodes].some((node) => surely.has(node));
+          });
+          if (isInstead && !NOTHING.test(code) && !isNone(code.trim()))
+            others.push({ part, found, from, to });
+          from = to + 1;
         }
-    }
     if (others.length === 0) return effort.left <= 0;
     const { has } = follow({
       own,
