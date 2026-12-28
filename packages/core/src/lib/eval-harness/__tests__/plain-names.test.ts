@@ -82,7 +82,8 @@ describe('the report', () => {
       .replace(/```[^]*?```/g, '')
       .replace(/`[^`]*`/g, '')
       .replace(/\]\([^)]*\)/g, ']')
-      .replace(/<!--[^]*?-->/g, '');
+      .split(/<!--[^]*?-->/)
+      .join('');
     expect(text.match(/touchpoint|\brungs?\b|ladder|blast/gi)).toBeNull();
     const codes = [...Object.keys(CHECKS), ...Object.keys(CLASSES)].filter(
       (code) => code !== 'prompt' && code !== 'embedding'
