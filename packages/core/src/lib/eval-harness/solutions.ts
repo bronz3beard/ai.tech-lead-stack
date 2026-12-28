@@ -324,7 +324,8 @@ function packageOf(file: string, manifests: readonly Manifest[]) {
   const test = own?.scripts.test ?? '';
   // What `npm init` writes stops with an error.
   const hasTest = test !== '' && !test.includes('no test specified');
-  return { folder: own?.dir ?? '', script: test, hasTest };
+  const usesNext = own?.packages?.includes('next') ?? false;
+  return { folder: own?.dir ?? '', script: test, hasTest, usesNext };
 }
 
 /** The line that a new test starts with when the `test` script of its package
@@ -339,6 +340,11 @@ function whereTestsAre(test: string, manifests: readonly Manifest[]) {
     ? ''
     : `// \`npm test\` runs only the tests in ${paths.map((p) => `\`${p}\``).join(', ')}: put this file there and correct its import.\n`;
 }
+
+const NOT_A_PAGE = `// Next.js makes a page of every file in its \`pages/\` folder: put this file outside it and correct its import.
+`;
+const isPage = (file: string, manifests: readonly Manifest[]) =>
+  /(?:^|\/)pages\//.test(file) && packageOf(file, manifests).usesNext;
 
 const ANY_MODULE = `// Node loads this file with import and with require. A bundler that reads only ES modules
 // does not: there, end its name in .mjs, and write "export" for module.exports and
@@ -1010,11 +1016,18 @@ export function solutionFor({
       ...recipe,
       files: [{ path: `${shown}:${place.line}`, code: NO_CODE }],
     };
+  const at = `${place.file}:${place.line}`;
   const files = isOurs
-    ? recipe.files(place, manifests)
+    ? recipe
+        .files(place, manifests)
+        .map((file) =>
+          file.path !== at && isPage(file.path, manifests ?? [])
+            ? { ...file, code: NOT_A_PAGE + file.code }
+            : file
+        )
     : [
         {
-          path: `${place.file}:${place.line}`,
+          path: at,
           code:
             requirement === 'CL-JUDGE'
               ? JUDGE_IN_WORDS

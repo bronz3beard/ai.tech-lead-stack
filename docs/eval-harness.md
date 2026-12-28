@@ -648,7 +648,9 @@ another language a file whose path has any other sign gets no test and no eval.
 pull request job runs in the folder of the package that holds the file, whose
 name is written in quotes, and a package without a `test` script gets one. When
 that script names other tests, as in `node --test tests/`, the new test says in
-its first line to put it there. Without them the job says what to look up.
+its first line to put it there. In a project that uses Next.js, a new file for a
+place under `pages/` says that it has to stand outside that folder, where every
+file becomes a page. Without them the job says what to look up.
 
 It also takes the name of the call. The check of a stream waits for its whole
 answer, and says what to do in a function that gives the stream on, which the

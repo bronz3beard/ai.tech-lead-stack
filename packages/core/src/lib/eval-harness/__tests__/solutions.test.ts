@@ -1035,6 +1035,65 @@ exports.ask = async (prompt) => {
   }
 );
 
+describe('beside a page of Next.js', () => {
+  const LINE =
+    '// Next.js makes a page of every file in its `pages/` folder: put this file outside it and correct its import.';
+  /** The files of a recipe that say so in their first line, and the others. */
+  const filesFor = (file: string, requirement: string) => {
+    const place = {
+      class: 'tool-use',
+      file,
+      line: 9,
+      callee: 'streamText',
+    } as const;
+    const dir = file.startsWith('apps/web/') ? 'apps/web' : '';
+    const manifests = [
+      { dir, scripts: { test: 'jest' }, packages: ['ai', 'next'] },
+    ];
+    const { files } = solutionFor({ place, requirement, manifests });
+    const [out, rest] = [true, false].map((isOut) =>
+      files.filter((f) => (f.code.split('\n')[0] === LINE) === isOut)
+    );
+    return { out, rest: rest.map((f) => f.path) };
+  };
+
+  it.each(['pages/api/', 'src/pages/', 'apps/web/pages/api/'])(
+    'says that a new file cannot stay in %s',
+    (dir) => {
+      const file = `${dir}chat.ts`;
+      const test = filesFor(file, 'CL-GATE');
+      expect(test.out.map((f) => f.path)).toEqual([`${dir}chat.test.ts`]);
+      expect(test.rest).toEqual([CI]);
+      const helpers = filesFor(file, 'LR7-retry');
+      expect(helpers.out.map((f) => f.path)).toEqual(
+        ['repair-tool-call', 'fit-to-context', 'with-retry'].map(
+          (name) => `${dir}${name}.ts`
+        )
+      );
+      // The developer's own file stays.
+      expect(helpers.rest).toEqual([`${file}:9`]);
+      for (const { code } of [...test.out, ...helpers.out])
+        expect(code.split('\n')[1]).toContain('If this file exists, keep it');
+      expect(filesFor(file, 'CL-EVAL').out).toEqual([]);
+    }
+  );
+
+  it.each([
+    ['app/api/chat/route.ts', ['next']],
+    ['src/web-pages/chat.ts', ['next']],
+    ['pages/chat.ts', ['ai']],
+    ['pages/chat.ts', undefined],
+  ])('says nothing for %s in a project with %j', (file, packages) => {
+    const place = { class: 'tool-use', file, line: 9 } as const;
+    const manifests = [{ dir: '', scripts: {}, ...(packages && { packages }) }];
+    for (const requirement of ['CL-GATE', 'LR7-retry'])
+      for (const known of [manifests, undefined]) {
+        const { files } = solutionFor({ place, requirement, manifests: known });
+        expect(files.map((f) => f.code).join()).not.toContain('Next.js');
+      }
+  });
+});
+
 describe('in a project that has files of its own', () => {
   const place = { class: 'text-generation', file: F, line: 1 } as const;
   const own = {
