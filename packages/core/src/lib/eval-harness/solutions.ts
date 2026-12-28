@@ -427,6 +427,8 @@ const LIMIT_INPUT: Recipe = {
 // Keep your call as it is. Change only the value that holds its text, which may be called
 // prompt, messages, input, contents, value or values:
 //   prompt: fitToContext(prompt, 3000),
+// Has it a system text that is not written in your code? Then limit that one too:
+//   system: fitToContext(system, 500),
 // 3000 is for a model that reads 4096 tokens. Take the context size yours runs with
 // (Ollama: CONTEXT in "ollama ps") and leave room for the system text, the tools and the
 // answer. It counts text only: with images, put it around the text.`,

@@ -670,6 +670,10 @@ retry, and both recipes say so. For a tool call in `streamText` the recipe
 repairs that one call with a second one, which has its own limit and retry, and
 for a tool call in a stream of another SDK it says in words what to do.
 
+The limit of an input names the system text of the call too: one that is not
+written in the code may be of any length, so with a limit on the input alone the
+report says that it could not tell.
+
 An eval has the name of the whole path of its file, with `--` between the parts:
 `src/chat/index.ts` gives `src--chat--index`. When a sign of the path has to go,
 such as the first dot of `.claude/` or the brackets of `[id]`, a short hash of

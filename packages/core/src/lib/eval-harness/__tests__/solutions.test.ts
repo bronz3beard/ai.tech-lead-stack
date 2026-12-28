@@ -1489,6 +1489,23 @@ try {
   expect(output).toContain(expected);
 });
 
+// A system text from elsewhere can be as long as an input.
+it('names a limit for each text of a call that the report asks about', async () => {
+  const place = { class: 'text-generation', file: F, line: 1 } as const;
+  const requirement = 'LR7-context-budget';
+  const { code } = solutionFor({ place, requirement }).files.at(-1)!;
+  const lines = [...code.matchAll(/^\/\/ {3}((\w+): fitToContext\(.*\)),$/gm)];
+  const own = 'return generateText({ model, system, prompt });';
+  const limited = lines.reduce(
+    (text, [, line, key]) =>
+      text.replace(new RegExp(` ${key}(?=[, ])`), ` ${line}`),
+    own
+  );
+  const repo = (body: string) => ({ [F]: call(body), 'package.json': PKG });
+  expect(await verdictOf(repo(own), requirement)).toBe('missing');
+  expect(await verdictOf(repo(limited), requirement)).toBe('closed');
+});
+
 it.each([
   ['a bad answer, then a good one', "['Sure!', '7']", 'gives 7 after 2'],
   ['two bad answers', "['Sure!', 'Yes!', '7']", 'throws SyntaxError after 2'],
