@@ -725,3 +725,36 @@ export const NOT_HELPED: [...Row, Record<string, string>][] = [
     },
   ],
 ];
+
+/** A setting that the test reads but does not depend on. */
+export const READS_A_SETTING: Row[] = [
+  ['Go', 'os.Getenv', go('Ask(c, os.Getenv("QUESTION"))')],
+  [
+    'Go',
+    'a flag of another test',
+    go('Ask(c, "q")', 'var size = flag.Int("size", 1, "")\n'),
+  ],
+  ['Java', 'getProperty', java('Ask.ask(fake, System.getProperty("q", "a"));')],
+  ['Kotlin', 'getenv', kotlin('ask(fake, System.getenv("Q") ?: "a")')],
+  [
+    'C#',
+    'GetEnvironmentVariable',
+    csharp('await Ask.Go(fake, Environment.GetEnvironmentVariable("Q"));'),
+  ],
+  ['Ruby', 'ENV', ruby('Asker.new.ask(fake, ENV.fetch("Q", "a"))')],
+  ['PHP', 'getenv', php('(new Ask())->ask($fake, getenv("Q"));')],
+  [
+    'Rust',
+    'env::var',
+    rust(
+      'let q = std::env::var("Q").unwrap_or_default();\nask(&fake, &q).await.unwrap();'
+    ),
+  ],
+  [
+    'Swift',
+    'environment[…]',
+    swift(
+      'let q = ProcessInfo.processInfo.environment["Q"]\n_ = try await Asker().ask(q ?? "a")'
+    ),
+  ],
+];

@@ -5,6 +5,7 @@ import {
   HELPED,
   NOT_CLEAR,
   NOT_HELPED,
+  READS_A_SETTING,
 } from './fixtures/clear-ways';
 import { CASES } from './fixtures/language-cases';
 import { ciText, verdictsOf } from './fixtures/verdicts-of';
@@ -24,6 +25,13 @@ describe('a test that surely comes to the call', () => {
     const got = verdicts(name, test);
     expect(got['CL-TEST']).toBe(`present ${file}`);
     expect(got['CL-GATE']).toBe(`present ci.yml ${file}`);
+  });
+});
+
+describe('a test that reads a setting, and comes to the call without it', () => {
+  it.each(READS_A_SETTING)('%s: %s', (name, _, test) => {
+    const [file] = CASES[name].test;
+    expect(verdicts(name, test)['CL-GATE']).toBe(`present ci.yml ${file}`);
   });
 });
 

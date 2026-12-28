@@ -663,11 +663,13 @@ describe('the helpers that Rails and RSpec write', () => {
       `present ci.yml ${test[0]}`
     );
   });
-  it('may switch tests off by reading one', () => {
-    for (const first of ['exit if ENV["CI"] == "1"', 'puts ENV["CI"]'])
-      expect(gate(rails(first), 'bin/rails test')).toBe(
-        `unknown ci.yml ${TEST}`
-      );
+  it('nor by reading one, unless the helper may end there', () => {
+    expect(gate(rails('puts ENV["CI"]'), 'bin/rails test')).toBe(
+      `present ci.yml ${TEST}`
+    );
+    expect(gate(rails('exit if ENV["CI"] == "1"'), 'bin/rails test')).toBe(
+      `unknown ci.yml ${TEST}`
+    );
   });
 });
 

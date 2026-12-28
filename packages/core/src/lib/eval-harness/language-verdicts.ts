@@ -131,13 +131,11 @@ function splitTests({ file, text }: Text): Text[] {
   ];
 }
 
-/** Signs that a test may not run, whatever the command is. */
+/** Words that switch a test off, wherever they stand. What a test does before
+ * it comes to the call is read in `language-ways.ts`. */
 const MAY_SKIP =
-  /skip|pending|->todo\(|disabled|incomplete|\bignored?\b|\bxit\b|\bx(?:describe|context)\b|\bassum(?:e|ption)|testing\.Short|get_?env|env::var|\bENV\b|\$_ENV\b|\benvironment\[|\bget(?:Property|Boolean)\(|\bflag\.\w|(?<!Set)EnvironmentVariable|(?:enabled|disabled)(?:if|on)|^[ \t]*#if\b/im;
-/** `ENV["RAILS_ENV"] ||= "test"` sets a variable. It asks for none. */
-const SETS_ENV = /\bENV\[[^\]\n]{0,200}\]\s{0,9}(?:\|\|)?=(?![=~])/g;
-const maySkip = ({ lexed: { code } }: Unit) =>
-  MAY_SKIP.test(code.replace(SETS_ENV, ''));
+  /skip|pending|->todo\(|disabled|incomplete|\bignored?\b|\bxit\b|\bx(?:describe|context)\b|\bassum(?:e|ption)|(?:enabled|disabled)(?:if|on)|^[ \t]*#if\b/im;
+const maySkip = ({ lexed: { code } }: Unit) => MAY_SKIP.test(code);
 /** An abstract class runs only through one that is made from it. */
 const isAllAbstract = ({ code }: Lexed) =>
   /\babstract\s{1,9}(?:\w{1,20}\s{1,9}){0,2}class\b/.test(code) &&
@@ -178,12 +176,8 @@ const mayNotRun = (u: Unit, text: string) =>
 /** Helpers that a tool loads for every test. */
 const FOR_ALL =
   /(?:^|\/)(?:\w+_helper\.(?:rb|exs)|support\/.*\.rb|(?:Pest|bootstrap)\.php)$/;
-/** Whether a file for tests may leave out the tests that use it. */
-const maySkipUsers = (u: Unit) =>
-  maySkip(u) || /\bdisabled\(/.test(u.lexed.code);
 const TEST_MAIN = /^func TestMain\(/m;
-/** Whether a `TestMain` may end before it runs the tests, or drops the result
- * of `m.Run()`. */
+/** Whether a `TestMain` may end before it runs the tests. */
 function mayEndFirst(u: Unit) {
   const starts = [
     ...u.body.matchAll(
@@ -194,10 +188,7 @@ function mayEndFirst(u: Unit) {
       (m) => main.index + m.index
     )
   );
-  return (
-    /Exit\(0\)/.test(u.body) ||
-    !waysIn({ ...u, code: u.body }).comesTo(starts, true)
-  );
+  return !waysIn({ ...u, code: u.body }).comesTo(starts, true);
 }
 
 const PROGRAM =
@@ -580,7 +571,7 @@ export function languageVerdicts({
           (TEST_MARKS[language]?.test(unit.lexed.code) ?? false);
         const file = fileOf(unit);
         const mayReach = isOutside(unit);
-        const isSwitch = maySkipUsers(unit);
+        const isSwitch = maySkip(unit);
         return holds ||
           isTestPath(file) ||
           file !== unit.file ||
@@ -624,12 +615,17 @@ export function languageVerdicts({
           u.names.some((name) => words.has(name))
       );
     const isAllOff = found.some(
-      (x) => FOR_ALL.test(x.file) && /skip/i.test(x.unit.lexed.code)
+      (x) => FOR_ALL.test(x.file) && /skip|\bexit\b/i.test(x.unit.lexed.code)
     );
     /** Folders whose tests start in a `TestMain` that may end early. */
     const mains = new Set(
       found
-        .filter(({ unit }) => TEST_MAIN.test(unit.body) && mayEndFirst(unit))
+        .filter(
+          ({ unit }) =>
+            // Ends all tests, or drops the result of `m.Run()`.
+            /\bos\.Exit\(0\)/.test(unit.body) ||
+            (TEST_MAIN.test(unit.body) && mayEndFirst(unit))
+        )
         .map((x) => path.posix.dirname(x.file))
     );
     return found.map((x) => ({

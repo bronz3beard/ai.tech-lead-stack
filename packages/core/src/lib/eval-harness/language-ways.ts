@@ -58,6 +58,9 @@ const CLOSURE =
   /(?:\bfunc(?:tion)?\b[^{}]*|[=-]>|\|[^|]*\||[(,=:]\s{0,9}\([^()]*\)(?:\s{0,9}async)?)\s*$/;
 /** A `;` in the first line of a block: `if err := f(); err != nil {`. */
 const GOES_ON = /^\s*(?:else\s+)?(?:(?:if|switch)\s+[^(\s]|for\b)/;
+/** What starts a new statement behind a block on one line: `if a { … } b()`. */
+const NEXT =
+  /^\s*(?!(?:else|catch|rescue|finally|ensure|while|until|if|unless|do|end|and|or)\b)[\w$@]|^\s+\(/;
 const ATTRIBUTE = /^\s*(?:@[\w.:]+\s*(?:\([\s\S]*\))?|#?!?\[[\s\S]*\])\s*$/;
 const TYPE =
   /^\s*(?:(?:public|private|protected|internal|abstract|final|open|sealed|static|partial|data|export|pub(?:\([^()]*\))?)\s+)*(?:class|module|object|companion|interface|trait|extension|namespace|defmodule|impl|mod|struct|enum)\b/;
@@ -233,11 +236,13 @@ function piecesOf({ code, lexed, language }: Code): Piece[] | null {
     if (line.replace(/\s+/g, ' ').length > MAX_TEXT) return null;
     let isNew = !inString.has(i + 1);
     if (isNew) while (top.opens === 0 && top.indent > indent) close();
+    let isBehindBlock = false;
     // `{` alone belongs to the line above it. With more, it is a value.
     if (isNew && /^\s*\{\s*\S/.test(line)) open(indent);
     for (const m of line.matchAll(/([^{};]*)([{};]|$)/g)) {
       const [, text, sign] = m;
       if (/\S/.test(text)) {
+        isNew ||= isBehindBlock && NEXT.test(text);
         if (top === root || (isNew && !/^\s*[)\],.]/.test(text))) open(indent);
         pieces.push({ at: from + m.index, offset: top.text.length, part: top });
         top.text += text;
@@ -258,6 +263,7 @@ function piecesOf({ code, lexed, language }: Code): Piece[] | null {
         top.opens--;
         top.isLeft = brace.wasLeft ?? top.isLeft;
         isNew = line.slice(0, m.index + text.length).trim() === '';
+        isBehindBlock = top.hasBlock;
       }
     }
   }
