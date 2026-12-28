@@ -79,6 +79,7 @@ const CASES: Case[] = [
   ['D15', 'a limit that a later property replaces', { 'a.ts': LOCAL, 'b.ts': call('  const o = truncate({ prompt: q });\n  return generateText({ model, ...o, prompt: q });') }, 'b.ts', BUDGET, 'gap'],
   ['D15', 'a limit set outside the callback', { 'a.ts': LOCAL, 'b.ts': call('  const o = truncate({ prompt: q });\n  return withRetry(async () => generateText({ model, ...o }));') }, 'b.ts', BUDGET, 'met'],
   ['D2', 'a local call with a bounded prompt', { 'a.ts': LOCAL, 'b.ts': call('  const p = truncateToTokens(q, 9);\n  return generateText({ model, prompt: p });') }, 'b.ts', BUDGET, 'met'],
+  ['D2', 'an embedding made with fetch, whose body no rule reads', { 'a.ts': "export const embed = (q) => fetch('http://localhost:11434/api/embeddings', { method: 'POST', body: JSON.stringify({ model: 'm', prompt: q.slice(0, 99) }) });\n" }, 'a.ts', BUDGET, 'unknown'],
   ['D2', 'a local agent command, whose options no rule reads', { 'a.ts': "export const argv = ['ollama', 'run', 'm', 'q'];\n" }, 'a.ts', BUDGET, 'not-applicable'],
   ['D3', 'an eval names the prompt', { ...SKILLS, 'package.json': pkg({ eval: 'node e.mjs' }), 'e.mjs': "read('.ai/skills', 'a.md');\n" }, '.ai/skills/a.md', 'CL-EVAL', 'met'],
   ['D3', 'an eval names another prompt of the folder', { ...SKILLS, 'package.json': pkg({ eval: 'node e.mjs' }), 'e.mjs': "read('.ai/skills', 'a.md');\n" }, '.ai/skills/b.md', 'CL-EVAL', 'unknown'],

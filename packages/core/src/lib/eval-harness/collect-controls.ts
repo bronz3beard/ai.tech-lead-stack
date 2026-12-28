@@ -207,8 +207,9 @@ function unreadCiNotes({
     );
 }
 
-/** A file that imports the call and limits an input may limit this one. */
-function callerBudgetNotes({
+/** A file that imports the call and limits an input may limit this one. What
+ * a `fetch` sends is not read, so it may be limited too. */
+function budgetNotes({
   touchpoints,
   graph,
   sources,
@@ -222,9 +223,12 @@ function callerBudgetNotes({
     unknownNote({
       touchpointId: t.id,
       rung: 'LR7-context-budget',
-      evidence: (importers.get(t.file) ?? []).filter(
-        (f) => sources.has(f) && limitsInput(sources.get(f)!)
-      ),
+      evidence:
+        t.callee === 'fetch'
+          ? [`${t.file}:${t.line}`]
+          : (importers.get(t.file) ?? []).filter(
+              (f) => sources.has(f) && limitsInput(sources.get(f)!)
+            ),
     })
   );
 }
@@ -293,7 +297,7 @@ export function collectControls({
     ...evalNotes({ touchpoints, manifests, sources }),
     ...typeNotes({ touchpoints, sources }),
     ...mcp.notes,
-    ...callerBudgetNotes({ touchpoints, graph, sources }),
+    ...budgetNotes({ touchpoints, graph, sources }),
     ...checkProgramNotes({ touchpoints, ...meta, sources }),
     ...testNameNotes({ touchpoints, tests, sources, graph, ...meta }),
   ];

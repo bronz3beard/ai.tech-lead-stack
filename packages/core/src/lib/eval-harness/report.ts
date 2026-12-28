@@ -56,7 +56,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Context size',
-    'prompts, agent commands and MCP tools are not checked: their call options are not read',
+    'prompts, agent commands and MCP tools are not checked: their call options are not read; an embedding made with `fetch` gives `?`',
     'none: the check is not required there',
   ],
   [
