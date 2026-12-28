@@ -192,6 +192,34 @@ public static class Ask
       holds: ['// Needs xunit (tried with 2.9).\n'],
     },
     {
+      // The tests of another solution, for a project of the same name.
+      file: 'billing/src/Core/Ask.cs',
+      code: 'namespace Core;\n\npublic static class Ask { }\n',
+      project: {
+        'billing/Billing.sln': '',
+        'billing/src/Core/Core.csproj': '',
+        'web/Web.sln': '',
+        'web/src/Core/Core.csproj': '',
+        'web/tests/Core.Tests/Core.Tests.csproj': using('Core'),
+      },
+      test: 'billing/tests/Core.Tests/AskTests.cs',
+      eval: 'billing/tests/Core.Tests/AskEval.cs',
+      holds: ['Make it first, in billing:\n'],
+    },
+    {
+      // Its tests stand outside the folder of the solution.
+      file: 'src/Core/Ask.cs',
+      code: 'namespace Core;\n\npublic static class Ask { }\n',
+      project: {
+        'src/Core/Core.sln': '',
+        'src/Core/Core.csproj': '',
+        'tests/Core.Tests/Core.Tests.csproj': using('Core'),
+      },
+      test: 'tests/Core.Tests/AskTests.cs',
+      eval: 'tests/Core.Tests/AskEval.cs',
+      holds: ['Run it in src/Core with: dotnet test ../../tests/Core.Tests -e'],
+    },
+    {
       // "Contest" ends in "test", but it holds no tests.
       file: 'src/Contest/Ask.cs',
       code: 'namespace Contest;\n\npublic static class Ask { }\n',

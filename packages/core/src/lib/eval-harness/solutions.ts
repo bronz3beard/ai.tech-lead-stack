@@ -1014,9 +1014,10 @@ export function solutionFor({
   requirement: string;
   /** Every `package.json` of the project, when the caller has them. */
   manifests?: readonly Manifest[];
-  /** For another language than TypeScript: the file of the place and the project
-   * files above it (`go.mod`, `pyproject.toml`), for the names in the code and
-   * the folder it goes to. */
+  /** For another language than TypeScript: the file of the place, every project
+   * file of the repository (`go.mod`, `pom.xml`, each `.csproj`), and for Rust
+   * each `src/lib.rs`. They give the names in the code and the folder it goes to.
+   * Those above the file are not enough: tests can be a project beside it. */
   sources?: Parameters<typeof languageFiles>[0]['sources'];
 }): Solution {
   const recipe = recipeFor({ cls: place.class, requirement });

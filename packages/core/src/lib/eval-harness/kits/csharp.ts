@@ -43,9 +43,17 @@ function testsOf(place: KitPlace) {
     .sort((a, b) => b.dir.length - a.dir.length);
   if (!own) return null;
   const tests = projects.filter(({ name }) => TESTS.test(name));
+  // One file can have two names from a folder below the repository.
+  const inRepo = (below: string) => path.posix.join(root, below);
   const found =
-    tests.find(({ name }) => name.replace(TESTS, '') === own.name) ??
-    tests.find((project) => referencesOf(project).includes(own.file));
+    // Outside of this folder, another project can have the same name.
+    tests.find(
+      ({ name, file: at }) =>
+        name.replace(TESTS, '') === own.name && !at.startsWith('../')
+    ) ??
+    tests.find((project) =>
+      referencesOf(project).some((used) => inRepo(used) === inRepo(own.file))
+    );
   if (found) return { folder: found.dir, needs: '' };
   const folder = `tests/${own.name}.Tests`;
   const make = [
