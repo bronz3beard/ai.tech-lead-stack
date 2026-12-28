@@ -24,6 +24,7 @@ import {
   programOf,
   RUNS_NO_OTHER,
 } from './shell-commands';
+import type { SettingsOf } from './test-settings';
 
 /** A step of a workflow. */
 export interface Step {
@@ -37,6 +38,9 @@ export interface Repo {
   manifests: readonly Manifest[];
   /** The `.sh` files that scripts and steps call. */
   shellTexts: ReadonlyMap<string, string>;
+  /** What the settings of each runner say. Without it, those in files with the
+   * usual names are taken to leave out no test. */
+  settings?: SettingsOf;
 }
 
 /** Whether a test is run. */
@@ -57,6 +61,8 @@ interface Runner {
   /** Its folder; null when a variable gives it. */
   at: string | null;
   isSure: boolean;
+  /** Whether its settings surely take a file. */
+  takes?: ReturnType<SettingsOf>;
 }
 
 /** What is behind a step. */
@@ -81,7 +87,7 @@ const MAX_TEXTS = 1_000;
 const NAMES_TESTS =
   /(?:^|[^A-Za-z])(?:[Tt]ests?|[Ss]pecs?)(?![a-z])|[a-z]Tests?(?![a-z])/;
 
-function readRuns(step: Step, { manifests, shellTexts }: Repo): Runs {
+function readRuns(step: Step, { manifests, shellTexts, settings }: Repo): Runs {
   const out: Runs = {
     scripts: [],
     runners: [],
@@ -180,7 +186,16 @@ function readRuns(step: Step, { manifests, shellTexts }: Repo): Runs {
         out.isUnclear ||= mayTest(words, from.isForTests);
         addOther();
       } else if (tests && out.runners.length < MAX_COMMANDS)
-        out.runners.push({ name: runner.name, tests, at, isSure });
+        out.runners.push({
+          name: runner.name,
+          tests,
+          at,
+          isSure,
+          takes:
+            at === null
+              ? undefined
+              : settings?.({ name: runner.name, at, given: tests.configs }),
+        });
       else out.isCut ||= !!tests;
     };
     commandsIn(from).forEach(read);
@@ -381,6 +396,9 @@ export function takes(runner: Runner, file: string): Answer {
     folder === '.' || file.startsWith(`${folder}/`);
   if (!isIn(at)) return 'no';
   const isHit = namesTest({ runner, file }) === true;
+  const isUsual = (config: string) =>
+    USUAL_CONFIG.test(path.posix.basename(config)) &&
+    isIn(path.posix.join(at, path.posix.dirname(config)));
   // Which tests are its own is in its config, but the name often says it.
   const isOther =
     name === 'playwright test' &&
@@ -392,11 +410,7 @@ export function takes(runner: Runner, file: string): Answer {
     (tests.paths.length > 0 && !isHit) ||
     namesTest({ runner, file, paths: tests.leavesOut }) !== false ||
     tests.leavesOut.some((p) => !PLAIN.test(p)) ||
-    !tests.configs.every(
-      (c) =>
-        USUAL_CONFIG.test(path.posix.basename(c)) &&
-        isIn(path.posix.join(at, path.posix.dirname(c)))
-    );
+    !(runner.takes?.(file) ?? tests.configs.every(isUsual));
   return isSure && !isSome ? 'yes' : 'maybe';
 }
 
@@ -434,10 +448,15 @@ function mayTest(words: readonly string[], isForTests: boolean): boolean {
 
 /** Each step is read once for all touchpoints and tests. */
 const readOnce = oncePer((_: Repo['shellTexts']) =>
-  oncePer((__: Repo['manifests']) => new Map<string, Runs>())
+  oncePer((__: Repo['manifests']) =>
+    oncePer((___: SettingsOf) => new Map<string, Runs>())
+  )
 );
+const NOT_GIVEN: SettingsOf = () => () => true;
 export function runsOf(step: Step, repo: Repo): Runs {
-  const read = readOnce(repo.shellTexts)(repo.manifests);
+  const read = readOnce(repo.shellTexts)(repo.manifests)(
+    repo.settings ?? NOT_GIVEN
+  );
   const key = JSON.stringify([step.dir, step.run, step.sure]);
   const runs = read.get(key) ?? readRuns(step, repo);
   read.set(key, runs);

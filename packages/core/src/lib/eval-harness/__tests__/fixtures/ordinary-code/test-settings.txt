@@ -1,0 +1,248 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- src/a.test.ts
+import { go } from './a';
+it('x', () => go('q'));
+--- jest.config.js
+@@
+--- package.json
+{"scripts":{"test":"jest"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm ci
+          npm test
+>>> met: nothing about files
+module.exports = { preset: 'ts-jest', testEnvironment: 'node', moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' } };
+>>> met: a const with a type
+import type { Config } from 'jest';
+const config: Config = { roots: ['<rootDir>/src'] };
+export default config;
+>>> met: the usual patterns
+module.exports = {
+  testMatch: ['**/__tests__/**/*.test.[jt]s?(x)', '**/?(*.)+(spec|test).[jt]s?(x)'],
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/dist/', '<rootDir>/e2e/.*\\.test\\.ts$'],
+};
+>>> met: a pattern below the root folder
+module.exports = { testMatch: ['<rootDir>/src/**/*.test.ts'] };
+>>> met: an expression
+module.exports = { testRegex: '(/__tests__/.*|(\\.|/)(test|spec))\\.[jt]sx?$' };
+>>> met: the settings of Next.js
+const nextJest = require('next/jest');
+const createJestConfig = nextJest({ dir: './' });
+const custom = { testEnvironment: 'jsdom', testPathIgnorePatterns: ['<rootDir>/e2e/'] };
+module.exports = createJestConfig(custom);
+>>> met: settings from another file
+const base = require('./jest.base');
+module.exports = { ...base, verbose: true };
+--- jest.base.js
+module.exports = { testMatch: ['**/*.test.ts'] };
+>>> met: a function that gives the settings
+module.exports = async () => ({ verbose: true });
+>>> met: a file with a name of its own that is read
+module.exports = {};
+--- jest.unit.config.js
+module.exports = { testMatch: ['**/src/**/*.test.ts'] };
+--- package.json
+{"scripts":{"test":"jest --config jest.unit.config.js"}}
+>>> unknown: tests that are left out
+module.exports = { testPathIgnorePatterns: ['/src/'] };
+>>> unknown: other folders
+module.exports = { roots: ['<rootDir>/lib'] };
+>>> unknown: another root folder
+module.exports = { rootDir: 'lib' };
+>>> unknown: other names
+module.exports = { testMatch: ['**/e2e/**/*.test.ts'] };
+>>> unknown: names that leave it out
+module.exports = { testMatch: ['**/*.test.ts', '!**/src/**'] };
+>>> unknown: another expression
+module.exports = { testRegex: 'e2e/.*\\.test\\.ts$' };
+>>> unknown: projects
+module.exports = { projects: ['<rootDir>/packages/*'] };
+>>> unknown: by a condition
+module.exports = { testMatch: process.env.E2E ? ['**/*.e2e.ts'] : ['**/*.test.ts'] };
+>>> unknown: set later
+const config = { verbose: true };
+if (process.env.CI) config.testPathIgnorePatterns = ['src'];
+module.exports = config;
+>>> unknown: settings of a package
+const base = require('@acme/jest-config');
+module.exports = { ...base, verbose: true };
+>>> unknown: a preset of its own
+module.exports = { preset: '../jest-preset' };
+>>> unknown: settings from another file that leave it out
+import { base } from './jest.base';
+export default { ...base };
+--- jest.base.ts
+export const base = { testPathIgnorePatterns: ['src'] };
+>>> unknown: an expression that takes too long to try
+module.exports = { testRegex: '(.*)+(.*)+(.*)+(.*)+x$' };
+
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- src/a.test.ts
+import { go } from './a';
+it('x', () => go('q'));
+--- package.json
+@@
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> met: in package.json
+{"scripts":{"test":"jest"},"jest":{"testMatch":["**/*.test.ts"]}}
+>>> met: in JSON
+{"scripts":{"test":"jest"}}
+--- jest.config.json
+{ "testMatch": ["**/*.test.ts"] }
+>>> met: for mocha
+{"scripts":{"test":"mocha src/a.test.ts"}}
+--- .mocharc.json
+{ "require": "ts-node/register" }
+>>> unknown: in package.json, left out
+{"scripts":{"test":"jest"},"jest":{"testPathIgnorePatterns":["src"]}}
+>>> unknown: in JSON, left out
+{"scripts":{"test":"jest"}}
+--- jest.config.json
+{ "testPathIgnorePatterns": ["src"] }
+>>> unknown: for mocha, left out
+{"scripts":{"test":"mocha src/a.test.ts"}}
+--- .mocharc.yml
+ignore: ['src/**']
+>>> unknown: for bun, another folder
+{"scripts":{"test":"bun test"}}
+--- bunfig.toml
+[test]
+root = "tests"
+>>> unknown: for deno, left out
+{"scripts":{"test":"deno test"}}
+--- deno.json
+{ "test": { "exclude": ["src/"] } }
+>>> unknown: for ava, other files
+{"scripts":{"test":"ava"},"ava":{"files":["tests/**"]}}
+
+=== CL-GATE packages/app/src/a.ts
+--- packages/app/src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- packages/app/src/a.test.ts
+import { go } from './a';
+it('x', () => go('q'));
+--- packages/app/package.json
+{"scripts":{"test":"jest"}}
+--- package.json
+{"scripts":{"test":"npm test --workspaces"}}
+--- jest.config.js
+@@
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> met: the settings of the root, which the package does not take
+module.exports = { projects: ['<rootDir>/packages/*'] };
+>>> unknown: the root runs the tests of the packages with these settings
+module.exports = { roots: ['<rootDir>/apps'] };
+--- package.json
+{"scripts":{"test":"jest"}}
+
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- src/a.test.ts
+import { it } from 'vitest';
+import { go } from './a';
+it('x', () => go('q'));
+--- vitest.config.ts
+import { configDefaults, defineConfig, mergeConfig } from 'vitest/config';
+import react from '@vitejs/plugin-react';
+@@
+--- package.json
+{"scripts":{"test":"vitest run"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> met: vitest, nothing about files
+export default defineConfig({ plugins: [react()], test: { globals: true, coverage: { include: ['lib/**'] } } });
+>>> met: vitest, the folder of the test
+export default defineConfig({ test: { include: ['src/**/*.{test,spec}.{ts,tsx}'], exclude: [...configDefaults.exclude, 'e2e/**'] } });
+>>> met: vitest, by a function
+export default defineConfig(({ mode }) => { return { mode, test: { dir: './src' } }; });
+>>> met: vitest, with the settings of vite
+import vite from './vite.config';
+export default mergeConfig(vite, defineConfig({ test: { environment: 'jsdom' } }));
+--- vite.config.ts
+export default { plugins: [] };
+>>> unknown: vitest, left out
+export default defineConfig({ test: { exclude: ['src/**'] } });
+>>> unknown: vitest, other folders
+export default defineConfig({ test: { include: ['tests/**/*.test.ts'] } });
+>>> unknown: vitest, projects
+export default defineConfig({ test: { projects: ['packages/*'] } });
+>>> unknown: vitest, left out in the settings of vite
+import vite from './vite.config';
+export default mergeConfig(vite, defineConfig({ test: { environment: 'jsdom' } }));
+--- vite.config.ts
+export default { test: { exclude: ['src'] } };
+>>> unknown: vitest, a workspace
+export default defineConfig({});
+--- vitest.workspace.ts
+export default ['packages/*'];
+>>> unknown: vitest, a name that it does not take
+export default defineConfig({});
+--- src/a.test.ts
+export {};
+--- src/__tests__/a.ts
+import { go } from '../a';
+it('x', () => go('q'));
+
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- e2e/a.spec.ts
+import { test } from '@playwright/test';
+import { go } from '../src/a';
+test('x', () => go('q'));
+--- playwright.config.ts
+import { defineConfig, devices } from '@playwright/test';
+@@
+--- package.json
+{"scripts":{"test":"playwright test"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> met: playwright, the folder of the test
+export default defineConfig({ testDir: './e2e', projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }] });
+>>> unknown: playwright, another folder
+export default defineConfig({ testDir: './tests' });
+>>> unknown: playwright, other names in a project
+export default defineConfig({ projects: [{ name: 'setup', testMatch: /.*\.setup\.ts/ }] });

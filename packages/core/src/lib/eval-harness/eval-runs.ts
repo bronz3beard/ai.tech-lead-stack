@@ -19,6 +19,7 @@ import {
 import { programOf } from './shell-commands';
 import { hasTest } from './test-files';
 import { namesTest, runsOf, takes } from './test-runs';
+import type { SettingsOf } from './test-settings';
 import { EVAL_NAME, isEvalFile } from './walk';
 
 /** `eval`, `evals`, `eval:local`, `test:eval`, `eval-summary`. */
@@ -42,6 +43,7 @@ interface Repository {
   shellTexts?: ReadonlyMap<string, string>;
   sources?: ReadonlyMap<string, ts.SourceFile>;
   tests?: readonly string[];
+  settings?: SettingsOf;
 }
 const NO_SHELLS: ReadonlyMap<string, string> = new Map();
 const NO_SOURCES: ReadonlyMap<string, ts.SourceFile> = new Map();
@@ -66,10 +68,11 @@ function readRun({
   shellTexts = NO_SHELLS,
   sources = NO_SOURCES,
   tests = [],
+  settings,
 }: Repository & { run: string; dir: string }) {
   const { scripts, others, runners, isCut } = runsOf(
     { run, dir, sure: true },
-    { manifests, shellTexts }
+    { manifests, shellTexts, settings }
   );
   /** The file of that name; `tsx scripts/eval` runs `scripts/eval.ts`. It is a
    * guess below a folder that a variable gives. */

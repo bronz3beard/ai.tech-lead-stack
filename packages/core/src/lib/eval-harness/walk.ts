@@ -18,6 +18,7 @@ import {
 } from '../stack/stack';
 import { isPromptPath } from './detect-prompts';
 import { hasRules } from './prompt-evidence';
+import { SETTINGS_FILE } from './test-settings';
 
 const isTest = (rel: string) =>
   rel.split('/').includes('__tests__') || /\.(test|spec)\.[^/]+$/.test(rel);
@@ -96,6 +97,8 @@ export async function walk(root: string): Promise<{
   evalFiles: string[];
   /** Files with commands that a person or another program starts by a name. */
   taskFiles: string[];
+  /** Settings of test runners that are not code. */
+  testSettings: string[];
   /** What is not in the lists, with the reason. */
   skipped: string[];
   stack: StackLanguage[];
@@ -111,11 +114,13 @@ export async function walk(root: string): Promise<{
   const prompts: string[] = [];
   const evalFiles: string[] = [];
   const taskFiles: string[] = [];
+  const testSettings: string[] = [];
   for (const rel of all) {
     const name = path.posix.basename(rel);
     const ending = path.posix.extname(rel).toLowerCase();
     if (PYTHON_CONFIGS.has(name)) pythonConfigs.push(rel);
     if (TASK_FILE.test(name)) taskFiles.push(rel);
+    if (SETTINGS_FILE.test(name)) testSettings.push(rel);
     const mayRun = UNPARSED.has(ending) || ending === '.ipynb';
     if (EVAL_SETTINGS.test(name) || (mayRun && isEvalFile(rel)))
       evalFiles.push(rel);
@@ -138,6 +143,7 @@ export async function walk(root: string): Promise<{
     prompts,
     evalFiles,
     taskFiles,
+    testSettings,
     skipped: skippedOf(listed.filter((file) => !isUsable(file))),
     stack: discoverStack(all),
   };

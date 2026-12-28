@@ -31,6 +31,7 @@ import {
   shellFiles,
 } from './package-scripts';
 import { readIfPresent } from './sources';
+import { SETTINGS_KEYS } from './test-settings';
 
 export const CALIBRATION_FILE = '.ai/judge-calibration.json';
 
@@ -215,6 +216,7 @@ export async function readRepoMeta({
       const packages = DEPENDENCIES.flatMap((k) =>
         Object.keys(manifest[k] ?? {})
       );
+      const settings = SETTINGS_KEYS.filter((k) => k in manifest);
       const dir =
         path.posix.dirname(file) === '.' ? '' : path.posix.dirname(file);
       manifests.push({
@@ -222,6 +224,13 @@ export async function readRepoMeta({
         ...(name ? { name } : {}),
         scripts: scripts ?? {},
         ...(packages.length > 0 ? { packages } : {}),
+        ...(settings.length > 0
+          ? {
+              settings: Object.fromEntries(
+                settings.map((k) => [k, manifest[k]])
+              ),
+            }
+          : {}),
       });
     } catch (error) {
       problems.push(notParsed(file, error));

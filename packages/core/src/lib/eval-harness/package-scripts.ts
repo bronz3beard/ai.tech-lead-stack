@@ -25,6 +25,8 @@ export interface Manifest {
   scripts: Record<string, string>;
   /** The packages it lists as dependencies of any kind. */
   packages?: readonly string[];
+  /** The settings of a test runner in it, by the name of the runner. */
+  settings?: Readonly<Record<string, unknown>>;
 }
 
 /** A JavaScript or TypeScript file. */

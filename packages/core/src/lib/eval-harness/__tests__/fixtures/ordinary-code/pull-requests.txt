@@ -394,6 +394,8 @@ npx jest --maxWorkers=50% --ci
 npx vitest run --reporter junit --outputFile out.xml
 >>> met: npx jest --config jest.config.js
 npx jest --config jest.config.js
+--- jest.config.js
+module.exports = { testEnvironment: 'node' };
 >>> met: npx jest --testPathIgnorePatterns e2e
 npx jest --testPathIgnorePatterns e2e
 >>> met: npx vitest run --exclude e2e

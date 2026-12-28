@@ -85,12 +85,14 @@ export async function runHarness({
     [...parsed.sources, ...parsedTests.sources].map((sf) => [sf.fileName, sf])
   );
   const tasks = await readCapped({ root, files: walked.taskFiles });
+  const testSettings = await readCapped({ root, files: walked.testSettings });
   const found = collectControls({
     touchpoints: inventory.touchpoints,
     sources,
     tests,
     python,
     meta,
+    testSettings: testSettings.texts,
     evalFiles: [
       ...walked.evalFiles.map((file) => ({
         file,

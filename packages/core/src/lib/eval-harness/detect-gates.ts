@@ -27,6 +27,7 @@ import {
 import { namedIn, namesIn } from './prompt-names';
 import { pythonStep } from './python-ci';
 import { runnersOf, runsOf, type Step, stepRuns } from './test-runs';
+import type { SettingsOf } from './test-settings';
 
 export type Workflow =
   | {
@@ -478,14 +479,16 @@ export function runsTest({
   workflows,
   manifests,
   shellTexts = NO_SHELLS,
+  settings,
 }: {
   file: string;
   changed?: string;
   workflows: readonly Workflow[];
   manifests: readonly Manifest[];
   shellTexts?: ReadonlyMap<string, string>;
+  settings?: SettingsOf;
 }): boolean {
-  const repo = { manifests, shellTexts };
+  const repo = { manifests, shellTexts, settings };
   return workflows.some(
     (wf) =>
       runsOn(wf, changed) !== 'never' &&
@@ -502,6 +505,8 @@ interface GateInput {
   /** The test files of each tested touchpoint. */
   testsOf?: ReadonlyMap<string, readonly string[]>;
   shellTexts: ReadonlyMap<string, string>;
+  /** What the settings of the test runners say. */
+  settings?: SettingsOf;
   /** See `PythonTests`. */
   unittestFits?: boolean;
 }
@@ -515,9 +520,10 @@ function gatesOf({
   tested,
   testsOf,
   shellTexts,
+  settings,
   unittestFits = false,
 }: GateInput) {
-  const repo = { manifests, shellTexts };
+  const repo = { manifests, shellTexts, settings };
   const allTested = touchpoints.filter((t) => tested.has(t.id));
   const prompts = touchpoints.filter((t) => t.class === 'prompt');
   /** The prompts whose folder a check script names. */

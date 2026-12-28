@@ -35,6 +35,7 @@ const FILES = [
   'evals/cases.json',
   'evals/chat.ipynb',
   'config/promptfooconfig.yaml',
+  '.mocharc.yml',
 ];
 
 describe('walk', () => {
@@ -70,6 +71,7 @@ describe('walk', () => {
         'evals/run.py',
       ],
       taskFiles: ['Makefile'],
+      testSettings: ['.mocharc.yml'],
       skipped: [],
     });
     expect(stack.map((l) => [l.id, l.files, l.manifests])).toEqual([

@@ -46,6 +46,7 @@ import type { RepoMeta } from './repo-meta';
 import { isParsed } from './required-controls';
 import { mocksOf } from './test-mocks';
 import { testNameNotes } from './test-names';
+import { settingsOf } from './test-settings';
 
 export interface Check {
   id: 'P15' | 'P21';
@@ -230,6 +231,7 @@ export function collectControls({
   tests,
   python,
   meta,
+  testSettings = [],
   evalFiles,
 }: {
   touchpoints: readonly Touchpoint[];
@@ -239,6 +241,8 @@ export function collectControls({
   /** Python's own import graph and tests. */
   python?: Pick<PythonTests, 'graph' | 'tests' | 'unittestFits'>;
   meta: RepoMeta;
+  /** Settings of test runners in files that are not code. */
+  testSettings?: readonly { file: string; text: string }[];
   evalFiles?: readonly OtherEval[];
 }): {
   touchpoints: Touchpoint[];
@@ -251,7 +255,8 @@ export function collectControls({
     ...importGraph([...sources.values()]),
     ...(python?.graph ?? []),
   ]);
-  const repository = { manifests, sources, shellTexts, tests };
+  const settings = settingsOf({ sources, manifests, texts: testSettings });
+  const repository = { manifests, sources, shellTexts, tests, settings };
   const touchpoints = markJudges({
     touchpoints: found,
     graph,
@@ -280,6 +285,7 @@ export function collectControls({
     tested,
     testsOf,
     shellTexts,
+    settings,
     unittestFits: python?.unittestFits,
   };
   const controls = [
@@ -309,7 +315,7 @@ export function collectControls({
     ...mcp.notes,
     ...safeguardNotes({ touchpoints, graph, sources }),
     ...checkProgramNotes({ touchpoints, ...meta, sources }),
-    ...testNameNotes({ touchpoints, tests, sources, mocks, ...meta }),
+    ...testNameNotes({ touchpoints, mocks, ...meta, ...repository }),
   ];
   return { touchpoints, controls, checks: judged.checks, notes };
 }

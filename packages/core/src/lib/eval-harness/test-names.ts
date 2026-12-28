@@ -22,6 +22,7 @@ import { CODE_FILE, type Manifest } from './package-scripts';
 import { namedIn, namesIn } from './prompt-names';
 import { isParsed } from './required-controls';
 import { type Mocks, namedBy } from './test-mocks';
+import type { SettingsOf } from './test-settings';
 
 type Sources = ReadonlyMap<string, ts.SourceFile>;
 
@@ -72,6 +73,7 @@ export function testNameNotes({
   workflows,
   manifests,
   shellTexts,
+  settings,
 }: {
   touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
   tests: readonly string[];
@@ -80,6 +82,7 @@ export function testNameNotes({
   workflows: readonly Workflow[];
   manifests: readonly Manifest[];
   shellTexts?: ReadonlyMap<string, string>;
+  settings?: SettingsOf;
 }): Note[] {
   const byName = filesByName(sources.keys());
   const graph = mayImport({ sources, manifests });
@@ -91,7 +94,14 @@ export function testNameNotes({
     return {
       file,
       inCi: (changed: string) =>
-        runsTest({ file, changed, workflows, manifests, shellTexts }),
+        runsTest({
+          file,
+          changed,
+          workflows,
+          manifests,
+          shellTexts,
+          settings,
+        }),
       names: namesIn(sf, sources),
       runs: sf
         ? [
