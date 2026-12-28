@@ -150,7 +150,7 @@ function fits(pattern: string, text: string): boolean | null {
   if (/[?+[\]\\]|\*{3}/.test(pattern) || stars.length > 3) return null;
   if (text.length > 500) return null;
   const source = pattern
-    .replace(/[.^${}()|]/g, '\\$&')
+    .replace(/[\\.^${}()|]/g, '\\$&')
     .replace(/\*\*\/?|\*/g, (s) =>
       s === '*' ? '[^/]*' : s === '**' ? '.*' : '(?:.*/)?'
     );
