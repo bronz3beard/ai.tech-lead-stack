@@ -264,6 +264,7 @@ describe('blankSecrets: a value by its form', () => {
 
   it.each([
     'handleOAuth2Callback(createHttp2Session, base64EncodedValue)',
+    'const usage = convertV2UsageToV3(convertV4PromptToV3(chunk));',
     "generateText({ model: 'claude-sonnet-4-6-20260114' })",
     "bedrock('anthropic.claude-3-5-sonnet-20241022-v2:0')",
     "together('meta-llama/Llama-3.3-70B-Instruct-Turbo')",

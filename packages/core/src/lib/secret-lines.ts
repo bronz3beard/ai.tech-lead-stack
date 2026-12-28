@@ -74,13 +74,14 @@ const KNOWN = [
 ];
 
 /** Whether 16 letters and digits in a row look random: a digit stands before a
- * letter that begins no word (`a1b2`, not `OAuth2Callback`), or its words have
- * fewer than three characters each. */
+ * letter that begins no word (`a1b2`, not `OAuth2Callback`), or its words are
+ * shorter than two and a half characters on average. */
 const isRandom = (run: string) =>
   (run.match(/[A-Za-z\d+]{16,}/g) ?? []).some((part) => {
     const words = part.match(/[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+/g) ?? [];
     return (
-      /\d(?:[a-z]|[A-Z](?![a-z]))/.test(part) || part.length / words.length < 3
+      /\d(?:[a-z]|[A-Z](?![a-z]))/.test(part) ||
+      part.length / words.length < 2.5
     );
   });
 
