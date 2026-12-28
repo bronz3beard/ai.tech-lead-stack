@@ -263,11 +263,11 @@ uses one of these functions, the budget is unknown (`?`): it may limit this
 input or another. `maxOutputTokens` caps output, not context, so it never
 counts.
 
-**Blast radius**, from the touchpoint's own file (for the MCP surface, also the
-files it imports): `0` none, `1` file writes from `fs`, `2` `child_process`,
-`http(s)`, `net` or a `fetch`, `3` a Prisma write or an `auth`, `payments`,
-`billing` or `migrations` path segment. For a prompt it is `2` with `mcp` in its
-`modes`, `1` with `write`.
+**Blast radius**, from the touchpoint's own file and the files that import it,
+tests left out (for the MCP surface, also the files it imports): `0` none, `1`
+file writes from `fs`, `2` `child_process`, `http(s)`, `net` or a `fetch`, `3` a
+Prisma write or an `auth`, `payments`, `billing` or `migrations` path segment.
+For a prompt it is `2` with `mcp` in its `modes`, `1` with `write`.
 
 In Python: `1` is an `open` in a write mode, `write_text`, `write_bytes`,
 `shutil`, `os.remove`, `os.rename` and the like; `2` is `subprocess`,
@@ -298,6 +298,7 @@ test.
 | Judges                      | a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record                                                                                                                                                                                                                   | a `chosenAtRun` record whose judge now runs on another model: the script cannot see which one ran                                                               |
 | CI gate                     | runners outside the fixed list; CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a test that starts the code through a package script, a bundle with another name (such as `dist/index.js`) or an alias import outside the test shows as absent       | the runner in a pull_request step need not be the one that runs the touchpoint's test; another file with the name of a bundle or of an alias import gives `?`   |
 | Python tests and CI         | a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step outside the fixed list, an import by name or a module found in two places gives `?`                                                                       | the step need not run that test (`pytest other/`, a `paths` filter); a `conftest.py` that is loaded but not used; an import only for types                      |
+| Blast radius                | one level of importers, so an `index.ts` that re-exports hides the real caller; Python reads the call's own file only                                                                                                                                                                                                                | an importer that acts, but not on the answer                                                                                                                    |
 | Python blast radius         | network or file libraries outside the fixed list (for example an SDK that writes); an `open` whose mode is held in a variable; effects in another file                                                                                                                                                                               | an import that is never used; an `open("a")` of another object in a file that imports `pathlib`                                                                 |
 
 ## Controls

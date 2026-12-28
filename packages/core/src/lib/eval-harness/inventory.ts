@@ -22,7 +22,7 @@ import { detectUnparsed } from './detect-rules';
 import { detectSafeguards } from './detect-safeguards';
 import { detectSdkCalls } from './detect-sdk-calls';
 import { detectParsedSignals, numbered } from './detect-signals';
-import { resolveImport } from './import-graph';
+import { importersOf, importGraph, resolveImport } from './import-graph';
 import {
   compareTouchpoints,
   INVENTORY_SCHEMA_VERSION,
@@ -130,8 +130,13 @@ export async function buildInventory({
       detectDirectCalls({ sf, sources: byFile, used }),
     ])
   );
+  const importers = importersOf(importGraph(sources));
   for (const sf of sources) {
-    const own = signalsIn(sf);
+    // What the files that import this one do, they can do with its answer.
+    const own = [
+      sf,
+      ...(importers.get(sf.fileName) ?? []).map((f) => byFile.get(f)!),
+    ].flatMap(signalsIn);
     const before = touchpoints.length;
     const calls = [
       ...detectSdkCalls(sf).map(({ call, ...sdk }) => ({

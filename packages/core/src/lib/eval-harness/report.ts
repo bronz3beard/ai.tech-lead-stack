@@ -115,6 +115,11 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
     'the step need not run that test (`pytest other/`, a `paths` filter); a `conftest.py` that is loaded but not used; an import only for types',
   ],
   [
+    'Blast radius',
+    'one level of importers, so an `index.ts` that re-exports hides the real caller; Python reads the call’s own file only',
+    'an importer that acts, but not on the answer',
+  ],
+  [
     'Python blast radius',
     'network or file libraries outside the fixed list (for example an SDK that writes); an `open` whose mode is held in a variable; effects in another file',
     'an import that is never used; an `open("a")` of another object in a file that imports `pathlib`',
