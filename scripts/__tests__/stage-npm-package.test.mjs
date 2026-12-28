@@ -210,6 +210,41 @@ describe('staging the built bundle', () => {
   });
 });
 
+describe('staging with a missing build', () => {
+  it('says how to build the missing file and leaves the output folder alone', () => {
+    // A copy of the repository's layout that holds only what is checked first.
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-npm-root-'));
+    const out = path.join(root, 'out');
+    const put = (file, text) => {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), text);
+    };
+    try {
+      for (const file of [
+        'scripts/stage-npm-package.mjs',
+        'scripts/lib/is-main.mjs',
+      ])
+        put(file, fs.readFileSync(path.join(REPO_ROOT, file), 'utf8'));
+      put('packages/core/package.json', JSON.stringify(CORE_PACKAGE));
+      put('packages/core/dist/mcp-server.mjs', '');
+      put('out/keep.txt', 'an earlier package');
+      const run = spawnSync(
+        process.execPath,
+        [path.join(root, 'scripts/stage-npm-package.mjs'), out],
+        { encoding: 'utf8' }
+      );
+      assert.strictEqual(run.status, 1);
+      assert.match(
+        run.stderr,
+        /dist\/eval-harness\.mjs is missing\. Run: pnpm run mcp:build$/m
+      );
+      assert.deepStrictEqual(fs.readdirSync(out), ['keep.txt']);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('buildManifest', () => {
   const manifest = buildManifest({
     corePackage: CORE_PACKAGE,

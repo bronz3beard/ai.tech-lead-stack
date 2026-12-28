@@ -21,6 +21,7 @@ import { isMain } from './lib/is-main.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CORE = path.join(ROOT, 'packages/core');
 const BUNDLE = path.join(CORE, 'dist/mcp-server.mjs');
+const EVAL_HARNESS = path.join(CORE, 'dist/eval-harness.mjs');
 
 export const PUBLISHED_NAME = 'tech-lead-stack';
 
@@ -119,8 +120,10 @@ export function buildManifest({ corePackage, runtimeDependencies }) {
 }
 
 function stage(outDir) {
-  if (!fs.existsSync(BUNDLE)) {
-    throw new Error(`${BUNDLE} is missing. Run: pnpm run mcp:build`);
+  for (const file of [BUNDLE, EVAL_HARNESS]) {
+    if (!fs.existsSync(file)) {
+      throw new Error(`${file} is missing. Run: pnpm run mcp:build`);
+    }
   }
   const corePackage = JSON.parse(
     fs.readFileSync(path.join(CORE, 'package.json'), 'utf8')
@@ -131,10 +134,7 @@ function stage(outDir) {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(outDir, 'dist'), { recursive: true });
   fs.copyFileSync(BUNDLE, path.join(outDir, 'dist/mcp-server.mjs'));
-  fs.copyFileSync(
-    path.join(CORE, 'dist/eval-harness.mjs'),
-    path.join(outDir, 'dist/eval-harness.mjs')
-  );
+  fs.copyFileSync(EVAL_HARNESS, path.join(outDir, 'dist/eval-harness.mjs'));
   for (const entry of BUNDLED_PATHS) {
     fs.cpSync(path.join(ROOT, entry), path.join(outDir, entry), {
       recursive: true,
