@@ -12,7 +12,7 @@ import {
   type SdkCallForms,
 } from '../stack/ai-rules';
 import { callsByLine, callsOf, importsOf, oncePer, unwrap } from './ast';
-import { bindingOf, literalText } from './classify-provider';
+import { bindingOf, literalText, written } from './classify-provider';
 import type { SdkCall } from './detect-sdk-calls';
 import { resolveImport } from './import-graph';
 import type { Provider, Touchpoint } from './inventory-schema';
@@ -23,6 +23,7 @@ import {
   clientOf,
   clientProvider,
   importBehind,
+  importedAs,
   originOf,
   passedOn,
   sdkOf,
@@ -33,6 +34,8 @@ export interface DirectCall extends Omit<SdkCall, 'id'> {
   provider: Provider;
   modelId: string | null;
   options: SdkCallForms;
+  /** The client has an address, and the code does not tell which. */
+  isUnreadAddress: boolean;
   /** The package, and the file that builds the client. */
   package: string;
   clientFile: string;
@@ -228,11 +231,6 @@ function outputOf(options: SdkCallForms, from: ts.Expression | undefined) {
   );
 }
 
-const textAt = (e: ts.Expression | undefined, path: string) => {
-  const value = optionAt(e, path);
-  return value ? literalText(valueOf(value)) : null;
-};
-
 /** The class and flags of a call. `config` holds its options, `session` those
  * of the call that opened its chat. */
 function factsOf({
@@ -240,11 +238,13 @@ function factsOf({
   callee,
   own,
   session,
+  sources,
 }: {
   options: SdkCallForms;
   callee: string;
   own: ts.Expression | undefined;
   session: ts.Expression | undefined;
+  sources: Sources;
 }): Pick<
   DirectCall,
   'class' | 'usesTools' | 'usesSchema' | 'hasOutputCap' | 'modelId'
@@ -270,7 +270,13 @@ function factsOf({
     usesTools,
     usesSchema,
     hasOutputCap: (options.cap ?? []).some(has),
-    modelId: modelIdText(textAt(session ?? own, 'model')),
+    modelId: modelIdText(
+      literalText(
+        written(optionAt(session ?? own, 'model'), (id) =>
+          importedAs({ id, sources })
+        )
+      )
+    ),
   };
 }
 
@@ -431,6 +437,7 @@ export function detectDirectCalls({
         break;
       }
       const { client, session } = found;
+      const { isUnread, ...provider } = clientProvider(client);
       calls.push({
         file: sf.fileName,
         line,
@@ -440,11 +447,10 @@ export function detectDirectCalls({
           callee,
           own: node.arguments[0],
           session: session?.arguments[0],
+          sources,
         }),
-        provider: {
-          ...clientProvider(client),
-          evidence: `${EVIDENCE}${sdk.package}`,
-        },
+        provider: { ...provider, evidence: `${EVIDENCE}${sdk.package}` },
+        isUnreadAddress: !!isUnread,
         options,
         package: sdk.package,
         clientFile: client.file,

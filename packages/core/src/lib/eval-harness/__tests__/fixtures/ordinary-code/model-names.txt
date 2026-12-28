@@ -1,0 +1,128 @@
+=== LR7-context-budget src/a.ts
+--- package.json
+{ "dependencies": { "ai": "^7", "@ai-sdk/openai": "^4", "ollama": "^1", "ollama-ai-provider-v2": "^4", "openai": "^7" } }
+--- src/a.ts
+import { generateText } from 'ai';
+import { createOpenAI, openai } from '@ai-sdk/openai';
+import { createOllama } from 'ollama-ai-provider-v2';
+import { Ollama } from 'ollama';
+import OpenAI from 'openai';
+import { ADDRESS, FAST, getModel, getOne, MODELS, model, own, SMART } from './models';
+const PORT = 'http://localhost:11434';
+export async function go(doc: string, options: any) {
+  @@
+}
+--- src/models.ts
+import { openai } from '@ai-sdk/openai';
+import { createOllama } from 'ollama-ai-provider-v2';
+export const ADDRESS = 'http://localhost:11434/api';
+export const FAST = 'gpt-4o-mini';
+export const SMART = 'gpt-5';
+export const MODELS = { fast: FAST, smart: SMART };
+export const model = openai(FAST);
+export const own = createOllama({ baseURL: process.env.LLM_URL });
+export function getModel() { return openai(FAST); }
+export const getOne = (isFast: boolean) => (isFast ? openai('gpt-4o-mini') : openai('gpt-5'));
+>>> unknown: an address of Ollama from a setting
+return generateText({ model: createOllama({ baseURL: process.env.OLLAMA_BASE_URL })('llama3.2'), prompt: doc });
+>>> gap: a setting that falls back to this machine
+return generateText({ model: createOllama({ baseURL: process.env.OLLAMA_BASE_URL ?? 'http://localhost:11434/api' })('llama3.2'), prompt: doc });
+>>> gap: a setting that falls back to a const
+const baseURL = process.env.OLLAMA_BASE_URL || PORT;
+return generateText({ model: createOllama({ baseURL })('llama3.2'), prompt: doc });
+>>> gap: an address in parts
+return generateText({ model: createOllama({ baseURL: `${PORT}/api` })('llama3.2'), prompt: doc });
+>>> unknown: a setting in parts
+return generateText({ model: createOllama({ baseURL: `${process.env.OLLAMA_HOST}/api` })('llama3.2'), prompt: doc });
+>>> gap: the address of another file
+return generateText({ model: createOllama({ baseURL: ADDRESS })('llama3.2'), prompt: doc });
+>>> unknown: settings that are not read
+return generateText({ model: createOllama({ ...options })('llama3.2'), prompt: doc });
+>>> unknown: a factory of another file
+return generateText({ model: own('llama3.2'), prompt: doc });
+>>> gap: a small model at an address from a setting
+return generateText({ model: createOllama({ baseURL: process.env.OLLAMA_BASE_URL })('gemma4:12b'), prompt: doc });
+>>> unknown: an address from a setting that speaks as OpenAI does
+return generateText({ model: createOpenAI({ baseURL: process.env.LLM_URL })('llama3.2'), prompt: doc });
+>>> unknown: an address and an id from settings
+return generateText({ model: createOpenAI({ baseURL: process.env.LLM_URL })(process.env.LLM_MODEL!), prompt: doc });
+>>> not-applicable: a proxy for a model that only its maker runs
+return generateText({ model: createOpenAI({ baseURL: process.env.OPENAI_BASE_URL })('gpt-5'), prompt: doc });
+>>> not-applicable: an address that is written and is not this machine
+return generateText({ model: createOpenAI({ baseURL: 'https://llm.acme.dev/v1' })('llama3.3:70b'), prompt: doc });
+>>> unknown: the SDK of Ollama with an address from a setting
+return new Ollama({ host: process.env.OLLAMA_HOST }).chat({ model: 'llama3.2', messages: [{ role: 'user', content: doc }] });
+>>> gap: the SDK of Ollama with a setting that falls back to this machine
+return new Ollama({ host: process.env.OLLAMA_HOST ?? PORT }).chat({ model: 'llama3.2', messages: [{ role: 'user', content: doc }] });
+>>> unknown: the SDK of OpenAI with an address from a setting
+return new OpenAI({ baseURL: process.env.LLM_URL }).responses.create({ model: 'llama3.2', input: doc });
+>>> not-applicable: the SDK of OpenAI with a proxy
+return new OpenAI({ baseURL: process.env.LLM_URL }).responses.create({ model: 'gpt-5', input: doc });
+>>> gap: an id of another file
+return generateText({ model: openai(FAST), prompt: doc });
+>>> not-applicable: a large id of another file
+return generateText({ model: openai(SMART), prompt: doc });
+>>> gap: an id of another file, asked directly
+return new OpenAI().responses.create({ model: FAST, input: doc });
+>>> gap: a model of another file
+return generateText({ model, prompt: doc });
+>>> unknown: a part of an object of another file
+return generateText({ model: openai(MODELS.fast), prompt: doc });
+>>> not-applicable: the large part of an object of another file
+return generateText({ model: openai(MODELS.smart), prompt: doc });
+>>> unknown: a function of the project that gives a small model
+return generateText({ model: getModel(), prompt: doc });
+>>> unknown: a function of the project that may give a small model
+return generateText({ model: getOne(options.isFast), prompt: doc });
+=== LR7-context-budget src/a.ts
+--- package.json
+{ "dependencies": { "ai": "^7", "@ai-sdk/openai": "^4", "openai": "^7" } }
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import OpenAI from 'openai';
+@@
+>>> gap: an id in a class field
+export class Bot {
+  private client = new OpenAI();
+  private readonly model = 'gpt-4o-mini';
+  ask(doc: string) { return this.client.responses.create({ model: this.model, input: doc }); }
+}
+>>> gap: a model in a class field
+export class Bot {
+  model = openai('gpt-4o-mini');
+  ask(doc: string) { return generateText({ model: this.model, prompt: doc }); }
+}
+>>> unknown: a class field with a setting
+export class Bot {
+  client = new OpenAI();
+  model = process.env.MODEL ?? 'gpt-4o-mini';
+  ask(doc: string) { return this.client.responses.create({ model: this.model, input: doc }); }
+}
+>>> unknown: a field of the constructor with a small default
+export class Bot {
+  client = new OpenAI();
+  constructor(private readonly model = 'gpt-4o-mini') {}
+  ask(doc: string) { return this.client.responses.create({ model: this.model, input: doc }); }
+}
+>>> unknown: a class field that is set again
+export class Bot {
+  client = new OpenAI();
+  model = 'gpt-4o-mini';
+  constructor(model: string) { this.model = model; }
+  ask(doc: string) { return this.client.responses.create({ model: this.model, input: doc }); }
+}
+>>> not-applicable: a class field with a large model
+export class Bot {
+  client = new OpenAI();
+  model = 'gpt-5';
+  ask(doc: string) { return this.client.responses.create({ model: this.model, input: doc }); }
+}
+>>> unknown: a parameter with a small default
+export const go = (doc: string, id = 'gpt-4o-mini') => generateText({ model: openai(id), prompt: doc });
+>>> unknown: a named parameter with a small default
+export const go = ({ doc, id = 'gpt-4o-mini' }: any) => generateText({ model: openai(id), prompt: doc });
+>>> not-applicable: a parameter with a large default
+export const go = (doc: string, id = 'gpt-5') => generateText({ model: openai(id), prompt: doc });
+>>> not-applicable: a parameter without one
+export const go = (doc: string, id: string) => generateText({ model: openai(id), prompt: doc });

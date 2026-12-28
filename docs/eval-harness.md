@@ -137,7 +137,8 @@ file. **Provider and locality** come from the factory that the call names, there
 or in a `const`, also one that another file exports: `anthropic`, `google` and
 `openai` models (or their `createX` factories) from `@ai-sdk/*` are `cloud`;
 `createOpenAI({ baseURL })` is `openai-compatible`, `local` when the URL is a
-`localhost`/`127.0.0.1` literal or
+`localhost`/`127.0.0.1` literal, also as what a setting falls back to
+(`LLM_URL ?? 'http://localhost:11434/v1'`), or
 `process.env.LOCAL_MODEL_ENDPOINT`/`OLLAMA_URL`, otherwise `unknown`. The
 community packages for Ollama (`ollama-ai-provider`, `ollama-ai-provider-v2`,
 `ai-sdk-ollama`) are `ollama`/`local`, or `unknown` with another `baseURL` or a
@@ -151,11 +152,17 @@ A client built behind a condition (`key ? createAnthropic() : null`) is read
 when only one branch gives a client. A model passed in from elsewhere is
 `dynamic`, with every provider that has a factory call in the tree as a
 candidate. `modelId` is the string literal in the call's `model` property, or
-the one given to one of these factories there; otherwise `null`. A string that a
-function of the project gets (`pick('gpt-4o-mini')`) may be a key and is never
-shown as the model id. When it looks like a small model, `smallModelIn` names
-the file to open: the one the function comes from, or else the place of the
-call.
+the one given to one of these factories there; otherwise `null`. A `const`, also
+one that another file exports, and a class field that is set once are read. A
+string that a function of the project gets (`pick('gpt-4o-mini')`) may be a key
+and is never shown as the model id. When it looks like a small model, or a small
+model is what that function gives back, the default of a parameter or one of the
+values of a class field, `smallModelIn` names the file to open: the one the
+function comes from, or else the place of the call. It also names the call when
+the code does not tell the address of an Ollama or an OpenAI-compatible server
+(`createOllama({ baseURL: process.env.LLM_URL })`): the model may run on this
+machine, so the checks for small models are unknown, not dropped, unless only
+its maker runs that model (`gpt-5`, `claude-opus-5-5`).
 
 ### Languages
 

@@ -297,7 +297,7 @@ describe('modelIdOf', () => {
     [
       'a const of another const',
       "const A = 'a'; const ID = A; generateText({ model: openai(ID) });",
-      null,
+      'a',
     ],
   ])('reads the model id from %s', (_label, code, expected) => {
     const sf = parseSource({
@@ -424,8 +424,6 @@ describe('the model of a package', () => {
       'ollama local',
       'a',
     ],
-    ["createOllama({ baseURL: process.env.LLM })('a')", 'ollama unknown', 'a'],
-    ["createOllama({ ...options })('a')", 'ollama unknown', 'a'],
     ["groq('llama-3.1-8b-instant')", 'unknown unknown', 'llama-3.1-8b-instant'],
     ["createGroq()('a')", 'unknown unknown', 'a'],
     [
@@ -441,6 +439,21 @@ describe('the model of a package', () => {
       open: [],
     });
   });
+
+  it.each([
+    "createOllama({ baseURL: process.env.LLM })('a')",
+    "createOllama({ ...options })('a')",
+  ])(
+    'names the call when the address may be that of this machine: %s',
+    async (model) => {
+      expect(await place(model)).toEqual({
+        provider: 'ollama unknown',
+        evidence: model,
+        modelId: 'a',
+        open: ['src/a.ts:5'],
+      });
+    }
+  );
 
   it('names the file to open for a key that looks like a small model', async () => {
     expect(await place("pick('gpt-4o-mini')")).toEqual({

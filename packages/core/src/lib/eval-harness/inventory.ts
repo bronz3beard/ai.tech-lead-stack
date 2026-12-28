@@ -10,6 +10,7 @@ import type ts from 'typescript';
 import { blastOf, pathSignals, signalsIn } from './blast';
 import {
   classifyProvider,
+  isUnreadAddress,
   factoriesIn,
   modelIdOf,
   sortCandidates,
@@ -187,12 +188,21 @@ export async function buildInventory({
           modelId: modelIdOf({ sf, call, ...around }),
           ...detectSafeguards({ sf, call, sources: byFile }),
         },
+        isUnreadAddress: isUnreadAddress({ sf, call, ...around }),
       })),
       ...direct
         .get(sf.fileName)!
         .calls.map(
-          ({ call, options, package: _, clientFile: __, ...facts }) => ({
+          ({
             call,
+            options,
+            isUnreadAddress,
+            package: _,
+            clientFile: __,
+            ...facts
+          }) => ({
+            call,
+            isUnreadAddress,
             touchpoint: {
               ...facts,
               ...detectSafeguards({ sf, call, options, sources: byFile }),
@@ -202,9 +212,10 @@ export async function buildInventory({
     ].sort((a, b) => a.call.getStart(sf) - b.call.getStart(sf));
     // Numbered together: `ai` and `ollama` both have an `embed`.
     const id = numbered(sf.fileName);
-    for (const { call, touchpoint } of calls) {
-      const smallIn =
-        touchpoint.modelId === null ? smallModelIn(call, byFile) : undefined;
+    for (const { call, touchpoint, isUnreadAddress } of calls) {
+      const { modelId } = touchpoint;
+      const at = { call, modelId, isUnreadAddress, sources: byFile };
+      const smallIn = smallModelIn(at);
       touchpoints.push({
         ...touchpoint,
         ...(smallIn && { smallModelIn: smallIn }),

@@ -6,7 +6,7 @@
 import ts from 'typescript';
 
 import { enclosingFunction, lineOf, oncePer, unwrap } from './ast';
-import { isFunction, functionBehind } from './callees';
+import { functionBehind, isFunction, returnsOf } from './callees';
 import { nameOf } from './checks';
 import { declaredAs } from './classify-provider';
 import { goesOnAfter, goesOnUnless, isOneTurn } from './goes-round';
@@ -38,26 +38,18 @@ const AI_SDK_INPUT: InputOptions = {
   contextSize: 'providerOptions.ollama.num_ctx',
 };
 
-/** What a function gives back. */
-const givenBy = (fn: ts.FunctionLikeDeclaration): ts.Expression[] =>
-  fn.body && !ts.isBlock(fn.body)
-    ? [fn.body as ts.Expression]
-    : stepsIn(fn.body!).flatMap((s) =>
-        ts.isReturnStatement(s) && s.expression ? [s.expression] : []
-      );
-
 /** Whether `e` surely is a function that can give a repaired text: also one
  * that another function makes. */
 function isRepair(e: ts.Node, sources: Sources, steps = 3): boolean {
   const fn = isFunction(e) ? e : functionBehind(e as ts.Expression, sources);
-  if (fn) return givenBy(fn).some((x) => !isNothing(valueOf(x)));
+  if (fn) return returnsOf(fn).some((x) => !isNothing(valueOf(x)));
   const x = valueOf(e as ts.Expression);
   const by = ts.isCallExpression(x) ? unwrap(x.expression) : x;
   const maker = by !== x && functionBehind(by, sources);
   if (maker)
     return (
       steps > 0 &&
-      givenBy(maker).some((made) => isRepair(made, sources, steps - 1))
+      returnsOf(maker).some((made) => isRepair(made, sources, steps - 1))
     );
   // A name that nothing declares or imports is a part of the code left out.
   return (

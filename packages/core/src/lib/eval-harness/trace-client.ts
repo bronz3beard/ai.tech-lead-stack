@@ -8,11 +8,12 @@ import ts from 'typescript';
 
 import { PARSED_SDKS, type ParsedSdk } from '../stack/ai-rules';
 import { importsOf, oncePer, unwrap } from './ast';
-import { bindingOf, type Candidate, isLocalUrl } from './classify-provider';
+import { fieldValue } from './class-fields';
+import { bindingOf, isLocalUrl, type Made } from './classify-provider';
 import { endpointIn } from './detect-signals';
 import { filesByName, programName, resolveImport } from './import-graph';
 import { CODE_FILE } from './package-scripts';
-import { findOption, valueOf } from './options';
+import { findOption, optionAt, valueOf } from './options';
 
 export type Sources = ReadonlyMap<string, ts.SourceFile>;
 
@@ -39,40 +40,6 @@ export const isPackage = (specifier: string) =>
 const NODE_MODULE =
   /^(?:node:.*|(?:assert|async_hooks|buffer|child_process|cluster|console|constants|crypto|dgram|diagnostics_channel|dns|domain|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|sys|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)(?:\/.*)?)$/;
 export const isOfNode = (specifier: string) => NODE_MODULE.test(specifier);
-
-/** The values each `this.<name>` gets in a class. */
-const fieldValues = oncePer((owner: ts.ClassLikeDeclaration) => {
-  const out = new Map<string, ts.Expression[]>();
-  const add = (name: string, value: ts.Expression) => {
-    const values = out.get(name);
-    if (values) values.push(value);
-    else out.set(name, [value]);
-  };
-  const visit = (n: ts.Node): void => {
-    if (n !== owner && ts.isClassLike(n)) return;
-    if (ts.isPropertyDeclaration(n)) {
-      if (n.initializer) add(n.name.getText(), n.initializer);
-    } else if (
-      ts.isBinaryExpression(n) &&
-      ts.isPropertyAccessExpression(n.left) &&
-      n.left.expression.kind === ts.SyntaxKind.ThisKeyword &&
-      n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-      n.operatorToken.kind <= ts.SyntaxKind.LastAssignment
-    )
-      add(n.left.name.text, n.right);
-    ts.forEachChild(n, visit);
-  };
-  visit(owner);
-  return out;
-});
-
-/** The one value `this.name` gets in its class, else null. */
-function fieldValue(e: ts.PropertyAccessExpression): ts.Expression | null {
-  let owner: ts.Node | undefined = e.parent;
-  while (owner && !ts.isClassLike(owner)) owner = owner.parent;
-  const values = owner && fieldValues(owner).get(e.name.text);
-  return values?.length === 1 ? values[0] : null;
-}
 
 type Exported = ts.Expression | ts.FunctionDeclaration;
 /** What a file exports by name: a `const`, a function or a default value. */
@@ -364,16 +331,24 @@ export function clientOf({
 export function clientProvider({
   sdk,
   created,
-}: Pick<Client, 'sdk' | 'created'>): Candidate {
+}: Pick<Client, 'sdk' | 'created'>): Made {
   const options = created?.arguments?.[0];
   const other = sdk.provider === 'openai' ? 'openai-compatible' : sdk.provider;
   const found = sdk.address.map((path) => findOption(options, path));
   const address = found.find((f) => f.value)?.value;
-  if (found.some((f) => !f.seen)) return { name: other, locality: 'unknown' };
+  // `endpoint` is that of Azure, which runs no model on this machine.
+  const isAzure = !!optionAt(options, 'endpoint');
+  const unread: Made = {
+    name: other,
+    locality: 'unknown',
+    ...(!isAzure && { isUnread: true }),
+  };
+  if (found.some((f) => !f.seen)) return unread;
   if (!address) return { name: sdk.provider, locality: sdk.locality };
   const url = valueOf(address);
   if (isLocalUrl(url)) return { name: other, locality: 'local' };
-  const host = ts.isStringLiteralLike(url) ? endpointIn(url.text) : null;
+  if (!ts.isStringLiteralLike(url)) return unread;
+  const host = endpointIn(url.text);
   return host
     ? { name: host.name, locality: host.locality }
     : { name: other, locality: 'unknown' };

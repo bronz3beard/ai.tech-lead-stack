@@ -6,11 +6,14 @@
 import ts from 'typescript';
 
 import { callsOf, importsOf, oncePer, unwrap } from './ast';
+import { fieldValue } from './class-fields';
 import type { Provider } from './inventory-schema';
 import { packageNamed } from './package-scripts';
 import { modelIdText, sourceText } from './source-text';
 
 export type Candidate = NonNullable<Provider['candidates']>[number];
+/** `isUnread`: it has an address, and the code does not tell which. */
+export type Made = Candidate & { isUnread?: true };
 
 type Maker = 'anthropic' | 'google' | 'openai' | 'ollama' | 'unknown';
 /** The community packages for Ollama are the ones that the documentation of the
@@ -57,12 +60,29 @@ const factoryImports = oncePer((installed: ReadonlySet<string>) =>
   })
 );
 
-export const isLocalUrl = (node: ts.Expression): boolean =>
-  ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
-    /^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1)(?![\w.-])/.test(node.text)) ||
-  (ts.isPropertyAccessExpression(node) &&
+/** Whether an address is one of this machine, also when that is only what a
+ * setting falls back to. */
+export function isLocalUrl(e: ts.Expression): boolean {
+  const node = written(e)!;
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+    return /^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1)(?![\w.-])/.test(
+      node.text
+    );
+  // `${host}/v1`
+  if (ts.isTemplateExpression(node))
+    return !node.head.text && isLocalUrl(node.templateSpans[0].expression);
+  if (ts.isBinaryExpression(node))
+    return (
+      isLocalUrl(node.left) ||
+      (/^(?:\?\?|\|\|)$/.test(node.operatorToken.getText()) &&
+        isLocalUrl(node.right))
+    );
+  return (
+    ts.isPropertyAccessExpression(node) &&
     node.expression.getText() === 'process.env' &&
-    LOCAL_ENV.has(node.name.text));
+    LOCAL_ENV.has(node.name.text)
+  );
+}
 
 /** The value of `name: …` (or shorthand `name`) in a call's object argument. */
 const argProp = (call: ts.CallExpression, name: string) => {
@@ -88,9 +108,13 @@ const HOME = {
 
 /** What a `createX({ … })` call makes; anthropic and google are not asked for
  * their `baseURL`. */
-function created(provider: Maker, call: ts.CallExpression): Candidate {
+function created(
+  provider: Maker,
+  call: ts.CallExpression,
+  exportedAs?: Around['exportedAs']
+): Made {
   const arg = call.arguments[0];
-  const address = written(argProp(call, 'baseURL'));
+  const address = written(argProp(call, 'baseURL'), exportedAs);
   const allKeysVisible =
     !arg ||
     (ts.isObjectLiteralExpression(arg) &&
@@ -99,9 +123,12 @@ function created(provider: Maker, call: ts.CallExpression): Candidate {
   const isPlain = !address && allKeysVisible && !argProp(call, 'client');
   if (isPlain || provider === 'anthropic' || provider === 'google')
     return { name: provider, locality: HOME[provider] };
+  const isLocal = !!address && isLocalUrl(address);
+  const isRead = address ? literalText(address) !== null : allKeysVisible;
   return {
     name: provider === 'openai' ? 'openai-compatible' : provider,
-    locality: address && isLocalUrl(address) ? 'local' : 'unknown',
+    locality: isLocal ? 'local' : 'unknown',
+    ...(!isLocal && !isRead && { isUnread: true }),
   };
 }
 
@@ -250,13 +277,13 @@ function factoryOf({
   sf: ts.SourceFile;
   expr: ts.Expression;
   steps?: number;
-}): Candidate | null {
+}): Made | null {
   const imports = factoryImports(installed)(sf);
   const createdBy = (call: ts.CallExpression) => {
     const f = ts.isIdentifier(call.expression)
       ? imports.get(call.expression.text)
       : undefined;
-    return f?.create ? created(f.provider, call) : null;
+    return f?.create ? created(f.provider, call, exportedAs) : null;
   };
   const called = unwrap(expr);
   const target = ts.isPropertyAccessExpression(called)
@@ -287,23 +314,39 @@ export const literalText = (node: ts.Node | undefined) =>
     ? node.text
     : null;
 
-/** `e` without its type, or what is written in the `const` that it names. */
-function written(e: ts.Expression | undefined): ts.Expression | undefined {
+/** `e` without its type, or what is written in the `const` or the class field
+ * that it names, with `exportedAs` also in another file. */
+export function written(
+  e: ts.Expression | undefined,
+  exportedAs?: Around['exportedAs'],
+  steps = 5
+): ts.Expression | undefined {
   const x = e && unwrap(e);
-  const init = x && ts.isIdentifier(x) ? bindingOf(x) : null;
-  return init ? unwrap(init) : x;
+  if (!x || steps === 0) return x;
+  let to: ts.Node | null | undefined = null;
+  if (ts.isIdentifier(x)) {
+    to = bindingOf(x);
+    if (to === undefined) to = exportedAs?.(x);
+  } else if (
+    ts.isPropertyAccessExpression(x) &&
+    x.expression.kind === ts.SyntaxKind.ThisKeyword
+  )
+    to = fieldValue(x);
+  return to && ts.isExpression(to) ? written(to, exportedAs, steps - 1) : x;
 }
 
 type ModelAt = Around & { sf: ts.SourceFile; call: ts.CallExpression };
 
 /** The factory of the `model` option and the id that it is given, at the call or
- * in a `const` of the same file. A function of a package that nothing is known
- * of is a factory only with an id. */
-function factoryAt({ sf, call, ...around }: ModelAt) {
-  const model = written(argProp(call, 'model'));
+ * where the model is written. A function of a package that nothing is known of
+ * is a factory only with an id. */
+function factoryAt({ call, ...around }: ModelAt) {
+  const { exportedAs } = around;
+  const model = written(argProp(call, 'model'), exportedAs);
   if (!model || !ts.isCallExpression(model)) return null;
-  const made = factoryOf({ sf, expr: model.expression, ...around });
-  const id = literalText(written(model.arguments[0]));
+  const sf = model.getSourceFile();
+  const made = factoryOf({ ...around, sf, expr: model.expression });
+  const id = literalText(written(model.arguments[0], exportedAs));
   return made && (made.name !== 'unknown' || id !== null)
     ? { made, id, model }
     : null;
@@ -314,8 +357,11 @@ export function classifyProvider({
   ...at
 }: ModelAt & { candidates: Candidate[] }): Provider {
   const found = factoryAt(at);
-  if (found)
-    return { ...found.made, evidence: sourceText(found.model.getText(), 120) };
+  if (found) {
+    const { name, locality } = found.made;
+    const evidence = sourceText(found.model.getText(), 120);
+    return { name, locality, evidence };
+  }
   const model = argProp(at.call, 'model');
   const passed = model ? sourceText(model.getText(), 100) : '(no model key)';
   return {
@@ -326,16 +372,21 @@ export function classifyProvider({
   };
 }
 
+/** Whether the model runs at an address that the code does not tell. */
+export const isUnreadAddress = (at: ModelAt): boolean =>
+  !!factoryAt(at)?.made.isUnread;
+
 /**
  * The model id written in code: `model: 'id'`, or a string passed to a provider
- * factory (`anthropic('id')`, `createOpenAI(…)('id')`), at the call or in a
- * `const` of the same file. The factory may come from another file
- * (`exportedAs`). Anything chosen at run time, passed to another function, or
- * that looks like a secret, is null.
+ * factory (`anthropic('id')`, `createOpenAI(…)('id')`), at the call, in a `const`
+ * or in a class field. Each may come from another file (`exportedAs`). Anything
+ * chosen at run time, passed to another function, or that looks like a secret,
+ * is null.
  */
 export const modelIdOf = (at: ModelAt): string | null =>
   modelIdText(
-    factoryAt(at)?.id ?? literalText(written(argProp(at.call, 'model')))
+    factoryAt(at)?.id ??
+      literalText(written(argProp(at.call, 'model'), at.exportedAs))
   );
 
 /** Sorted by name then locality, without repeats (the schema's order). */
@@ -355,7 +406,11 @@ export function factoriesIn(sf: ts.SourceFile): Candidate[] {
     callsOf(sf).flatMap(({ node, callee, receiver }) => {
       const f = imports.get(receiver ?? callee);
       if (!f) return [];
-      if (f.create) return receiver ? [] : [created(f.provider, node)];
+      if (f.create) {
+        if (receiver) return [];
+        const { name, locality } = created(f.provider, node);
+        return [{ name, locality }];
+      }
       return [{ name: f.provider, locality: HOME[f.provider] }];
     })
   );
