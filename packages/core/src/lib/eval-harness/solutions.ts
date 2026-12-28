@@ -21,7 +21,9 @@ import { languageFiles } from './language-solutions';
 import { NOT_WRITTEN } from './not-written';
 import { placeOf } from './prompt-names';
 import { expandAlias, type Manifest } from './package-scripts';
+import { withUnseen } from './printable';
 import { isParsed } from './required-controls';
+import { sourceText } from './source-text';
 import { pathsWithout } from './test-paths';
 
 export interface Solution {
@@ -295,7 +297,10 @@ function whereTestsAre(test: string, manifests: readonly Manifest[]) {
   const file = path.posix.relative(folder, test);
   const paths = pathsWithout({ script: command, file });
   if (paths.length === 0) return '';
-  const named = paths.map((p) => `\`${p}\``).join(', ');
+  // A sign in it that ends the line would end the comment.
+  const named = paths
+    .map((p) => `\`${withUnseen(sourceText(p, 120))}\``)
+    .join(', ');
   // Its settings add to what the script names, and nobody has read them here.
   const others = /\bmocha\b/.test(command)
     ? ' and those that your mocha settings name'

@@ -857,6 +857,25 @@ describe('the pull request job', () => {
     expect(first).toContain('If this file exists, keep it');
   });
 
+  /** The form of a key; no one uses it. */
+  const KEY = ['sk', 'ant', 'api03', 'x'.repeat(40)].join('-');
+  it.each([
+    [
+      'cd "a\nprocess.exit(1)" && jest tests/',
+      '`a\\u000aprocess.exit(1)/tests/`',
+    ],
+    ['jest "a\u2028b/"', '`a\\u2028b/`'],
+    ['jest "\u202Etests/"', '`\\u202etests/`'],
+    [`jest tests ${KEY}`, '`tests`, `…`'],
+    [`jest ${'x'.repeat(1_000)}/`, `\`${'x'.repeat(120)}\``],
+  ])('names no more of a script than a path in one line: %j', (test, where) => {
+    const [first, second] = firstLineWith({ test });
+    expect(first).toBe(
+      `// \`npm test\` runs only the tests in ${where}: put this file there and correct its import.`
+    );
+    expect(second).toContain('If this file exists, keep it');
+  });
+
   it('says what it does not know when nobody gives it the packages', () => {
     const place = { class: 'text-generation', file: F, line: 1 } as const;
     const { files } = solutionFor({ place, requirement: 'CL-GATE' });
