@@ -1,0 +1,140 @@
+=== chat/views.py
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pytest
+--- manage.py
+import os
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "site_.settings")
+--- pytest.ini
+[pytest]
+DJANGO_SETTINGS_MODULE = site_.settings
+--- site_/__init__.py
+--- site_/settings.py
+ROOT_URLCONF = "site_.urls"
+INSTALLED_APPS = ["chat"]
+--- site_/urls.py
+from django.urls import include, path
+
+from site_ import pages
+
+urlpatterns = [
+    path("", pages.home),
+    path("api/", include("chat.urls")),
+]
+--- site_/pages.py
+from django.http import HttpResponse
+
+def home(request):
+    return HttpResponse("hello")
+--- chat/__init__.py
+--- chat/urls.py
+from django.urls import path
+
+from . import views
+
+app_name = "chat"
+urlpatterns = [
+    path("reply/", views.chat, name="answer"),
+    path("stats/", views.stats, name="stats"),
+]
+--- chat/views.py
+import json
+
+from django.http import JsonResponse
+from openai import OpenAI
+
+client = OpenAI()
+
+def chat(request):
+    message = json.loads(request.body).get("message")
+    if not message:
+        return JsonResponse({"error": "no message"}, status=400)
+    res = client.responses.create(model="gpt-4o", input=message)
+    return JsonResponse({"reply": res.output_text})
+
+def stats(request):
+    return JsonResponse({"count": 1})
+>>> tick: a test posts to an address and imports nothing of the app
+--- tests/test_views.py
+import json
+from unittest.mock import patch
+
+from django.test import SimpleTestCase
+
+class ChatTest(SimpleTestCase):
+    @patch("chat.views.client")
+    def test_chat(self, client):
+        client.responses.create.return_value.output_text = "hey"
+        r = self.client.post("/api/reply/", data=json.dumps({"message": "hi"}), content_type="application/json")
+        self.assertEqual(r.json(), {"reply": "hey"})
+>>> tick: a test makes the client itself
+--- tests/test_views.py
+from django.test import Client
+
+def test_chat(monkeypatch):
+    r = Client().post("/api/reply/", {"message": "hi"}, content_type="application/json")
+    assert r.json()["reply"] == "hey"
+>>> tick: a test takes the client of pytest-django
+--- tests/test_views.py
+def test_chat(client):
+    r = client.post("/api/reply/", {"message": "hi"}, content_type="application/json")
+    assert r.json()["reply"] == "hey"
+>>> tick: a test takes a client from its conftest.py
+--- tests/conftest.py
+import pytest
+from rest_framework.test import APIClient
+
+@pytest.fixture
+def api():
+    return APIClient()
+--- tests/test_views.py
+def test_chat(api):
+    r = api.post("/api/reply/", {"message": "hi"}, format="json")
+    assert r.json()["reply"] == "hey"
+>>> tick: the whole address stands where the other file is named
+--- site_/urls.py
+from django.urls import include, path
+
+urlpatterns = [path("ask/", include("chat.urls"))]
+--- chat/urls.py
+from django.urls import path
+
+from .views import chat
+
+urlpatterns = [path("", chat)]
+--- tests/test_views.py
+from django.test import TestCase
+
+class ChatTest(TestCase):
+    def test_chat(self):
+        r = self.client.post("/ask/", {"message": "hi"}, content_type="application/json")
+        self.assertEqual(r.json()["reply"], "hey")
+>>> no test tick: a test asks for other addresses
+--- tests/test_views.py
+from django.test import TestCase
+from django.urls import reverse
+
+class ChatTest(TestCase):
+    def test_home(self):
+        self.assertEqual(self.client.get("/").status_code, 200)
+
+    def test_stats(self):
+        self.assertEqual(self.client.get(reverse("chat:stats")).json(), {"count": 1})
+
+    def test_missing(self):
+        self.assertEqual(self.client.get("/reply/").status_code, 404)
+>>> no test tick: files name each other in a circle
+--- chat/urls.py
+from django.urls import include, path
+
+urlpatterns = [path("a/", include("site_.urls")), path("b/", include("chat.urls"))]
+--- tests/test_views.py
+from django.test import TestCase
+
+class ChatTest(TestCase):
+    def test_home(self):
+        self.assertEqual(self.client.get("/api/a/").status_code, 200)

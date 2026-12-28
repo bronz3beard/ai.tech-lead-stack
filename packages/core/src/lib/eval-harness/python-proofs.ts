@@ -168,7 +168,7 @@ export function pythonProofs({
   files: readonly { file: string; lexed: Lexed }[];
   imports: Pick<
     PythonGraph,
-    'graph' | 'bound' | 'fileOf' | 'isHere' | 'packagesAbove'
+    'graph' | 'bound' | 'urls' | 'fileOf' | 'isHere' | 'packagesAbove'
   >;
   calls: readonly Call[];
   /** Each `conftest.py` that pytest loads for a file. */
@@ -382,6 +382,7 @@ export function pythonProofs({
     return leadingTo((n) => isLeftOut(by, marksIn(linesAt(n))));
   });
   const ways = pythonWays({
+    ...imports,
     files: read,
     calls,
     leadsTo: (call) => {

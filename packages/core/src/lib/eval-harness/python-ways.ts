@@ -21,7 +21,7 @@ import { pythonRaises } from './python-raises';
 import { pythonRequests } from './python-requests';
 import { pythonStandIns } from './python-stand-ins';
 import { pythonSwitches } from './python-switches';
-import { pythonImports } from './python-imports';
+import { type PythonGraph, pythonImports } from './python-imports';
 import { IMPORT, nameIn, setBy } from './python-names';
 import type { Nothing } from './python-nothing';
 import {
@@ -35,6 +35,7 @@ import {
   type Flow,
   flowOf,
   type Mode,
+  nextSign,
   usesIn,
   withoutTypes,
 } from './python-uses';
@@ -131,6 +132,10 @@ const ROUTES =
   /(?:^|\.)(?:add_(?:api_|websocket_|api_websocket_)?route|add_url_rule|(?:WebSocket)?Route|(?:re_)?path)$/;
 const VERB = /^(?:get|post|put|patch|delete|head|options)$/;
 const ANY_VERB = /^(?:route|api_route|websocket|websocket_route)$/;
+/** A longer route no person wrote. */
+const MAX_ROUTE = 2_000;
+/** More files with addresses, or more addresses, no person wrote. */
+const MAX_ROUTES = 2_000;
 const PREFIX = /\b(?:url_)?prefix\s{0,9}=\s{0,9}[a-zA-Z]?(?=["'])/;
 
 /** `self.asker = Asker(…)` */
@@ -173,7 +178,9 @@ export function pythonWays({
   leadsAny,
   loadedFor,
   isTestSide,
-}: {
+  urls,
+  fileOf,
+}: Pick<PythonGraph, 'urls' | 'fileOf'> & {
   files: ReadonlyMap<string, ReadFile>;
   calls: readonly Call[];
   /** The names that may lead to a call, and those that surely do. */
@@ -265,6 +272,15 @@ export function pythonWays({
       }
     return made;
   });
+  /** The texts that a call gets. */
+  const textsAt = (part: Part, line: Line, { at }: { at: number }) => {
+    const text = line.text.slice(at, at + MAX_ROUTE);
+    const end = nextSign(text, 1, ')');
+    return textsIn(part, { at: line.at + at, text: text.slice(0, end) });
+  };
+  /** The list of addresses in a file of Django, by the name of its module. */
+  const addressesIn = (module: string): Part[] =>
+    parts.lookUp(fileOf(module) ?? '', 'urlpatterns').parts;
   /** What each use in some lines adds. With `isSure`, what a condition in a line
    * may leave out does not count. */
   const readLines = (part: Part, lines: readonly Line[], isSure: boolean) => {
@@ -311,15 +327,19 @@ export function pythonWays({
         const isHeld = last ? held.has(last.name) : isLocal;
         const asked = last && (isCalled || !isHeld) ? [last] : [];
         if (isCalled && isHeld) asked.push(...CALLS);
-        const route =
-          !isCalled && within && ROUTES.test(within.name)
-            ? texts.find((s) => s.at > line.at + within.at)
-            : undefined;
-        const address = route?.text ?? '';
-        const waiting = found.map((p) => ({
+        // `path("chat/", include("chat.urls"))`
+        const isInclude = root === 'include' && found.length === 0;
+        const isGiven = !isCalled || isInclude;
+        const around =
+          isGiven && within && ROUTES.test(within.name) ? within : null;
+        const said = around ? textsAt(part, { at: line.at, text }, around) : [];
+        const [route] = said;
+        const module = isInclude && said.find((s) => s.at > line.at + use.at);
+        const behind = module ? addressesIn(module.text) : found;
+        const waiting = behind.map((p) => ({
           part: p,
           how: 'route',
-          address,
+          address: route?.text ?? '',
           at: route?.at,
           among: [],
         }));
@@ -388,9 +408,10 @@ export function pythonWays({
       const routes = new Set(all.waiting.map((w) => w.at));
       for (const line of given.isTurnedDown(part) ? [] : linesIn(flow)) {
         const sent = given.requestIn(part, line);
-        for (const { text, at } of textsIn(part, line))
+        for (const { text, at } of textsIn(part, line)) {
           if (sent) all.requests.push({ text, sent });
           else if (!routes.has(at)) all.said.push(text);
+        }
       }
       if (
         kind === 'def' &&
@@ -486,13 +507,32 @@ export function pythonWays({
     return [...makers.slice(0, MAX_MAKERS), ...chain];
   });
 
+  /** What waits for the addresses that start in a file of Django, and may lead
+   * to a call. */
+  const routesFrom = oncePer((file: string): Waiting[] => {
+    const lists = parts.lookUp(file, 'urlpatterns').parts;
+    const queue = lists.map((part) => ({ part, prefix: '' }));
+    const all: Waiting[] = [];
+    for (const { part, prefix } of queue)
+      for (const w of usesOf('test')(part).waiting) {
+        // Files that name each other come back here.
+        if (all.length + queue.length >= MAX_ROUTES) return all;
+        const address = `${prefix}/${w.address}`;
+        if (w.part.name === 'urlpatterns')
+          queue.push({ part: w.part, prefix: address });
+        else if (leadsAny.has(nameIn(w.part.file, w.part.name)))
+          all.push({ ...w, address });
+      }
+    return all;
+  });
+
   /** What runs before each test of a class. */
-  const setUpsOf = (part: Part) => [
+  const setUpsOf = oncePer((part: Part) => [
     ...SET_UPS.flatMap((name) => memberOf(part, name)),
     ...[...parts.familyOf(part)]
       .flatMap(parts.allInside)
       .filter((p) => p.kind === 'def' && has(p, AUTO)),
-  ];
+  ]);
   const readIn = (part: Part, name: string) =>
     memberOf(part, name).filter((p) => has(p, PROPERTY));
 
@@ -645,17 +685,21 @@ export function pythonWays({
       effort: { left: MAX_STEPS },
     };
     const lines = { left: MAX_SIZE };
+    const asksIn = [file, ...loadedFor(file)].flatMap((f) => urls.get(f) ?? []);
+    const waiting = new Set([...new Set(asksIn)].flatMap(routesFrom));
     /** With the classes that a test uses (`given`), what these change. */
     const runBefore = (given?: ReadonlySet<Part>) =>
       run({
         ...at,
         start: before.map((b) => partOf(b.file, b.block) ?? topOf(b.file)),
         given,
+        before: { seen: new Set(), classes: [], waiting, read: new Map() },
       });
     const first = runBefore();
     /** Which calls surely run with a test and the classes around it, or with
      * the whole file. */
     return (test: readonly Block[]): ((call: Call) => boolean) => {
+      if (at.effort.left <= 0) return () => false;
       const start = test.flatMap((block) => {
         const part = partOf(file, block) ?? wholeOf(file);
         return part.kind === 'class' ? [part, ...setUpsOf(part)] : [part];
