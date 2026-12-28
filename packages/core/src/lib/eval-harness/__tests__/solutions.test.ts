@@ -586,8 +586,6 @@ it.each(ROWS)(
     expect(syntaxErrors(built)).toEqual([]);
     const left = await gapsIn(built);
     expect(left).not.toContain(`${file} ${requirement}`);
-    // The scan asks for a test of the pasted judge, because that writes a file.
-    if (requirement === 'CL-JUDGE') return;
     const isNew = (gap: string) => !(gap.split(' ')[0] in repo);
     expect(left.filter(isNew)).toEqual([]);
   }
