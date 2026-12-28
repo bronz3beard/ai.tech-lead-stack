@@ -168,7 +168,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'Python tests and CI',
     'a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step or an option outside the fixed lists (`pytest --lf`, `tox`, `manage.py test --tag`), `PYTEST_ADDOPTS` in a workflow, an import by name, a module found in two places, a Django address from `url(…)` or from a router of Django REST framework, a `TEST_RUNNER` in the settings of Django, `manage.py` in a folder that is no package, or a test class that neither names a `TestCase` in its first line nor begins with `Test` gives `?`',
-    'a way out before the call that hangs on the length of a text (`if len(q) < 3: return ""`), or on something other than an empty value, a setting, a refused request or an early error; a function of a library that skips the test and whose name does not say so (`kit.setup()`); a method of the same name on an object whose class is not written; `python_functions` or `python_classes` in the settings, which may leave a test out',
+    'a way out before the call that hangs on something other than an empty value, the length of a written text, a setting, a refused request or an early error; a function of a library that skips the test and whose name does not say so (`kit.setup()`); a method of the same name on an object whose class is not written; `python_functions` or `python_classes` in the settings, which may leave a test out',
   ],
   [
     'Damage a wrong answer can do',

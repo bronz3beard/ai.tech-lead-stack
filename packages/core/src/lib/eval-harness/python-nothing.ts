@@ -1,20 +1,29 @@
 /**
  * Whether a Python expression surely holds nothing, as in `text.strip()` of an
- * empty text, and what a condition on it gives. What cannot be told is null. The
- * texts in the code hold only blanks when they are blank (`filled`). Pure.
+ * empty text, or a text of a known size, and what a condition on it gives. What
+ * cannot be told is null. The texts in the code hold only blanks when they are
+ * blank, and an `x` for each other sign (`filled`). Pure.
  */
 import { nextSign } from './python-uses';
 
+/** A text of so many signs and words, its words in a list, and a number. */
+type Size = `text ${number} ${number}` | `words ${number}` | `size ${number}`;
 /** `None`; `""`, `[]`, `0` or `False`; `"  "`; and something with a member that
  * is one of them, as a request with an empty text. */
 export type Kind =
-  'none' | 'empty' | 'blank' | 'in-none' | 'in-empty' | 'in-blank';
-/** All that a value may be; null when it may hold something. */
+  'none' | 'empty' | 'blank' | 'in-none' | 'in-empty' | 'in-blank' | Size;
+/** All that a value may be; null when it may hold something else. */
 export type Nothing = readonly Kind[] | null;
+const SIZE = /^(?:text|words|size) (\d+)(?: (\d+))?$/;
+/** Whether a value surely holds nothing. */
+export const isNothing = (value: Nothing): boolean =>
+  !!value && !value.some((kind) => SIZE.test(kind));
 
 const EMPTY =
   /^(?:False|0(?:\.0*)?|\[\s*\]|\{\s*\}|\(\s*\)|(?:list|dict|set|tuple|str)\(\s*\))$/;
 const TEXT = /^[a-zA-Z]{0,2}("""|'''|["'])([\s\S]*)\1$/;
+/** One text as it is, without blanks around it. */
+const ONE_TEXT = /^[rRuU]?("""|'''|["'])([^\s"'](?:[^"']*[^\s"'])?)\1$/;
 /** What a string holds as it is written: `\n`. */
 const BLANK = /^(?:\s|\\[nrt])*$/;
 /** They hold nothing when what they get does: `len(text)`. */
@@ -28,6 +37,8 @@ const WHOLE =
 /** `json.loads(request.body)` holds what the request does. */
 const LOADS =
   /\bjson\s{0,9}\.\s{0,9}loads\(\s{0,9}([\w.]{1,200})(?:\.decode\([^()]{0,99}\))?\s{0,9}\)/g;
+/** A text is as long after them. */
+const AS_LONG = /^(?:l?strip|rstrip|lower|upper|title|casefold|capitalize)$/;
 const SAME =
   /^(?:get|pop|copy|items|keys|lower|upper|title|casefold|replace|encode|decode)$/;
 const COMPARES =
@@ -75,6 +86,17 @@ export function cutAt(
 const isThere = (kind: Kind) => !/^(?:none|empty)$/.test(kind);
 const join = (a: Nothing, b: Nothing): Nothing =>
   a && b ? [...new Set([...a, ...b])] : null;
+const joinAll = (all: readonly Nothing[]) => all.reduce(join, []);
+/** How long it is. */
+const lengthOf = (kind: Kind): number | null =>
+  kind === 'empty' ? 0 : Number(SIZE.exec(kind)?.[1] ?? NaN) || null;
+/** What a text of a known size gives when it is asked for `step`. */
+function askText(kind: Kind, step: string, name = ''): Nothing {
+  const words = /^text\b/.test(kind) && SIZE.exec(kind)?.[2];
+  if (!words || !/\(\s*\)$/.test(step)) return null;
+  if (AS_LONG.test(name)) return [kind];
+  return name === 'split' ? [`words ${Number(words)}`] : null;
+}
 /** The answer that is right for each, or null. */
 function agree<T>(all: readonly T[], ask: (one: T) => boolean | null) {
   const [first = null, ...others] = all.map(ask);
@@ -86,7 +108,9 @@ export function readNothing(
   valueOfName: (name: string) => Nothing,
   /** What `question.text` holds, or `db.load(…)` gives (`db.load()`); undefined
    * when that is not known by itself. */
-  valueOfMember: (name: string) => Nothing | undefined = () => undefined
+  valueOfMember: (name: string) => Nothing | undefined = () => undefined,
+  /** The number that a name of the product stands for. */
+  numberOfName: (name: string) => number | null = () => null
 ) {
   const valueOf = (code: string, depth = 0): Nothing => {
     const text = code
@@ -114,6 +138,10 @@ export function readNothing(
     }
     if (text === 'None') return ['none'];
     if (EMPTY.test(text)) return ['empty'];
+    if (/^\d{1,9}$/.test(text)) return [`size ${Number(text)}`];
+    const own = ONE_TEXT.exec(text)?.[2];
+    if (own && !BLANK.test(own))
+      return [`text ${own.length} ${own.split(/\s+/).length}`];
     const said = TEXT.exec(text)?.[2];
     if (said !== undefined)
       return said === '' ? ['empty'] : BLANK.test(said) ? ['blank'] : null;
@@ -136,7 +164,8 @@ export function readNothing(
       const loop = root ? null : cutAt(inside, /\sfor\s/);
       const list = loop && cutAt(loop[1], /\sin\s/)?.[1];
       const all = root ? inside : list && (cutAt(list, /\sif\s/)?.[0] ?? list);
-      if (all) value = truthOf(all, depth + 1) === false ? ['empty'] : null;
+      if (all && truthOf(all, depth + 1) === false) value = ['empty'];
+      else if (all) value = root === 'len' ? sizeOf(go(all)) : null;
       else
         value = /^\([^,]*$/.test(outside(text.slice(0, at)))
           ? go(inside)
@@ -144,6 +173,7 @@ export function readNothing(
     }
     // `.get("text", "").strip()`, `["text"]`
     while (value && at < text.length) {
+      const from = at;
       const [step, name] = /^\s*\.\s*(\w+)|^\s*\[/.exec(text.slice(at)) ?? [];
       if (!step) return null;
       if (name) at += step.length;
@@ -151,6 +181,11 @@ export function readNothing(
       if (isCall) at = nextSign(text, at, name ? '(' : '[');
       const inside = isCall ? insideOf(text, at) : '';
       if (isCall) at += inside.length + 2;
+      if (!isNothing(value)) {
+        const asked = text.slice(from, at);
+        value = joinAll(value.map((kind) => askText(kind, asked, name)));
+        continue;
+      }
       if (name && isCall && !CUTS.test(name) && !SAME.test(name))
         if (!WHOLE.test(name)) return null;
       if (name && WHOLE.test(name)) continue;
@@ -158,17 +193,26 @@ export function readNothing(
       const isAsked = isCall && /^(?:get|pop)$/.test(name ?? '');
       const other = isAsked ? piecesOf(inside)[1] : undefined;
       const instead = other ? go(other) : (['none'] as const);
-      value = value
-        .map((kind): Nothing => {
+      value = joinAll(
+        value.map((kind): Nothing => {
           const own = kind.replace('in-', '') as Kind;
           if (isAsked && kind === 'empty') return instead;
           if (isAsked && kind !== own) return join([own], instead);
           return [own === 'blank' && CUTS.test(name ?? '') ? 'empty' : own];
         })
-        .reduce(join, []);
+      );
     }
     return value;
   };
+  /** What `len(…)` gives for a value. */
+  const sizeOf = (value: Nothing): Nothing =>
+    value &&
+    joinAll(
+      value.map((kind) => {
+        const size = lengthOf(kind);
+        return size === null ? null : [size ? `size ${size}` : 'empty'];
+      })
+    );
 
   /** What `left` compared with `right` gives. */
   const compare = (
@@ -188,18 +232,39 @@ export function readNothing(
     if (how === 'in') {
       const all = /^[([{]/.test(to) ? piecesOf(insideOf(to, 0)) : [];
       const known = all.flatMap((piece) => valueOf(piece, depth) ?? []);
-      return own.every((kind) => known.includes(kind)) ? true : null;
+      return isNothing(own) && own.every((kind) => known.includes(kind))
+        ? true
+        : null;
     }
-    if (how !== '==') {
-      const [n, isNumber] = [Number(to), NUMBER.test(to)];
-      if (!isNumber || own.some((kind) => kind !== 'empty')) return null;
-      return { '<': 0 < n, '<=': 0 <= n, '>': 0 > n, '>=': 0 >= n }[how]!;
+    const [limit, ...others] = valueOf(to, depth) ?? [];
+    const isOne = others.length === 0 && /^(?:size\b|empty$)/.test(limit);
+    const n = NUMBER.test(to)
+      ? Number(to)
+      : isOne
+        ? lengthOf(limit)
+        : numberOfName(to);
+    const isSize = own.every((kind) => /^(?:size\b|empty$)/.test(kind));
+    if (how !== '==' || (isSize && !isNothing(own))) {
+      if (n === null || !isSize) return null;
+      return agree(own.map(lengthOf), (size) => {
+        const by = size! - n;
+        return {
+          '==': !by,
+          '<': by < 0,
+          '<=': by <= 0,
+          '>': by > 0,
+          '>=': by >= 0,
+        }[how]!;
+      });
     }
     const other = valueOf(to, depth);
     if (!other) return TEXT.test(to) || NUMBER.test(to) ? false : null;
     return agree(
       own.flatMap((a) => other.map((b) => [a, b])),
-      ([a, b]) => (a === b && a === 'blank' ? null : a === b)
+      ([a, b]) => {
+        const isAlike = a === b || (SIZE.test(a) && SIZE.test(b));
+        return isAlike && (a === 'blank' || SIZE.test(a)) ? null : isAlike;
+      }
     );
   };
 

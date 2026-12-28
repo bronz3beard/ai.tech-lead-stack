@@ -828,6 +828,11 @@ it.each<[string, string, string]>([
     `${GUARD}    if not q:\n        return q\n    return ask(q)\n`,
   ],
   [
+    'texts of another size',
+    `${EMPTY}${Array.from({ length: 2_000 }, (_, i) => `    reply("${'x'.repeat(i + 1)}")\n`).join('')}`,
+    `${GUARD}${'    if len(q) < MIN:\n        return q\n'.repeat(5_000)}    return ask(q)\nMIN = 9_000\n`,
+  ],
+  [
     'loops over nothing',
     `${EMPTY}${big('    for a in []:\n        reply(a)\n')}`,
     `${GUARD}    return ask(q)\n`,

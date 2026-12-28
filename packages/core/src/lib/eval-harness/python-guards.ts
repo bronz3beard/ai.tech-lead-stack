@@ -1,8 +1,8 @@
 /**
  * Whether a function of the product leaves before the AI call because of what a
  * Python test gives it: `if not text: return ""` for an empty text. It is read
- * with the values that are surely nothing; what cannot be told counts as one
- * that lets it go on. Pure.
+ * with the values that are surely nothing and with the size of written texts;
+ * what cannot be told counts as one that lets it go on. Pure.
  */
 import type { Line } from './python-blocks';
 import { nodeOf, type pythonCalled } from './python-called';
@@ -23,6 +23,7 @@ import { anyNamed } from './python-names';
 import {
   cutAt,
   insideOf,
+  isNothing,
   type Nothing,
   piecesOf,
   readNothing,
@@ -55,6 +56,7 @@ interface State {
 /** `a, b = …`, `a += …`; `with … as a:` */
 const TARGETS = /^[^=(!<>[]*=(?!=)/;
 const AS = /\bas\s+\(?(\w+)/g;
+const ASKS_SIZE = /\blen\s*\(/;
 const FAILS = /^\s*raise\b|(?<!\w)(?:abort|_?exit)\s*\(/;
 /** `self.assertRaises(ValueError, ask, "")` */
 const WAITS = /(?:^|\.)(?:raises|assertRaises\w*)$/;
@@ -114,10 +116,19 @@ export function pythonGuards({
       return values;
     };
   };
-  const readFor = ({ values }: State) =>
+  /** The number that a name of the product stands for. */
+  const numberOf = (part: Part, name: string): number | null => {
+    const [value, ...others] = names.resolve(part, name)?.parts ?? [];
+    if (value?.kind !== 'value' || others.length > 0) return null;
+    const [line, ...more] = value.lines;
+    const own = more.length === 0 && SETS.exec(filled(value, line))?.[2];
+    return own && /^\s*\d{1,9}\s*$/.test(own) ? Number(own) : null;
+  };
+  const readFor = ({ part, values }: State) =>
     readNothing(
       (name) => values.get(name) ?? null,
-      (name) => values.get(name)
+      (name) => values.get(name),
+      (name) => (values.has(name) ? null : numberOf(part, name))
     );
   /** The functions that give nothing. */
   const givingIn = ({ values, members }: State): Values =>
@@ -328,6 +339,10 @@ export function pythonGuards({
     return null;
   };
 
+  /** Whether a function looks at how long something is. */
+  const asksSize = oncePer((part: Part) =>
+    part.lines.some((l) => ASKS_SIZE.test(l.text))
+  );
   const known = new Map<Part, Map<string, 'empty' | 'error' | null>>();
   /** Whether a function surely leaves before a call, with some values; null when
    * it may come there. */
@@ -337,14 +352,15 @@ export function pythonGuards({
     depth = 0
   ): 'empty' | 'error' | null => {
     if (part.kind !== 'def' || depth > MAX_DEPTH) return null;
-    if ([...values.values()].every((v) => v === null)) return null;
-    const all = known.get(part) ?? new Map<string, 'empty' | 'error' | null>();
-    known.set(part, all);
+    const all = [...values.values()];
+    if (!all.some((v) => isNothing(v) || (v && asksSize(part)))) return null;
+    const ends = known.get(part) ?? new Map<string, 'empty' | 'error' | null>();
+    known.set(part, ends);
     const key = JSON.stringify([...values]);
-    const before = all.get(key);
+    const before = ends.get(key);
     if (before !== undefined) return before;
     // Functions that call each other come back here.
-    all.set(key, null);
+    ends.set(key, null);
     if ((left -= sizeOf(part)) < 0) return null;
     const state: State = {
       part,
@@ -356,8 +372,8 @@ export function pythonGuards({
     };
     const end = readBody(bodyOf(part), state);
     const isEmpty = end === 'empty' || (end !== 'call' && state.isCut);
-    all.set(key, end === 'error' ? end : isEmpty ? 'empty' : null);
-    return all.get(key)!;
+    ends.set(key, end === 'error' ? end : isEmpty ? 'empty' : null);
+    return ends.get(key)!;
   };
 
   /** The same for a class of data, which looks at its values when it is made. */

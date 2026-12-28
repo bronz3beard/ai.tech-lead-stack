@@ -4,7 +4,13 @@
  * takes, as those of `text: str = ""`. Pure.
  */
 import { DEF, type pythonFilled, SETS, type Values } from './python-filled';
-import { insideOf, type Kind, piecesOf, readNothing } from './python-nothing';
+import {
+  insideOf,
+  isNothing,
+  type Kind,
+  piecesOf,
+  readNothing,
+} from './python-nothing';
 import { oncePer, type Part, type pythonParts } from './python-parts';
 
 /** A request without one is turned down. */
@@ -93,10 +99,10 @@ export function pythonRequests({
   const requestTo = (part: Part, sent: Values): Values | null => {
     const { isLimited, parameters, body } = requestOf(part);
     const all = [...sent.values()];
-    const isNothing = all.every((v) => v !== null);
-    if (isNothing && all.length > 0 && isLimited) return null;
+    const isEmpty = all.every(isNothing);
+    if (isEmpty && all.length > 0 && isLimited) return null;
     const kinds = all.length > 0 ? all.flatMap((v) => v ?? []) : ['none'];
-    const whole = isNothing ? kinds.map((k) => `in-${k}` as Kind) : null;
+    const whole = isEmpty ? kinds.map((k) => `in-${k}` as Kind) : null;
     const values: Values = new Map([['request', whole]]);
     for (const { name, isWhole } of parameters) {
       const other = isWhole ? whole : (defaultsOf(part).get(name) ?? null);
@@ -105,7 +111,9 @@ export function pythonRequests({
     const by = new Map([...sent].map(([name, v]) => [plain(name), v]));
     for (const [name, field] of body?.fields ?? []) {
       const own = by.get(plain(name));
-      if (own === undefined ? field.isNeeded : own && field.isLimited)
+      if (
+        own === undefined ? field.isNeeded : isNothing(own) && field.isLimited
+      )
         return null;
       values.set(
         `${body!.name}.${name}`,

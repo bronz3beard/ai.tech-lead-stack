@@ -1,6 +1,6 @@
 /**
  * The statements of a Python function as they are read with values: without
- * types, and with only the blank texts in them as they are. Pure.
+ * types, and with only the blanks of the texts in them as they are. Pure.
  */
 import type { Line } from './python-blocks';
 import type { Nothing } from './python-nothing';
@@ -26,7 +26,7 @@ export const LOOP = /^\s*(?:async\s+)?for\s([\s\S]*?)\sin\s([\s\S]*):\s*$/;
 
 export function pythonFilled(names: ReturnType<typeof pythonParts>) {
   const filledAt = new Map<Line, string>();
-  /** A line without its types, with only the blank texts in it as they are. */
+  /** A line without its types; its texts have an `x` for each sign but a blank. */
   const filled = (part: Part, line: Line): string => {
     if (!filledAt.has(line)) filledAt.set(line, fill(part, line));
     return filledAt.get(line)!;
@@ -39,7 +39,9 @@ export function pythonFilled(names: ReturnType<typeof pythonParts>) {
       const isBlank = !/\S/.test(s.text.replace(/\\[nrt]/g, ''));
       const isType = !/["']/.test(code[s.at - at - 1] ?? '');
       if (isBlank || isType || /\S/.test(own)) continue;
-      out += code.slice(out.length, s.at - at) + 'x'.repeat(own.length);
+      const isWhole = s.text.length === own.length;
+      out += code.slice(out.length, s.at - at);
+      out += (isWhole ? s.text : own).replace(isWhole ? /\S/g : /[^]/g, 'x');
     }
     return out + code.slice(out.length);
   };

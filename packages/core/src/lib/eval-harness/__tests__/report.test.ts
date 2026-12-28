@@ -578,7 +578,7 @@ describe('the detector limits', () => {
     [
       'Python tests and CI',
       [
-        'a way out before the call that hangs on the length of a text',
+        'a way out before the call that hangs on something other than an empty value',
         'a method of the same name on an object whose class is not written',
         '`python_functions` or `python_classes` in the settings',
         'a function of a library that skips the test and whose name does not say so',
