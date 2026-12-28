@@ -10,10 +10,10 @@ expected:
 ## Phase 0 - Stack Diagnosis
 
 Detected stack: plain Node.js scripts, ES modules with no build step. The root
-`package.json` asks for Node 26 or newer. The scripts in `scripts/` are tested
-with the test runner built into Node (`node --test`), not with Jest, and use no
-package. `pnpm run test:scripts` runs them all in CI, and
-`pnpm run format:check` runs Prettier over `scripts/*.mjs`.
+`package.json` asks for Node 26 or newer. `pnpm run test:scripts` runs the tests
+of `scripts/` in CI: a few with Jest, the others with the test runner built into
+Node (`node --test`). The script this plan changes is tested with `node --test`
+and uses no package. `pnpm run format:check` runs Prettier over `scripts/*.mjs`.
 
 The change is in `scripts/check-pr-merging.mjs`. The workflow
 `.github/workflows/pr-description.yml` runs it on every pull request into
