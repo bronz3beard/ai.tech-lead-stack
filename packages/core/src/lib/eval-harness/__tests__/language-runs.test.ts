@@ -102,6 +102,33 @@ it.each<[string, ...Row]>([
     },
   ],
   [
+    'a Gradle project after a comment over many lines',
+    './gradlew test',
+    'core/src/test/java/AskTest.java',
+    {
+      'settings.gradle': "/* include 'old' */ include 'core' // the rest\n",
+      'core/build.gradle': '/* exclude "**/A*" */\n',
+    },
+  ],
+  [
+    'a Spring project that leaves Lombok out of its package',
+    'mvn verify',
+    'src/test/java/ATest.java',
+    {
+      'pom.xml':
+        '<plugins><plugin><artifactId>spring-boot-maven-plugin</artifactId><configuration><excludes><exclude><artifactId>lombok</artifactId></exclude></excludes></configuration></plugin><plugin><artifactId>maven-deploy-plugin</artifactId><configuration><skip>true</skip></configuration></plugin></plugins>',
+    },
+  ],
+  [
+    'a Maven module with a space around its name',
+    'mvn verify',
+    'core/src/test/java/AskTest.java',
+    {
+      'pom.xml': '<modules>\n  <module>\n    ./core\n  </module>\n</modules>',
+      'core/pom.xml': '<skip>false</skip>',
+    },
+  ],
+  [
     'a Phoenix test, prepared by a longer command of the same name',
     'mix test',
     'test/a_test.exs',
@@ -271,6 +298,53 @@ it.each<[string, ...Row]>([
     'src/a.rs',
     { 'Cargo.toml': '[lib]\ntest = false\n' },
   ],
+  // Names that stand in the settings, but not as a part of the build.
+  [
+    'a Gradle project in a comment over many lines',
+    './gradlew test',
+    'legacy/src/test/java/AskTest.java',
+    {
+      'settings.gradle': "include 'app'\n/*\ninclude 'legacy'\n*/\n",
+      'legacy/build.gradle': '',
+    },
+  ],
+  [
+    'a Maven project that is only a dependency',
+    'mvn verify',
+    'legacy/src/test/java/AskTest.java',
+    {
+      'pom.xml':
+        '<project><modules><module>app</module></modules><dependency><artifactId>legacy</artifactId></dependency></project>',
+      'legacy/pom.xml': '<project/>',
+    },
+  ],
+  [
+    'tests that surefire skips',
+    'mvn verify',
+    'src/test/java/ATest.java',
+    {
+      'pom.xml':
+        '<artifactId>maven-surefire-plugin</artifactId><configuration><skip> true </skip></configuration>',
+    },
+  ],
+  [
+    'tests that surefire leaves out',
+    'mvn verify',
+    'src/test/java/ATest.java',
+    {
+      'pom.xml':
+        '<plugins><plugin><artifactId>x</artifactId></plugin><plugin><artifactId>maven-surefire-plugin</artifactId><configuration><excludes><exclude>**/A*</exclude></excludes></configuration></plugin></plugins>',
+    },
+  ],
+  [
+    'tests that are switched off between two patterns with comment signs',
+    './gradlew test',
+    'src/test/java/ATest.java',
+    {
+      'build.gradle':
+        "files('libs/*.jar')\ntest { enabled = false }\nfiles('**/x')\n",
+    },
+  ],
   // The same, from a file that is not in a folder above the test.
   [
     'tests under a tag of .rspec-local',
@@ -383,14 +457,20 @@ it('stays fast on hostile 1 MB settings', () => {
     'a/',
     '\\',
     'exclude ',
+    '/*',
+    '/* */',
+    '<module>',
+    '<skip>',
     '[package]\n',
     'test: [',
   ];
   for (const [run, test, one, two] of asks)
     for (const part of parts) {
       const text = part.repeat(1_000_000 / part.length);
-      const started = Date.now();
+      // Not the time on the clock: other programs may keep the machine busy.
+      const started = process.cpuUsage();
       takes([run, test, { [one]: text, [two]: text }]);
-      expect(Date.now() - started).toBeLessThan(2_000);
+      const { user, system } = process.cpuUsage(started);
+      expect((user + system) / 1000).toBeLessThan(2_000);
     }
 }, 120_000);

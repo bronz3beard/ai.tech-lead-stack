@@ -7,6 +7,7 @@
 import path from 'node:path';
 
 import type { Ci } from './language-checks';
+import { lex } from './lex';
 
 interface Text {
   file: string;
@@ -25,7 +26,7 @@ interface Rule {
   omitsAnywhere?: (text: Text) => boolean;
 }
 const JVM_OMITS =
-  /skipTests|skipITs|maven\.test\.|testFailureIgnore|<(?:excludes?|includes?|groups|excludedGroups)>|(?:exclude|include)(?:Tags|Categories|TestsMatching)|ignoreFailures|onlyIf|enabled[ \t]{0,9}=[ \t]{0,9}false|(?:exclude|include)[ \t]{0,9}\(?[ \t]{0,9}["']|Test[ \t]{0,9}\/[ \t]{0,9}testOptions/;
+  /skipTests|skipITs|maven\.test\.|testFailureIgnore|<skip>\s{0,99}(?!false|\s)|<(?:excludes?|includes?|groups|excludedGroups)>|(?:exclude|include)(?:Tags|Categories|TestsMatching)|ignoreFailures|onlyIf|enabled[ \t]{0,9}=[ \t]{0,9}false|(?:exclude|include)[ \t]{0,9}\(?[ \t]{0,9}["']|Test[ \t]{0,9}\/[ \t]{0,9}testOptions/;
 const RULES: Readonly<Record<string, Rule>> = {
   go: { project: /^go\.mod$/ },
   rust: {
@@ -46,7 +47,7 @@ const RULES: Readonly<Record<string, Rule>> = {
       (/(?:^|\/)(?:buildSrc|build-logic|\.mvn)\//.test(file) ||
         /(?:^|\/)(?!build\.|settings\.)[^/]+\.gradle(?:\.kts)?$/.test(file) ||
         (file.endsWith('pom.xml') && text.includes('<packaging>pom<'))) &&
-      JVM_OMITS.test(text),
+      JVM_OMITS.test(plainText({ file, text })),
   },
   dotnet: {
     project: /\.(?:cs|fs|vb)proj$/,
@@ -101,22 +102,60 @@ function inside(text: string, name: string) {
   const end = text.indexOf(`</${name}>`, start);
   return start < 0 || end < 0 ? '' : text.slice(start, end);
 }
-const withoutComments = (text: string) =>
+/** The text without what stands between `open` and `close`, if it may go. */
+const without = ({
+  text,
+  open,
+  close,
+  mayGo = () => true,
+}: {
+  text: string;
+  open: string;
+  close: string;
+  mayGo?: (part: string) => boolean;
+}) =>
   text
-    .split('<!--')
+    .split(open)
     .map((part, i) => {
-      const end = part.indexOf('-->');
-      return i === 0 ? part : end < 0 ? '' : part.slice(end + 3);
+      const end = part.indexOf(close);
+      const inner = end < 0 ? part : part.slice(0, end);
+      if (i === 0 || !mayGo(inner)) return part;
+      return end < 0 ? '' : part.slice(end + close.length);
     })
-    .join('')
-    .replace(/(?<!\S)(?:#|\/\/)[^\n]*/g, '');
+    .join('');
+/** A settings file without comments. Of the plugins in a pom only surefire
+ * runs tests: `<excludes>` of another one, as for Lombok, leaves out none. */
+function plainText({ file, text }: Text): string {
+  if (/\.(?:gradle|kts|sbt)$/.test(file))
+    return lex({ file, text }).uncommented;
+  const plain = without({ text, open: '<!--', close: '-->' }).replace(
+    /(?<!\S)(?:#|\/\/)[^\n]*/g,
+    ''
+  );
+  return file.endsWith('pom.xml')
+    ? without({
+        text: plain,
+        open: '<plugin>',
+        close: '</plugin>',
+        mayGo: (plugin) => !plugin.includes('surefire'),
+      })
+    : plain;
+}
 
 /** Whether the list of projects has the one in `dir`. */
-function hasProject(text: string, dir: string) {
-  const plain = withoutComments(text).replace(/[\\:]/g, '/');
+function hasProject(
+  { name, text }: { name: string; text: string },
+  dir: string
+) {
+  const plain = text.replace(/[\\:]/g, '/');
   // Only some runs take the modules of a Maven profile.
   if (/^[ \t]*(?:exclude|default-members)\b|<profiles>/m.test(plain))
     return false;
+  // A pom names other projects too, such as those it depends on.
+  if (name === 'pom.xml')
+    return [...plain.matchAll(/<module>([^<]*)</g)].some(
+      (m) => path.posix.normalize(m[1].trim()) === dir
+    );
   const names = [dir, `${path.posix.dirname(dir)}/*`].map((d) =>
     d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   );
@@ -124,7 +163,7 @@ function hasProject(text: string, dir: string) {
 }
 /** Whether a suite of `phpunit.xml` has the file. */
 function inSuite(text: string, file: string) {
-  const suites = inside(withoutComments(text), 'testsuites');
+  const suites = inside(text, 'testsuites');
   return (
     !suites.includes('<exclude') &&
     [...suites.matchAll(/<directory>([^<]*)</g)]
@@ -141,7 +180,10 @@ export function runsTest(texts: readonly Text[]) {
     if (!isProjectFile(file) && path.posix.basename(file) !== 'Package.swift')
       continue;
     const dir = path.posix.dirname(file);
-    const own = { name: path.posix.basename(file), text };
+    const own = {
+      name: path.posix.basename(file),
+      text: plainText({ file, text }),
+    };
     byDir.set(dir, [...(byDir.get(dir) ?? []), own]);
   }
   const omitting = new Set(
@@ -196,7 +238,7 @@ export function runsTest(texts: readonly Text[]) {
       lists.some((f) => /^\[package\]/m.test(f.text));
     return (
       !isOnlyRoot &&
-      lists.some((f) => hasProject(f.text, path.posix.relative(top, project)))
+      lists.some((f) => hasProject(f, path.posix.relative(top, project)))
     );
   };
 }
