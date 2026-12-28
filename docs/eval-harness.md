@@ -528,7 +528,12 @@ judge: its computed TPR and TNR, or why there are none
 `uncalibrated for <model id> (records exist for: …)`, or a labels file that is
 unreadable or lacks one of the two human classes). A touchpoint missing from the
 record's `guards` simply gets no control. P21 flags a judge that uses the same
-literal model id as a touchpoint it judges. A judge never counts as `CL-GATE`.
+literal model id as a touchpoint it judges. A judge never counts as `CL-GATE`. A
+touchpoint in a file that looks like an eval (`evals/judge.ts`, a file that a
+script for evals only may run) may be a judge as well, unless the app imports
+the file: its `CL-JUDGE` and `CL-GATE` are unknown. The `CL-JUDGE` of a
+touchpoint is also unknown when a record guards its file and the `judgeFile` is
+there, but no script surely runs it or no call to a model was found in it.
 
 ### Sources
 

@@ -335,7 +335,7 @@ describe('a limit set by the caller', () => {
         files.map(([path, text]) => [path, parseSource({ path, text })])
       ),
       tests: [],
-      meta: meta('m1'),
+      meta: { ...meta('m1'), calibration: [] },
     }).notes.map((n) => `${n.rung} ${n.state} ${n.evidence.join()}`);
   };
   const LIMITS = "import { go } from './chat';\ngo(truncate(x));\n";
