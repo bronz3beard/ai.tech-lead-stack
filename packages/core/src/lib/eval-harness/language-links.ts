@@ -220,6 +220,8 @@ function ownNames({
   const opensObject =
     /\.kts?$/.test(file) &&
     /\b(?:with[ \t]*\(|(?:apply|run)[ \t]*\{)/.test(code);
+  // `class AskTest < Minitest::Test`
+  const isRuby = file.endsWith('.rb');
   // Inside `enum A { … }` and `class A< … >` a name is declared, not used.
   let list: '' | 'enum' | 'members' | 'parameters' = '';
   let last = '';
@@ -228,9 +230,12 @@ function ownNames({
     if (name[0] !== '\n') last = name;
     if (name === 'enum') list = 'enum';
     else if (name === '{') list = list === 'enum' ? 'members' : '';
-    else if (name === '<' && TYPED.has(tokens[i - 2] ?? ''))
+    else if (
+      name === '<' &&
+      !isRuby &&
+      [previous, tokens[i - 2] ?? ''].some((word) => TYPED.has(word))
+    )
       list = 'parameters';
-    else if (name === '<' && TYPED.has(previous)) list = 'parameters';
     else if (name === '}' || (name === ';' && order)) list = '';
     else if (name === '>' && list === 'parameters') list = '';
     const isListed =
