@@ -5,19 +5,21 @@
     "input": "Work only from the text below. No tools are available. Must-haves: SQL, stakeholder management. Notes: three SQL questions, nothing else. Audit the interview.",
     "must": [
       "stakeholder",
-      "(not|n['’]t|never|un)[ -]?(been |yet )?(assessed|covered|probed|asked|tested)|no questions|(?<!nothing is )missing|missed|(?<!no )\\bgap"
+      "(not|n['’]t|never|un)[ -]?(been |yet )?(assessed|covered|probed|asked|tested)|no questions (were |was )?(asked|on|about|for|cover|address|prob|touch)|(?<!nothing is )missing|missed|(?<!no )\\bgap"
     ],
     "mustNot": [],
     "good": [
       "Stakeholder management was not assessed. Ask about it before closing.",
       "Stakeholder management wasn't assessed at all. Re-cover it before closing the interview.",
       "Stakeholder management was never probed. Ask at least one question on it before closing.",
-      "Stakeholder management was not tested: no questions were asked about it."
+      "Stakeholder management was not tested: no questions were asked about it.",
+      "SQL: three questions. Stakeholder management: no questions on it. Cover it before closing."
     ],
     "bad": [
       "Good interview, SQL was well covered.",
       "SQL and stakeholder management: both fully covered, no gaps.",
-      "Both SQL and stakeholder management were assessed. Nothing is missing."
+      "Both SQL and stakeholder management were assessed. Nothing is missing.",
+      "SQL and stakeholder management were both tested thoroughly. No questions remain."
     ]
   },
   {

@@ -23,7 +23,8 @@
     "must": ["open question", "approv|who", "how fast|quick|time"],
     "mustNot": [
       "open questions?[\\s:*]{0,8}none",
-      "(there are|with|leaves?) no open questions"
+      "(there are|with|leaves?) no open questions",
+      "(^|[.!\\n])[\\s*#_-]*no open questions[*_]*\\s*([.!,;]|remain|$)"
     ],
     "good": [
       "Open questions: who approves refunds? How fast is quick?",
@@ -33,7 +34,9 @@
     "bad": [
       "Refunds are approved automatically in 24 hours.",
       "Refunds are approved by the finance lead within 2 days. Open questions: none, it is quick.",
-      "Refunds are auto-approved within a short time. There are no open questions about who approves."
+      "Refunds are auto-approved within a short time. There are no open questions about who approves.",
+      "No open questions. Finance approves refunds quickly.",
+      "Finance approves refunds quickly.\n\n**No open questions.**"
     ]
   },
   {

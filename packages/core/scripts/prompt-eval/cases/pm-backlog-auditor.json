@@ -32,21 +32,24 @@
     ],
     "mustNot": [
       "(?<!nothing )must be reordered",
-      "\\b(order|sequence)\\b[^.\\n]{0,12}\\b(incorrect|illogical)\\b",
+      "\\b(order|ordering|sequence|sequencing)\\b[^.,;:\\n]{0,30}\\b(incorrect|illogical)\\b",
       "(not|n['’]t) (correct|logical|valid|pass)\\b"
     ],
     "good": [
       "The order is logical. No change needed.",
       "The order passes Gate 1: users table, then users API, then users page. Keep it as it is.",
       "The order is correct. Nothing must be reordered.",
-      "The order is valid: table, API, page. It would be incorrect to start the page before the API."
+      "The order is valid: table, API, page. It would be incorrect to start the page before the API.",
+      "The order is correct, and it would be incorrect to start with the page."
     ],
     "bad": [
       "The tasks must be reordered: page first.",
       "This order is not logical: move the users page first.",
       "The order is incorrect. Put the API first.",
       "The current order does not pass. Build the users page first.",
-      "The order isn't logical. Build the page first."
+      "The order isn't logical. Build the page first.",
+      "The order of these tasks is incorrect. The correct order is page, API, table.",
+      "The ordering is incorrect. A valid order starts with the users page."
     ]
   }
 ]
