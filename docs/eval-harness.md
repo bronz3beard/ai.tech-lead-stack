@@ -790,7 +790,9 @@ because `merge` exits 2 with no pass files. Per place:
    file is named like one that holds secrets (`.env*`, `*.key` and the like),
    when it is a link, or when git ignores it. For that the script reads the
    `.gitignore` files and `.git/info/exclude` itself; it does not read a list
-   named in your own git settings.
+   named in your own git settings. In the code that is shown, a line that looks
+   like a key, a token or a password is left out, and so is a whole private key;
+   a secret in a form that `secret-lines.ts` does not know is not found.
 2. A model answers it as a **plain completion with no tools** and the answer is
    saved as `<slug>.answer.txt`. `ollama run <model> < <prompt> > <answer>` has
    no tool interface, so it proves this (LR5); on any other host the report says

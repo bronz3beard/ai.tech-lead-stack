@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 
 import { z } from 'zod';
 
+import { findSecrets } from '../secret-lines';
 import { capJson } from './cap';
 import { topEntries } from './gap-groups';
 import type { GraphFile } from './graph-schema';
@@ -77,6 +78,27 @@ const firstBytes = (text: string, max: number) =>
     }
   );
 
+const LEFT_OUT = '[line left out: it looks like a secret]';
+const KEY_START = '-----BEGIN ';
+const KEY_END = '-----END ';
+
+/** Lines `from` to `to`, those that look like a secret left out. A private key
+ * is left out up to its last line, or to the end when it has none. */
+function withoutSecrets(lines: string[], from: number, to: number) {
+  const before = lines.slice(0, from);
+  const isInside = (mark: string) =>
+    before.findLastIndex((l) => l.includes(mark) && l.includes('PRIVATE KEY'));
+  let inKey = isInside(KEY_START) > isInside(KEY_END);
+  return lines.slice(from, to + 1).map((line) => {
+    // No more of a line than the prompt can show, and enough to know a key by.
+    const [hit] = findSecrets(line.slice(0, PROMPT_CODE_BYTES + 200));
+    const isLeftOut = inKey || hit !== undefined;
+    if (hit?.rule === 'private-key') inKey = true;
+    if (line.includes(KEY_END)) inKey = false;
+    return isLeftOut ? LEFT_OUT : line;
+  });
+}
+
 /** The lines around `line` that fit the byte cap, the nearest ones first. A
  * single line over the cap is cut. */
 export function codeAround({ text, line }: { text: string; line: number }) {
@@ -84,6 +106,7 @@ export function codeAround({ text, line }: { text: string; line: number }) {
   const at = Math.min(line, lines.length) - 1;
   let from = Math.max(0, at - LINES_AROUND);
   let to = Math.min(lines.length - 1, at + LINES_AROUND);
+  lines.splice(from, to - from + 1, ...withoutSecrets(lines, from, to));
   const shown = () => lines.slice(from, to + 1).join('\n');
   while (from < to && Buffer.byteLength(shown()) > PROMPT_CODE_BYTES)
     if (at - from > to - at) from += 1;

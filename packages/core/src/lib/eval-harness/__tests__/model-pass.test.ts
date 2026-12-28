@@ -126,6 +126,42 @@ describe('codeAround', () => {
     expect(shown.to - 100).toBeLessThanOrEqual(100 - shown.from + 1);
   });
 
+  it('leaves out lines that look like a secret, and a whole private key', () => {
+    // Put together here, so that no secret scanner takes them for real ones.
+    const begin = ['-----BEGIN', 'PRIVATE KEY-----'].join(' ');
+    const end = begin.replace('BEGIN', 'END');
+    const token = `sk-ant-${'a1'.repeat(15)}`;
+    const text = [
+      `const client = new Anthropic({ apiKey: '${token}' });`,
+      'const key = `',
+      begin,
+      'MIIEvQIBADANBgkqhkiG9w0BAQEFAASC',
+      end,
+      '`;',
+      'const answer = await ask(client);',
+    ].join('\n');
+    const note = '[line left out: it looks like a secret]';
+    const shown = [note, 'const key = `', note, note, note, '`;'];
+    const last = 'const answer = await ask(client);';
+    expect(codeAround({ text, line: 7 })).toMatchObject({
+      from: 1,
+      to: 7,
+      text: [...shown, last].join('\n'),
+      cut: false,
+    });
+    // The key starts above the lines that are shown.
+    const far = [begin, ...Array(60).fill('MIIEvQIBADAN'), end, last];
+    expect(codeAround({ text: far.join('\n'), line: 63 }).text).toBe(
+      [...Array(40).fill(note), last].join('\n')
+    );
+  });
+
+  it('is quick on a very long line that is almost an address', () => {
+    const start = Date.now();
+    codeAround({ text: 'a.'.repeat(1_000_000), line: 1 });
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
   it('cuts one very long line at the byte cap, never inside a character', () => {
     const text = `a\n${'é'.repeat(1_000_000)}\nb`;
     const shown = codeAround({ text, line: 2 });

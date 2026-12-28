@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { findSecrets } from '../lib/secret-lines.js';
 import { type CodeState, PROJECT_KEY_PATTERN } from './continuity-record.js';
 
 /** Exit codes shared by the continuity CLI. */
@@ -313,44 +314,10 @@ const PATH_RULES: { rule: string; test: (base: string) => boolean }[] = [
   { rule: 'local-database', test: (b) => /\.(sqlite3?|db)$/i.test(b) },
 ];
 
-/** Earlier rules win, so one line gets the most specific name. */
-const CONTENT_RULES: { rule: string; pattern: RegExp }[] = [
-  { rule: 'private-key', pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
-  { rule: 'aws-access-key', pattern: /\bAKIA[0-9A-Z]{16}\b/ },
-  {
-    rule: 'github-token',
-    pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})/,
-  },
-  { rule: 'anthropic-key', pattern: /\bsk-ant-[A-Za-z0-9_-]{20,}/ },
-  { rule: 'openai-key', pattern: /\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}/ },
-  { rule: 'google-api-key', pattern: /\bAIza[0-9A-Za-z_-]{35}/ },
-  { rule: 'slack-token', pattern: /\bxox[abposr]-[A-Za-z0-9-]{10,}/ },
-  { rule: 'clickup-token', pattern: /\bpk_[0-9]+_[A-Z0-9]{20,}/ },
-  {
-    rule: 'url-with-password',
-    pattern: /\b[a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:[^\s@/]+@/i,
-  },
-  {
-    rule: 'assigned-secret',
-    pattern:
-      /\b(?:password|passwd|secret|token|api[_-]?key)\b["']?\s*[:=]\s*["'][^"'\s]{8,}["']/i,
-  },
-];
-
 export interface Finding {
   path: string;
   rule: string;
   line: number | null;
-}
-
-/** Secret-looking lines in a text. Reports rule and line, never the value. */
-export function findSecrets(content: string): { rule: string; line: number }[] {
-  const found: { rule: string; line: number }[] = [];
-  content.split('\n').forEach((text, index) => {
-    const hit = CONTENT_RULES.find((r) => r.pattern.test(text));
-    if (hit) found.push({ rule: hit.rule, line: index + 1 });
-  });
-  return found;
 }
 
 const MAX_SCAN_BYTES = 1024 * 1024;
