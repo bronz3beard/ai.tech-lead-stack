@@ -2384,6 +2384,25 @@ it.each(['src/f.ts', 'app/ask.py', 'ask.go', 'Ask.java', 'ask.rb', 'ask.rs'])(
   }
 );
 
+it.each(['app/ask.py', 'ask.go', 'Ask.java', 'ask.rb', 'ask.rs', 'ask.ex'])(
+  'says for which call in %s a second try and a second call are',
+  (file) => {
+    const says = (cls: TouchpointClass, requirement: string) => {
+      const place = { class: cls, file, line: 1 };
+      const [{ code }] = solutionFor({ place, requirement }).files;
+      return code.replace(/\n(?:\/\/|#) /g, ' ');
+    };
+    const text = 'Is the answer a text that only a person reads?';
+    expect(says('text-generation', 'CL-TYPE')).toContain(text);
+    expect(says('text-generation', 'LR7-retry')).toContain(text);
+    expect(says('structured-output', 'LR7-retry')).not.toContain(text);
+    // The scan cannot tell whether a call there has both, so every one is told.
+    expect(says('text-generation', 'LR7-schema-tools')).toMatch(
+      /^(?:\/\/|#) Does this call give the model tools and also ask for the shape of the answer\?.* If it does only one of the two, there is nothing to do: the report does not see that/
+    );
+  }
+);
+
 it.each([
   ['CL-EVAL', 'text-generation', F],
   ['CL-JUDGE', 'text-generation', F],

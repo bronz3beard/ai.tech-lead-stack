@@ -9,6 +9,7 @@ import type { Touchpoint } from './inventory-schema';
 import {
   codeAtCall,
   type Files,
+  FOR_A_PERSON,
   isPlain,
   jsonFile,
   type Kit,
@@ -67,6 +68,9 @@ like. Is that not the first folder? Add to each "run": working-directory: "<its 
 /** What names files of the project in its code and in its command. */
 const NAMES_FILES: readonly string[] = ['CL-GATE', 'CL-EVAL'];
 
+/** What reads the fields of an answer. */
+const NEEDS_SHAPE: ReadonlySet<string> = new Set(['CL-TYPE', 'LR7-retry']);
+
 /** By `<class> <requirement>`, or by `<requirement>` for any call. */
 const STEPS: Readonly<Record<string, string>> = {
   'CL-TYPE': `After the call: read the answer as JSON, check every field you use, and
@@ -85,8 +89,10 @@ over the context size your model runs with, less some room for the answer
 (Ollama: CONTEXT in "ollama ps"). Never shorten the input without saying so.`,
   'LR7-retry': `When the answer does not fit, make the same call once more. When that answer
 does not fit either, stop with the error.`,
-  'LR7-schema-tools': `Make two calls: the first with the tools and no shape, the second without
-tools, to put the first answer in the shape you need.`,
+  'LR7-schema-tools': `Does this call give the model tools and also ask for the shape of the answer? Then make
+two calls: the first with the tools and no shape, the second without tools, to put the first
+answer in the shape you need. If it does only one of the two, there is nothing to do: the
+report does not see that, so it goes on saying the same about this check.`,
 };
 
 const evalSteps = (
@@ -169,6 +175,8 @@ export function languageFiles({
       jsonFile(inProject(place.cases), CASES),
       ...filesOf(kit?.eval(place)),
     ];
-  const code = kit && codeAtCall({ kit, cls, requirement, comment });
-  return code ? atPlace(code) : filesOf();
+  const code =
+    (kit && codeAtCall({ kit, cls, requirement, comment })) || comment(steps);
+  const mayBeText = cls === 'text-generation' && NEEDS_SHAPE.has(requirement);
+  return atPlace(mayBeText ? `${comment(FOR_A_PERSON)}\n${code}` : code);
 }

@@ -123,7 +123,6 @@ export function codeAtCall({
 }): string | null {
   if (requirement === 'CL-TYPE' && cls !== 'embedding')
     return [
-      ...(cls === 'text-generation' ? [comment(FOR_A_PERSON)] : []),
       comment(
         cls === 'agent-cli'
           ? 'After the command, in the same function. Stop first when its exit code is not 0;\n"text" is what it printed.'
