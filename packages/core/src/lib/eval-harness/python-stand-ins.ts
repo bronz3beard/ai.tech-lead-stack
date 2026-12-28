@@ -16,6 +16,9 @@ import { oncePer, type Part, type pythonParts } from './python-parts';
 import { type Found, namesIn, nextSign } from './python-uses';
 
 const DEF = /^\s*(?:async\s+)?def\b/;
+/** An argument that is none, or `*args`. */
+const NOTHING = /^\s*(?:None\s*|\*[\s\S]*)?$/;
+const RETURNS = /^\s*(?:return|yield)\b/;
 /** What a session for an address is asked for. */
 const SENDS = 'post|request|send';
 const PRIVATE = /^__(?!getattr__)/;
@@ -42,7 +45,7 @@ const absentAs = (name: string) => ({
 
 export function pythonStandIns({
   parts: names,
-  follows: { follow, statementsOf, parametersOf, parameterAt },
+  follows: { follow, statementsOf, sizeOf, parametersOf, parameterAt },
   called: { methodsAs, calledAs, firstOf },
   isTestSide,
 }: {
@@ -204,6 +207,56 @@ export function pythonStandIns({
           )
         )
           return true;
-    return false;
+
+    /** A fixture that gives nothing. */
+    const isNone = (name: string) => {
+      const [part] = fixtures.get(name) ?? [];
+      const gives = part?.lines.filter((l) => RETURNS.test(l.text)) ?? [];
+      return !!part && gives.every((l) => /\bNone\s*$/.test(l.text));
+    };
+    /** The arguments that take the place of something that leads there. */
+    const others: { part: Part; found: Found[]; from: number; to: number }[] =
+      [];
+    for (const part of own) {
+      effort.left -= sizeOf(part);
+      for (const { line, found } of statementsOf(part))
+        for (const { use, end } of found) {
+          if (!use.isCalled) continue;
+          const { text } = line;
+          let call = text.indexOf('(', use.at);
+          let called = calledAs(part, [use.root, ...use.chain].join('.'));
+          if (called.length === 0) {
+            called = firstOf(part, found, call);
+            if (called.length > 0) call = nextSign(text, call + 1, ',)');
+          }
+          const taking = called.filter((p) => placesOf(p).length > 0);
+          for (let from = call + 1; taking.length > 0 && from < end;) {
+            const to = nextSign(text, from, ',)');
+            effort.left -= to - call;
+            if (effort.left <= 0) return true;
+            const code = text.slice(from, to).replace(/^\s*\w+\s*=(?!=)/, '');
+            const isInstead = taking.some((part) => {
+              const name = parameterAt({ part, text, call, at: to });
+              return !!name && placesOf(part).includes(name);
+            });
+            if (isInstead && !NOTHING.test(code) && !isNone(code.trim()))
+              others.push({ part, found, from, to });
+            from = to + 1;
+          }
+        }
+    }
+    if (others.length === 0) return effort.left <= 0;
+    const { has } = follow({
+      own,
+      fixtures,
+      effort,
+      isSource: doesLead,
+      endsIn: (_, __, called) => (called.some(isOfProduct) ? false : null),
+    });
+    // Each of them has to be the real thing.
+    return others.some(
+      ({ part, found, from, to }) =>
+        !found.some((f) => f.use.at >= from && f.use.at < to && has(part, f))
+    );
   };
 }
