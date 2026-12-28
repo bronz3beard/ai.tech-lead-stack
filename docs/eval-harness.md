@@ -420,8 +420,12 @@ its whole member chain (`client.chat.completions.create(…)`), from the same
   output shape. JSON of any shape (`json_object`, Ollama's `'json'`) makes the
   call `structured-output` but does not earn `CL-TYPE`: nothing says what the
   JSON holds. The same goes for `….parse`: without a schema format it is a plain
-  call. A chat message uses its chat's model, and the chat's `config` unless it
-  has its own.
+  call. OpenAI keeps to a `json_schema` format (`response_format`,
+  `text.format`) only with `strict: true`. Without it, or when it is not written
+  where the script can read it, `CL-TYPE` is `?` unless the code checks the
+  answer. `zodResponseFormat` and `zodTextFormat` of `openai/helpers/zod` set it
+  themselves. A chat message uses its chat's model, and the chat's `config`
+  unless it has its own.
 - **Provider**: `ollama` is `local`, the others `cloud`, unless the client is
   given an address (`baseURL`, `endpoint`, `httpOptions.baseUrl`, `host`). A
   local one gives `local`, a known provider's host that provider, and one that

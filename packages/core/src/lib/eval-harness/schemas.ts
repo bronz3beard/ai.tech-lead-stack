@@ -8,7 +8,7 @@ import ts from 'typescript';
 import { oncePer, unwrap } from './ast';
 import { functionBehind, returnsOf, valuesOf } from './callees';
 import { nameOf } from './checks';
-import { declarationOf, namesIn } from './classify-provider';
+import { declarationOf, literalText, namesIn } from './classify-provider';
 import { findOption, optionAt, valueOf } from './options';
 import {
   importOf,
@@ -244,6 +244,27 @@ export function mayTakeAll(asked: Asked, steps = 8): boolean {
   const all =
     by && ts.isConditionalExpression(by) ? [by.whenTrue, by.whenFalse] : [by];
   return all.some((e) => !e || neverSaysNo({ ...asked, e }));
+}
+
+/** Whether a `json_schema` format of OpenAI may be no more than a hint: the
+ * answer surely follows only one with `strict: true`. The helpers of its
+ * package (`zodResponseFormat`, `zodTextFormat`) always set that. */
+export function mayBeLoose(asked: Asked, steps = 8): boolean {
+  const made = steps > 0 ? builtBy(asked) : undefined;
+  if (made && ts.isConditionalExpression(made))
+    return [made.whenTrue, made.whenFalse].some((e) =>
+      mayBeLoose({ ...asked, e }, steps - 1)
+    );
+  if (!made) return true;
+  if (!ts.isObjectLiteralExpression(made)) return false;
+  // `response_format` has the schema one level down, `text.format` has not.
+  const inner = optionAt(made, 'json_schema');
+  const type = optionAt(made, 'type');
+  if (!inner && (!type || literalText(valueOf(type)) !== 'json_schema'))
+    return false;
+  const at = inner ? builtBy({ ...asked, e: inner }) : made;
+  const { value, seen } = findOption(at, 'strict');
+  return !(seen && value && valueOf(value).kind === ts.SyntaxKind.TrueKeyword);
 }
 
 /** What a schema check gets: `S.parse(x)`, `v.parse(S, x)` of valibot or

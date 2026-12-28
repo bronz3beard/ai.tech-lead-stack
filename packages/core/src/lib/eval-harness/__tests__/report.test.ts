@@ -445,6 +445,7 @@ describe('the detector limits', () => {
         'a `.parse` whose schema is not traced to zod or valibot (ajv, yup and joi',
         'a schema that may take anything (`z.any()`, `jsonSchema(…)` without `validate`)',
         'one whose `validate` never says no (`success: true` on every way)',
+        'a `json_schema` format of OpenAI without `strict: true`',
         'a check by hand (`Array.isArray`, `instanceof`',
         'an answer given to another function of a package',
         'a function of the project between the answer and its check',

@@ -154,3 +154,77 @@ return db.save(S.parse(object));
 >>> met: a schema for each part of a list
 const { output } = await generateText({ model, output: Output.array({ element: S }), prompt: q });
 return db.save(output);
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import OpenAI from 'openai';
+import Anthropic from '@anthropic-ai/sdk';
+import { zodResponseFormat, zodTextFormat } from 'openai/helpers/zod';
+import { z } from 'zod';
+import { LOOSE, STRICT } from './shapes';
+const S = z.object({ a: z.string() });
+const schema = { type: 'object', properties: { a: { type: 'string' } }, required: ['a'], additionalProperties: false };
+const client = new OpenAI();
+const claude = new Anthropic();
+const messages = [{ role: 'user' as const, content: 'x' }];
+export async function go(db: any, options: any) {
+@@
+}
+--- src/shapes.ts
+export const LOOSE = { name: 'a', schema: { type: 'object' } };
+export const STRICT = { name: 'a', strict: true, schema: { type: 'object' } };
+>>> unknown: a chat with a JSON schema that is not strict
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: { name: 'a', schema } } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> unknown: a chat with a JSON schema that says it is not strict
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: { name: 'a', strict: false, schema } } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> unknown: a parse with a JSON schema that is not strict
+const r = await client.chat.completions.parse({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: { name: 'a', schema } } });
+return db.save(r.choices[0].message.parsed);
+>>> unknown: a response with a JSON schema that is not strict
+const r = await client.responses.create({ model: 'gpt-5', input: 'x', text: { format: { type: 'json_schema', name: 'a', schema } } });
+return db.save(JSON.parse(r.output_text));
+>>> unknown: a parsed response with a JSON schema that is not strict
+const r = await client.responses.parse({ model: 'gpt-5', input: 'x', text: { format: { type: 'json_schema', name: 'a', schema } } });
+return db.save(r.output_parsed);
+>>> unknown: a JSON schema in a const that is not strict
+const format = { type: 'json_schema', json_schema: { name: 'a', schema } } as const;
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: format });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> unknown: a JSON schema of another file that is not strict
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: LOOSE } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> unknown: a JSON schema whose strictness is passed in
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: { name: 'a', strict: options.strict, schema } } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> unknown: a JSON schema that an object from elsewhere may loosen
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: { name: 'a', strict: true, schema, ...options } } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> unknown: a JSON schema that is strict in one of two cases
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: options.a ? zodResponseFormat(S, 's') : { type: 'json_schema', json_schema: { name: 'a', schema } } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> met: a chat with a strict JSON schema
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: { name: 'a', strict: true, schema } } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> met: a response with a strict JSON schema
+const r = await client.responses.create({ model: 'gpt-5', input: 'x', text: { format: { type: 'json_schema', name: 'a', strict: true, schema } } });
+return db.save(JSON.parse(r.output_text));
+>>> met: a strict JSON schema in a const
+const format = { type: 'json_schema', json_schema: { name: 'a', strict: true, schema } } as const;
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: format });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> met: a strict JSON schema of another file
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: STRICT } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> met: a chat with the helper for zod, which is strict
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: zodResponseFormat(S, 's') });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> met: a response with the helper for zod, which is strict
+const r = await client.responses.create({ model: 'gpt-5', input: 'x', text: { format: zodTextFormat(S, 's') } });
+return db.save(JSON.parse(r.output_text));
+>>> met: a JSON schema that is not strict, and the answer is checked
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: { name: 'a', schema } } });
+return db.save(S.parse(JSON.parse(r.choices[0].message.content!)));
+>>> met: a JSON schema for Claude, which needs no word for strict
+const m = await claude.messages.create({ model: 'claude-opus-4-6', max_tokens: 9, messages, output_config: { format: { type: 'json_schema', schema } } });
+return db.save(JSON.parse(m.content[0].text));
