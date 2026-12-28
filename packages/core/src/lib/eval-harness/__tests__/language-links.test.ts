@@ -1,5 +1,6 @@
 import { reachedFrom } from '../import-graph';
 import { holdsTests, linksOf, mentions, unitsOf } from '../language-links';
+import { timeOf } from './fixtures/time-of';
 
 type Files = Record<string, string>;
 const units = (files: Files) =>
@@ -656,18 +657,10 @@ const HOSTILE: [string, string[]][] = [
   ['b.rs', ['#', 'r##"', '#"', 'enum A ', 'enum A {']],
   ['b.kt', ['class A<', 'fun <A, ', 'enum class A {']],
 ];
-/** The processor time of a file, in milliseconds. The time on the clock also
- * counts what other programs do. */
-function timeOf(file: string, text: string) {
-  const started = process.cpuUsage();
-  links({ [file]: text }, file);
-  const { user, system } = process.cpuUsage(started);
-  return (user + system) / 1000;
-}
 describe.each(HOSTILE)('a hostile 1 MB %s', (file, parts) => {
   it.each(parts)('%j ends within 2 seconds', (part) => {
     const text = part.repeat(1_000_000 / part.length);
-    expect(timeOf(file, text)).toBeLessThan(2_000);
+    expect(timeOf(() => links({ [file]: text }, file))).toBeLessThan(2_000);
   });
 });
 it('the words of a test are read once, however many calls ask for them', () => {
@@ -675,12 +668,12 @@ it('the words of a test are read once, however many calls ask for them', () => {
     'a_test.go': `package a\n${'func TestAsk(t *testing.T) { total(1) }\n'.repeat(25_000)}`,
     'summary.go': 'package b\nfunc Summary() {}\n',
   });
-  const started = process.cpuUsage();
-  for (let i = 0; i < 400; i++) expect(mentions(test, call)).toBe(false);
-  const { user, system } = process.cpuUsage(started);
-  expect((user + system) / 1000).toBeLessThan(2_000);
+  const askOften = () => {
+    for (let i = 0; i < 400; i++) expect(mentions(test, call)).toBe(false);
+  };
+  expect(timeOf(askOften)).toBeLessThan(2_000);
 });
 it.each(['a.rs', 'a.swift'])('a string of # in %s is read once', (file) => {
   const text = `let s = "${'#'.repeat(200_000)} end";\n`;
-  expect(timeOf(file, text)).toBeLessThan(2_000);
+  expect(timeOf(() => links({ [file]: text }, file))).toBeLessThan(2_000);
 });

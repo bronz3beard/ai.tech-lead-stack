@@ -4,6 +4,7 @@ import { CALLS } from './fixtures/language-calls';
 import { CASES } from './fixtures/language-cases';
 import { type Files, graphOf } from './fixtures/graph-of';
 import { stateOf } from './fixtures/state-of';
+import { timeOf } from './fixtures/time-of';
 
 const WF = '.github/workflows/ci.yml';
 const ci = (...runs: string[]) => ({
@@ -139,10 +140,12 @@ describe('a step that may run tests of the language', () => {
         '-f pom.xml ',
         '| ',
       ]) {
-        const started = Date.now();
-        reads(part.repeat(1_000_000 / part.length), { language });
-        reads(`mvn ${part.repeat(1_000_000 / part.length)}`, { language });
-        expect(Date.now() - started).toBeLessThan(4_000);
+        const text = part.repeat(1_000_000 / part.length);
+        const time = timeOf(() => {
+          reads(text, { language });
+          reads(`mvn ${text}`, { language });
+        });
+        expect(time).toBeLessThan(4_000);
       }
   }, 60_000);
 });
@@ -302,9 +305,8 @@ describe('ciFor', () => {
     for (const part of ['-v ', '-count ', './... ', 'a=b ', '--', '-='])
       for (const start of ['', 'go test ', 'mvn ', 'vendor/bin/phpunit ']) {
         const run = start + part.repeat(1_000_000 / part.length);
-        const started = Date.now();
-        reads(start === 'mvn ' ? 'jvm' : 'go', run);
-        expect(Date.now() - started).toBeLessThan(2_000);
+        const language = start === 'mvn ' ? 'jvm' : 'go';
+        expect(timeOf(() => reads(language, run))).toBeLessThan(2_000);
       }
   }, 60_000);
 });
@@ -458,13 +460,11 @@ describe('evalEvidence', () => {
       'Ev',
       '# ragas "',
     ]) {
-      const started = Date.now();
-      inText('a.rb', part.repeat(1_000_000 / part.length) + 'ragas');
-      expect(Date.now() - started).toBeLessThan(2_000);
+      const text = part.repeat(1_000_000 / part.length) + 'ragas';
+      expect(timeOf(() => inText('a.rb', text))).toBeLessThan(2_000);
     }
-    const started = Date.now();
-    inFiles('E'.repeat(1_000_000), 'a/'.repeat(500_000));
-    expect(Date.now() - started).toBeLessThan(2_000);
+    const names = ['E'.repeat(1_000_000), 'a/'.repeat(500_000)];
+    expect(timeOf(() => inFiles(...names))).toBeLessThan(2_000);
   }, 30_000);
 });
 
