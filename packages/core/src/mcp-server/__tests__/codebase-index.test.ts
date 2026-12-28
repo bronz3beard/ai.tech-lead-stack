@@ -1109,6 +1109,21 @@ describe('read_region and apply_patch paths (M2)', () => {
     }
   });
 
+  it.each([
+    ['startLine', { startLine: '1' }],
+    ['startLine', { startLine: 0 }],
+    ['endLine', { startLine: 2, endLine: 1 }],
+    ['endLine', { endLine: 1.5 }],
+    ['path', { path: undefined }],
+  ])('read_region names a bad %s: %j', async (field, bad) => {
+    const root = await makeRepo();
+    const good = { path: 'src/alpha.ts', startLine: 1, endLine: 1 };
+    const r = await handlersFor(root).handleReadRegion({ ...good, ...bad });
+    expect(r.isError).toBe(true);
+    expect(text(r)).toMatch(/^read_region failed: /);
+    expect(text(r)).toContain(`→ at ${field}`);
+  });
+
   it('refuses patches outside the project, to .git, .env, .tls-index and through links', async () => {
     const root = await makeRepo();
     await symlink(

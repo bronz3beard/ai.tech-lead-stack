@@ -59,6 +59,20 @@ describe('CodebaseHandlers.handleApplyPatch', () => {
     );
   });
 
+  it.each([
+    ['patch', { path: 'src/test.ts', patch: {} }],
+    ['patch', { path: 'src/test.ts' }],
+    ['path', { path: ['src/test.ts'], patch: 'x' }],
+  ])('names a bad %s and changes nothing: %j', async (field, args) => {
+    const handler = new CodebaseHandlers(async () => [tmpDir]);
+
+    const result = await handler.handleApplyPatch(args);
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain(`→ at ${field}`);
+    expect(fs.writeFile).not.toHaveBeenCalled();
+  });
+
   it('creates a new file when file does not exist and search is empty', async () => {
     const handler = new CodebaseHandlers(async () => [tmpDir]);
     const filePath = 'src/new-file.ts';
