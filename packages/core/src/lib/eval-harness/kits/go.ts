@@ -1,5 +1,6 @@
 import path from 'node:path';
 
+import { lex } from '../lex';
 import {
   type Kit,
   type KitPlace,
@@ -13,6 +14,77 @@ import {
 /** The name in the `package` line, which need not be that of the folder. */
 const packageLine = ({ unit }: KitPlace) =>
   /^package[ \t]+(\w+)/m.exec(unit?.lexed.code ?? '')?.[1];
+
+/** The program that runs the cases, with the package imported as `called`. */
+const program = ({
+  run,
+  imported,
+  called,
+  cases,
+}: Record<'run' | 'imported' | 'called' | 'cases', string>) => `// ${run}
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	// 1. Import the package of the function that makes the model call:
+	// ${imported}
+)
+
+func answer(question string) (string, error) {
+	// 2. Call it here with what it needs, in place of the line that stops:
+	// return ${called}.Ask(question)
+	panic("${NOT_WRITTEN}")
+}
+
+func main() {
+	// 3. Write your own cases in this file:
+	data, err := os.ReadFile("${cases}")
+	if err != nil {
+		panic(err)
+	}
+	var cases []struct {
+		ID, Input     string
+		Must, MustNot []string
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		panic(err)
+	}
+	enough := len(cases) >= 3
+	for _, c := range cases {
+		enough = enough && len(c.Must) > 0
+	}
+	if !enough {
+		fmt.Println("${TOO_FEW}")
+		os.Exit(1)
+	}
+	failed := 0
+	for _, c := range cases {
+		text, err := answer(c.Input)
+		if err != nil {
+			fmt.Println(err)
+		}
+		ok := err == nil
+		for _, word := range c.Must {
+			ok = ok && strings.Contains(strings.ToLower(text), strings.ToLower(word))
+		}
+		for _, word := range c.MustNot {
+			ok = ok && !strings.Contains(strings.ToLower(text), strings.ToLower(word))
+		}
+		if ok {
+			fmt.Println("PASS", c.ID)
+		} else {
+			fmt.Println("FAIL", c.ID)
+			failed++
+		}
+	}
+	if failed > 0 {
+		os.Exit(1)
+	}
+}
+`;
 
 export const go: Kit = {
   project: /^go\.mod$/,
@@ -102,74 +174,23 @@ func Test${nameInPackage(place)}(t *testing.T) {
       .replace(/[^\w.-]/g, '')
       .replace(/^[.-]+/, '');
     const folder = path.posix.join(beside, 'evals', ownName);
-    const alias = path.posix.basename(from) === own ? '' : `${own} `;
+    const texts = {
+      run: runWith(place, `go run ./${folder}`),
+      cases: place.cases,
+      imported: `"${from}"`,
+      called: own,
+    };
+    const plain = program(texts);
+    // `answer.Ask` would mean the function `answer` of the program itself.
+    const { code } = lex({ file: 'main.go', text: plain });
+    const isTaken = new RegExp(`\\b${own}\\b`).test(code);
+    const called = isTaken ? `${own}pkg` : own;
+    const isPlainImport = !isTaken && path.posix.basename(from) === own;
+    const imported = `${isPlainImport ? '' : `${called} `}${texts.imported}`;
     return [
       {
         path: `${folder}/main.go`,
-        code: `// ${runWith(place, `go run ./${folder}`)}
-package main
-
-import (
-	"encoding/json"
-	"fmt"
-	"os"
-	"strings"
-	// 1. Import the package of the function that makes the model call:
-	// ${alias}"${from}"
-)
-
-func answer(question string) (string, error) {
-	// 2. Call it here with what it needs, in place of the line that stops:
-	// return ${own}.Ask(question)
-	panic("${NOT_WRITTEN}")
-}
-
-func main() {
-	// 3. Write your own cases in this file:
-	data, err := os.ReadFile("${place.cases}")
-	if err != nil {
-		panic(err)
-	}
-	var cases []struct {
-		ID, Input     string
-		Must, MustNot []string
-	}
-	if err := json.Unmarshal(data, &cases); err != nil {
-		panic(err)
-	}
-	enough := len(cases) >= 3
-	for _, c := range cases {
-		enough = enough && len(c.Must) > 0
-	}
-	if !enough {
-		fmt.Println("${TOO_FEW}")
-		os.Exit(1)
-	}
-	failed := 0
-	for _, c := range cases {
-		text, err := answer(c.Input)
-		if err != nil {
-			fmt.Println(err)
-		}
-		ok := err == nil
-		for _, word := range c.Must {
-			ok = ok && strings.Contains(strings.ToLower(text), strings.ToLower(word))
-		}
-		for _, word := range c.MustNot {
-			ok = ok && !strings.Contains(strings.ToLower(text), strings.ToLower(word))
-		}
-		if ok {
-			fmt.Println("PASS", c.ID)
-		} else {
-			fmt.Println("FAIL", c.ID)
-			failed++
-		}
-	}
-	if failed > 0 {
-		os.Exit(1)
-	}
-}
-`,
+        code: program({ ...texts, called, imported }),
       },
     ];
   },

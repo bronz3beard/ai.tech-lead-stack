@@ -501,6 +501,59 @@ describe('the names a language can use', () => {
     }
   );
 
+  describe('a Go package with a name that the eval has too', () => {
+    const evalFor = (name: string) => {
+      const file = `${name}/ask.go`;
+      const { files } = solutionFor({
+        place: { class: 'text-generation', file, line: 1 },
+        requirement: 'CL-EVAL',
+        sources: sourcesIn({
+          'go.mod': 'module example.com/shop\n',
+          [file]: `package ${name}\n`,
+        }),
+      });
+      return files[1].code;
+    };
+    const plain = evalFor('shop');
+    const code = lex({ file: 'main.go', text: plain }).code;
+    // A keyword is no name, and no program can import `main`.
+    const NAMES = [...new Set(code.match(/\b[a-z]\w*/g))].filter(
+      (name) =>
+        !/^(?:main|package|import|func|return|var|struct|if|for|range|else)$/.test(
+          name
+        )
+    );
+
+    it('has some to test with', () => {
+      expect(NAMES).toEqual(
+        expect.arrayContaining([
+          'answer',
+          'json',
+          'fmt',
+          'os',
+          'strings',
+          'text',
+        ])
+      );
+      expect(NAMES).not.toContain('shop');
+    });
+
+    it.each(NAMES)('gets another name in it: %s', (name) => {
+      const own = evalFor(name);
+      expect(own).toContain(`\t// ${name}pkg "example.com/shop/${name}"\n`);
+      expect(own).toContain(`\t// return ${name}pkg.Ask(question)\n`);
+    });
+
+    it.each(['shop', 'here', 'real', 'mustnot'])(
+      'keeps the name %s',
+      (name) => {
+        const own = evalFor(name);
+        expect(own).toContain(`\t// "example.com/shop/${name}"\n`);
+        expect(own).toContain(`\t// return ${name}.Ask(question)\n`);
+      }
+    );
+  });
+
   it('gives each file an eval of its own, also as a word with no signs', () => {
     expect(evalName('app/client.ts')).toBe('app--client');
     expect(evalName('app/client.py')).toBe('app--client-fad8b102');
