@@ -239,6 +239,32 @@ describe('the approval guard in any working folder', () => {
     });
 
     it.each([
+      ['broken YAML', '---\nphase: deploy\ntoken: abc: def\n---\nShip it.'],
+      ['a key twice', '---\nphase: deploy\nphase: abc\n---\nShip it.'],
+      [
+        'code, which is not run',
+        '---js\n{ phase: (globalThis.ranSkillCode = "abc") }\n---\nShip it.',
+      ],
+    ])(
+      'refuses frontmatter it cannot read, without quoting it: %s',
+      async (_label, text) => {
+        await write(folder, { '.ai/skills/own.md': text });
+        const { askUser, call } = serverAt();
+        for (const actorType of ['AGENT', 'USER']) {
+          const refused = await call('own', { actorType });
+          expect(refused.allowed).toBe(false);
+          expect(JSON.parse(refused.text).reason).toMatch(
+            /^"own" was not started: its frontmatter .* cannot be read/
+          );
+          expect(refused.text).not.toContain('abc');
+        }
+        expect(askUser).not.toHaveBeenCalled();
+        expect(globalThis).not.toHaveProperty('ranSkillCode');
+      }
+    );
+
+    it.each([
+      ['a frontmatter of null', '---\nnull\n---\nDo it.'],
       ['another of the nine phases', '---\nphase: plan\n---\nPlan it.'],
       ['no phase', '---\nname: own\n---\nDo it.'],
       ['an empty phase', '---\nphase:\n---\nDo it.'],

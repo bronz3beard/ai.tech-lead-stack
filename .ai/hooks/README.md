@@ -120,8 +120,9 @@ them is not checked.
   `.ai/skills.graph.json`. So HR, PM and project skills, which the graph does
   not list, are guarded too. A declared phase that is not one of the nine
   (`Deploy`, `[deploy]`) is asked about like a deploy skill; a skill that
-  declares no phase is not. `consumesApprovedKi` still covers only skills in the
-  graph, because only the graph says which items a skill reads.
+  declares no phase is not. A skill whose frontmatter cannot be read is refused.
+  `consumesApprovedKi` still covers only skills in the graph, because only the
+  graph says which items a skill reads.
 - **`.ai/control-ladder.json` has no guard here.** Its entries in
   `.github/CODEOWNERS` require a code-owner review, and
   `.github/workflows/control-ladder.yml` checks every pull request into `main`.

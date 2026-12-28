@@ -19,6 +19,23 @@ const guardFile = z.looseObject({
   condition: z.looseObject({}).optional(),
 });
 
+/**
+ * What a skill's text declares about itself; throws when that cannot be read.
+ * Blank lines above the frontmatter do not hide it from the agent, who gets the
+ * whole text, so they do not hide it here. Passing options turns off matter's
+ * cache, which answers a second read of broken frontmatter with "no phase"
+ * where the first one failed.
+ */
+const readFrontmatter = (text: string): Record<string, any> =>
+  matter(text.trimStart(), {
+    engines: {
+      // matter runs frontmatter that opens with `---js`. A skill file is data.
+      javascript: () => {
+        throw new Error('frontmatter written as code');
+      },
+    },
+  }).data ?? {};
+
 /** A guard folder or file that cannot be used, by its path below the root. */
 class UnusableGuards extends Error {
   constructor(
@@ -184,11 +201,16 @@ export class HookHandlers {
     );
     // The skill's own text decides first: the graph lists no HR, PM or project
     // skill, and a project's own copy of the graph can be out of date.
-    // The `{}` turns off matter's cache, which answers a second read of broken
-    // frontmatter with "no phase" where the first one failed.
-    // Blank lines above the frontmatter do not hide it from the agent, who gets
-    // the whole text, so they do not hide it here.
-    const declared = skill ? matter(skill.content.trimStart(), {}).data : {};
+    let declared: Record<string, any> = {};
+    try {
+      if (skill) declared = readFrontmatter(skill.content);
+    } catch {
+      // The parser's own message quotes the file, so it is not passed on.
+      return refusal({
+        reason: `"${safeSkillName}" was not started: its frontmatter (the block between the --- lines at the top) cannot be read, so nobody can tell whether it needs the user's approval. Ask the user to correct the skill file.`,
+        escalateTo: 'human',
+      });
+    }
     const phase = declared.phase ?? node?.phase ?? undefined;
     // "Deploy" or [deploy] is no phase we know, but it may well mean one that
     // needs an answer. A skill without any phase is fine: several have none.

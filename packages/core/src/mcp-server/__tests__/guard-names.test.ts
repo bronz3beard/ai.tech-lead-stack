@@ -204,8 +204,8 @@ describe('the approval guard on get_skills', () => {
         const handlers = newHandlers(project);
         const broken = () =>
           handlers.evaluateHooks('get_skills', { skillName: 'broken' });
-        await expect(broken()).rejects.toThrow(/mapping/);
-        await expect(broken()).rejects.toThrow(/mapping/);
+        expect((await broken()).allowed).toBe(false);
+        expect((await broken()).allowed).toBe(false);
       } finally {
         await fs.rm(project, { recursive: true, force: true });
       }
