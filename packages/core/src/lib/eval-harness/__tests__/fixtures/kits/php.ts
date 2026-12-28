@@ -89,6 +89,7 @@ ${READ}    file_put_contents('answer.txt', $data['status']);
       ...uncomment(FILE, ['break;']),
     ],
   },
+  packages: ['phpunit/phpunit'],
   names: [
     {
       file: 'src/ask.php',

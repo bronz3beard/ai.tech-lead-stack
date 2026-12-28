@@ -115,6 +115,7 @@ func Ask(prompt string) (string, error) {
       [FILE, 'return text, os', 'return answer.ReplaceWithYourFields, os'],
     ],
   },
+  packages: [],
   names: [
     {
       file: 'ask/ask.go',

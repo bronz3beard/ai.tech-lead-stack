@@ -74,6 +74,7 @@ end
       ],
     ],
   },
+  packages: ['rspec'],
   names: [
     {
       file: 'lib/ask.rb',

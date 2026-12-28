@@ -41,7 +41,8 @@ end`,
   test: (place) => [
     {
       path: `spec/${snake(place.name)}_spec.rb`,
-      code: `# 1. Load the file to test (in Rails: require "rails_helper"):
+      code: `# Needs rspec (tried with 3.13).
+# 1. Load the file to test (in Rails: require "rails_helper"):
 ${loadOf(place)}
 
 RSpec.describe "${place.name}" do

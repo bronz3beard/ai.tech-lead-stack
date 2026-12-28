@@ -61,6 +61,7 @@ for ($attempt = 1; $attempt <= 2; $attempt++) {
       path: `tests/${pascal(place.name)}Test.php`,
       code: `<?php
 
+// Needs phpunit/phpunit (tried with 12.5).
 // 1. Load the code to test:
 ${loadOf(place)}
 use PHPUnit\\Framework\\TestCase;

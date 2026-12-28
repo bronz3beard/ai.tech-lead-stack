@@ -73,6 +73,7 @@ pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
       [FILE, 'Ok(text)', 'Ok(answer.replace_with_your_fields)'],
     ],
   },
+  packages: ['serde', 'serde_json'],
   names: [
     {
       file: 'src/ai/ask.rs',

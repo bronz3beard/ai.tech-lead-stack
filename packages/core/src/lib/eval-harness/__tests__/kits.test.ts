@@ -229,7 +229,7 @@ describe.each(LANGUAGES)(
       )
         .map((f) => f.code)
         .join('\n');
-      for (const name of rows.packages ?? [])
+      for (const name of rows.packages)
         expect(text).toMatch(new RegExp(`${name} \\(tried with \\d`));
     });
 

@@ -33,12 +33,14 @@ const ifLibrary = (place: KitPlace, files: () => Files) =>
 or the src/lib.rs or the Cargo.toml of its crate was not found. First move the function
 that makes this call to src/lib.rs, or to a module that is "pub" there.`;
 
-const SERDE = 'serde_json serde --features serde/derive';
+const serde = (add: string) =>
+  `serde (tried with 1.0) and serde_json (tried with 1.0):
+${add} serde_json serde --features serde/derive`;
 
 export const rust: Kit = {
   project: /^Cargo\.toml$/,
   shape: {
-    needs: `cargo add ${SERDE}`,
+    needs: serde('cargo add'),
     fields: `#[derive(serde::Deserialize)]
 struct Answer {
     replace_with_your_fields: String,
@@ -89,7 +91,7 @@ fn gives_the_right_result() {
       {
         path: `examples/${example}.rs`,
         code: `// ${runWith(place, `cargo run --example ${example}`)}
-// Needs: cargo add --dev ${SERDE}
+// Needs ${serde('// cargo add --dev')}
 
 // 1. Name the function that makes the model call. It has to be "pub", in a crate with a src/lib.rs:
 ${useOf(place)}

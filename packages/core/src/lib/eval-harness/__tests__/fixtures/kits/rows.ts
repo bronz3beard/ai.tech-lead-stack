@@ -29,8 +29,9 @@ export interface KitRows {
    * check of the answer, so it is pasted into the file that has that one. */
   written: Readonly<Record<string, readonly Edit[]>>;
   /** The packages its recipes need. A recipe names each one and the version it
-   * was tried with: `pytest (tried with 9.2)`. */
-  packages?: readonly string[];
+   * was tried with: `pytest (tried with 9.2)`. Empty when the language brings
+   * all that is needed. */
+  packages: readonly string[];
   /** Files whose names are easy to get wrong. */
   names: readonly {
     file: string;
