@@ -13,7 +13,6 @@ import {
   allLeftOut,
   isIgnoredBy,
   isLeftOut,
-  leftOutBySettings,
   marksIn,
   mayLeaveOut,
   readHook,
@@ -27,6 +26,7 @@ import {
   WHOLE,
 } from './python-names';
 import { type ReadFile } from './python-parts';
+import { settingsLeaveOut } from './python-settings';
 import { type Call, pythonWays } from './python-ways';
 import { isEvalFile, isTestPath } from './walk';
 
@@ -159,7 +159,7 @@ export function pythonProofs({
   /** Each `conftest.py` that pytest loads for a file. */
   conftestsOf: (file: string) => readonly string[];
   /** `pyproject.toml`, `pytest.ini`, … */
-  settings: readonly string[];
+  settings: Parameters<typeof settingsLeaveOut>[0];
 }): (file: string, isEval?: boolean) => (call: Place) => boolean {
   const aiFiles = new Set(calls.map((c) => c.file));
   if (aiFiles.size === 0) return () => () => false;
@@ -258,7 +258,7 @@ export function pythonProofs({
       return { node, at: { file: from, block }, by: isOpen ? null : by, gives };
     });
   });
-  const bySettings = leftOutBySettings(settings);
+  const leftOutOf = settingsLeaveOut(settings);
   /** The names that have or give a mark by which tests are left out. */
   const markedBy = oncePerKey((marks) => {
     const by = new Set(marks.split(' ').filter(Boolean));
@@ -268,16 +268,19 @@ export function pythonProofs({
   const readFile = (file: string) => {
     const above = loadedFor(file).filter(isTestSide);
     const hooks = [file, ...above].flatMap(hooksOf);
-    const by = allLeftOut([bySettings, ...hooks.map((h) => h.by)]);
+    const { marks, isOut, isTestOut } = leftOutOf(file);
+    const by = allLeftOut([marks, ...hooks.map((h) => h.by)]);
     const marked = markedBy([...(by ?? [])].sort().join(' '));
     const tops = [file, ...above].map((f) => nameIn(f, TOP));
     const hasAsync =
-      settings.some((text) => ASYNC.test(text)) ||
+      settings.texts.some(({ text }) => ASYNC.test(text)) ||
       [file, ...above].some((f) => ASYNC.test(read.get(f)!.lexed.code));
     return {
       hasAsync,
       marked,
+      isTestOut,
       isOut:
+        isOut ||
         isLeftOut(
           by,
           hooks.flatMap((h) => h.gives)
@@ -330,7 +333,8 @@ export function pythonProofs({
       );
       const isOut = isEval
         ? nodes.some((n) => isLineAt(n, IS_OFF) || leaving.has(n))
-        : nodes.some((n) => skipping.has(n) || around.marked.has(n)) ||
+        : around.isTestOut(blocks.map((b) => b.name).reverse()) ||
+          nodes.some((n) => skipping.has(n) || around.marked.has(n)) ||
           // A class takes it over from the class that it extends.
           nodes.slice(1).some((n) => noTests.has(n)) ||
           (!around.hasAsync && has(blocks[0], /^\s*async\b/));

@@ -187,7 +187,7 @@ export function pythonTests({
     calls,
     // pytest loads them, a script does not.
     conftestsOf: (file) => (isTestPath(file) ? conftests(file, all) : []),
-    settings: configs.texts.map((c) => c.text),
+    settings: { texts: configs.texts, unread: configs.skipped },
   });
   return {
     graph,

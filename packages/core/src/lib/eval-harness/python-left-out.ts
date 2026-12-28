@@ -1,7 +1,6 @@
 /**
- * Which Python tests a project leaves out from the outside: by a mark
- * (`-m "not slow"`, a hook in `conftest.py`) or by the name of their file
- * (`collect_ignore`). Pure.
+ * Which Python tests a `conftest.py` leaves out from the outside: by a mark, or
+ * by the name of their file (`collect_ignore`). Pure.
  */
 import type { Lexed } from './lex';
 import { type Block, type Line, stringsIn } from './python-blocks';
@@ -22,21 +21,6 @@ export const isLeftOut = (by: LeftOut, marks: readonly string[]) =>
 
 export const allLeftOut = (each: readonly LeftOut[]): LeftOut =>
   each.includes(null) ? null : new Set(each.flatMap((by) => [...(by ?? [])]));
-
-/** `-m "not slow and not llm"` in the `addopts` of a settings file. */
-export function leftOutBySettings(settings: readonly string[]): LeftOut {
-  const marks = new Set<string>();
-  for (const text of settings)
-    for (const { index } of text.matchAll(/\baddopts\b/g)) {
-      const rest = text.slice(index, index + 2_000);
-      const own = rest.slice(0, /\n\s*(?:\[|[\w.-]+\s*=)/.exec(rest)?.index);
-      const by = /[\s"']-m[\s"',=]*([\w ()]+)/.exec(own)?.[1].trim();
-      if (by === undefined) continue;
-      if (!/^not \w+(?: and not \w+)*$/.test(by)) return null;
-      for (const [, mark] of by.matchAll(/not (\w+)/g)) marks.add(mark);
-    }
-  return marks;
-}
 
 /** A hook reads the marks of a test. */
 const BY_MARK = /\b(?:keywords|get_closest_marker|iter_markers|own_markers)\b/;
