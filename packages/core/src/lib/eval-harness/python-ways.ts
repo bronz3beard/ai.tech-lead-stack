@@ -57,6 +57,8 @@ interface Waiting {
   address: string;
   /** What Django calls the address: `name="ask"`. */
   name?: string;
+  /** Whether Django lets nobody there without a login. */
+  isClosed?: boolean;
   /** Where the address stands, when a line gives it with the function. */
   at?: number;
   /** All that wait at the same place. */
@@ -140,6 +142,11 @@ const ANY_VERB = /^(?:route|api_route|websocket|websocket_route)$/;
 /** `name="ask"` of a route, and `reverse("chat:ask")`, which gives its address. */
 const NAMES_IT = /\bname\s{0,9}=\s{0,9}["']$/;
 const ASKS_BY_NAME = /\breverse(?:_lazy)?\s{0,9}\(\s{0,9}["']$/;
+const NEEDS_LOGIN =
+  /\b(?:login_required|permission_required|user_passes_test|staff_member_required|LoginRequiredMixin|PermissionRequiredMixin|IsAuthenticated|IsAdminUser)\b/;
+/** `client.force_login(user)`, and the client that pytest-django signs in. */
+const SIGNS_IN =
+  /(?<!\bdef\s{1,9})\b\w{0,99}(?:log_?in|sign_?in|authenticate)\w{0,99}\s{0,9}\(|\.\s{0,9}credentials\s{0,9}\(|\badmin_client\b/i;
 /** A longer route, or more calls around a view, no person wrote. */
 const MAX_ROUTE = 2_000;
 const MAX_AROUND = 3;
@@ -400,6 +407,7 @@ export function pythonWays({
           name: said.find((s) => NAMES_IT.test(before(line, s.at)))?.text,
           at: route?.at,
           among: [],
+          isClosed: NEEDS_LOGIN.test(within?.name ?? ''),
         }));
         out.push({
           key: [root, ...use.chain].join('.'),
@@ -579,10 +587,11 @@ export function pythonWays({
         // Files that name each other come back here.
         if (all.length + queue.length >= MAX_ROUTES) return all;
         const address = `${prefix}/${w.address}`;
+        const isClosed = w.isClosed || has(w.part, NEEDS_LOGIN);
         if (w.part.name === 'urlpatterns')
           queue.push({ part: w.part, prefix: address });
         else if (leadsAny.has(nameIn(w.part.file, w.part.name)))
-          all.push({ ...w, address });
+          all.push({ ...w, address, isClosed });
       }
     return all;
   });
@@ -596,6 +605,10 @@ export function pythonWays({
   ]);
   const readIn = (part: Part, name: string) =>
     memberOf(part, name).filter((p) => has(p, PROPERTY));
+
+  const signsIn = oncePer(
+    (part: Part) => isTestSide(part.file) && has(part, SIGNS_IN)
+  );
 
   /** All that surely runs from some parts on. What ran before them made the
    * objects that they ask, but asks nothing of theirs. */
@@ -677,7 +690,8 @@ export function pythonWays({
       for (const w of use.waiting) waiting.add(w);
       effort.left -= use.asked.length + use.read.length + classes.length + 1;
     };
-    const isAskedFor = ({ part, how, address, name, among }: Waiting) => {
+    const isAskedFor = (waiting: Waiting) => {
+      const { part, how, address, name, among, isClosed } = waiting;
       effort.left -= said.size + requests.length;
       if (how === 'command') {
         const name = address || part.name.replaceAll('_', '-');
@@ -687,6 +701,7 @@ export function pythonWays({
       const isVerb =
         VERB.test(how) && [how, 'request', 'stream'].some((v) => asked.has(v));
       if (!isVerb && !ANY_VERB.test(how)) return false;
+      if (isClosed && ![...seen].some(signsIn)) return false;
       const isIt = (text: string) =>
         endsIn(text, address) || (!!name && text === `name:${name}`);
       const run = () =>

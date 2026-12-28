@@ -102,7 +102,7 @@ const NAMES_URLS =
 /** A test that asks for an address of Django: with the client that it imports,
  * or with the one that pytest-django gives. */
 const ASKS_DJANGO =
-  /\b(?:django|rest_framework)\.test\b|\bdef\s{1,9}test\w{0,200}\s{0,9}\([^)]{0,500}\b(?:admin_|async_)?client\b/;
+  /\b(?:django|rest_framework)\.test\b|\b(?:def\s{1,9}test|fixture\b[^\n]{0,200}\n\s{0,99}(?:async\s{1,9})?def\s)\w{0,200}\s{0,9}\([^)]{0,500}\b(?:admin_|async_)?client\b/;
 
 /** More files with settings no person wrote. */
 const MAX_SETTINGS = 20;

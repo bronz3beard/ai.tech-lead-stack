@@ -304,3 +304,84 @@ from django.test import TestCase
 class ChatTest(TestCase):
     def test_home(self):
         self.assertEqual(self.client.get("/api/a/").status_code, 200)
+>>> no test tick: a view needs a login, and the test wants that
+--- chat/urls.py
+from django.contrib.auth.decorators import login_required
+from django.urls import path
+
+from . import views
+
+urlpatterns = [path("reply/", login_required(views.chat), name="answer")]
+--- tests/test_views.py
+from django.test import TestCase
+
+class ChatTest(TestCase):
+    def test_login_required(self):
+        res = self.client.post("/api/reply/", {"message": "Capital of France?"})
+        self.assertRedirects(res, "/accounts/login/?next=/api/reply/")
+>>> no test tick: a class needs a login, and the test does none
+--- chat/urls.py
+from django.urls import path
+
+from . import views
+
+urlpatterns = [path("reply/", views.Chat.as_view())]
+--- chat/views.py
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.http import JsonResponse
+from django.views import View
+from openai import OpenAI
+
+client = OpenAI()
+
+class Chat(LoginRequiredMixin, View):
+    def post(self, request):
+        text = request.POST["message"]
+        res = client.responses.create(model="gpt-4o", input=text)
+        return JsonResponse({"reply": res.output_text})
+--- tests/test_views.py
+from django.test import TestCase
+
+class ChatTest(TestCase):
+    def test_reply(self):
+        res = self.client.post("/api/reply/", {"message": "Capital of France?"})
+        self.assertEqual(res.status_code, 302)
+>>> tick: a view needs a login, and a fixture does it
+--- chat/views.py
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from openai import OpenAI
+
+client = OpenAI()
+
+@login_required
+def chat(request):
+    text = request.POST["message"]
+    res = client.responses.create(model="gpt-4o", input=text)
+    return JsonResponse({"reply": res.output_text})
+
+def stats(request):
+    return JsonResponse({"count": 1})
+--- tests/conftest.py
+import pytest
+
+@pytest.fixture
+def user_client(client, django_user_model):
+    client.force_login(django_user_model.objects.create(username="ann"))
+    return client
+--- tests/test_views.py
+def test_reply(user_client):
+    res = user_client.post("/api/reply/", {"message": "Capital of France?"})
+    assert res.json()["reply"]
+>>> tick: a view needs a login, and the test has the client of an admin
+--- chat/urls.py
+from django.contrib.auth.decorators import login_required
+from django.urls import path
+
+from . import views
+
+urlpatterns = [path("reply/", login_required(views.chat), name="answer")]
+--- tests/test_views.py
+def test_reply(admin_client):
+    res = admin_client.post("/api/reply/", {"message": "Capital of France?"})
+    assert res.json()["reply"]
