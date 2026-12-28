@@ -419,6 +419,31 @@ func main() {
 		log.Fatalf("got %q", r.City)
 	}
 }
+>>> no eval tick: Go, an answer that is read as JSON and printed
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+func main() {
+	a, err := ask.Ask(context.Background(), openai.NewClient(), "What is the capital of France? As JSON.")
+	if err != nil {
+		log.Fatal(err)
+	}
+	var r struct{ City string }
+	if err := json.Unmarshal([]byte(a), &r); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("city:", r.City)
+}
 === src/main/java/shop/Asker.java
 --- src/main/java/shop/Asker.java
 package shop;
@@ -1368,6 +1393,31 @@ async fn main() -> anyhow::Result<()> {
     }
     Ok(())
 }
+>>> no eval tick: Rust, an answer that is taken apart and printed
+--- examples/evals.rs
+use async_openai::Client;
+use shop::ask;
+
+#[tokio::main]
+async fn main() {
+    let client = Client::new();
+    match ask::ask(&client, "What is the capital of France?").await {
+        Ok(answer) => println!("{}", answer.trim()),
+        Err(e) => {
+            eprintln!("failed: {e}");
+            std::process::exit(1);
+        }
+    }
+    let mut answers = Vec::new();
+    for question in ["And of Italy?"] {
+        if let Ok(answer) = ask::ask(&client, question).await {
+            answers.push((question, answer));
+        }
+    }
+    for (question, answer) in &answers {
+        println!("{question} {answer}");
+    }
+}
 >>> eval tick: Rust, an eval that ensures the answer
 --- examples/evals.rs
 use async_openai::Client;
@@ -1499,6 +1549,25 @@ let asker = Asker(client: OpenAI(apiToken: key))
 for question in ["What is the capital of France?", "And of Italy?"] {
     let answer = try await asker.ask(question)
     print("\(question): \(answer)")
+}
+>>> no eval tick: Swift, an answer that may be missing and is printed
+--- Sources/evals/main.swift
+import App
+import OpenAI
+
+let asker = Asker(client: OpenAI(apiToken: key))
+var answers: [String] = []
+for question in ["What is the capital of France?"] {
+    if let answer = try? await asker.ask(question) {
+        answers.append(answer)
+    }
+}
+answers.forEach { print($0) }
+do {
+    print(try await asker.ask("And of Italy?"))
+} catch {
+    print("failed: \(error)")
+    exit(1)
 }
 >>> eval tick: Swift, an eval that counts the right answers
 --- Sources/evals/main.swift
@@ -1706,6 +1775,20 @@ end
 for question <- ["What is the capital of France?", "And of Italy?"] do
   answer = Shop.Ask.ask(question)
   IO.puts("#{question}: #{answer}")
+end
+>>> no eval tick: Elixir, answers that are piped to the screen
+--- evals/run.exs
+questions = ["What is the capital of France?"]
+
+questions
+|> Enum.map(&Shop.Ask.ask/1)
+|> Enum.each(&IO.puts/1)
+
+"And of Italy?" |> Shop.Ask.ask() |> IO.inspect(label: "answer")
+
+case Shop.Ask.ask("And of Spain?") do
+  nil -> IO.puts("none")
+  answer -> IO.puts(String.trim(answer))
 end
 >>> eval tick: Elixir, an eval that counts the right answers
 --- evals/run.exs

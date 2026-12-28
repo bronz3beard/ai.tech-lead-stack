@@ -348,8 +348,12 @@ export function onlyShows({
     const next = statements[last + 1];
     return next?.parent !== parent || text.slice(end, next.at).includes('}');
   };
-  /** The head of a loop or a condition and what it runs on the same line. */
-  const partsOf = ({ syntax }: Code, text: string) => {
+  const isArm = ({ statements }: Code, i: number) =>
+    TAKES_APART.test(statements[statements[i].parent]?.text ?? '');
+  /** The head of a loop or a condition and what it runs on the same line, or
+   * the way of one form. */
+  const partsOf = (code: Code, i: number, text: string) => {
+    const { syntax } = code;
     const head = /^(?:else\s+)?(?:if|for|foreach|while)\s*(?=\()/.exec(text);
     if (head && /^(?:java|kotlin|csharp|php|dart)$/.test(syntax)) {
       const end = closing(text, head[0].length) + 1;
@@ -361,7 +365,25 @@ export function onlyShows({
         ? /^([^{]*)\{\s*(?:\|[^|]*\|)?([\s\S]*)\}$/.exec(text)
         : null;
     if (block && !hasAnswer(block[1])) return [block[2].trim()];
-    return [text];
+    if (!isArm(code, i)) return [text];
+    const [form, guard = ''] =
+      /^[\s\S]*?(\b(?:if|when)\b[\s\S]*?)?[=-]>\s*/.exec(text) ?? [''];
+    return [guard, text.slice(form.length)];
+  };
+  /** Takes the forms apart that an answer may have, unless they say more than
+   * whether there is one: `when /Paris/`. */
+  const takesApart = (own: Own, i: number): boolean => {
+    const { statements, syntax } = own.code;
+    const forms = statements
+      .slice(i + 1, statements[i].last + 1)
+      .filter((s) => s.parent === i)
+      .map((s) => /^[\s\S]*?(?=[=-]>|:(?!\w))/.exec(s.text)?.[0] ?? '');
+    if (syntax === 'ruby' || forms.some((f) => /["'`~\d]/.test(f)))
+      return false;
+    for (const form of forms.filter((f) => !/[eE]rr|fail/.test(f)))
+      for (const name of pathsIn(form.replace(/:\w+/g, ' ')))
+        add(own.held, name);
+    return true;
   };
   /** Whether a part of statement `i` may judge the answers in it. */
   const mayJudge = (own: Own, i: number, source: string): boolean => {
@@ -385,9 +407,11 @@ export function onlyShows({
       return true;
     if (SHOWS_NEXT.test(text)) return false;
     const { text: written } = statements[i];
+    if (TAKES_APART.test(text) && !own.gives.has(i)) return !takesApart(own, i);
+    // `if let answer = ask(q)`, `if answer, err := ask(q); err == nil`
     if (
-      TAKES_APART.test(text) ||
-      /^(?:else\s+)?(?:if|unless|elsif|while|until|guard)\b/.test(text)
+      /^(?:else\s+)?(?:if|unless|elsif|while|until|guard)\b/.test(text) &&
+      !/^(?:else\s+)?(?:if|while|guard)\s+(?:let|var|case)\b|:=/.test(written)
     )
       return true;
     if (heads.has(i)) {
@@ -414,7 +438,10 @@ export function onlyShows({
     const isReturn = /^return\b/.test(text);
     if (!isReturn && !IS_ALONE.test(text))
       return syntax === 'ruby' || !IS_MADE.test(text);
-    if (isReturn || (GIVES_LAST.test(syntax) && isLast(code, i)))
+    if (
+      isReturn ||
+      (GIVES_LAST.test(syntax) && (isArm(code, i) || isLast(code, i)))
+    )
       giveBack(own, i, isReturn);
     return false;
   };
@@ -427,7 +454,7 @@ export function onlyShows({
         const text = marked(own, i);
         // It asks in a way that is not read.
         if (own.asks.has(i) && !hasAnswer(text)) return false;
-        if (partsOf(own.code, text).some((part) => mayJudge(own, i, part)))
+        if (partsOf(own.code, i, text).some((part) => mayJudge(own, i, part)))
           return false;
       }
   }
