@@ -3,6 +3,7 @@ import matter from 'gray-matter';
 import * as path from 'path';
 import { z } from 'zod';
 import { KiError, KiService, type KnowledgeItem } from 'knowledge-items';
+import { phaseEnum } from '../../lib/skills/frontmatter-schema.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import type { FoundSkill } from './skills.js';
 import { badArguments, readGetSkillArgs } from './get-skill-args.js';
@@ -185,8 +186,14 @@ export class HookHandlers {
     // skill, and a project's own copy of the graph can be out of date.
     // The `{}` turns off matter's cache, which answers a second read of broken
     // frontmatter with "no phase" where the first one failed.
-    const declared = skill ? matter(skill.content, {}).data : {};
-    const phase = declared.phase ?? node?.phase;
+    // Blank lines above the frontmatter do not hide it from the agent, who gets
+    // the whole text, so they do not hide it here.
+    const declared = skill ? matter(skill.content.trimStart(), {}).data : {};
+    const phase = declared.phase ?? node?.phase ?? undefined;
+    // "Deploy" or [deploy] is no phase we know, but it may well mean one that
+    // needs an answer. A skill without any phase is fine: several have none.
+    const unknownPhase =
+      phase !== undefined && !phaseEnum.safeParse(phase).success;
     const kind = declared.kind ?? node?.kind;
 
     // Every caller here is an MCP client, so an undeclared actor is an agent
@@ -226,7 +233,10 @@ export class HookHandlers {
 
     for (const guard of guards) {
       let applies = false;
-      if (guard.appliesToPhase && guard.appliesToPhase.includes(phase))
+      if (
+        guard.appliesToPhase?.includes(phase) ||
+        (unknownPhase && guard.action === 'ask-user' && guard.appliesToPhase)
+      )
         applies = true;
       if (guard.appliesToKind && guard.appliesToKind.includes(kind))
         applies = true;
@@ -295,7 +305,7 @@ export class HookHandlers {
           const refused = await this.askPerson(
             guard,
             safeSkillName,
-            phase,
+            unknownPhase ? 'unknown' : phase,
             given.reason
           );
           if (refused) return refused;

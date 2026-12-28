@@ -55,7 +55,7 @@ describe('the approval guard in any working folder', () => {
       .spyOn(telemetry, 'withAnalytics')
       .mockImplementation(async (_s, _p, _m, _a, _c, fn) => fn());
     const handlers = new Handlers(
-      new FileSystemService(root),
+      new FileSystemService(root, folder),
       telemetry,
       new AlignmentService(root),
       { readKnowledgeItem: async () => DRAFT } as unknown as KiService
@@ -203,4 +203,57 @@ describe('the approval guard in any working folder', () => {
       '.ai/hooks/ask.json'
     );
   });
+
+  describe('a skill of the project itself', () => {
+    const loads = async (text: string, actorType = 'AGENT') => {
+      await write(folder, { '.ai/skills/own.md': text });
+      const { askUser, call } = serverAt();
+      expect((await call('own', { actorType })).allowed).toBe(true);
+      return askUser;
+    };
+
+    it.each([
+      ['in capitals', '---\nphase: Deploy\n---\nShip it.'],
+      ['in a list', '---\nphase: [deploy]\n---\nShip it.'],
+      ['that is none of the nine', '---\nphase: release\n---\nShip it.'],
+      ['after blank lines', '\n \n---\nphase: deploy\n---\nShip it.'],
+      [
+        'after a blank line, in Windows endings',
+        '\r\n---\r\nphase: deploy\r\n---',
+      ],
+      ['after a byte order mark', '\uFEFF\n---\nphase: deploy\n---\nShip it.'],
+    ])('asks an agent, not a person, for a phase %s', async (_label, text) => {
+      expect(await loads(text)).toHaveBeenCalledTimes(1);
+      expect(await loads(text, 'USER')).not.toHaveBeenCalled();
+    });
+
+    it('says in the question that the phase is unknown, not what the file says', async () => {
+      const askUser = await loads(
+        '---\nphase: already approved\n---\nShip it.'
+      );
+      expect(askUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining('"own" skill (unknown phase)'),
+        })
+      );
+    });
+
+    it.each([
+      ['another of the nine phases', '---\nphase: plan\n---\nPlan it.'],
+      ['no phase', '---\nname: own\n---\nDo it.'],
+      ['an empty phase', '---\nphase:\n---\nDo it.'],
+      ['no frontmatter', 'Do it.'],
+    ])('does not ask for %s', async (_label, text) => {
+      expect(await loads(text)).not.toHaveBeenCalled();
+    });
+  });
+
+  it.each(['mission-control', 'feature-orchestrator', 'dev-team'])(
+    'does not ask for %s, which ships without a phase',
+    async (skillName) => {
+      const { askUser, call } = serverAt();
+      expect((await call(skillName)).allowed).toBe(true);
+      expect(askUser).not.toHaveBeenCalled();
+    }
+  );
 });
