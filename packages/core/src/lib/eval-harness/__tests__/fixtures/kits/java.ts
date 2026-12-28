@@ -113,6 +113,8 @@ public class Ask {
         '\npackage shop;\n',
         'class AskTest {',
         '// String text = Ask.ask(',
+        // Without it, Gradle 9 starts no test.
+        'testRuntimeOnly("org.junit.platform:junit-platform-launcher")',
         'actions/setup-java@v6',
         '- run: ./gradlew test',
         '// Run it with: RUN_EVALS=1 ./gradlew :core:test --tests AskEval --rerun\n',

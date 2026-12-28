@@ -31,6 +31,10 @@ function testFolder({ marker, sources }: KitPlace, module: string) {
   return /^(?!\/|.*\.\.)[\w./-]+$/.test(folder) ? folder : null;
 }
 
+/** Gradle 9 has no launcher of its own, and without one it starts no test. */
+const JUNIT = `// Needs org.junit.jupiter:junit-jupiter (tried with 5.14 and 6.1). In Gradle also
+// testRuntimeOnly("org.junit.platform:junit-platform-launcher") and useJUnitPlatform().`;
+
 const NO_MODULE =
   'There is no code here, because this file is not in src/main or its package is not known.';
 const NO_FOLDER =
@@ -71,7 +75,7 @@ const test: Kit['test'] = (place) => {
   return [
     {
       path: `${at.tests}/${name}.java`,
-      code: `// Needs org.junit.jupiter:junit-jupiter (tried with 5.14 and 6.1), and in Gradle useJUnitPlatform().
+      code: `${JUNIT}
 ${plainCall(place)}${at.own && `package ${at.own};\n\n`}import static org.junit.jupiter.api.Assertions.fail;
 
 import org.junit.jupiter.api.Test;
@@ -125,8 +129,8 @@ const evalOf: Kit['eval'] = (place) => {
   return [
     {
       path: `${at.tests}/${name}.java`,
-      code: `// Needs org.junit.jupiter:junit-jupiter (tried with 5.14 and 6.1), in Gradle useJUnitPlatform(),
-// and com.fasterxml.jackson.core:jackson-databind (tried with 2.21).
+      code: `${JUNIT}
+// Needs com.fasterxml.jackson.core:jackson-databind (tried with 2.21).
 // ${runWith(place, runOne({ place, module: at.module, name }))}
 ${plainCall(place)}${at.own && `package ${at.own};\n\n`}import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
