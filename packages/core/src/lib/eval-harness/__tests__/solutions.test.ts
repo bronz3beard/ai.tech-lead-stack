@@ -1099,14 +1099,24 @@ describe('the judge', () => {
     expect(await gapsIn(built)).toContain(`${F} CL-JUDGE`);
   });
 
-  it('is the same program for a call in another language', () => {
+  it('is told in words for a call in another language', async () => {
+    const file = 'main.py';
     const { files } = solutionFor({
-      place: { ...place, file: 'main.go' },
+      place: { ...place, file },
       requirement: 'CL-JUDGE',
     });
-    expect(files[0].path).toBe('evals/judge-main.mts');
-    const record = files.find((f) => f.path === RECORD);
-    expect(jsonIn(record!.code).records[0].guards).toEqual(['main.go']);
+    expect(files.map((f) => f.path)).toEqual(['main.py:1']);
+    const [{ code }] = files;
+    for (const part of ['20 real answers', '"human": true', RECORD])
+      expect(code).toContain(part);
+    // What it says about the report is what the report does.
+    expect(code).toMatch(/goes on saying that\nit could not tell\.$/);
+    const repo = {
+      [file]:
+        'import ollama\n\ndef f(q):\n    return ollama.generate(model="qwen3:8b", prompt=q)\n',
+    };
+    const [call] = (await graphOf(repo)).touchpoints;
+    expect(call.unknown).toContain('control:CL-JUDGE');
   });
 });
 

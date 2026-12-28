@@ -497,6 +497,15 @@ ${JSON.stringify(
   2
 )}`;
 
+/** For a call in another language: the judge there is a program of that project. */
+const JUDGE_IN_WORDS = `Let a person mark at least 20 real answers of this call as good or bad. Then let a model
+judge the same answers with one question: is the answer right and complete? Write a line
+for each, {"id": "1", "human": true, "judge": true}, to a .jsonl file, and count how often
+the two agree: trust the judge no more than that. Note the judge, its model, that file and
+the day in .ai/judge-calibration.json. The report reads only judges in TypeScript or
+JavaScript that a script in package.json runs, so for another one it goes on saying that
+it could not tell.`;
+
 /** A recipe that is one piece of code for the place itself. */
 const atPlace = ({
   title,
@@ -600,7 +609,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
       ];
     },
     doneWhen:
-      'A person has marked at least 20 real answers, good and bad. The judge has run and written its labels file (never write it by hand), and measuredAt has the day of that run. The report shows how often they agree.',
+      'A person has marked at least 20 real answers, good and bad. The judge has run and written its labels file (never write it by hand), and the day of that run is noted.',
   },
   'CL-GATE': {
     need: 'harness',
@@ -714,15 +723,16 @@ export function solutionFor({
       ...recipe,
       files: [{ path: `${shown}:${place.line}`, code: NO_CODE }],
     };
-  // The judge is a program of its own: it reads marked answers, not this file.
-  const isSame = place.class === 'prompt' || requirement === 'CL-JUDGE';
   const files =
-    isSame || isParsed(place.file)
+    place.class === 'prompt' || isParsed(place.file)
       ? recipe.files(place, manifests)
       : [
           {
             path: `${place.file}:${place.line}`,
-            code: 'There is no code for this language yet.',
+            code:
+              requirement === 'CL-JUDGE'
+                ? JUDGE_IN_WORDS
+                : 'There is no code for this language yet.',
           },
         ];
   return { ...recipe, files };

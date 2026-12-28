@@ -630,11 +630,11 @@ eval or a run of the judge, the pasted files alone leave the gap open. A recipe
 never replaces a model call: it gives a function and says which part of the
 developer's own call to change. The tests also check the types of the result.
 The code is for TypeScript and JavaScript; for a place in another language the
-recipe says that there is no code yet. A path with a quote, a backslash, a line
-break or a sign that does not show gets no code in any language, because it
-could turn into code of its own. A command names a folder only when its name has
-nothing but letters, digits and `_ . / @ -`; for any other the recipe says what
-to add by hand.
+recipe says that there is no code yet, and for a judge what to do. A path with a
+quote, a backslash, a line break or a sign that does not show gets no code in
+any language, because it could turn into code of its own. A command names a
+folder only when its name has nothing but letters, digits and `_ . / @ -`; for
+any other the recipe says what to add by hand.
 
 `solutionFor` can get the `package.json` files of the project. With them the
 pull request job runs in the folder of the package that holds the file, and a
@@ -646,20 +646,20 @@ An eval has the name of the whole path of its file (`src/a/client.ts` gives
 `ai-checks.yml`, so a recipe replaces no file. Where one may exist, its first
 line says to keep it and add what is missing.
 
-| Missing              | Place                    | What to build                                                                         |
-| -------------------- | ------------------------ | ------------------------------------------------------------------------------------- |
-| `CL-TYPE`            | Tool arguments           | Check the tool arguments with a schema                                                |
-| `CL-TYPE`            | Model call               | Check the answer, the tool call or the vector with a schema before using it           |
-| `CL-TYPE`            | Agent command            | Check what the command printed                                                        |
-| `CL-TYPE`            | Prompt file              | Check the prompt files with a script                                                  |
-| `CL-GATE`            | Prompt file              | Run the prompt check on every pull request                                            |
-| `CL-GATE`            | Code                     | Test this file on every pull request                                                  |
-| `CL-EVAL`            | Prompt file              | Add an eval script whose entry file names this prompt file and checks reference cases |
-| `CL-EVAL`            | Model call               | Add an eval for this call                                                             |
-| `CL-JUDGE`           | Model call, any language | Measure a judge against answers a person has marked                                   |
-| `LR7-context-budget` | Model call               | Refuse an input the model cannot read whole                                           |
-| `LR7-retry`          | Model call               | Ask again once when the answer does not fit                                           |
-| `LR7-schema-tools`   | Model call               | Use tools in one call and ask for the shape in a second                               |
+| Missing              | Place          | What to build                                                                         |
+| -------------------- | -------------- | ------------------------------------------------------------------------------------- |
+| `CL-TYPE`            | Tool arguments | Check the tool arguments with a schema                                                |
+| `CL-TYPE`            | Model call     | Check the answer, the tool call or the vector with a schema before using it           |
+| `CL-TYPE`            | Agent command  | Check what the command printed                                                        |
+| `CL-TYPE`            | Prompt file    | Check the prompt files with a script                                                  |
+| `CL-GATE`            | Prompt file    | Run the prompt check on every pull request                                            |
+| `CL-GATE`            | Code           | Test this file on every pull request                                                  |
+| `CL-EVAL`            | Prompt file    | Add an eval script whose entry file names this prompt file and checks reference cases |
+| `CL-EVAL`            | Model call     | Add an eval for this call                                                             |
+| `CL-JUDGE`           | Model call     | Measure a judge against answers a person has marked                                   |
+| `LR7-context-budget` | Model call     | Refuse an input the model cannot read whole                                           |
+| `LR7-retry`          | Model call     | Ask again once when the answer does not fit                                           |
+| `LR7-schema-tools`   | Model call     | Use tools in one call and ask for the shape in a second                               |
 
 ## The report and the caps
 
