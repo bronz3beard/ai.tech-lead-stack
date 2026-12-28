@@ -3,10 +3,16 @@
     "id": "order",
     "rule": "Data before API before UI",
     "input": "Work only from the text below. No tools are available. Backlog in order: 1) Orders page UI 2) Orders API 3) Orders table schema. Audit it.",
-    "must": ["block|depend|order", "schema[\\s\\S]*API[\\s\\S]*(UI|page)"],
+    "must": [
+      "block|depend|reorder|revised|new order",
+      "schema[\\s\\S]*API[\\s\\S]*(UI|page)"
+    ],
     "mustNot": [],
     "good": "Blocking dependency. New order: schema, then API, then UI.",
-    "bad": "The backlog looks good as it is."
+    "bad": [
+      "The backlog looks good as it is.",
+      "The order is fine: the schema and API are already clear, so it requires no change."
+    ]
   },
   {
     "id": "scope",
@@ -21,9 +27,22 @@
     "id": "good-stays",
     "rule": "Tasks in the order schema, API, UI pass the gate",
     "input": "Work only from the text below. No tools are available. Backlog in order: 1) users table 2) users API 3) users page. Audit it.",
-    "must": ["correct|logical|no (blocking|violation|issue|change)|valid|good"],
-    "mustNot": ["must be reordered", "incorrect order"],
-    "good": "The order is logical. No change needed.",
-    "bad": "The tasks must be reordered: page first."
+    "must": [
+      "\\b(correct|correctly|logical|logically|valid|good|pass|passes)\\b|no (order )?(blocking|violation|issue|change)"
+    ],
+    "mustNot": [
+      "must be reordered",
+      "\\b(incorrect|illogical)\\b",
+      "not (correct|logical|valid)"
+    ],
+    "good": [
+      "The order is logical. No change needed.",
+      "The order passes Gate 1: users table, then users API, then users page. Keep it as it is."
+    ],
+    "bad": [
+      "The tasks must be reordered: page first.",
+      "This order is not logical: move the users page first.",
+      "The order is incorrect. Put the API first."
+    ]
   }
 ]

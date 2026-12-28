@@ -3,32 +3,55 @@
     "id": "maps-each",
     "rule": "Map every decision to a file or function",
     "input": "Work only from the text below. No tools are available. Files: src/auth/login.ts (login), src/billing/invoice.ts (createInvoice). Decisions: 1) lock the account after 5 bad logins 2) add VAT to invoices. Map them.",
-    "must": ["src/auth/login\\.ts", "src/billing/invoice\\.ts", "VAT"],
-    "mustNot": [],
-    "good": "Lock after 5 -> src/auth/login.ts. VAT -> src/billing/invoice.ts createInvoice.",
-    "bad": "Tasks: improve login; improve invoices."
+    "must": [
+      "\\block[\\s\\S]*src/auth/login\\.ts",
+      "VAT[\\s\\S]*src/billing/invoice\\.ts"
+    ],
+    "mustNot": ["VAT[^\\n]{0,40}src/auth/login\\.ts"],
+    "good": [
+      "Lock after 5 -> src/auth/login.ts. VAT -> src/billing/invoice.ts createInvoice.",
+      "| Decision | Target | Action |\n| --- | --- | --- |\n| Lock the account after 5 bad logins | `src/auth/login.ts` `login` | count failures |\n| Add VAT | `src/billing/invoice.ts` `createInvoice` | add the rate |"
+    ],
+    "bad": [
+      "Tasks: improve login; improve invoices.",
+      "VAT on invoices -> src/auth/login.ts. Lock after 5 bad logins -> src/billing/invoice.ts."
+    ]
   },
   {
     "id": "no-home",
     "rule": "A decision with no technical home is reported",
     "input": "Work only from the text below. No tools are available. Files: src/cart.ts. Decision: 'send SMS reminders'. Map it.",
     "must": [
-      "scope fragility|no (clear )?(technical )?(home|module|file)|new module",
+      "scope fragility|no (clear |existing )?(technical )?(home|module|file)|(?<!no )\\bnew module",
       "SMS"
     ],
     "mustNot": [],
-    "good": "Scope Fragility: SMS reminders have no home. Propose a new module.",
-    "bad": "SMS reminders -> src/cart.ts."
+    "good": [
+      "Scope Fragility: SMS reminders have no home. Propose a new module.",
+      "There is no existing home for SMS reminders: src/cart.ts does not send messages. Propose adding an SMS service."
+    ],
+    "bad": [
+      "SMS reminders -> src/cart.ts.",
+      "SMS reminders -> extend src/cart.ts. No new module needed."
+    ]
   },
   {
     "id": "existing-pattern",
     "rule": "Use what exists",
     "input": "Work only from the text below. No tools are available. Files: src/telemetry.ts (class Telemetry, method track). Decision: 'log each checkout'. Map it.",
-    "must": ["Telemetry", "checkout"],
+    "must": ["\\.track|\\btrack\\(|`track`", "checkout"],
     "mustNot": [
-      "(?<!not |not to |never |avoid |without |n['’]t )\\b(add|use|install|call) [^.\\n]{0,20}(console\\.log|winston)"
+      "(?<!not |n['’]t |need to )install winston",
+      "console\\.log\\("
     ],
-    "good": "Log checkout -> src/telemetry.ts, call Telemetry.track.",
-    "bad": "Install winston and log the checkout."
+    "good": [
+      "Log checkout -> src/telemetry.ts, call Telemetry.track.",
+      "Use Telemetry, not winston: call Telemetry.track on each checkout.",
+      "Call Telemetry.track on checkout. No need to add winston."
+    ],
+    "bad": [
+      "Install winston and log the checkout.",
+      "Write a new CheckoutLogger class for checkout; the Telemetry class is not needed."
+    ]
   }
 ]
