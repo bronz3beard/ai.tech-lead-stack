@@ -99,10 +99,10 @@ describe('buildSteps', () => {
     expect(
       steps.map((s) => s.heading).filter((h) => h.startsWith(title))
     ).toEqual([
-      `${title} (mcp-tool-surface, text-generation, embedding, TypeScript/JavaScript)`,
+      `${title} (tools for an AI, free text answer, text turned into numbers, TypeScript/JavaScript)`,
       // The import and the name of a test are others for `s/two.mjs`.
-      `${title} (mcp-tool-surface, TypeScript/JavaScript)`,
-      `${title} (mcp-tool-surface, .go)`,
+      `${title} (tools for an AI, TypeScript/JavaScript)`,
+      `${title} (tools for an AI, .go)`,
     ]);
   });
 });
@@ -124,7 +124,7 @@ describe('the report', () => {
       ['## Could not tell', '## How to build each one'],
     ]) {
       const rows = between(from, to).split('\n').slice(2);
-      const cells = rows.filter((l) => /^\| (?:\[|`)/.test(l));
+      const cells = rows.filter((l) => /^\| (?:\[|[a-z ]+\(`)/.test(l));
       expect(cells.length).toBeGreaterThan(0);
       expect(cells.every((l) => l.includes('](#'))).toBe(true);
     }

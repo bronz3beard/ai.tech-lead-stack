@@ -253,11 +253,13 @@ describe('a repo in several languages', () => {
       return [row('.claude/agents/triage.md'), row('web/url.ts')];
     };
     const [prompt, url] = await rows();
-    expect(prompt).toContain('| CL-TYPE ✗ | CL-EVAL ✗ |');
-    expect(url).toContain('CL-TYPE ?');
+    expect(prompt).toContain('| shape check ✗ | eval with known cases ✗ |');
+    expect(url).toContain('shape check ?');
     // A test in another language may read the prompt; the script cannot tell.
     await put('test_triage.py', 'open(".claude/agents/triage.md")\n');
-    expect((await rows())[0]).toContain('| CL-TYPE ? | CL-EVAL ? |');
+    expect((await rows())[0]).toContain(
+      '| shape check ? | eval with known cases ? |'
+    );
     await rm(own, { recursive: true, force: true });
   });
 
@@ -275,12 +277,12 @@ describe('a repo in several languages', () => {
     const line = report
       .split('\n')
       .find((l) => l.startsWith('| `svc/app.py#chat:1` |'));
-    expect(line).toContain('| CL-TYPE ? | CL-EVAL ✗ |');
-    expect(line).toContain('LR7-retry ?');
+    expect(line).toContain('| shape check ? | eval with known cases ✗ |');
+    expect(line).toContain('second try after a bad answer ?');
     // Any of these may be missing, which would raise the priority.
-    expect(line).toMatch(/≥ 0\.5 \(unknown: .*lr7:retry\) \|$/);
+    expect(line).toMatch(/≥ 0\.5 \|$/);
     expect(report).toMatch(
-      /\| `tools\/ask\.lua#endpoint:1` .*≥ 0\.5 \(unknown: /
+      /\| `tools\/ask\.lua#endpoint:1` .*≥ 0\.5 \(unknown: the damage a wrong answer can do\)/
     );
   });
 });

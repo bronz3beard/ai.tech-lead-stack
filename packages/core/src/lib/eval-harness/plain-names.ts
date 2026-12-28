@@ -49,11 +49,28 @@ export const CLASSES: Readonly<Record<TouchpointClass, string>> = {
   'structured-output': 'answer in a fixed shape',
   'text-generation': 'free text answer',
   'tool-use': 'model with tools',
-  embedding: 'embedding (text as numbers)',
+  embedding: 'text turned into numbers',
   'agent-cli': 'agent command',
   'mcp-tool-surface': 'tools for an AI',
   prompt: 'prompt file',
 };
+
+/** The two questions about a judge, a model that scores answers. */
+export const JUDGE_CHECKS = {
+  P15: 'agreement with a person',
+  P21: 'another model than the one it scores',
+};
+
+/** Where the model runs. */
+export const LOCALITIES = {
+  cloud: 'in the cloud',
+  local: 'on this computer',
+  dynamic: 'chosen at run time',
+  unknown: 'not known',
+};
+
+/** The name alone, for tables: "What the names mean" has the codes. */
+export const shortName = (id: string) => CHECKS[id]?.[0] ?? `\`${id}\``;
 
 /** The name with its code beside it; a check of your own list has only a code. */
 export const checkName = (id: string) =>

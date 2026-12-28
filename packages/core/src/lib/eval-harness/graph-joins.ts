@@ -17,10 +17,10 @@ export const RETRO_SOURCE = 'retro-ledger';
 
 /** Always listed: what v1 cannot detect (plan §6.5 section 4). */
 export const DETECTOR_GAPS = [
-  'CL-CAPABILITY: no detector in v1 (permission rules live in user settings; tier ceilings are prose)',
+  'limits on what the AI may do (CL-CAPABILITY): not looked for, because they often stand in user settings',
   'retry detection: only the fixed forms (repair options, a loop with try or a parse of the result, pRetry/retry/withRetry/backoff)',
-  'per-file AI authorship: ai-impact is repo-level (E-D6)',
-  'P16, P17, P18: not computed in v1, needs a per-suite adapter',
+  'which files an AI wrote: ai-impact counts the whole repository, not files',
+  'how good your evals are: whether their cases hold both right and wrong answers, and whether each case runs more than once',
 ];
 
 /** `exposure:<source>` per findings source not used, `recurrence:retro` for a
@@ -67,7 +67,7 @@ export function couldNotSee({
     ...fromSources,
     ...(unseen
       ? [
-          `controls unknown, not absent, for ${unseen} touchpoint${unseen === 1 ? '' : 's'} (marked ? in the matrix): what is unknown has no ranked gap`,
+          `a check could not be told at ${unseen} place${unseen === 1 ? '' : 's'} (marked ? in the table of places): it is no ranked gap`,
         ]
       : []),
     ...stack

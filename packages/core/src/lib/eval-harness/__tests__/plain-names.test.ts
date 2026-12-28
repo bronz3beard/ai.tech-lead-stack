@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { readLadderFile } from '../../control-ladder/ladder-file';
 import { buildGraph } from '../graph';
+import { DETECTOR_GAPS } from '../graph-joins';
 import { touchpointClassSchema } from '../inventory-schema';
 import { CHECKS, CLASSES, checkName } from '../plain-names';
 import { renderReport } from '../report';
@@ -69,10 +70,28 @@ describe('the report', () => {
     expect(report).toContain(
       '**Harness check**: shape check (`CL-TYPE`). Missing at'
     );
-    expect(report).toContain('[All names](#what-the-names-mean)');
+    expect(report).toContain('[Names](#what-the-names-mean)');
     expect(report).toContain(
       '| check on every pull request | `CL-GATE` | Something runs on every pull request and can stop it. |'
     );
     expect(report).toContain('| tools for an AI | `mcp-tool-surface` |');
+  });
+
+  it('uses no word or code of the source outside code marks', () => {
+    const text = report
+      .replace(/```[^]*?```/g, '')
+      .replace(/`[^`]*`/g, '')
+      .replace(/\]\([^)]*\)/g, ']')
+      .replace(/<!--[^]*?-->/g, '');
+    expect(text.match(/touchpoint|\brungs?\b|ladder|blast/gi)).toBeNull();
+    const codes = [...Object.keys(CHECKS), ...Object.keys(CLASSES)].filter(
+      (code) => code !== 'prompt' && code !== 'embedding'
+    );
+    expect(codes.filter((code) => text.includes(code))).toEqual([]);
+    expect(
+      text.match(/\bP\d\d\b|\bE-D\d|\w+-(?:guide|sensor)|\blr7\b/gi)
+    ).toBeNull();
+    // The list of what the script cannot see stands in code marks.
+    expect(DETECTOR_GAPS.join(' ')).not.toMatch(/touchpoint|\(E-D|P1\d|\bv1\b/);
   });
 });

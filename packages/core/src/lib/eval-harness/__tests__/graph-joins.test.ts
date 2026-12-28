@@ -59,7 +59,7 @@ describe('couldNotSee', () => {
       'clean-code: not run (run: /tls:clean-code)',
       'product-strategist: invalid, not used (first)',
       'retro-ledger: not enabled (.dev-team/retro/entries absent); recurrence counted as 0',
-      'controls unknown, not absent, for 1 touchpoint (marked ? in the matrix): what is unknown has no ranked gap',
+      'a check could not be told at 1 place (marked ? in the table of places): it is no ranked gap',
       'languages not parsed: Python, 2 files, SDK rules (manifests: a/requirements.txt, b/pyproject.toml)',
       'x.json: not parsed',
       ...DETECTOR_GAPS,
