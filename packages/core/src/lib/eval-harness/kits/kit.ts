@@ -22,6 +22,9 @@ export interface KitPlace {
   cases: string;
   /** The folder of the project, '' for the repository. */
   folder: string;
+  /** The file that marks that folder, by its base name: `pom.xml`. '' when none
+   * was found. */
+  marker: string;
   /** What it declares, and its text without comments; null when that is not at
    * hand. For its package: `packageOf`. */
   unit: Unit | null;
@@ -32,6 +35,9 @@ export interface KitPlace {
 export interface Kit {
   /** The file that marks the folder of a project, by its base name. */
   project: RegExp;
+  /** For a build of many modules: its commands run in the outermost folder that
+   * holds such a file, not in the nearest one. */
+  outermost?: true;
   /** Reads `text` as JSON of a fixed shape. */
   shape: {
     /** What the file has to import. */
@@ -124,36 +130,44 @@ export function evalName(file: string) {
   return own.replace(/[^\w.-]/g, '') || name;
 }
 
-/** The folder of the project that holds `file`, '' for the repository. */
-export function projectFolder({
+/** The project that holds `file`: its folder, '' for the repository, and the
+ * file that marks it. */
+export function projectOf({
   file,
   sources,
-  project,
+  kit: { project, outermost },
 }: {
   file: string;
   sources: readonly { file: string }[];
-  project: RegExp;
-}) {
-  const folders = sources
-    .filter((s) => project.test(path.posix.basename(s.file)))
-    .map((s) => path.posix.dirname(s.file))
-    .filter((dir) => file.startsWith(`${dir}/`));
-  return folders.sort((a, b) => b.length - a.length)[0] ?? '';
+  kit: Pick<Kit, 'project' | 'outermost'>;
+}): Pick<KitPlace, 'folder' | 'marker'> {
+  const found = sources
+    .map((s) => path.posix.parse(s.file))
+    .filter(
+      ({ dir, base }) =>
+        project.test(base) && (!dir || file.startsWith(`${dir}/`))
+    )
+    .map(({ dir, base }) => ({ folder: dir, marker: base }))
+    .sort((a, b) => b.folder.length - a.folder.length);
+  return found.at(outermost ? -1 : 0) ?? { folder: '', marker: '' };
 }
 
 export const kitPlace = ({
   file,
   folder,
+  marker = '',
   sources,
 }: {
   file: string;
   folder: string;
+  marker?: string;
   sources: Parameters<typeof unitsOf>[0];
 }): KitPlace => ({
   file: path.posix.relative(folder, file),
   name: evalName(file),
   cases: `evals/${evalName(file)}.json`,
   folder,
+  marker,
   unit: unitsOf(sources).find((u) => u.file === file) ?? null,
 });
 

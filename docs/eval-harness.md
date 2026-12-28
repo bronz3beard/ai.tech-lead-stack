@@ -823,6 +823,7 @@ as a comment in that language, and an eval also gets its cases file,
 | -------- | --------- | ------------------------------------------------------------------------------------- |
 | Python   | pytest    | -                                                                                     |
 | Go       | `go test` | the eval for `package main` or without `go.mod`; the test when the package is unknown |
+| Java     | JUnit     | the eval; the test when the file is not in `src/main/java`                            |
 
 `solutionFor` can get the `package.json` files of the project. With them the
 pull request job runs in the folder of the package that holds the file, whose

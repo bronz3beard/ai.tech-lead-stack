@@ -11,16 +11,21 @@ import {
   type Files,
   type Kit,
   kitPlace,
-  projectFolder,
+  projectOf,
   workflow,
 } from './kits/kit';
 import { go } from './kits/go';
+import { java } from './kits/jvm';
 import { python } from './kits/python';
 import { commentMark } from './lex';
 import type { Solution } from './solutions';
 
 /** By file ending: Java and Kotlin share their tools, but not their code. */
-const KITS: Readonly<Record<string, Kit>> = { '.go': go, '.py': python };
+const KITS: Readonly<Record<string, Kit>> = {
+  '.go': go,
+  '.java': java,
+  '.py': python,
+};
 
 /** By `<class> <requirement>`, or by `<requirement>` for any call. */
 const STEPS: Readonly<Record<string, string>> = {
@@ -87,11 +92,11 @@ export function languageFiles({
   sources: Parameters<typeof kitPlace>[0]['sources'];
 }): Solution['files'] {
   const kit = KITS[path.posix.extname(file).toLowerCase()];
-  const folder = kit
-    ? projectFolder({ file, sources, project: kit.project })
-    : '';
+  const { folder, marker } = kit
+    ? projectOf({ file, sources, kit })
+    : { folder: '', marker: '' };
   const inProject = (own: string) => path.posix.join(folder, own);
-  const place = kitPlace({ file, folder, sources });
+  const place = kitPlace({ file, folder, marker, sources });
   const comment = (text: string) =>
     text.replace(/^/gm, `${commentMark(file)} `);
   const atPlace = (code: string) => [{ path: `${file}:${line}`, code }];
