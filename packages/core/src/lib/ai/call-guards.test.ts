@@ -67,12 +67,21 @@ describe('withRetry', () => {
     ]);
   });
 
+  it('hands over both errors when both answers are bad', async () => {
+    const onBadAnswer = jest.fn();
+    const call = askForNumber(model('no', '{"n":"no"}'));
+    await expect(withRetry(call, onBadAnswer)).rejects.toThrow(
+      'No object generated'
+    );
+    expect(onBadAnswer).toHaveBeenCalledTimes(2);
+  });
+
   it('does not repeat another failure', async () => {
     const call = jest.fn().mockRejectedValue(new Error('down'));
-    const onRetry = jest.fn();
-    await expect(withRetry(call, onRetry)).rejects.toThrow('down');
+    const onBadAnswer = jest.fn();
+    await expect(withRetry(call, onBadAnswer)).rejects.toThrow('down');
     expect(call).toHaveBeenCalledTimes(1);
-    expect(onRetry).not.toHaveBeenCalled();
+    expect(onBadAnswer).not.toHaveBeenCalled();
   });
 
   it('stops when the second try fails in another way', async () => {
