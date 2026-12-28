@@ -519,13 +519,13 @@ const answer = await withRetry(async () => {
 
 const RETRY_TOOL_CALL = `// Put your own call in here as it is. The second try runs the tools again: use it only
 // when that does no harm.
-const result = await withRetry(async () => {
-  throw new Error('Not written yet'); // your call goes here; "answer" is what it returned
+const answer = await withRetry(async () => {
+  throw new Error('Not written yet'); // your call goes here; "result" is what it returned
   // Read its tool calls in here too: this is where a bad one throws. The AI SDK only
   // reports it, so with that one take the comment off these lines:
-  // const bad = answer.toolCalls.find((c) => c.invalid);
+  // const bad = result.toolCalls.find((c) => c.invalid);
   // if (bad) throw bad.error;
-  // return answer;
+  // return result;
   // Do you check their arguments with a schema? Do that in here too, and return them instead.
 });`;
 

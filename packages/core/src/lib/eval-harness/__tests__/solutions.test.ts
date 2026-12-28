@@ -197,8 +197,8 @@ const RETRIED: [TouchpointClass, string, string][] = [
   ],
   [
     'tool-use',
-    'const answer = await generateText({ model, tools: {}, system, prompt });',
-    'answer',
+    'const result = await generateText({ model, tools: {}, system, prompt });',
+    'result',
   ],
 ];
 const OUTPUT = 'output: Output.object({ schema }), ';
@@ -295,10 +295,7 @@ const ROWS: Row[] = [
       // Moves the call into the callback, and returns what that gives.
       written: withChange(F, (text) =>
         text
-          .replace(
-            inPlace,
-            `return ${cls === 'tool-use' ? 'result' : 'answer'};`
-          )
+          .replace(inPlace, 'return answer;')
           .replace(/throw new Error\('Not written yet'\);.*/, () =>
             cls === 'tool-use' || streamIn(own) ? own : inPlace
           )
@@ -1689,26 +1686,24 @@ await f(model, 'x').then(
 });
 
 describe('the retry and the check of one call', () => {
-  const codeOf = (cls: TouchpointClass, requirement: string) => {
-    const place = {
-      class: cls,
-      file: 'src/f.mjs',
-      line: 1,
-      callee: 'generateText',
-    };
-    return solutionFor({ place, requirement }).files.at(-1)!.code;
-  };
+  const partsOf = (cls: TouchpointClass, requirement: string, file: string) =>
+    solutionFor({
+      place: { class: cls, file, line: 1, callee: 'generateText' },
+      requirement,
+    }).files;
+  const codeOf = (cls: TouchpointClass, requirement: string, file = F) =>
+    partsOf(cls, requirement, file).at(-1)!.code;
   const CHECK = codeOf('tool-use', 'CL-TYPE')
     .replace('replaceWithYourFields: z.string()', 'a: z.string().min(1)')
     .replace(/^\/\/ (?=const )/gm, '');
   /** A tool call with both recipes, the check inside the callback or after it. */
-  const both = (isInside: boolean, own: string) => {
-    const retry = codeOf('tool-use', 'LR7-retry')
+  const both = (isInside: boolean, own: string, file = F) => {
+    const retry = codeOf('tool-use', 'LR7-retry', file)
       .replace(/throw new Error\('Not written yet'\);.*/, own)
       .replace(/^ {2}\/\/ (?=const |if |return )/gm, '');
     return isInside
-      ? `${retry.replace('return answer;', () => `${CHECK.replace('result.', 'answer.')}\nreturn args;`)}\nreturn result;`
-      : `${retry}\n${CHECK}\nreturn args;`;
+      ? `${retry.replace('return result;', () => `${CHECK}\nreturn args;`)}\nreturn answer;`
+      : `${retry}\n${CHECK.replace('result.', 'answer.')}\nreturn args;`;
   };
 
   it.each([
@@ -1717,21 +1712,19 @@ describe('the retry and the check of one call', () => {
   ])(
     'asks again for wrong arguments when the check is inside: %s',
     (isInside, expected) => {
-      const [helper] = solutionFor({
-        place: { class: 'tool-use', file: 'src/f.mjs', line: 1 },
-        requirement: 'LR7-retry',
-      }).files;
+      const file = 'src/f.mjs';
+      const [helper] = partsOf('tool-use', 'LR7-retry', file);
       const own =
-        'const answer = await generateText({ model, tools, prompt });';
+        'const result = await generateText({ model, tools, prompt });';
       const { output } = runWithAi(
         {
           files: {
             [helper.path]: helper.code,
-            'src/f.mjs': `import { generateText } from 'ai';
+            [file]: `import { generateText } from 'ai';
 import { z } from 'zod';
 import { withRetry } from './with-retry.mjs';
 export async function f({ model, tools, prompt }) {
-${both(isInside, own)}
+${both(isInside, own, file)}
 }
 `,
           },
@@ -1754,13 +1747,18 @@ await f({ model, tools, prompt: 'x' }).then(
     'is seen by the report when the check is inside: %s',
     async (isInside) => {
       const own =
-        'const answer = await generateText({ model, tools: {}, prompt });';
-      const gaps = await gapsIn({
-        [F]: call(both(isInside, own)),
-        'package.json': PKG,
-      });
+        'const result = await generateText({ model, tools: {}, prompt });';
+      const repo = { [F]: call(both(isInside, own)), 'package.json': PKG };
+      const gaps = await gapsIn(repo);
       expect(gaps).not.toContain(`${F} LR7-retry`);
       expect(gaps.includes(`${F} CL-TYPE`)).toBe(!isInside);
+      const [helper] = partsOf('tool-use', 'LR7-retry', F);
+      const typed = {
+        ...withHelper(repo),
+        [helper.path]: helper.code,
+        'openai.d.ts': OPENAI,
+      };
+      expect(typeErrors([typed])).toEqual([]);
     }
   );
 
