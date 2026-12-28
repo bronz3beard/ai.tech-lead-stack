@@ -7,7 +7,6 @@ import path from 'node:path';
 
 import type { Touchpoint } from './inventory-schema';
 import {
-  evalName,
   type Files,
   type Kit,
   kitPlace,
@@ -90,6 +89,8 @@ export function languageFiles({
   const folder = kit
     ? projectFolder({ file, sources, project: kit.project })
     : '';
+  const inProject = (own: string) => path.posix.join(folder, own);
+  const place = kitPlace({ file, folder, sources });
   /** A sentence is for the place itself. */
   const filesOf = (part: Files | string) =>
     typeof part === 'string'
@@ -99,17 +100,16 @@ export function languageFiles({
             code: part.replace(/^/gm, `${commentMark(file)} `),
           },
         ]
-      : part.map((f) => ({ ...f, path: path.posix.join(folder, f.path) }));
-  if (kit && requirement === 'CL-GATE') {
-    const place = kitPlace({ file, folder, sources });
+      : part.map((f) => ({ ...f, path: inProject(f.path) }));
+  if (kit && requirement === 'CL-GATE')
     return [
       ...filesOf(kit.test(place)),
       workflow({ steps: kit.ci(place), folder }),
     ];
-  }
-  if (requirement === 'CL-EVAL') {
-    const cases = `evals/${evalName(file)}.json`;
-    return [{ path: cases, code: CASES }, ...filesOf(evalSteps(cases))];
-  }
+  if (requirement === 'CL-EVAL')
+    return [
+      { path: inProject(place.cases), code: CASES },
+      ...filesOf(kit ? kit.eval(place) : evalSteps(place.cases)),
+    ];
   return filesOf(STEPS[`${cls} ${requirement}`] ?? STEPS[requirement]);
 }

@@ -1,3 +1,4 @@
+import { kitPlace } from '../kits/kit';
 import { lex } from '../lex';
 import { solutionFor } from '../solutions';
 import { type Files, graphOf } from './fixtures/graph-of';
@@ -13,6 +14,7 @@ const LANGUAGES = [python];
  * the test asks only that the paste alone is no tick. */
 const FOLLOWED: Readonly<Record<string, readonly string[]>> = {
   'CL-GATE': ['python'],
+  'CL-EVAL': [],
 };
 
 const CHECKS = [
@@ -124,17 +126,40 @@ describe.each(LANGUAGES)('$language', ({ language, file, code, ...rows }) => {
 
   it.each(rows.names)(
     'names what is in $file as the language does',
-    ({ file, project = {}, test, holds }) => {
-      const { files } = solutionFor({
-        place: { class: 'text-generation', file, line: 1 },
+    ({ file, project = {}, holds, ...paths }) => {
+      const place = { class: 'text-generation', file, line: 1 } as const;
+      const sources = sourcesIn({ ...project, [file]: '' });
+      const [test, ...checks] = solutionFor({
+        place,
         requirement: 'CL-GATE',
-        sources: sourcesIn({ ...project, [file]: '' }),
-      });
-      expect(files[0].path).toBe(test);
-      expect(files[0].code).toContain('Not written yet');
-      const all = files.map((f) => f.code).join('\n');
-      for (const part of holds) expect(all).toContain(part);
-      expect(JSON.stringify(files)).not.toMatch(/npm|tsx|zod/);
+        sources,
+      }).files;
+      const [cases, program, ...more] = solutionFor({
+        place,
+        requirement: 'CL-EVAL',
+        sources,
+      }).files;
+      expect(test.path).toBe(paths.test);
+      expect(program.path).toBe(paths.eval);
+      expect(test.code).toContain('Not written yet');
+      expect(program.code).toContain('Not written yet');
+      expect(program.code).toContain('at least 3 cases');
+      expect(JSON.parse(cases.code)).toHaveLength(3);
+      const all = [test, ...checks, cases, program, ...more];
+      const text = all.map((f) => f.code).join('\n');
+      for (const part of holds) expect(text).toContain(part);
+      expect(JSON.stringify(all)).not.toMatch(/npm|tsx|zod/);
     }
   );
+});
+
+it('tells the code of a language the package of the file', () => {
+  const sources = [
+    { file: 'svc/go.mod', text: 'module example.com/shop\n' },
+    { file: 'svc/my-ask/ask.go', text: 'package ask\n\nfunc Ask() {}\n' },
+  ];
+  const place = kitPlace({ file: 'svc/my-ask/ask.go', folder: 'svc', sources });
+  expect(place.file).toBe('my-ask/ask.go');
+  expect(place.unit?.home).toBe('example.com/shop/my-ask');
+  expect(place.unit?.names).toEqual(['Ask']);
 });

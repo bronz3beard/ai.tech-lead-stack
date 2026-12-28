@@ -17,6 +17,10 @@ export interface KitPlace {
   file: string;
   /** What its test and its eval are called: `ask`. */
   name: string;
+  /** The cases of its eval: `evals/ask.json`. */
+  cases: string;
+  /** The folder of the project, '' for the repository. */
+  folder: string;
   /** Its package and what it declares; null when that is not known. */
   unit: Unit | null;
 }
@@ -29,9 +33,18 @@ export interface Kit {
   test: (place: KitPlace) => Files | string;
   /** The steps of a workflow, the last one runs the tests. */
   ci: (place: KitPlace) => string[];
+  /** The program that runs the cases, or a sentence. It stops with `TOO_FEW`,
+   * prints PASS or FAIL for each case, and exits with 1 when one failed. */
+  eval: (place: KitPlace) => Files | string;
 }
 
 export const NOT_WRITTEN = 'Not written yet';
+/** Fewer than 3 cases, or one without a word in `must`, prove nothing. */
+export const TOO_FEW =
+  'Write at least 3 cases, each with words in must: the main rule, a missing fact and a real failure.';
+/** How to start a program, for a comment in it. */
+export const runWith = ({ folder }: KitPlace, command: string) =>
+  `Run it${folder && ` in ${folder}`} with: ${command}`;
 
 /** `my-ask` → `my_ask`, for a language whose names have no `-`. */
 export const snake = (name: string) => name.replace(/\W+/g, '_');
@@ -73,6 +86,8 @@ export const kitPlace = ({
 }): KitPlace => ({
   file: path.posix.relative(folder, file),
   name: evalName(file),
+  cases: `evals/${evalName(file)}.json`,
+  folder,
   unit: unitsOf(sources).find((u) => u.file === file) ?? null,
 });
 

@@ -1,4 +1,4 @@
-import { type Kit, NOT_WRITTEN, snake } from './kit';
+import { type Kit, NOT_WRITTEN, runWith, snake, TOO_FEW } from './kit';
 
 /** Names an `import` cannot have, as in `lambda/ask.py`. */
 const KEYWORDS = new Set(
@@ -47,5 +47,38 @@ def test_${snake(name)}():
     'uses: actions/setup-python@v6\nwith: { python-version: 3.x }',
     'run: pip install -r requirements.txt pytest # or how this project installs its packages',
     `run: ${run(file, 'pytest')}`,
+  ],
+  eval: (place) => [
+    {
+      path: `evals/eval_${snake(place.name)}.py`,
+      code: `# ${runWith(place, run(place.file, `evals.eval_${snake(place.name)}`))}
+import json
+import sys
+
+# 1. Import the function that makes the model call:
+${importOf(place.file)}
+
+
+def answer(question):
+    # 2. Call it here with what it needs, and return its answer as text.
+    raise NotImplementedError("${NOT_WRITTEN}")
+
+
+# 3. Write your own cases in this file:
+with open("${place.cases}", encoding="utf-8") as file:
+    cases = json.load(file)
+if len(cases) < 3 or not all(case["must"] for case in cases):
+    sys.exit("${TOO_FEW}")
+
+failed = 0
+for case in cases:
+    text = answer(case["input"]).lower()
+    ok = all(word.lower() in text for word in case["must"])
+    ok = ok and not any(word.lower() in text for word in case["mustNot"])
+    print("PASS" if ok else "FAIL", case["id"])
+    failed += not ok
+sys.exit(1 if failed else 0)
+`,
+    },
   ],
 };

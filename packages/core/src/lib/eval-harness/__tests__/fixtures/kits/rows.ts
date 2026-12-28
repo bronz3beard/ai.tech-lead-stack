@@ -18,8 +18,9 @@ export interface KitRows {
     file: string;
     /** The project files above it, such as `go.mod`. */
     project?: Files;
-    /** Where its test goes. */
+    /** Where its test and its eval go. */
     test: string;
+    eval: string;
     /** What the pasted code has to hold. */
     holds: readonly string[];
   }[];

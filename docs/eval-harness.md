@@ -814,10 +814,10 @@ test and no eval, and in ours one with a `#`, a `?` or a `%`, which no import
 can name, gets no eval, and no test either when that sign is in its own name.
 
 For another language it comes from its own file in `kits/`, with the names, the
-folders and the commands of that language: Python has a starting test for
-pytest. What a language has no code for is told in steps, as a comment in that
-language, and an eval also gets its cases file, `evals/<name>.json`, which is
-the same everywhere (`language-solutions.ts`).
+folders and the commands of that language: Python has a starting test for pytest
+and an eval. What a language has no code for is told in steps, as a comment in
+that language, and an eval also gets its cases file, `evals/<name>.json`, which
+is the same everywhere (`language-solutions.ts`).
 
 `solutionFor` can get the `package.json` files of the project. With them the
 pull request job runs in the folder of the package that holds the file, whose

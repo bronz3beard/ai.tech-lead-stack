@@ -20,43 +20,63 @@ def ask(prompt):
     'CL-GATE': [
       ['tests/test_ask.py', '# from app.ask import', 'from app.ask import'],
     ],
+    'CL-EVAL': [
+      ['evals/eval_ask.py', '# from app.ask import', 'from app.ask import'],
+    ],
   },
   names: [
     {
       file: 'app/ask.py',
       test: 'tests/test_ask.py',
-      holds: ['# from app.ask import ask', '- run: python -m pytest'],
+      eval: 'evals/eval_ask.py',
+      holds: [
+        '# from app.ask import ask',
+        '- run: python -m pytest',
+        '# Run it with: python -m evals.eval_ask',
+        'open("evals/ask.json"',
+      ],
     },
     {
       file: 'src/app/ask.py',
       test: 'tests/test_ask.py',
+      eval: 'evals/eval_ask.py',
       holds: [
         '# from app.ask import ask',
         '- run: PYTHONPATH=src python -m pytest',
+        'with: PYTHONPATH=src python -m evals.eval_ask',
       ],
     },
     {
       file: 'app/__init__.py',
       test: 'tests/test_app.py',
+      eval: 'evals/eval_app.py',
       holds: ['# from app import ask', 'def test_app():'],
     },
     {
       file: 'app/my-ask.py',
       test: 'tests/test_my_ask.py',
-      holds: ['import_module("app.my-ask").ask', 'def test_my_ask():'],
+      eval: 'evals/eval_my_ask.py',
+      holds: [
+        'import_module("app.my-ask").ask',
+        'def test_my_ask():',
+        'open("evals/my-ask.json"',
+      ],
     },
     {
       file: 'lambda/ask.py',
       test: 'tests/test_ask.py',
+      eval: 'evals/eval_ask.py',
       holds: ['import_module("lambda.ask").ask'],
     },
     {
       file: 'services/api/app/ask.py',
       project: { 'services/api/pyproject.toml': '[project]\nname = "api"\n' },
       test: 'services/api/tests/test_ask.py',
+      eval: 'services/api/evals/eval_ask.py',
       holds: [
         '# from app.ask import ask',
         'pytest\n        working-directory: services/api',
+        'Run it in services/api with: python -m evals.eval_ask',
       ],
     },
   ],
