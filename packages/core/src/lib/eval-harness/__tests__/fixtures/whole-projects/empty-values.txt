@@ -855,3 +855,80 @@ def test_show():
     with patch("app.api.client") as client:
         client.responses.create.return_value.output_text = "A story."
         assert show(Note(text="A long text.")) == "A story."
+=== app/core.py
+--- app/__init__.py
+--- app/db.py
+def load(product):
+    return open(product).readlines()
+--- app/core.py
+from openai import OpenAI
+
+from app import db
+from app.db import load
+
+client = OpenAI()
+cache = {}
+
+def ask(text):
+    res = client.responses.create(model="gpt-4o-mini", input=text)
+    return res.output_text
+
+def digest(product):
+    notes = load(product)
+    if not notes:
+        return "No notes yet."
+    return ask("\n".join(notes))
+
+def weekly(product):
+    return {"text": tell(product)}
+
+def tell(product):
+    notes = [note.strip() for note in db.load(product)]
+    if len(notes) == 0:
+        return "No notes yet."
+    return ask("\n".join(notes))
+
+def reply(text, options):
+    found = cache.get(text)
+    if found is not None:
+        return found
+    if not options.get("lang"):
+        return "no language"
+    return ask(text)
+>>> no test tick: Python, a function of the app that gives nothing in the test
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import digest
+
+@patch("app.core.load", return_value=[])
+def test_no_notes(load):
+    assert digest("a") == "No notes yet."
+>>> no test tick: Python, the same for a function that is asked further on
+--- tests/test_core.py
+from app import db
+from app.core import weekly
+
+def test_no_notes(monkeypatch):
+    monkeypatch.setattr(db, "load", lambda product: [])
+    assert weekly("a") == {"text": "No notes yet."}
+>>> test tick: Python, the same function with something in what it gives
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import digest
+
+def test_notes():
+    with patch("app.core.client") as client, patch("app.core.load", return_value=["a"]):
+        client.responses.create.return_value.output_text = "A story."
+        assert digest("a") == "A story."
+>>> test tick: Python, a store that has no answer yet
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import reply
+
+def test_reply():
+    with patch("app.core.client") as client, patch("app.core.cache.get", return_value=None):
+        client.responses.create.return_value.output_text = "A story."
+        assert reply("a", {"lang": "en"}) == "A story."

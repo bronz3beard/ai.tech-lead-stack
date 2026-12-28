@@ -27,6 +27,11 @@ import type { Statement } from './python-uses';
 const MAX_DEPTH = 5;
 const MAX_TEXT = 5000;
 const MAX_VALUES = 50;
+/** `patch("app.db.load", …)`, `monkeypatch.setattr(db, "load", …)` */
+const REPLACES = /\b(?:patch(?:\s*\.\s*object)?|setattr)\s*\(/g;
+/** `return_value=[]`, `lambda *_: []` */
+const GIVES =
+  /^\s*(?:return_value\s*=|(?:new\s*=\s*)?lambda\b[^:]*:)([\s\S]*)$/;
 /** An argument of a request that is no part of what it sends. */
 const NO_BODY = /^\s*(?:headers|cookies|auth|timeout|follow_redirects)\s*=/;
 
@@ -105,6 +110,31 @@ export function pythonGiven({
     const codes = givenIn(part).get(name);
     return codes?.length === 1 ? codes[0].trim() : null;
   };
+  /** The functions that a test replaces by one that gives nothing, as
+   * `patch("app.db.load", return_value=[])` does: `load()` and `db.load()`. */
+  const replacedIn = oncePer((part: Part): Values => {
+    const { valueOf } = readIn(part);
+    const replaced: Values = new Map();
+    for (const line of part.lines)
+      for (const call of line.text.length > MAX_TEXT
+        ? []
+        : line.text.matchAll(REPLACES)) {
+        const open = call.index + call[0].length - 1;
+        const all = piecesOf(insideOf(filled(part, line), open));
+        const value = all.map((p) => GIVES.exec(p)?.[1]).find(Boolean);
+        const gives = value ? valueOf(value) : null;
+        if (!gives) continue;
+        const text = names
+          .textsIn(part, line)
+          .find((t) => t.at > line.at + open)?.text;
+        const path = text?.split('.') ?? [];
+        const own = path.length > 1 ? path : [...all[0].split('.'), ...path];
+        const [of, name] = own.slice(-2).map((n) => n.trim().toLowerCase());
+        for (const key of [`${name}()`, `${of}.${name}()`])
+          replaced.set(key, gives);
+      }
+    return replaced;
+  });
   /** Where the statements of a test start that never run: in a loop over
    * nothing, and in a test for each case of none. */
   const idleIn = oncePer((part: Part): ReadonlySet<number> => {
@@ -158,5 +188,5 @@ export function pythonGiven({
     }
     return values;
   };
-  return { readIn, codeIn, idleIn, requestIn };
+  return { readIn, codeIn, replacedIn, idleIn, requestIn };
 }

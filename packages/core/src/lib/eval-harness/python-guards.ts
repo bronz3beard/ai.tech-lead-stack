@@ -43,7 +43,7 @@ type End = 'call' | 'empty' | 'left' | 'error' | 'round' | null;
 interface State {
   part: Part;
   values: Values;
-  /** The members among them: `question.text`. */
+  /** The members among them, and what functions give: `question.text`, `load()`. */
   members: readonly string[];
   /** The lists that the function makes itself. */
   made: Set<string>;
@@ -71,7 +71,7 @@ export function pythonGuards({
   parts: names,
   called: { calledAs },
   filled: { filled, bodyOf },
-  given: { readIn, codeIn },
+  given: { readIn, codeIn, replacedIn },
   requests: { defaultsOf, requestTo },
   leads,
   isCallAt,
@@ -118,6 +118,13 @@ export function pythonGuards({
     readNothing(
       (name) => values.get(name) ?? null,
       (name) => values.get(name)
+    );
+  /** The functions that give nothing. */
+  const givingIn = ({ values, members }: State): Values =>
+    new Map(
+      members
+        .filter((key) => key.endsWith('()'))
+        .map((key) => [key, values.get(key)!])
     );
   /** The members of what a name holds. */
   const membersIn = ({ values, members }: State, name: string): Values =>
@@ -213,7 +220,9 @@ export function pythonGuards({
           membersIn(state, code)
         );
       const ends = valuesFor
-        ? all.map((p) => endOf(p, valuesFor(p), depth + 1))
+        ? all.map((p) =>
+            endOf(p, new Map([...valuesFor(p), ...givingIn(state)]), depth + 1)
+          )
         : [];
       if (ends.length > 0 && ends.every((e) => e === 'error')) return 'error';
       if (!isLeading) continue;
@@ -340,7 +349,7 @@ export function pythonGuards({
     const state: State = {
       part,
       values: new Map(values),
-      members: [...values.keys()].filter((key) => key.includes('.')),
+      members: [...values.keys()].filter((key) => /[.(]/.test(key)),
       made: new Set(),
       isCut: false,
       depth,
@@ -372,7 +381,10 @@ export function pythonGuards({
         readIn(part).valueOf,
         (own) => madeIn(part, own)
       );
-      return all.every((p) => endOf(p, valuesFor(p)) !== null);
+      const replaced = replacedIn(part);
+      return all.every(
+        (p) => endOf(p, new Map([...valuesFor(p), ...replaced])) !== null
+      );
     },
     /** Whether a function that gets such a request turns it down. */
     isRefused: (part: Part, sent: Values): boolean => {

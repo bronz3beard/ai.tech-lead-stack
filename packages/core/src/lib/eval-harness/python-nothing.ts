@@ -80,7 +80,8 @@ const not = (is: boolean | null) => (is === null ? null : !is);
 
 export function readNothing(
   valueOfName: (name: string) => Nothing,
-  /** What `question.text` holds; undefined when that is not known by itself. */
+  /** What `question.text` holds, or `db.load(…)` gives (`db.load()`); undefined
+   * when that is not known by itself. */
   valueOfMember: (name: string) => Nothing | undefined = () => undefined
 ) {
   const valueOf = (code: string, depth = 0): Nothing => {
@@ -113,9 +114,14 @@ export function readNothing(
     let at = root.length;
     let value: Nothing;
     const member = /^\w+\.\w+(?!\w|\s*\()/.exec(text)?.[0] ?? '';
-    const held = member ? valueOfMember(member) : undefined;
-    if (held !== undefined) [value, at] = [held, member.length];
-    else if (root && !(KEEPS.test(root) && text[at] === '('))
+    const [call = '', name] = /^(?:\w+\.)*?((?:\w+\.)?\w+)\(/.exec(text) ?? [];
+    const held = member
+      ? valueOfMember(member)
+      : call && valueOfMember(`${name.toLowerCase()}()`);
+    if (held || held === null) {
+      value = held;
+      at = member.length || nextSign(text, call.length, ')') + 1;
+    } else if (root && !(KEEPS.test(root) && text[at] === '('))
       value = valueOfName(root);
     else {
       const inside = insideOf(text, at);
