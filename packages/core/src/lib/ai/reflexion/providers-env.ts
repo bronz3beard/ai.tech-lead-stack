@@ -5,7 +5,7 @@ import {
   type LanguageModel,
   type LanguageModelUsage,
 } from 'ai';
-import { withRetry } from '../call-guards';
+import { fitToContext, withRetry } from '../call-guards';
 import {
   estimatePrefixTokens,
   GEMINI_CACHE_MIN_TOKENS,
@@ -280,7 +280,10 @@ export function buildRunner(
     },
     async generate(prompt, system) {
       try {
-        const opts = formatCacheOptions(system, prompt, models.creator);
+        const opts = fitToContext({
+          input: formatCacheOptions(system, prompt, models.creator),
+          modelId: models.creator,
+        });
         const { text, usage } = await generateText({
           model: currentCreator,
           ...opts,
@@ -292,7 +295,10 @@ export function buildRunner(
           degraded = true;
           currentCreator = fallbackPlanner;
           models.creator = fallbackPlannerId;
-          const opts = formatCacheOptions(system, prompt, models.creator);
+          const opts = fitToContext({
+            input: formatCacheOptions(system, prompt, models.creator),
+            modelId: models.creator,
+          });
           const { text, usage } = await generateText({
             model: currentCreator,
             ...opts,
@@ -305,7 +311,10 @@ export function buildRunner(
     },
     async critique(prompt, system) {
       try {
-        const opts = formatCacheOptions(system, prompt, models.critic);
+        const opts = fitToContext({
+          input: formatCacheOptions(system, prompt, models.critic),
+          modelId: models.critic,
+        });
         const output = await withRetry(async () => {
           const result = await generateText({
             model: critic,
@@ -341,7 +350,10 @@ export function buildRunner(
             }
           }
 
-          const opts = formatCacheOptions(system, prompt, safeCriticId);
+          const opts = fitToContext({
+            input: formatCacheOptions(system, prompt, safeCriticId),
+            modelId: safeCriticId,
+          });
           const output = await withRetry(async () => {
             const result = await generateText({
               model: safeCriticModel,
@@ -358,7 +370,10 @@ export function buildRunner(
     },
     async adjudicate(prompt, system) {
       try {
-        const opts = formatCacheOptions(system, prompt, models.adjudicator);
+        const opts = fitToContext({
+          input: formatCacheOptions(system, prompt, models.adjudicator),
+          modelId: models.adjudicator,
+        });
         const { text, usage } = await generateText({
           model: adjudicator,
           ...opts,
@@ -390,7 +405,10 @@ export function buildRunner(
             }
           }
 
-          const opts = formatCacheOptions(system, prompt, safeCriticId);
+          const opts = fitToContext({
+            input: formatCacheOptions(system, prompt, safeCriticId),
+            modelId: safeCriticId,
+          });
           const { text, usage } = await generateText({
             model: safeCriticModel,
             ...opts,
@@ -403,7 +421,10 @@ export function buildRunner(
     },
     async interview(prompt, system) {
       try {
-        const opts = formatCacheOptions(system, prompt, models.critic);
+        const opts = fitToContext({
+          input: formatCacheOptions(system, prompt, models.critic),
+          modelId: models.critic,
+        });
         const output = await withRetry(async () => {
           const result = await generateText({
             model: critic,
@@ -439,7 +460,10 @@ export function buildRunner(
             }
           }
 
-          const opts = formatCacheOptions(system, prompt, safeCriticId);
+          const opts = fitToContext({
+            input: formatCacheOptions(system, prompt, safeCriticId),
+            modelId: safeCriticId,
+          });
           const output = await withRetry(async () => {
             const result = await generateText({
               model: safeCriticModel,
@@ -461,7 +485,10 @@ export function buildRunner(
         );
       }
       try {
-        const opts = formatCacheOptions(system, prompt, summarizerId);
+        const opts = fitToContext({
+          input: formatCacheOptions(system, prompt, summarizerId),
+          modelId: summarizerId,
+        });
         const { text, usage } = await generateText({
           model: summarizer,
           ...opts,

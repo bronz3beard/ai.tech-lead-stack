@@ -197,6 +197,39 @@ describe('providers v2', () => {
     });
   });
 
+  describe('with a local model that reads 100 tokens', () => {
+    const saved = process.env;
+    beforeEach(() => {
+      process.env = {
+        ...saved,
+        LOCAL_MODEL_ENDPOINT: 'http://localhost:11434/v1',
+        LOCAL_MODEL_NAME: 'local:1b',
+        LOCAL_MODEL_CONTEXT_TOKENS: '100',
+      };
+    });
+    afterEach(() => {
+      process.env = saved;
+    });
+
+    const roles = ['generate', 'critique', 'adjudicate', 'interview'] as const;
+    it.each([...roles, 'summarizeHistory' as const])(
+      '%s refuses a longer input, and asks no model',
+      async (role) => {
+        const id = 'local:1b';
+        const models = { creator: id, critic: id, adjudicator: id };
+        const m = {} as aiModule.LanguageModel;
+        const none = undefined;
+        const runner = buildRunner(
+          ...([m, m, m, models, m, none, m, 'spare', m, id] as const)
+        );
+        await expect(runner[role]?.('x'.repeat(4000), 's')).rejects.toThrow(
+          'LOCAL_MODEL_CONTEXT_TOKENS'
+        );
+        expect(aiModule.generateText).not.toHaveBeenCalled();
+      }
+    );
+  });
+
   it('buildRunner computes correct costUsd using deterministic fixture rates', async () => {
     // mock generate with gemini-3.6-flash (creator): 1,000 prompt (1.0/M), 2,000 completion (2.0/M) = $0.001 + $0.004 = $0.005
     (aiModule.generateText as jest.Mock)

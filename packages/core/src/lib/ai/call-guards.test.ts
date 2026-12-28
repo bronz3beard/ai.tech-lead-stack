@@ -6,7 +6,7 @@ import {
 } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { z } from 'zod';
-import { withRetry } from './call-guards';
+import { fitToContext, withRetry } from './call-guards';
 
 /** A model that gives these answers in order, one per call. */
 const model = (...answers: string[]) => {
@@ -82,5 +82,45 @@ describe('withRetry', () => {
       .mockRejectedValue(new Error('down'));
     await expect(withRetry(call)).rejects.toThrow('down');
     expect(call).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('fitToContext', () => {
+  const saved = process.env;
+  beforeEach(() => {
+    process.env = {
+      ...saved,
+      LOCAL_MODEL_ENDPOINT: 'http://localhost:11434/v1',
+      LOCAL_MODEL_NAME: 'qwen3:8b',
+      LOCAL_MODEL_CONTEXT_TOKENS: '100',
+    };
+  });
+  afterEach(() => {
+    process.env = saved;
+  });
+  // About 1,000 tokens.
+  const input = { prompt: 'x'.repeat(4000) };
+
+  it('refuses an input over the limit of a local model', () => {
+    expect(() => fitToContext({ input, modelId: 'qwen3:8b' })).toThrow(
+      'LOCAL_MODEL_CONTEXT_TOKENS'
+    );
+  });
+
+  it('returns an input that fits unchanged', () => {
+    process.env.LOCAL_MODEL_CONTEXT_TOKENS = '2000';
+    expect(fitToContext({ input, modelId: 'qwen3:8b' })).toBe(input);
+    expect(input.prompt).toHaveLength(4000);
+  });
+
+  it('does not limit a cloud model', () => {
+    expect(fitToContext({ input, modelId: 'claude-sonnet-5-5' })).toBe(input);
+  });
+
+  it.each(['abc', '0', '-5', '1.5', '8k'])('refuses the limit "%s"', (raw) => {
+    process.env.LOCAL_MODEL_CONTEXT_TOKENS = raw;
+    expect(() => fitToContext({ input, modelId: 'qwen3:8b' })).toThrow(
+      'whole number'
+    );
   });
 });
