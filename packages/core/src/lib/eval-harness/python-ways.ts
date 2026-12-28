@@ -11,10 +11,14 @@ import path from 'node:path';
 import { pythonAnswers } from './python-answers';
 import type { Block, Line } from './python-blocks';
 import { pythonCalled } from './python-called';
+import { pythonFilled } from './python-filled';
 import { type Followed, pythonFollow } from './python-follow';
+import { pythonGiven } from './python-given';
+import { pythonGuards } from './python-guards';
 import { pythonStandIns } from './python-stand-ins';
 import { pythonImports } from './python-imports';
 import { IMPORT, nameIn, setBy } from './python-names';
+import type { Nothing } from './python-nothing';
 import {
   addTo,
   oncePer,
@@ -64,6 +68,8 @@ interface Used {
   fixtures: string[];
   /** The texts in it: a test may ask for an address by one of them. */
   said: string[];
+  /** The same for the requests that send nothing. */
+  empty: { text: string; sent: Map<string, Nothing> }[];
   waiting: Waiting[];
 }
 const noUse = (): Used => ({
@@ -72,6 +78,7 @@ const noUse = (): Used => ({
   read: [],
   fixtures: [],
   said: [],
+  empty: [],
   waiting: [],
 });
 
@@ -144,12 +151,14 @@ function endsIn(address: string, route: string): boolean {
 
 export function pythonWays({
   files,
+  calls,
   leads,
   surely,
   loadedFor,
   isTestSide,
 }: {
   files: ReadonlyMap<string, ReadFile>;
+  calls: readonly Call[];
   /** The names that may lead to the calls of a file, and those that surely
    * do. */
   leads: ReadonlyMap<string, ReadonlySet<string>>;
@@ -165,6 +174,23 @@ export function pythonWays({
   const judgesAnswer = pythonAnswers({ files, parts, follows });
   const called = pythonCalled({ files: files.keys(), parts, isTestSide });
   const handsOver = pythonStandIns({ parts, follows, called, isTestSide });
+  const callsAt = new Set(calls.map((c) => `${c.file}:${c.line}`));
+  const filled = pythonFilled(parts);
+  const given = pythonGiven({ parts, filled });
+  const guards = pythonGuards({
+    parts,
+    called,
+    filled,
+    given,
+    leads: new Set([...leads.values()].flatMap((names) => [...names])),
+    isCallAt: ({ file }, { at, text }) => {
+      const { lexed } = files.get(file)!;
+      const last = lexed.lineAt(at + text.length);
+      for (let n = lexed.lineAt(at); n <= last; n++)
+        if (callsAt.has(`${file}:${n}`)) return true;
+      return false;
+    },
+  });
 
   /** `self.asker = …` anywhere: `self.asker("q")` calls what it holds, and
    * `show(self.asker)` gives on no method of that name. */
@@ -219,6 +245,7 @@ export function pythonWays({
       };
       out.push({ key: '', use: always });
       for (const use of usesIn({ text, isSure, isOwn })) {
+        if (isSure && guards.isStopped(part, line, use)) continue;
         const { parts: found, chain, isLocal } = partsFor(part, use);
         const { root, owner, within, isCalled, isUsed } = use;
         const named = owner ? parts.resolve(part, owner)?.parts : found;
@@ -260,7 +287,9 @@ export function pythonWays({
   };
   /** The same for what surely runs: also what is used on each of the ways. */
   const readFlow = (part: Part, flow: Flow): ReturnType<typeof readLines> => {
-    const out = readLines(part, flow.lines, true);
+    const idle = given.idleIn(part);
+    const lines = flow.lines.filter((l) => !idle.has(l.at));
+    const out = readLines(part, lines, true);
     for (const ways of flow.ways) {
       const [first = [], ...others] = ways.map((way) => readFlow(part, way));
       const keys = others.map((way) => new Set(way.map((u) => u.key)));
@@ -309,8 +338,12 @@ export function pythonWays({
             ? { lines: lines.filter((l) => isSureAt(file).has(l.at)), ways: [] }
             : flowOf(lines, mode);
       for (const { use } of readFlow(part, flow)) take(use);
-      for (const line of linesIn(flow))
-        for (const { text } of textsIn(part, line)) all.said.push(text);
+      for (const line of linesIn(flow)) {
+        const sent = given.emptyRequest(part, line);
+        for (const { text } of textsIn(part, line))
+          if (sent) all.empty.push({ text, sent });
+          else all.said.push(text);
+      }
       if (
         kind === 'def' &&
         (/^(?:test|pytest_)/.test(name) || has(part, FIXTURE))
@@ -408,6 +441,7 @@ export function pythonWays({
     const classes = [...(before?.classes ?? [])];
     const waiting = new Set(before?.waiting);
     const said = new Set<string>();
+    const empty: Used['empty'] = [];
     const [asked, read] = [0, 1].map(() => new Map<string, Set<Part | null>>());
     const queue: Part[] = [];
     const add = (more: readonly Part[]) => {
@@ -451,11 +485,12 @@ export function pythonWays({
         add(part.name === name ? own : own.slice(0, 1));
       }
       for (const text of use.said) said.add(text);
+      empty.push(...use.empty);
       for (const w of use.waiting) waiting.add(w);
       effort.left -= use.asked.length + use.read.length + classes.length + 1;
     };
     const isAskedFor = ({ part, how, address, among }: Waiting) => {
-      effort.left -= said.size;
+      effort.left -= said.size + empty.length;
       if (how === 'command') {
         const name = address || part.name.replaceAll('_', '-');
         const isOnly = among.filter((w) => w.how === how).length === 1;
@@ -464,7 +499,13 @@ export function pythonWays({
       const isVerb =
         VERB.test(how) && [how, 'request', 'stream'].some((v) => asked.has(v));
       if (!isVerb && !ANY_VERB.test(how)) return false;
-      return [...said].some((text) => endsIn(text, address));
+      return (
+        [...said].some((text) => endsIn(text, address)) ||
+        empty.some(
+          ({ text, sent }) =>
+            endsIn(text, address) && !guards.isRefused(part, sent)
+        )
+      );
     };
     effort.left -= seen.size;
     add(start);

@@ -319,11 +319,11 @@ describe('a Python test that surely comes to the call', () => {
     ],
     [
       'waits for an error',
-      'def test_a():\n    with pytest.raises(ValueError):\n        run("")\n',
+      'def test_a():\n    with pytest.raises(ValueError):\n        run("q")\n',
     ],
     [
       'waits for an error in unittest',
-      'class AskCase(unittest.TestCase):\n    def test_a(self):\n        with self.assertRaises(ValueError) as caught:\n            run("")\n        self.assertIn("", str(caught.exception))\n\n    def test_b(self):\n        self.assertRaises(ValueError, run, "")\n',
+      'class AskCase(unittest.TestCase):\n    def test_a(self):\n        with self.assertRaises(ValueError) as caught:\n            run("q")\n        self.assertIn("", str(caught.exception))\n\n    def test_b(self):\n        self.assertRaises(ValueError, run, "q")\n',
     ],
     [
       'has a fake model',
@@ -380,6 +380,14 @@ describe('a Python test that surely comes to the call', () => {
 
   it.each<[string, string, Files?]>([
     ['it only imports the code', 'def test_a():\n    assert 1 + 1 == 2\n'],
+    [
+      'it waits for the error of an empty value',
+      'def test_a():\n    with pytest.raises(ValueError):\n        run("")\n',
+    ],
+    [
+      'it waits for the error of an empty value in unittest',
+      'class AskCase(unittest.TestCase):\n    def test_a(self):\n        self.assertRaises(ValueError, run, "")\n',
+    ],
     [
       'it calls another function of the file',
       'def test_a():\n    assert shout("q") == "Q"\n    assert title("q") == "Q"\n',
@@ -758,5 +766,93 @@ it.each<[string, string, string?]>([
     }).proves(TEST)({ file: FILE, line: 11 })
   );
 
+  expect(time).toBeLessThan(8_000);
+});
+
+const EMPTY = 'from app.ask import *\n\n\ndef test_a():\n';
+const GUARD = `${REPO[FILE]}
+def reply(q, style=None):
+`;
+it.each<[string, string, string]>([
+  [
+    'questions for a value',
+    `${EMPTY}    reply("")\n`,
+    `${GUARD}${big('    if a or q is None:\n        return a\n')}    return ask(q)\n`,
+  ],
+  [
+    'questions in one line',
+    `${EMPTY}    reply("")\n`,
+    `${GUARD}    if ${big('q is None or ')}q:\n        return q\n    return ask(q)\n`,
+  ],
+  [
+    'choices in one line',
+    `${EMPTY}    reply("")\n`,
+    `${GUARD}    return [${big('ask(q) if a else ')}q]\n`,
+  ],
+  [
+    'lines with a choice',
+    `${EMPTY}    reply("")\n`,
+    `${GUARD}${big(`    a = [${'ask(q) if q else '.repeat(40)}q]\n`)}`,
+  ],
+  [
+    'parameters',
+    `${EMPTY}    many("")\n`,
+    `${REPO[FILE]}\ndef many(${Array.from({ length: 10_000 }, (_, i) => `a${i}=None`).join(', ')}):\n${big('    if b:\n        c = d\n')}    return ask(a0)\n`,
+  ],
+  [
+    'functions that hand it on',
+    `${EMPTY}    f0("")\n`,
+    `${REPO[FILE]}${Array.from({ length: 10_000 }, (_, i) => `\ndef f${i}(a):\n    if a:\n        f${i + 1}(a)\n        f${i + 2}(a.strip())\n`).join('')}`,
+  ],
+  [
+    'calls with other values',
+    `${EMPTY}${Array.from({ length: 5_000 }, (_, i) => `    many(${Array.from({ length: 13 }, (_, n) => ((i >> n) & 1 ? '""' : 'None')).join(', ')})\n`).join('')}`,
+    `${REPO[FILE]}\ndef many(${Array.from({ length: 13 }, (_, i) => `a${i}`).join(', ')}):\n${'    if b:\n        c = d\n'.repeat(5_000)}    return ask(a0)\n`,
+  ],
+  [
+    'cases',
+    `import pytest\n${EMPTY.replace('def test_a()', `@pytest.mark.parametrize("q", [${big('"", ')}])\ndef test_a(q)`)}    reply(q)\n`,
+    `${GUARD}    if not q:\n        return q\n    return ask(q)\n`,
+  ],
+  [
+    'names that each hold the next one',
+    `${EMPTY}${Array.from({ length: 20_000 }, (_, i) => `    a${i} = a${i + 1}\n`).join('')}    reply(a0)\n`,
+    `${GUARD}    if not q:\n        return q\n    return ask(q)\n`,
+  ],
+  [
+    'loops over nothing',
+    `${EMPTY}${big('    for a in []:\n        reply(a)\n')}`,
+    `${GUARD}    return ask(q)\n`,
+  ],
+  [
+    'lists in one line',
+    `${EMPTY}    a = 1\n    for ${big('a[')}\n`,
+    `${GUARD}    return ask(q)\n`,
+  ],
+  [
+    'lists that are filled',
+    `${EMPTY}    a = []\n${big('    a.append(a)\n    a[0] = reply(a)\n')}`,
+    `${GUARD}    a = []\n${big('    fill(a)\n    a.append(q)\n')}    return ask(q)\n`,
+  ],
+  [
+    'requests that send nothing',
+    `${EMPTY}${big('    a.post("/a", json={"a": ""})\n')}`,
+    `${REPO[FILE]}${Array.from({ length: 2_000 }, (_, i) => `\n@app.post("/b${i}")\ndef f${i}(a):\n    ask(a)\n`).join('')}`,
+  ],
+  [
+    'settings',
+    `${EMPTY}${big('    a = "SOME"\n')}    reply("q")\n`,
+    `${GUARD}${big('    if os.getenv("OFF"):\n        return q\n')}    return ask(q)\n`,
+  ],
+])('stays fast on many %s where a value may be empty', (_, text, product) => {
+  const files = { [TEST]: `${text}    Asker().ask("q")\n`, [FILE]: product };
+  const time = timeOf(() =>
+    pythonTests({
+      texts: Object.entries(files).map(([file, text]) => ({ file, text })),
+      unread: [],
+      projects: [''],
+      calls: [{ file: FILE, line: 11 }],
+    }).proves(TEST)({ file: FILE, line: 11 })
+  );
   expect(time).toBeLessThan(8_000);
 });

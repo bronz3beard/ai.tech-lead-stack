@@ -326,6 +326,7 @@ export function pythonProofs({
   });
   const ways = pythonWays({
     files: read,
+    calls,
     leads,
     surely,
     loadedFor,

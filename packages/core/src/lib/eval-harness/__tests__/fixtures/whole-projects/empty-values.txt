@@ -1,0 +1,612 @@
+=== app/core.py
+--- app/__init__.py
+--- app/core.py
+from openai import OpenAI
+
+client = OpenAI()
+
+def summarize(text, style=None):
+    if not text.strip():
+        return ""
+    res = client.responses.create(model="gpt-4o-mini", input=f"{style} {text}")
+    return res.output_text
+--- app/service.py
+from app.core import summarize
+
+def digest(texts):
+    return [summarize(text) for text in texts]
+
+def headline(text):
+    return summarize(text).split(".")[0]
+
+def label(text, tags=None):
+    tags = tags or []
+    if text is None or len(text) == 0:
+        raise ValueError("no text")
+    return f"{summarize(text)} {tags}"
+
+class Summary:
+    def __init__(self, style="short"):
+        self.style = style
+
+    def of(self, text):
+        if text:
+            return summarize(text, self.style)
+        return None
+>>> no test tick: Python, a test with an empty text
+--- tests/test_core.py
+from app.core import summarize
+
+def test_empty():
+    assert summarize("") == ""
+>>> no test tick: Python, tests with nothing but blanks
+--- tests/test_core.py
+import pytest
+
+from app.core import summarize
+
+BLANK = "   "
+
+def test_blank():
+    assert summarize(BLANK) == ""
+
+@pytest.mark.parametrize("text", ["", "  ", "\n\t"])
+def test_each(text):
+    assert summarize(text) == ""
+
+def test_all():
+    for text in ["", " "]:
+        assert summarize(text=text) == ""
+>>> no test tick: Python, an empty list for the function above
+--- tests/test_service.py
+from app.service import digest
+
+def test_none():
+    assert digest([]) == []
+>>> no test tick: Python, an empty text for the function above
+--- tests/test_service.py
+from app.service import headline
+
+def test_none():
+    text = ""
+    assert headline(text) == ""
+>>> no test tick: Python, an error for an empty text
+--- tests/test_service.py
+import pytest
+
+from app.service import label
+
+def test_none():
+    with pytest.raises(ValueError):
+        label("", tags=["a"])
+    with pytest.raises(ValueError):
+        label(None)
+>>> no test tick: Python, an empty text for a method
+--- tests/test_service.py
+from app.service import Summary
+
+def test_none():
+    assert Summary("long").of("") is None
+>>> test tick: Python, a test with a text
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+@patch("app.core.client")
+def test_text(client):
+    client.responses.create.return_value.output_text = "short"
+    assert summarize("A long text.") == "short"
+>>> test tick: Python, a text among the empty ones
+--- tests/test_core.py
+from unittest.mock import patch
+
+import pytest
+
+from app.core import summarize
+
+@pytest.mark.parametrize("text, want", [("", ""), ("A long text.", "short")])
+def test_text(text, want):
+    with patch("app.core.client") as client:
+        client.responses.create.return_value.output_text = "short"
+        assert summarize(text) == want
+>>> test tick: Python, a test with a text beside one without
+--- tests/test_service.py
+from unittest.mock import patch
+
+from app.service import Summary, digest
+
+def test_none():
+    assert digest([]) == []
+    assert Summary().of("") is None
+
+def test_text():
+    with patch("app.core.client") as client:
+        client.responses.create.return_value.output_text = "short"
+        assert Summary().of("A long text.") == "short"
+>>> test tick: Python, an empty value that nothing asks for
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+@patch("app.core.client")
+def test_text(client):
+    client.responses.create.return_value.output_text = "short"
+    assert summarize("A long text.", "") == "short"
+>>> test tick: Python, a text that comes from a function
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+def text_of(size):
+    return "word " * size
+
+@patch("app.core.client")
+def test_text(client):
+    client.responses.create.return_value.output_text = "short"
+    assert summarize(text_of(3)) == "short"
+=== app/core.py
+--- app/__init__.py
+--- app/core.py
+import os
+
+from fastapi import FastAPI, HTTPException
+from openai import OpenAI
+from pydantic import BaseModel
+
+client = OpenAI()
+app = FastAPI()
+
+class Question(BaseModel):
+    text: str
+
+@app.post("/ask")
+def ask(question: Question):
+    if not question.text.strip():
+        raise HTTPException(status_code=400, detail="no question")
+    res = client.responses.create(model="gpt-4o-mini", input=question.text)
+    return {"answer": res.output_text}
+>>> no test tick: Python, a request with an empty text
+--- tests/test_api.py
+from fastapi.testclient import TestClient
+
+from app.core import app
+
+def test_empty():
+    res = TestClient(app).post("/ask", json={"text": " "})
+    assert res.status_code == 400
+>>> test tick: Python, a request with a text
+--- tests/test_api.py
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from app.core import app
+
+def test_text():
+    with patch("app.core.client") as client:
+        client.responses.create.return_value.output_text = "Paris"
+        res = TestClient(app).post("/ask", json={"text": "What is the capital of France?"})
+    assert res.json() == {"answer": "Paris"}
+=== app/llm.py
+--- app/__init__.py
+--- app/llm.py
+from openai import OpenAI
+
+client = OpenAI()
+
+def ask(question):
+    res = client.responses.create(model="gpt-4o-mini", input=question)
+    return res.output_text
+--- app/ways.py
+from app.llm import ask
+
+def check(text):
+    if len(text.strip()) < 3:
+        raise ValueError(f"too short: {text}")
+
+def checked(text):
+    check(text)
+    return ask(text)
+
+def inline(text):
+    return ask(text) if text else ""
+
+def claimed(text, notes=None):
+    assert text, "no text"
+    assert notes is None or notes.strip()
+    return ask(text)
+
+def first(text, session=None):
+    if session is None:
+        return first(text, "new")
+    return ask(text)
+
+def both(text, notes=None):
+    text = (text or "").strip()
+    if text or notes:
+        return ask(f"{text} {notes}")
+    return ""
+
+def caught(text):
+    try:
+        check(text)
+    except ValueError:
+        return "no text"
+    return ask(text)
+
+def every(texts):
+    answers = {}
+    for text in texts:
+        answers[text] = ask(text)
+    return answers
+
+def looped(texts=None):
+    texts = texts or []
+    while texts:
+        ask(texts.pop())
+    return True
+
+def listed(texts):
+    return "\n".join(ask(t) for t in texts if t)
+
+def off(text, use_model=False):
+    if not use_model:
+        return text
+    return ask(text)
+
+def styled(text, style=None):
+    if style is None:
+        style = "short"
+    if not text:
+        text = "Say hello."
+    return ask(f"{style} {text}")
+
+def logged(text):
+    if not text:
+        print("no text")
+    return ask(text)
+
+def late(text):
+    answer = ask(text)
+    if not text:
+        return ""
+    return answer
+
+def chosen(text, how=None):
+    if not how:
+        return RUNS["short"](text)
+    return RUNS[how](text)
+
+RUNS = {"short": ask, "long": ask}
+>>> no test tick: Python, an empty text that a helper refuses
+--- tests/test_ways.py
+import pytest
+
+from app.ways import checked
+
+@pytest.mark.parametrize("text", ["", pytest.param(" ", id="blank")])
+def test_short(text):
+    with pytest.raises(ValueError):
+        checked(text)
+>>> no test tick: Python, a condition in the line of the call
+--- tests/test_ways.py
+from app.ways import inline
+
+def test_empty():
+    assert inline("") == ""
+>>> no test tick: Python, an assert for the text
+--- tests/test_ways.py
+import pytest
+
+from app.ways import claimed
+
+def test_empty():
+    with pytest.raises(AssertionError):
+        claimed("")
+>>> test tick: Python, an assert that is right and a function that calls itself
+--- tests/test_ways.py
+from unittest.mock import patch
+
+from app.ways import claimed, first
+
+def test_text():
+    with patch("app.llm.client"):
+        assert claimed("A long text.")
+
+def test_first():
+    with patch("app.llm.client"):
+        assert first("A long text.")
+>>> no test tick: Python, a call only for a text or notes
+--- tests/test_ways.py
+from app.ways import both
+
+def test_empty():
+    assert both(None) == ""
+    assert both("  ", notes="") == ""
+>>> no test tick: Python, an error for an empty text that is caught
+--- tests/test_ways.py
+from app.ways import caught
+
+def test_empty():
+    assert caught("") == "no text"
+>>> no test tick: Python, loops over nothing
+--- tests/test_ways.py
+from app.ways import every, listed, looped
+
+NONE = []
+
+def test_empty():
+    assert every(NONE) == {}
+    assert listed([]) == ""
+    assert looped()
+>>> no test tick: Python, a model that is off unless asked for
+--- tests/test_ways.py
+from app.ways import off
+
+def test_off():
+    assert off("A long text.") == "A long text."
+    assert off("A long text.", use_model=False) == "A long text."
+>>> test tick: Python, a model that is asked for
+--- tests/test_ways.py
+from unittest.mock import patch
+
+from app.ways import off
+
+def test_on():
+    with patch("app.llm.client"):
+        assert off("A long text.", use_model=True)
+>>> test tick: Python, an empty text that gets another value
+--- tests/test_ways.py
+from unittest.mock import patch
+
+from app.ways import styled
+
+def test_hello():
+    with patch("app.llm.client"):
+        assert styled("")
+>>> test tick: Python, an empty text that goes on to the model
+--- tests/test_ways.py
+from unittest.mock import patch
+
+from app.ways import logged
+
+def test_empty():
+    with patch("app.llm.client"):
+        assert logged("")
+>>> test tick: Python, a question for the value behind the call
+--- tests/test_ways.py
+from unittest.mock import patch
+
+from app.ways import late
+
+def test_empty():
+    with patch("app.llm.client"):
+        assert late("") == ""
+>>> test tick: Python, a value that is not given and chooses the way
+--- tests/test_ways.py
+from unittest.mock import patch
+
+from app.ways import chosen
+
+def test_short():
+    with patch("app.llm.client"):
+        assert chosen("A long text.")
+>>> test tick: Python, a list with something in it
+--- tests/test_ways.py
+from unittest.mock import patch
+
+from app.ways import listed
+
+def test_two():
+    with patch("app.llm.client"):
+        assert listed(["", "A long text."])
+=== app/api.py
+--- app/__init__.py
+--- app/api.py
+from flask import Flask, request
+from openai import OpenAI
+
+client = OpenAI()
+app = Flask(__name__)
+
+@app.post("/ask")
+def ask():
+    data = request.get_json() or {}
+    question = (data.get("question") or "").strip()
+    if not question:
+        return {"error": "no question"}, 400
+    res = client.responses.create(model="gpt-4o-mini", input=question)
+    return {"answer": res.output_text}
+>>> no test tick: Python, a Flask request without a question
+--- tests/test_api.py
+import pytest
+
+from app.api import app
+
+@pytest.mark.parametrize("question", ["", "  ", None])
+def test_none(question):
+    res = app.test_client().post("/ask", json={"question": question})
+    assert res.status_code == 400
+
+def test_nothing():
+    assert app.test_client().post("/ask", json={}).status_code == 400
+>>> test tick: Python, a Flask request with a question
+--- tests/test_api.py
+from unittest.mock import patch
+
+from app.api import app
+
+def test_question():
+    with patch("app.api.client") as client:
+        client.responses.create.return_value.output_text = "Paris"
+        res = app.test_client().post("/ask", json={"question": "Which city?"})
+    assert res.get_json() == {"answer": "Paris"}
+=== app/api.py
+--- app/__init__.py
+--- app/api.py
+from fastapi import FastAPI
+from openai import OpenAI
+from pydantic import BaseModel, Field
+
+client = OpenAI()
+app = FastAPI()
+
+class Question(BaseModel):
+    text: str = Field(min_length=1)
+
+@app.post("/ask")
+def ask(question: Question):
+    res = client.responses.create(model="gpt-4o-mini", input=question.text)
+    return {"answer": res.output_text}
+>>> no test tick: Python, a request that is too short for its type
+--- tests/test_api.py
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+def test_empty():
+    assert TestClient(app).post("/ask", json={"text": ""}).status_code == 422
+=== app/api.py
+--- app/__init__.py
+--- app/api.py
+from flask import Flask, request
+from openai import OpenAI
+
+client = OpenAI()
+app = Flask(__name__)
+
+@app.post("/ask")
+def ask():
+    text = request.json["text"]
+    if text is None:
+        return {"error": "no text"}, 400
+    res = client.responses.create(model="gpt-4o-mini", input=text)
+    return {"answer": res.output_text}
+>>> test tick: Python, a request with an empty text that goes on
+--- tests/test_api.py
+from unittest.mock import patch
+
+from app.api import app
+
+def test_empty():
+    with patch("app.api.client") as client:
+        client.responses.create.return_value.output_text = "hm"
+        res = app.test_client().post("/ask", json={"text": ""})
+    assert res.get_json() == {"answer": "hm"}
+=== app/core.py
+--- app/__init__.py
+--- app/core.py
+from openai import OpenAI
+
+client = OpenAI()
+
+def ask(text):
+    res = client.responses.create(model="gpt-4o-mini", input=text)
+    return res.output_text
+
+def built(text, notes=None):
+    messages = []
+    messages.append(text)
+    if notes:
+        messages.append(notes)
+    for message in messages:
+        ask(message)
+    return "done"
+
+def handed(text, notes=None):
+    parts = {}
+    collect(parts, text)
+    for name in parts:
+        ask(name)
+    return notes
+
+def collect(parts, text):
+    parts[text] = len(text)
+
+def digest(texts):
+    return [ask(text) for text in texts]
+>>> test tick: Python, a list that the product fills
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import built
+
+def test_text():
+    with patch("app.core.client"):
+        assert built("A long text.")
+>>> test tick: Python, a list that a helper of the product fills
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import handed
+
+def test_text():
+    with patch("app.core.client"):
+        assert handed("A long text.") is None
+>>> test tick: Python, a list that the test fills
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import digest
+
+def test_texts():
+    texts = []
+    for i in range(3):
+        texts.append(f"Text {i}.")
+    with patch("app.core.client"):
+        assert digest(texts)
+>>> no test tick: Python, a loop over nothing in the test
+--- tests/test_core.py
+from app.core import ask
+
+TEXTS = []
+
+def test_texts():
+    for text in TEXTS:
+        assert ask(text)
+
+def test_none():
+    for text in []:
+        assert ask(text)
+>>> no test tick: Python, a test for each case of none
+--- tests/test_core.py
+import pytest
+
+from app.core import ask
+
+@pytest.mark.parametrize("text", [])
+def test_text(text):
+    assert ask("A long text.")
+>>> test tick: Python, a loop over texts that are filled in first
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import ask
+
+TEXTS = []
+for i in range(3):
+    TEXTS.append(f"Text {i}.")
+
+def test_texts():
+    with patch("app.core.client"):
+        for text in TEXTS:
+            assert ask(text)
+>>> no eval tick: Python, an eval over no cases
+--- evals/run.py
+from app.core import ask
+
+CASES = []
+
+for case in CASES:
+    assert case["want"] in ask(case["text"])
+>>> eval tick: Python, an eval over cases
+--- evals/run.py
+from app.core import ask
+
+CASES = [{"text": "Which city?", "want": "Paris"}]
+
+for case in CASES:
+    assert case["want"] in ask(case["text"])

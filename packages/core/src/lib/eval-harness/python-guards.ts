@@ -18,10 +18,12 @@ import {
   SETS,
   type Values,
 } from './python-filled';
+import type { pythonGiven } from './python-given';
 import { anyNamed } from './python-names';
 import {
   cutAt,
   insideOf,
+  type Kind,
   type Nothing,
   piecesOf,
   readNothing,
@@ -53,8 +55,11 @@ const TARGETS = /^[^=(!<>[]*=(?!=)/;
 const AS = /\bas\s+\(?(\w+)/g;
 const FAILS = /^\s*raise\b|(?<!\w)(?:abort|_?exit)\s*\(/;
 /** `self.assertRaises(ValueError, ask, "")` */
+const WAITS = /(?:^|\.)(?:raises|assertRaises\w*)$/;
 /** `return text and ask(text)` */
 const START = /^\s*(?:return|yield|await|\w+\s*=(?!=))\s*/;
+/** A request without one is turned down. */
+const LIMITS = /\b(?:min_length|min_items|constr|NonEmpty\w*)\b/;
 /** A longer way, or a longer line, no person wrote. */
 const MAX_DEPTH = 5;
 const MAX_TEXT = 5000;
@@ -66,12 +71,14 @@ export function pythonGuards({
   parts: names,
   called: { calledAs },
   filled: { filled, bodyOf },
+  given: { readIn },
   leads,
   isCallAt,
 }: {
   parts: ReturnType<typeof pythonParts>;
   called: ReturnType<typeof pythonCalled>;
   filled: ReturnType<typeof pythonFilled>;
+  given: ReturnType<typeof pythonGiven>;
   /** The names that may lead to an AI call. */
   leads: ReadonlySet<string>;
   /** Whether there is an AI call in a line. */
@@ -318,5 +325,47 @@ export function pythonGuards({
     return all.get(key)!;
   };
 
-  return { isWay, leadsIn, readCall, endOf };
+  return {
+    isWay,
+    leadsIn,
+    /** Whether a call in a test gives only values with which the product leaves
+     * before an AI call. */
+    isStopped: (part: Part, line: Line, use: Use): boolean => {
+      const isWaited = !use.isCalled && WAITS.test(use.within?.name ?? '');
+      if (!use.isCalled && !isWaited) return false;
+      const all = calledAs(part, [use.root, ...use.chain].join('.')).filter(
+        (p) => leads.has(nodeOf(p))
+      );
+      if (all.length === 0) return false;
+      const text = filled(part, line);
+      if (text.length > MAX_TEXT) return false;
+      const code = text.slice(use.at);
+      const valuesFor = readCall(
+        isWaited ? code.replace(/[,)]/, '(') : code,
+        readIn(part).valueOf
+      );
+      return all.every((p) => endOf(p, valuesFor(p)) !== null);
+    },
+    /** Whether a function that gets such a request turns it down. */
+    isRefused: (part: Part, sent: Values): boolean => {
+      const { file, lines } = part;
+      const head = lines.find((l) => DEF.test(l.text))?.text ?? '';
+      const types = (head.match(/\b[A-Z]\w*/g) ?? []).flatMap((name) =>
+        names.lookUp(file, name).parts.filter((p) => p.kind === 'class')
+      );
+      if (
+        LIMITS.test(head) ||
+        types.some((p) => p.lines.some((l) => LIMITS.test(l.text)))
+      )
+        return true;
+      const kinds = [...sent.values()].flatMap((v) => v ?? []);
+      const whole = (kinds.length > 0 ? kinds : ['none']).map(
+        (kind) => `in-${kind}` as Kind
+      );
+      const values: Values = new Map([['request', whole]]);
+      for (const name of defaultsOf(part).keys())
+        values.set(name, sent.get(name) ?? whole);
+      return endOf(part, values) !== null;
+    },
+  };
 }
