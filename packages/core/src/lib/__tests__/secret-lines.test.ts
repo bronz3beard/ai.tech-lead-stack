@@ -353,6 +353,23 @@ describe('blankSecrets: a value by its form', () => {
       const text = `const HEADER = '${begin}';\n\nif (a) {\n  run(b);\n}`;
       expect(blankSecrets(text)).toBe(text);
     });
+
+    it.each(['', '\\n'])('is not begun by a string of that line%s', (nl) => {
+      const code = `const A = '${begin}${nl}';\nask(A);\nconst B = '${end}';`;
+      expect(blankSecrets(code)).toBe(code);
+      expect(
+        blankSecrets(`pem.replace("${begin}${nl}", "").trim("${end}")`)
+      ).toBe(`pem.replace("${begin}${nl}", "").trim("…")`);
+    });
+
+    it.each([',', ' +', ' + "\\n" +', ' .', ' > k'])(
+      'is blanked in strings with "%s" between',
+      (sign) => {
+        const key = [begin, 'abcd'.repeat(16), 'Qg==', end];
+        const text = key.map((line) => `'${line}'${sign}`).join('\n');
+        expect(blankSecrets(`${text};`)).toBe(`'…\n…\n…\n…'${sign};`);
+      }
+    );
   });
 });
 
@@ -374,6 +391,7 @@ describe('a very long line', () => {
     '://a:',
     'pk_1',
     '-----BEGIN ',
+    '-----BEGIN PRIVATE KEY-----',
     'A ',
     '"',
     'token="',

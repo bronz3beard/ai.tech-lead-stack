@@ -58,9 +58,10 @@ export function findSecrets(content: string): { rule: string; line: number }[] {
 const HIDDEN = '…';
 
 /** A private key up to its last line, which is 16,000 characters away at most.
- * One without a last line is a row of random runs. */
+ * One without a last line is a row of random runs. A string that ends behind
+ * the first line only names that line, unless a row of data follows it. */
 const KEY_BLOCK =
-  /-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----[^]{0,16000}?-----END [A-Z ]{0,60}-----/g;
+  /-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----(?!(?:\\[nr]){0,2}["'`](?!(?:(?!-----)[^]){0,16000}?[\w+/]{40}))(?:(?!-----BEGIN )[^]){0,16000}?-----END [A-Z ]{0,60}-----/g;
 
 /** Who signs in at an address, up to its last `@`: `://name:password@host`,
  * `name:password@tcp(host)` and `name:password@/path`. In `://host:3000/a@1`
