@@ -64,6 +64,22 @@ it('without a key it warns, then uses the strongest model that is loaded', () =>
   expect(process.env.LOCAL_MODEL_ENDPOINT).toBe('http://localhost:11434/v1');
   expect(process.env.LOCAL_MODEL_CONTEXT_TOKENS).toBe('32768');
 });
+it.each([
+  [undefined, 'http://localhost:11434/v1'],
+  ['box:8080', 'http://box:8080/v1'],
+  [':8080', 'http://localhost:8080/v1'],
+  ['localhost:11434/', 'http://localhost:11434/v1'],
+  ['127.0.0.1/', 'http://127.0.0.1:11434/v1'],
+  ['::1', 'http://[::1]:11434/v1'],
+  ['[::1]:8080', 'http://[::1]:8080/v1'],
+  ['box/ollama', 'http://box:11434/ollama/v1'],
+  ['https://box/', 'https://box/v1'],
+])('reads OLLAMA_HOST %s as Ollama does', (host, endpoint) => {
+  if (host) process.env.OLLAMA_HOST = host;
+  else delete process.env.OLLAMA_HOST;
+  choose({ run: fake({ loaded: ['big:95b'] }).run });
+  expect(process.env.LOCAL_MODEL_ENDPOINT).toBe(endpoint);
+});
 it('without a key and without Ollama it warns and does not fail', () => {
   const { chosen, said } = choose({ run: () => null });
   expect(chosen).toBeNull();

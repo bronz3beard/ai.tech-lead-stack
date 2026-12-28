@@ -1,9 +1,10 @@
 /**
  * Which model an eval runs on: the one asked for, else a cloud model with a
- * key, else the strongest model in Ollama on this computer. Neither a key nor Ollama is required: with
- * none of them there is a warning and no run.
+ * key, else the strongest model in Ollama on this computer. Neither a key nor
+ * Ollama is required: with none of them there is a warning and no run.
  */
 import { spawnSync } from 'node:child_process';
+import { isIPv6 } from 'node:net';
 
 /** Runs `ollama <args>`; null when it is missing, not running or failed. */
 export type Ollama = (args: string[]) => string | null;
@@ -52,13 +53,17 @@ function load(run: Ollama, name: string, say: (line: string) => void) {
   return run(['run', name, '']) !== null && isLoaded(run, name);
 }
 
+/** OLLAMA_HOST as an address. Like Ollama itself: without a scheme, the host
+ * and the port may each be missing. */
 const address = () => {
-  const host = process.env.OLLAMA_HOST?.trim() || 'localhost';
-  // Like Ollama itself: a host without a scheme and a port gets its own port.
-  const url = /^https?:\/\//.test(host)
-    ? host
-    : `http://${/:\d+$/.test(host) ? host : `${host}:11434`}`;
-  return `${url.replace('0.0.0.0', 'localhost').replace(/\/+$/, '')}/v1`;
+  const host = (process.env.OLLAMA_HOST ?? '')
+    .trim()
+    .replace(/\/+$/, '')
+    .replace('0.0.0.0', 'localhost');
+  if (/^https?:\/\//.test(host)) return `${host}/v1`;
+  const [, name, port = '11434', folder = ''] =
+    /^(.*?)(?::(\d+))?(\/.*)?$/.exec(isIPv6(host) ? `[${host}]` : host)!;
+  return `http://${name || 'localhost'}:${port}${folder}/v1`;
 };
 
 /** The model to use, or null when there is none. For a local one it also sets
