@@ -1,4 +1,4 @@
-import { kitPlace, packageOf, pascal } from '../kits/kit';
+import { evalName, kitPlace, packageOf, pascal, snake } from '../kits/kit';
 import { commentMark, lex } from '../lex';
 import { solutionFor } from '../solutions';
 import { type Files, graphOf } from './fixtures/graph-of';
@@ -63,8 +63,8 @@ describe.each(['app/ask.swift', 'lib/ask.dart', 'lib/ask.ex', 'src/ask.lua'])(
 
     it('gets the cases for its eval, which name the file they are in', () => {
       const [cases, step] = filesFor({ file, requirement: 'CL-EVAL' });
-      expect(cases.path).toBe('evals/ask.json');
-      expect(step.code).toContain('evals/ask.json');
+      expect(cases.path).toBe(`evals/${evalName(file)}.json`);
+      expect(step.code).toContain(cases.path);
       expect(JSON.parse(cases.code)).toHaveLength(3);
       for (const c of JSON.parse(cases.code)) expect(c.must).toHaveLength(1);
     });
@@ -337,6 +337,18 @@ describe('the names a language can use', () => {
     expect(packageOf(place)).toBe('');
   });
 
+  it('gives each file an eval of its own, also as a word with no signs', () => {
+    expect(evalName('app/client.ts')).toBe('app--client');
+    expect(evalName('app/client.py')).toBe('app--client-fad8b102');
+    const files = [
+      ...['app/client.ts', 'app/client.py', 'app/client.go', 'app/client.md'],
+      ...['app--client.py', 'app_client.py', 'app/client/__init__.py'],
+      ...['a/ask.py', 'b/ask.py', 'a-b/ask.py', 'a_b/ask.py', 'a/b_ask.py'],
+    ];
+    const names = files.map((file) => evalName(file));
+    expect(new Set(names.map(snake)).size).toBe(files.length);
+  });
+
   it.each([
     ['ask', 'Ask'],
     ['my-ask', 'MyAsk'],
@@ -370,6 +382,10 @@ describe('a name that a command could read as something else', () => {
     [
       'the folder of the tests, as an option',
       { 'src/A/Ask.cs': CODE, 'src/A/A.csproj': '', '-t/A.Tests.csproj': '' },
+    ],
+    [
+      'the folder of the tests, for code in no class',
+      { 'Ask.cs': 'ask();\n', 'A.csproj': '', 't;id/A.Tests.csproj': '' },
     ],
     [
       'the folder that setuptools looks for',

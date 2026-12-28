@@ -4,6 +4,7 @@
  * line that names the project's code is a comment, and the program stops with
  * `NOT_WRITTEN` until someone fills it in. Pure.
  */
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 import type { Touchpoint } from '../inventory-schema';
@@ -16,9 +17,11 @@ export type Files = { path: string; code: string }[];
 export interface KitPlace {
   /** From the folder of the project: `app/ask.py`. */
   file: string;
-  /** What its test and its eval are called: `ask`. */
+  /** What its test and the classes for it are called: `ask`. */
   name: string;
-  /** The cases of its eval: `evals/ask.json`. */
+  /** What its eval is called: `app--ask-ee470481`. */
+  evalName: string;
+  /** The cases of its eval: `evals/app--ask-ee470481.json`. */
   cases: string;
   /** The folder of the project, '' for the repository. */
   folder: string;
@@ -138,13 +141,37 @@ export const pascal = (name: string) =>
 /** `my-ask` → `my_ask`, for a language whose names have no `-`. */
 export const snake = (name: string) => name.replace(/\W+/g, '_');
 
-/** What an eval is called: `SKILL.md`, `index.ts` and `mod.rs` say nothing, so
- * those take the name of their folder. */
-export function evalName(file: string) {
+/** Names that say nothing about what is in the file. */
+const SAYS_NOTHING =
+  /(?:^|\/)(?:__init__\.py|__main__\.py|(?:mod|lib|main)\.rs|index\.php)$/;
+
+/** What a test and its class are called: the name of the file, or that of its
+ * folder when the file is an `__init__.py` or a `mod.rs`. */
+function nameOf(file: string) {
   const { dir, name } = path.posix.parse(file);
-  const isPlain = /^(?:SKILL|index|route|mod|__init__|__main__)$/.test(name);
-  const own = isPlain ? path.posix.basename(dir) : name;
-  return own.replace(/[^\w.-]/g, '') || name;
+  if (!SAYS_NOTHING.test(file)) return name;
+  const folders = dir.split('/').filter((folder) => folder !== 'src');
+  return folders.at(-1)?.replaceAll('@', '') || name;
+}
+
+/** What an eval is called: the whole path without its ending, with `--` between
+ * the parts (`src--chat--index`). Letters of any alphabet stay; signs go, and so
+ * does a dot or a dash at the start, which hides a file or reads as an option.
+ * A short hash of the path follows when the name no longer gives that path back,
+ * when a judge may have it, and when the file is no TypeScript or JavaScript:
+ * `client.py` can stand beside `client.ts`. So no two places share a name. */
+export function evalName(file: string) {
+  const { dir, name, ext } = path.posix.parse(file);
+  const whole = path.posix.join(dir, name);
+  const text = whole
+    .replaceAll('/', '--')
+    .replace(/[^\p{L}\p{M}\p{N}_.-]/gu, '')
+    .replace(/^[.-]+/, '');
+  const isExact =
+    /^\.[cm]?[jt]sx?$/.test(ext) && text.replaceAll('--', '/') === whole;
+  if (isExact && !text.startsWith('judge-')) return text;
+  const hash = createHash('sha256').update(file).digest('hex').slice(0, 8);
+  return `${text || 'call'}-${hash}`;
 }
 
 /** The project that holds `file`: its folder, '' for the repository, and the
@@ -179,18 +206,22 @@ export const kitPlace = ({
   folder: string;
   marker?: string;
   sources: Parameters<typeof unitsOf>[0];
-}): KitPlace => ({
-  file: path.posix.relative(folder, file),
-  name: evalName(file),
-  cases: `evals/${evalName(file)}.json`,
-  folder,
-  marker,
-  sources: sources.map(({ file: own, text }) => ({
-    file: path.posix.relative(folder, own),
-    text,
-  })),
-  unit: unitsOf(sources).find((u) => u.file === file) ?? null,
-});
+}): KitPlace => {
+  const own = path.posix.relative(folder, file);
+  return {
+    file: own,
+    name: nameOf(file),
+    evalName: evalName(own),
+    cases: `evals/${evalName(own)}.json`,
+    folder,
+    marker,
+    sources: sources.map((s) => ({
+      ...s,
+      file: path.posix.relative(folder, s.file),
+    })),
+    unit: unitsOf(sources).find((u) => u.file === file) ?? null,
+  };
+};
 
 /** A workflow that runs `steps` in `folder`, the last one being the check. */
 export function workflow({

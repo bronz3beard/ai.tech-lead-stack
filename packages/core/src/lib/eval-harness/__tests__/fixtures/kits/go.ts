@@ -67,12 +67,16 @@ func Ask(prompt string) (string, error) {
     ],
     'CL-EVAL': [
       [
-        'evals/ask/main.go',
+        'evals/ask--ask-0ad31c96/main.go',
         '// "example.com/shop/ask"',
         '"example.com/shop/ask"',
       ],
-      ['evals/ask/main.go', '// return ask.Ask(', 'return ask.Ask('],
-      ['evals/ask/main.go', '\tpanic("Not written yet")\n', ''],
+      [
+        'evals/ask--ask-0ad31c96/main.go',
+        '// return ask.Ask(',
+        'return ask.Ask(',
+      ],
+      ['evals/ask--ask-0ad31c96/main.go', '\tpanic("Not written yet")\n', ''],
     ],
     'CL-TYPE': [
       ...uncomment(FILE, CHECK),
@@ -122,14 +126,14 @@ func Ask(prompt string) (string, error) {
       code: 'package ask\n',
       project: { 'go.mod': 'module example.com/shop\n' },
       test: 'ask/ask_test.go',
-      eval: 'evals/ask/main.go',
+      eval: 'evals/ask--ask-0ad31c96/main.go',
       holds: [
         'package ask\n',
         'func TestAsk(',
         '- run: go test ./...',
-        '// Run it with: go run ./evals/ask\n',
+        '// Run it with: go run ./evals/ask--ask-0ad31c96\n',
         '\t// "example.com/shop/ask"\n',
-        '"evals/ask.json"',
+        '"evals/ask--ask-0ad31c96.json"',
       ],
     },
     {
@@ -137,12 +141,12 @@ func Ask(prompt string) (string, error) {
       code: '// Package ask asks.\npackage ask\n',
       project: { 'services/api/go.mod': 'module example.com/shop\n' },
       test: 'services/api/my-ask/ask_all_test.go',
-      eval: 'services/api/evals/ask_all/main.go',
+      eval: 'services/api/evals/my-ask--ask_all-1b82aeba/main.go',
       holds: [
         'package ask\n',
         'func TestAskAll(',
         '- run: go test ./...\n        working-directory: services/api',
-        '// Run it in services/api with: go run ./evals/ask_all\n',
+        '// Run it in services/api with: go run ./evals/my-ask--ask_all-1b82aeba\n',
         '\t// ask "example.com/shop/my-ask"\n',
         '\t// return ask.Ask(question)\n',
       ],
@@ -153,9 +157,9 @@ func Ask(prompt string) (string, error) {
       code: 'package ask\n',
       project: { 'go.mod': 'module example.com/shop\n' },
       test: 'cmd/shop/internal/ask/ask_test.go',
-      eval: 'cmd/shop/evals/ask/main.go',
+      eval: 'cmd/shop/evals/cmd--shop--internal--ask--ask-952ab47d/main.go',
       holds: [
-        '// Run it with: go run ./cmd/shop/evals/ask\n',
+        '// Run it with: go run ./cmd/shop/evals/cmd--shop--internal--ask--ask-952ab47d\n',
         '\t// "example.com/shop/cmd/shop/internal/ask"\n',
       ],
     },
@@ -164,7 +168,7 @@ func Ask(prompt string) (string, error) {
       code: 'package ask\n',
       project: { 'go.mod': 'module example.com/shop\n' },
       test: 'internal/ask/ask_test.go',
-      eval: 'evals/ask/main.go',
+      eval: 'evals/internal--ask--ask-ec8f331f/main.go',
       holds: ['\t// "example.com/shop/internal/ask"\n'],
     },
     {

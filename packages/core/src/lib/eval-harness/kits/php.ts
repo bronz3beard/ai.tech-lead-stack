@@ -83,10 +83,10 @@ final class ${pascal(place.name)}Test extends TestCase
   ],
   eval: (place) => [
     {
-      path: `evals/${place.name}.php`,
+      path: `evals/${place.evalName}.php`,
       code: `<?php
 
-// ${runWith(place, `php evals/${place.name}.php`)}
+// ${runWith(place, `php evals/${place.evalName}.php`)}
 
 // 1. Load the packages, and the code that makes the model call:
 // require_once __DIR__ . '/../vendor/autoload.php';

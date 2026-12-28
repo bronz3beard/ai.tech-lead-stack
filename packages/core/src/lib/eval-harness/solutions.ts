@@ -3,14 +3,13 @@
  * done. `solutions.test.ts` puts each recipe into a small repository and scans
  * it, so a recipe that does not close its own gap fails there.
  */
-import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 import ts from 'typescript';
 
 import { MODELS } from '../ai/constants';
 import type { Touchpoint } from './inventory-schema';
-import { isPlain, NO_CODE } from './kits/kit';
+import { evalName, isPlain, NO_CODE } from './kits/kit';
 import { languageFiles } from './language-solutions';
 import { NOT_WRITTEN } from './not-written';
 import { placeOf } from './prompt-names';
@@ -604,24 +603,6 @@ const TWO_CALLS = `// 1. Keep your call and its tools, and take out only the opt
 //   output: Output.object({ schema }),
 //   prompt: \`Put this in the schema:\\n\\n\${found}\`,
 // });`;
-
-/** What an eval is called: the whole path without its ending, with `--` between
- * the parts (`src--chat--index`). Letters of any alphabet stay; signs go, and so
- * does a dot or a dash at the start, which hides a file or reads as an option.
- * A name that no longer gives its path back, or that a judge may have, ends in a
- * short hash of the path, so no two places share one. */
-function evalName(file: string) {
-  const { dir, name } = path.posix.parse(file);
-  const whole = path.posix.join(dir, name);
-  const text = whole
-    .replaceAll('/', '--')
-    .replace(/[^\p{L}\p{M}\p{N}_.-]/gu, '')
-    .replace(/^[.-]+/, '');
-  if (text.replaceAll('--', '/') === whole && !text.startsWith('judge-'))
-    return text;
-  const hash = createHash('sha256').update(file).digest('hex').slice(0, 8);
-  return `${text || 'call'}-${hash}`;
-}
 
 const PROMPT_CASES = `[
   {

@@ -116,7 +116,7 @@ fun ask(prompt: String): String {
         '- run: ./gradlew test',
         './gradlew :core:test --tests AskEval --rerun\n',
         '// return AskKt.ask(',
-        'new File("../evals/Ask.json")',
+        'new File("../evals/core--src--main--kotlin--shop--Ask-ce6b5a1d.json")',
       ],
     },
     {
@@ -171,7 +171,10 @@ fun ask(prompt: String): String {
       },
       test: 'src/test/kotlin/shop/AskTest.java',
       eval: 'src/test/kotlin/shop/AskEval.java',
-      holds: ['- run: mvn -B test', '"evals/Ask.json"'],
+      holds: [
+        '- run: mvn -B test',
+        '"evals/src--main--kotlin--shop--Ask-a8438bfb.json"',
+      ],
     },
     {
       // A module takes the folder from the pom above it, and can have its own.
@@ -186,7 +189,10 @@ fun ask(prompt: String): String {
       },
       test: 'shop/core/src/test/kotlin/shop/AskTest.java',
       eval: 'shop/core/src/test/kotlin/shop/AskEval.java',
-      holds: ['-pl shop/core -am', 'new File("../../evals/Ask.json")'],
+      holds: [
+        '-pl shop/core -am',
+        'new File("../../evals/shop--core--src--main--kotlin--shop--Ask-f9137e39.json")',
+      ],
     },
     {
       file: 'src/main/kotlin/shop/Ask.kt',

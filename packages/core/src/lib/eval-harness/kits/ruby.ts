@@ -60,7 +60,7 @@ end
     'run: bundle exec rspec',
   ],
   eval: (place) => {
-    const path = `evals/${snake(place.name)}_eval.rb`;
+    const path = `evals/${snake(place.evalName)}_eval.rb`;
     return [
       {
         path,

@@ -859,12 +859,14 @@ report says that it could not tell.
 An eval has the name of the whole path of its file, with `--` between the parts:
 `src/chat/index.ts` gives `src--chat--index`. When a sign of the path has to go,
 such as the first dot of `.claude/` or the brackets of `[id]`, a short hash of
-the path follows, so two files never share an eval. Only files that differ in
-nothing but their ending, such as `chat.ts` and `chat.tsx`, do. On a disk that
-ignores letter case, as on most Macs and on Windows, `Chat.tsx` and `chat.ts` in
-one folder share them too. The pull request job is in `ai-checks.yml`. Each new
-file, and each list a person fills in, starts by saying to keep the file when it
-exists and to add to it.
+the path follows, so two files never share an eval. The same hash stands in the
+name for a prompt and for code in another language, because `client.py` can
+stand beside `client.ts`. Only files that differ in nothing but their ending,
+such as `chat.ts` and `chat.tsx`, do. On a disk that ignores letter case, as on
+most Macs and on Windows, `Chat.tsx` and `chat.ts` in one folder share them too.
+The pull request job is in `ai-checks.yml`. The first line of each new file, and
+of each list a person fills in, says to keep the file when it exists and to add
+to it.
 
 | Missing              | Place          | What to build                                                                         |
 | -------------------- | -------------- | ------------------------------------------------------------------------------------- |

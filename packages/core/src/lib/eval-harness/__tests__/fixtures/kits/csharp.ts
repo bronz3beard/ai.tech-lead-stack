@@ -135,7 +135,7 @@ public static class Ask
         '- run: dotnet test',
         '// Run it with: dotnet test tests/Shop.Tests -e RUN_EVALS=1 --filter AskEval\n',
         '// return Ask.AskAsync(',
-        '"evals/Ask.json"',
+        '"evals/src--Shop--Ai--Ask-f3f15899.json"',
       ],
     },
     {
@@ -220,7 +220,7 @@ public static class Ask
       holds: [
         'Run it in src/Core with: dotnet test ../../tests/Core.Tests -e',
         // Looked for in each folder above the tests, so up to the repository.
-        '"src/Core/evals/Ask.json"',
+        '"src/Core/evals/Ask-c82a9469.json"',
       ],
     },
     {

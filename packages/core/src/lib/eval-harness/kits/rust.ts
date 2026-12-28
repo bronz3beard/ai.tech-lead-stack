@@ -86,7 +86,7 @@ fn gives_the_right_result() {
     ]),
   ci: () => ['run: cargo test'],
   eval: (place) => {
-    const example = `${snake(place.name)}_eval`;
+    const example = `${snake(place.evalName)}_eval`;
     return ifLibrary(place, () => [
       {
         path: `examples/${example}.rs`,

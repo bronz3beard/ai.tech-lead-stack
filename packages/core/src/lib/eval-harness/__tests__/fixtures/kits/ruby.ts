@@ -43,9 +43,13 @@ end
       ],
     ],
     'CL-EVAL': [
-      ['evals/ask_eval.rb', '# require_relative "../', 'require_relative "../'],
       [
-        'evals/ask_eval.rb',
+        'evals/lib_ask_e2addae0_eval.rb',
+        '# require_relative "../',
+        'require_relative "../',
+      ],
+      [
+        'evals/lib_ask_e2addae0_eval.rb',
         'raise NotImplementedError, "Not written yet"',
         'ask(question)',
       ],
@@ -79,26 +83,26 @@ end
     {
       file: 'lib/ask.rb',
       test: 'spec/ask_spec.rb',
-      eval: 'evals/ask_eval.rb',
+      eval: 'evals/lib_ask_e2addae0_eval.rb',
       holds: [
         '# require_relative "../lib/ask"\n',
         'RSpec.describe "ask"',
         '- run: bundle exec rspec',
-        '# Run it with: bundle exec ruby evals/ask_eval.rb\n',
-        'JSON.load_file("evals/ask.json")',
+        '# Run it with: bundle exec ruby evals/lib_ask_e2addae0_eval.rb\n',
+        'JSON.load_file("evals/lib--ask-e2addae0.json")',
       ],
     },
     {
       file: 'services/api/lib/shop/my-ask.rb',
       project: { 'services/api/Gemfile': 'source "https://rubygems.org"\n' },
       test: 'services/api/spec/my_ask_spec.rb',
-      eval: 'services/api/evals/my_ask_eval.rb',
+      eval: 'services/api/evals/lib_shop_my_ask_a49abe30_eval.rb',
       holds: [
         '# require_relative "../lib/shop/my-ask"\n',
         'RSpec.describe "my-ask"',
         'bundle exec rspec\n        working-directory: services/api',
-        'Run it in services/api with: bundle exec ruby evals/my_ask_eval.rb',
-        'JSON.load_file("evals/my-ask.json")',
+        'Run it in services/api with: bundle exec ruby evals/lib_shop_my_ask_a49abe30_eval.rb',
+        'JSON.load_file("evals/lib--shop--my-ask-a49abe30.json")',
       ],
     },
   ],

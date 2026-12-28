@@ -98,8 +98,8 @@ def test_${snake(name)}():
   ],
   eval: (place) => [
     {
-      path: `evals/eval_${snake(place.name)}.py`,
-      code: `# ${runWith(place, run(place.file, `evals.eval_${snake(place.name)}`))}
+      path: `evals/eval_${snake(place.evalName)}.py`,
+      code: `# ${runWith(place, run(place.file, `evals.eval_${snake(place.evalName)}`))}
 ${findOf(place)}import json
 import sys
 

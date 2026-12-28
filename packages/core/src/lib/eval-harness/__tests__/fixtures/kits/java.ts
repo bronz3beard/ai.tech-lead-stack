@@ -133,7 +133,7 @@ public class Ask {
         'class AskEval {',
         '// return Ask.ask(',
         // From the folder of the module, where the tests run.
-        'new File("../evals/Ask.json")',
+        'new File("../evals/core--src--main--java--shop--Ask-ddb1d6d2.json")',
       ],
     },
     {
@@ -151,7 +151,7 @@ public class Ask {
         'class OrderAskTest {',
         '- run: mvn -B test\n        working-directory: services/shop',
         '// Run it in services/shop with: RUN_EVALS=1 mvn test -Dtest=OrderAskEval -pl core -am',
-        'new File("../evals/OrderAsk.json")',
+        'new File("../evals/core--src--main--java--com--example--shop--ai--OrderAsk-670db51c.json")',
       ],
     },
     {
@@ -163,7 +163,7 @@ public class Ask {
         '\nimport static',
         '- run: ./gradlew test # with Maven: mvn -B test',
         ' ./gradlew test --tests AskEval --rerun\n// or, with Maven: RUN_EVALS=1 mvn test -Dtest=AskEval\n',
-        'new File("evals/Ask.json")',
+        'new File("evals/src--main--java--Ask-fdb4562b.json")',
       ],
     },
     {

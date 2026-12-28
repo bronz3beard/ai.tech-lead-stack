@@ -32,7 +32,11 @@ ${indented('    ', CALL)}    # AFTER
       ['tests/test_ask.py', '# from app.ask import', 'from app.ask import'],
     ],
     'CL-EVAL': [
-      ['evals/eval_ask.py', '# from app.ask import', 'from app.ask import'],
+      [
+        'evals/eval_app_ask_ee470481.py',
+        '# from app.ask import',
+        'from app.ask import',
+      ],
     ],
     'CL-TYPE': [
       [FILE, 'import json\n', 'import json\nfrom pydantic import BaseModel\n'],
@@ -64,59 +68,66 @@ ${indented('    ', CALL)}    # AFTER
     {
       file: 'app/ask.py',
       test: 'tests/test_ask.py',
-      eval: 'evals/eval_ask.py',
+      eval: 'evals/eval_app_ask_ee470481.py',
       holds: [
         '# from app.ask import ask',
         '- run: pip install -r requirements.txt pytest # or',
         '- run: python -m pytest',
-        '# Run it with: python -m evals.eval_ask',
-        'open("evals/ask.json"',
+        '# Run it with: python -m evals.eval_app_ask_ee470481',
+        'open("evals/app--ask-ee470481.json"',
       ],
     },
     {
       file: 'src/app/ask.py',
       test: 'tests/test_ask.py',
-      eval: 'evals/eval_ask.py',
+      eval: 'evals/eval_src_app_ask_2fd4c00b.py',
       holds: [
         '# from app.ask import ask',
         '- run: PYTHONPATH=src python -m pytest',
-        'with: PYTHONPATH=src python -m evals.eval_ask',
+        'with: PYTHONPATH=src python -m evals.eval_src_app_ask_2fd4c00b',
       ],
     },
     {
       file: 'app/__init__.py',
       test: 'tests/test_app.py',
-      eval: 'evals/eval_app.py',
+      eval: 'evals/eval_app___init___9cec7b11.py',
       holds: ['# from app import ask', 'def test_app():'],
+    },
+    {
+      // A file of a web app, and a name that says enough.
+      file: 'app/route.py',
+      test: 'tests/test_route.py',
+      eval: 'evals/eval_app_route_1a4392d7.py',
+      holds: ['def test_route():'],
     },
     {
       file: 'app/my-ask.py',
       test: 'tests/test_my_ask.py',
-      eval: 'evals/eval_my_ask.py',
+      eval: 'evals/eval_app_my_ask_805f0467.py',
       holds: [
         'import_module("app.my-ask").ask',
         'def test_my_ask():',
-        'open("evals/my-ask.json"',
+        'open("evals/app--my-ask-805f0467.json"',
       ],
     },
     {
       file: 'lambda/ask.py',
       test: 'tests/test_ask.py',
-      eval: 'evals/eval_ask.py',
+      eval: 'evals/eval_lambda_ask_a26ca3bd.py',
       holds: ['import_module("lambda.ask").ask'],
     },
     {
       file: 'services/api/app/ask.py',
       project: { 'services/api/pyproject.toml': '[project]\nname = "api"\n' },
       test: 'services/api/tests/test_ask.py',
-      eval: 'services/api/evals/eval_ask.py',
+      eval: 'services/api/evals/eval_app_ask_ee470481.py',
       holds: [
         '# from app.ask import ask',
         '- run: pip install . pytest # or',
         // Without it, setuptools takes evals/ for a second package and stops.
         '# [tool.setuptools.packages.find]\n# include = ["app*"]\n',
         'pytest\n        working-directory: services/api',
-        'Run it in services/api with: python -m evals.eval_ask',
+        'Run it in services/api with: python -m evals.eval_app_ask_ee470481',
       ],
     },
     {
@@ -124,7 +135,7 @@ ${indented('    ', CALL)}    # AFTER
       file: 'app/ask.py',
       project: { 'pyproject.toml': '[tool.ruff]\n', 'requirements.txt': '' },
       test: 'tests/test_ask.py',
-      eval: 'evals/eval_ask.py',
+      eval: 'evals/eval_app_ask_ee470481.py',
       holds: ['- run: pip install -r requirements.txt pytest # or'],
     },
   ],
