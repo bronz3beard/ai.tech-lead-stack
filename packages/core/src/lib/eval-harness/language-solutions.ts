@@ -18,6 +18,7 @@ import { csharp } from './kits/csharp';
 import { go } from './kits/go';
 import { java, kotlin } from './kits/jvm';
 import { python } from './kits/python';
+import { ruby } from './kits/ruby';
 import { commentMark } from './lex';
 import type { Solution } from './solutions';
 
@@ -28,6 +29,7 @@ const KITS: Readonly<Record<string, Kit>> = {
   '.java': java,
   '.kt': kotlin,
   '.py': python,
+  '.rb': ruby,
 };
 
 /** By `<class> <requirement>`, or by `<requirement>` for any call. */

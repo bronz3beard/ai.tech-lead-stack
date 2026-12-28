@@ -8,9 +8,10 @@ import { java } from './fixtures/kits/java';
 import { kotlin } from './fixtures/kits/kotlin';
 import { python } from './fixtures/kits/python';
 import type { Edit } from './fixtures/kits/rows';
+import { ruby } from './fixtures/kits/ruby';
 
 /** One line per language that has its own code. */
-const LANGUAGES = [python, go, java, kotlin, csharp];
+const LANGUAGES = [python, go, java, kotlin, csharp, ruby];
 
 /** The languages in which the scan follows a check to its proof. There the test
  * asks for all three states: a gap, still a gap after the paste alone, and

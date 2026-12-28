@@ -827,6 +827,7 @@ a comment in that language, and an eval also gets its cases file,
 | Java     | JUnit          | the test and the eval when the file is not in `src/main`                              |
 | Kotlin   | JUnit, in Java | as for Java                                                                           |
 | C#       | xUnit          | the test and the eval when the `.csproj` is not found or the code is in no class      |
+| Ruby     | RSpec     | -             |
 
 `solutionFor` can get the `package.json` files of the project. With them the
 pull request job runs in the folder of the package that holds the file, whose
