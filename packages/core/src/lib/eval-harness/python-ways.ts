@@ -11,6 +11,7 @@ import path from 'node:path';
 import { pythonAnswers } from './python-answers';
 import type { Block, Line } from './python-blocks';
 import { pythonCalled } from './python-called';
+import { pythonClaims } from './python-claims';
 import { pythonFilled } from './python-filled';
 import { type Followed, pythonFollow } from './python-follow';
 import { pythonGiven } from './python-given';
@@ -200,6 +201,7 @@ export function pythonWays({
     },
   });
 
+  const claims = pythonClaims(parts);
   const mayBeOff = pythonSwitches({ parts, filled, guards });
 
   /** `self.asker = …` anywhere: `self.asker("q")` calls what it holds, and
@@ -441,6 +443,18 @@ export function pythonWays({
     return byLine;
   });
 
+  /** How the product asks the model: `client`, `responses`, `create`. */
+  const chainOf = oncePer(({ file, line, callee = '' }: Call): string[] => {
+    const last = callee.split('.').at(-1)!;
+    const text = statementsIn(file).get(line)?.line.text ?? '';
+    const own = usesIn({ text, isSure: false, isOwn: () => true }).find(
+      ({ root, chain }) => (chain.at(-1) ?? root) === last
+    );
+    return own
+      ? [own.root || (own.owner ?? ''), ...own.chain].filter(Boolean)
+      : callee.split('.');
+  });
+
   /** What runs before each test of a class. */
   const setUpsOf = (part: Part) => [
     ...SET_UPS.flatMap((name) => memberOf(part, name)),
@@ -663,12 +677,14 @@ export function pythonWays({
           comesTo(call) &&
           judges(leads) &&
           (mode !== 'test' ||
-            !mayBeOff(
-              asked.own,
-              [...seen].filter(
-                (p) => !isTestSide(p.file) && leads.has(nameIn(p.file, p.name))
-              )
-            )) &&
+            (claims.sawAsked(asked.own, chainOf(call)) !== false &&
+              !mayBeOff(
+                asked.own,
+                [...seen].filter(
+                  (p) =>
+                    !isTestSide(p.file) && leads.has(nameIn(p.file, p.name))
+                )
+              ))) &&
           !standIns.handsOver({
             ...asked,
             leads,

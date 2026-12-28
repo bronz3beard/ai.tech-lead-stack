@@ -94,6 +94,40 @@ def test_text(monkeypatch):
     monkeypatch.delenv("AI_OFF", raising=False)
     with patch("app.core.OpenAI"):
         assert headline("A long text.")
+>>> no test tick: Python, a test that wants no call of the model
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+@patch("app.core.OpenAI")
+def test_off(library, monkeypatch):
+    monkeypatch.setenv("AI_OFF", "1")
+    assert summarize("A long text.") == ""
+    assert not library.return_value.responses.create.called
+>>> no test tick: Python, a test that counts no call of the model
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+def test_off(monkeypatch):
+    monkeypatch.setenv("AI_OFF", "1")
+    with patch("app.core.OpenAI") as library:
+        summarize("A long text.")
+    assert library.call_count == 0
+>>> test tick: Python, a test that counts one call of the model and none of the log
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+@patch("app.core.log")
+def test_text(log):
+    with patch("app.core.OpenAI") as library:
+        summarize("A long text.")
+    assert library.call_count == 1
+    log.warning.assert_not_called()
 === app/core.py
 --- app/__init__.py
 --- app/core.py
@@ -211,3 +245,25 @@ from app.core import answer
 def test_text():
     with patch("app.core.OpenAI"):
         assert answer("A long text.")
+=== app/greet.py
+--- app/__init__.py
+--- app/greet.py
+from openai import OpenAI
+
+CANNED = {"hello": "Hi!"}
+
+def greet(text):
+    if text.lower() in CANNED:
+        return CANNED[text.lower()]
+    client = OpenAI()
+    return client.responses.create(model="gpt-4o-mini", input=text).output_text
+>>> no test tick: Python, a test in which the model is not to be asked
+--- tests/test_greet.py
+from unittest.mock import patch
+
+from app.greet import greet
+
+@patch("app.greet.OpenAI")
+def test_greet(library):
+    assert greet("Hello") == "Hi!"
+    library.return_value.responses.create.assert_not_called()
