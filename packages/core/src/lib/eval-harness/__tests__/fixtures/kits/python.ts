@@ -10,10 +10,13 @@ client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
 
 
 def ask(prompt):
+    # BEFORE
     response = client.responses.create(model="qwen3:8b", input=prompt)
     text = response.output_text
+    # AFTER
+    data = json.loads(text)
     with open("answer.txt", "w") as file:
-        file.write(text)
+        file.write(data["status"])
     return text
 `,
   written: {
@@ -22,6 +25,32 @@ def ask(prompt):
     ],
     'CL-EVAL': [
       ['evals/eval_ask.py', '# from app.ask import', 'from app.ask import'],
+    ],
+    'CL-TYPE': [
+      ['app/ask.py', 'replace_with_your_fields', 'status'],
+      ['app/ask.py', '# answer = Answer', 'answer = Answer'],
+      ['app/ask.py', '    data = json.loads(text)\n', ''],
+      ['app/ask.py', 'data["status"]', 'answer.status'],
+    ],
+    'LR7-context-budget': [],
+    'LR7-retry': [
+      [
+        'app/ask.py',
+        '            raise NotImplementedError("Not written yet")\n',
+        `            response = client.responses.create(model="qwen3:8b", input=prompt)
+            text = response.output_text
+            json.loads(text)
+            break
+`,
+      ],
+      [
+        'app/ask.py',
+        `
+    response = client.responses.create(model="qwen3:8b", input=prompt)
+    text = response.output_text
+`,
+        '\n',
+      ],
     ],
   },
   names: [

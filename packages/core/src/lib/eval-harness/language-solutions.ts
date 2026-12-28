@@ -7,6 +7,7 @@ import path from 'node:path';
 
 import type { Touchpoint } from './inventory-schema';
 import {
+  codeAtCall,
   type Files,
   type Kit,
   kitPlace,
@@ -14,12 +15,11 @@ import {
   workflow,
 } from './kits/kit';
 import { python } from './kits/python';
-import { languageOf } from './language-links';
 import { commentMark } from './lex';
 import type { Solution } from './solutions';
 
-/** By the id in `stack.ts`. */
-const KITS: Readonly<Record<string, Kit>> = { python };
+/** By file ending: Java and Kotlin share their tools, but not their code. */
+const KITS: Readonly<Record<string, Kit>> = { '.py': python };
 
 /** By `<class> <requirement>`, or by `<requirement>` for any call. */
 const STEPS: Readonly<Record<string, string>> = {
@@ -85,21 +85,18 @@ export function languageFiles({
   requirement: string;
   sources: Parameters<typeof kitPlace>[0]['sources'];
 }): Solution['files'] {
-  const kit = KITS[languageOf(file) ?? ''];
+  const kit = KITS[path.posix.extname(file).toLowerCase()];
   const folder = kit
     ? projectFolder({ file, sources, project: kit.project })
     : '';
   const inProject = (own: string) => path.posix.join(folder, own);
   const place = kitPlace({ file, folder, sources });
-  /** A sentence is for the place itself. */
+  const comment = (text: string) =>
+    text.replace(/^/gm, `${commentMark(file)} `);
+  const atPlace = (code: string) => [{ path: `${file}:${line}`, code }];
   const filesOf = (part: Files | string) =>
     typeof part === 'string'
-      ? [
-          {
-            path: `${file}:${line}`,
-            code: part.replace(/^/gm, `${commentMark(file)} `),
-          },
-        ]
+      ? atPlace(comment(part))
       : part.map((f) => ({ ...f, path: inProject(f.path) }));
   if (kit && requirement === 'CL-GATE')
     return [
@@ -111,5 +108,8 @@ export function languageFiles({
       { path: inProject(place.cases), code: CASES },
       ...filesOf(kit ? kit.eval(place) : evalSteps(place.cases)),
     ];
-  return filesOf(STEPS[`${cls} ${requirement}`] ?? STEPS[requirement]);
+  const code = kit && codeAtCall({ kit, cls, requirement, comment });
+  return code
+    ? atPlace(code)
+    : filesOf(STEPS[`${cls} ${requirement}`] ?? STEPS[requirement]);
 }

@@ -15,6 +15,9 @@ const LANGUAGES = [python];
 const FOLLOWED: Readonly<Record<string, readonly string[]>> = {
   'CL-GATE': ['python'],
   'CL-EVAL': [],
+  'CL-TYPE': [],
+  'LR7-context-budget': [],
+  'LR7-retry': [],
 };
 
 const CHECKS = [
@@ -86,11 +89,41 @@ async function stateOf({
     gaps.some((g) => g.touchpointId === t.id && g.requirement === requirement)
   )
     return 'gap';
-  return t.present.includes(requirement) ? 'present' : 'could not tell';
+  const isMet = t.requirements.lr7.some((c) => c.id === requirement && c.met);
+  return isMet || t.present.includes(requirement)
+    ? 'present'
+    : 'could not tell';
 }
 
 const sourcesIn = (repo: Files) =>
   Object.entries(repo).map(([file, text]) => ({ file, text }));
+
+/** The repository after a paste. Code for the call itself goes in at a mark. */
+function paste({
+  repo,
+  file,
+  requirement,
+}: {
+  repo: Files;
+  file: string;
+  requirement: string;
+}) {
+  const built = { ...repo };
+  const { files } = solutionFor({
+    place: { class: 'text-generation', file, line: 1 },
+    requirement,
+    sources: sourcesIn(repo),
+  });
+  const mark = requirement === 'CL-TYPE' ? 'AFTER' : 'BEFORE';
+  for (const { path, code } of files)
+    if (path === `${file}:1`)
+      built[file] = repo[file].replace(
+        new RegExp(`^([ \\t]*)\\S+ ${mark}$`, 'm'),
+        (_, indent: string) => code.replace(/^(?=.)/gm, indent)
+      );
+    else built[path] = code;
+  return built;
+}
 
 /** The repository after the developer has changed what was pasted. */
 const edited = (repo: Files, edits: readonly Edit[]) =>
@@ -99,59 +132,93 @@ const edited = (repo: Files, edits: readonly Edit[]) =>
     return { ...files, [file]: files[file].replace(from, to) };
   }, repo);
 
-describe.each(LANGUAGES)('$language', ({ language, file, code, ...rows }) => {
-  it.each(Object.entries(rows.written))(
-    'has code for %s that counts once the developer has written their part',
-    async (requirement, edits) => {
-      const repo: Files = { [file]: code };
-      const { files } = solutionFor({
-        place: { class: 'text-generation', file, line: 1 },
-        requirement,
-        sources: sourcesIn(repo),
-      });
-      const pasted = { ...repo };
-      for (const f of files) pasted[f.path] = f.code;
-      const built = edited(pasted, edits);
-      const states = [];
-      for (const step of [repo, pasted, built])
-        states.push(await stateOf({ repo: step, file, requirement }));
-      if (FOLLOWED[requirement].includes(language))
-        expect(states).toEqual(['gap', 'gap', 'present']);
-      else {
-        expect(states.slice(0, 2)).not.toContain('present');
-        expect(states[2]).not.toBe('gap');
+describe.each(LANGUAGES)(
+  '$language: $file',
+  ({ language, file, code, ...rows }) => {
+    it.each(Object.entries(rows.written))(
+      'has code for %s that counts once the developer has written their part',
+      async (requirement, edits) => {
+        const repo: Files = { [file]: code };
+        const pasted = paste({ repo, file, requirement });
+        // Steps in a comment are no code.
+        const codeOf = (files: Files) =>
+          Object.entries(files).map(([name, text]) =>
+            codeIn(name, text).replace(/\s+/g, ' ')
+          );
+        expect(codeOf(pasted)).not.toEqual(codeOf(repo));
+        const built = edited(pasted, edits);
+        const states = [];
+        for (const step of [repo, pasted, built])
+          states.push(await stateOf({ repo: step, file, requirement }));
+        if (FOLLOWED[requirement].includes(language))
+          expect(states).toEqual([
+            'gap',
+            edits.length > 0 ? 'gap' : 'present',
+            'present',
+          ]);
+        else {
+          expect(states[0]).not.toBe('present');
+          if (edits.length > 0) expect(states[1]).not.toBe('present');
+          expect(states[2]).not.toBe('gap');
+        }
       }
-    }
-  );
+    );
 
-  it.each(rows.names)(
-    'names what is in $file as the language does',
-    ({ file, project = {}, holds, ...paths }) => {
-      const place = { class: 'text-generation', file, line: 1 } as const;
-      const sources = sourcesIn({ ...project, [file]: '' });
-      const [test, ...checks] = solutionFor({
-        place,
-        requirement: 'CL-GATE',
-        sources,
-      }).files;
-      const [cases, program, ...more] = solutionFor({
-        place,
-        requirement: 'CL-EVAL',
-        sources,
-      }).files;
-      expect(test.path).toBe(paths.test);
-      expect(program.path).toBe(paths.eval);
-      expect(test.code).toContain('Not written yet');
-      expect(program.code).toContain('Not written yet');
-      expect(program.code).toContain('at least 3 cases');
-      expect(JSON.parse(cases.code)).toHaveLength(3);
-      const all = [test, ...checks, cases, program, ...more];
-      const text = all.map((f) => f.code).join('\n');
-      for (const part of holds) expect(text).toContain(part);
-      expect(JSON.stringify(all)).not.toMatch(/npm|tsx|zod/);
-    }
-  );
-});
+    it('has code for every check that needs some', () => {
+      expect(Object.keys(rows.written).sort()).toEqual(
+        Object.keys(FOLLOWED).sort()
+      );
+    });
+
+    it('leaves the check of the answer to the developer', () => {
+      const [{ code: text }] = filesFor({ file, requirement: 'CL-TYPE' });
+      expect(codeIn(file, text)).toMatch(/replace_?with_?your_?fields/i);
+      const [, check] = text.split('use only "answer" from here on:');
+      expect(check).toMatch(/answer/i);
+      expect(codeIn(file, check)).toBe('');
+    });
+
+    it('says what the text is when it is no answer to read as JSON', () => {
+      const codeFor = (cls: 'embedding' | 'agent-cli') =>
+        filesFor({ file, requirement: 'CL-TYPE', cls })[0].code;
+      expect(codeFor('agent-cli')).toMatch(/exit code/);
+      expect(codeFor('agent-cli')).toMatch(/replace_?with_?your_?fields/i);
+      expect(codeFor('embedding')).toMatch(/size/);
+      expect(codeIn(file, codeFor('embedding'))).toBe('');
+    });
+
+    it.each(rows.names)(
+      'names what is in $file as the language does',
+      ({ file, project = {}, holds, ...paths }) => {
+        const place = { class: 'text-generation', file, line: 1 } as const;
+        const sources = sourcesIn({ ...project, [file]: '' });
+        const [test, ...checks] = solutionFor({
+          place,
+          requirement: 'CL-GATE',
+          sources,
+        }).files;
+        const [cases, program, ...more] = solutionFor({
+          place,
+          requirement: 'CL-EVAL',
+          sources,
+        }).files;
+        expect(test.path).toBe(paths.test);
+        expect(program.path).toBe(paths.eval);
+        // A language can say it in words where there can be no code.
+        for (const { path, code } of [test, program])
+          if (path === `${file}:1`) expect(codeIn(file, code)).toBe('');
+          else expect(code).toContain('Not written yet');
+        if (program.path !== `${file}:1`)
+          expect(program.code).toContain('at least 3 cases');
+        expect(JSON.parse(cases.code)).toHaveLength(3);
+        const all = [test, ...checks, cases, program, ...more];
+        const text = all.map((f) => f.code).join('\n');
+        for (const part of holds) expect(text).toContain(part);
+        expect(JSON.stringify(all)).not.toMatch(/npm|tsx|zod/);
+      }
+    );
+  }
+);
 
 it('tells the code of a language the package of the file', () => {
   const sources = [

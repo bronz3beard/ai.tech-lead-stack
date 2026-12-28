@@ -8,8 +8,11 @@ export type Edit = readonly [file: string, from: string, to: string];
 export interface KitRows {
   /** Its id in `stack.ts`. */
   language: string;
-  /** A file that needs every check: it calls a local model and writes a file. */
+  /** A file that needs every check: it calls a local model, reads the answer as
+   * JSON and writes a file. */
   file: string;
+  /** Its input is called `prompt` and its answer `text`, as in the recipes. A
+   * comment line `BEFORE` and one `AFTER` say where code for the call goes. */
   code: string;
   /** By check: the part only the developer can write. */
   written: Readonly<Record<string, readonly Edit[]>>;
@@ -18,7 +21,7 @@ export interface KitRows {
     file: string;
     /** The project files above it, such as `go.mod`. */
     project?: Files;
-    /** Where its test and its eval go. */
+    /** Where its test and its eval go; `<file>:1` when they are told in words. */
     test: string;
     eval: string;
     /** What the pasted code has to hold. */

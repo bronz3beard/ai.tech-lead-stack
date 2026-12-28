@@ -30,6 +30,25 @@ const run = (file: string, module: string) =>
 
 export const python: Kit = {
   project: /^(?:pyproject\.toml|setup\.py|requirements\.txt|Pipfile)$/,
+  shape: {
+    // The packages of OpenAI, Anthropic and Ollama bring pydantic.
+    needs: 'from pydantic import BaseModel',
+    fields: `class Answer(BaseModel):
+    replace_with_your_fields: str`,
+    check: 'answer = Answer.model_validate_json(text)',
+  },
+  limit: `MAX_TOKENS = 3000
+if len(prompt) / 4 > MAX_TOKENS:
+    raise ValueError(f"The input has {len(prompt)} characters; {MAX_TOKENS} tokens are about {MAX_TOKENS * 4}.")`,
+  retry: `for attempt in (1, 2):
+    try:
+        raise NotImplementedError("${NOT_WRITTEN}")
+        # text = the answer of your own call
+        # answer = Answer.model_validate_json(text)
+        # break
+    except ValueError:  # what pydantic and json raise when the answer does not fit
+        if attempt == 2:
+            raise`,
   test: ({ file, name }) => [
     {
       path: `tests/test_${snake(name)}.py`,

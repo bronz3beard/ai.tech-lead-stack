@@ -6,6 +6,7 @@
  */
 import path from 'node:path';
 
+import type { Touchpoint } from '../inventory-schema';
 import { type Unit, unitsOf } from '../language-links';
 
 /** Files to add, from the folder of the project. */
@@ -25,10 +26,25 @@ export interface KitPlace {
   unit: Unit | null;
 }
 
-/** The code of one language. */
+/** The code of one language. In the code for the call itself, the input is called
+ * `prompt` and the answer `text`; the lines around it are written here. */
 export interface Kit {
   /** The file that marks the folder of a project, by its base name. */
   project: RegExp;
+  /** Reads `text` as JSON of a fixed shape. */
+  shape: {
+    /** What the file has to import. */
+    needs: string;
+    /** The shape, with one example field called `replaceWithYourFields`. */
+    fields: string;
+    /** Sets `answer`, or stops with an error. It goes in as a comment. */
+    check: string;
+  };
+  /** Stops when `prompt` is over 3000 tokens of 4 characters. */
+  limit: string;
+  /** Two tries. In place of the call it stops with `NOT_WRITTEN`, and only the
+   * error of a wrong shape leads to the second one. */
+  retry: string;
   /** A starting test, or a sentence when there can be no code. */
   test: (place: KitPlace) => Files | string;
   /** The steps of a workflow, the last one runs the tests. */
@@ -42,6 +58,44 @@ export const NOT_WRITTEN = 'Not written yet';
 /** Fewer than 3 cases, or one without a word in `must`, prove nothing. */
 export const TOO_FEW =
   'Write at least 3 cases, each with words in must: the main rule, a missing fact and a real failure.';
+
+/** The code for a call, with what to do in `comment` lines; null when the kit
+ * has none. */
+export function codeAtCall({
+  kit: { shape, limit, retry },
+  cls,
+  requirement,
+  comment,
+}: {
+  kit: Kit;
+  cls: Touchpoint['class'];
+  requirement: string;
+  comment: (text: string) => string;
+}): string | null {
+  if (requirement === 'CL-TYPE' && cls !== 'embedding')
+    return [
+      comment(
+        cls === 'agent-cli'
+          ? 'After the command, in the same function. Stop first when its exit code is not 0;\n"text" is what it printed.'
+          : 'After the call, in the same function; "text" is the answer it returned.'
+      ),
+      comment(`Needs: ${shape.needs}\nFirst name every field you use here:`),
+      shape.fields,
+      comment(
+        `Then take the comment off this check, and use only "answer" from here on:\n${shape.check}`
+      ),
+    ].join('\n');
+  if (requirement === 'LR7-context-budget')
+    return `${comment(`Before the call, in the same function; "prompt" is all the text your call sends.
+3000 is for a model that reads 4096 tokens. Take the context size yours runs with
+(Ollama: CONTEXT in "ollama ps") and leave room for the answer. About 4 characters
+are one token in English; many other languages need more.`)}\n${limit}`;
+  if (requirement === 'LR7-retry')
+    return `${comment(`Move your own call and its check in here, to the line that stops. They run once more
+only when the answer does not fit; any other error goes up at once.`)}\n${retry}`;
+  return null;
+}
+
 /** How to start a program, for a comment in it. */
 export const runWith = ({ folder }: KitPlace, command: string) =>
   `Run it${folder && ` in ${folder}`} with: ${command}`;
