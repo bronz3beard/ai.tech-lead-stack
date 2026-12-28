@@ -28,10 +28,8 @@ function nameIn(path: ts.Expression | undefined): string | null {
 }
 
 /** The path that a call writes to; undefined for every other call. */
-function writesTo(
-  call: ts.CallExpression | ts.NewExpression,
-  sources: Sources
-) {
+function writesTo(call: ts.Node, sources: Sources) {
+  if (!ts.isCallExpression(call)) return undefined;
   const { expression: callee } = call;
   if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'write') {
     // `const out = createWriteStream('answers.jsonl'); out.write(…)`
@@ -43,7 +41,7 @@ function writesTo(
   }
   const isOwn = functionBehind(callee, sources);
   return WRITES.test(callee.getText()) && !isOwn
-    ? call.arguments?.[0]
+    ? call.arguments[0]
     : undefined;
 }
 
@@ -55,7 +53,7 @@ export function keptAnswers({
   sources: Sources;
   /** The scripts, the shell files and the steps. */
   texts: readonly string[];
-}): (call: ts.CallExpression | ts.NewExpression) => boolean {
+}): (call: ts.Node) => boolean {
   /** Each word → the code file that it is in; null for several, or a step. */
   let files: Map<string, string | null> | undefined;
   const readAll = () => {

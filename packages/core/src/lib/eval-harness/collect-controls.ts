@@ -25,7 +25,7 @@ import {
   hookControls,
   otherTests,
 } from './detect-gates';
-import { judgedEvals } from './answer-ends';
+import { askersIn, judgedEvals } from './answer-ends';
 import { type DataFiles, overNothing } from './empty-cases';
 import {
   EVAL_KEY,
@@ -427,12 +427,17 @@ export function collectControls({
   };
   const isTaken = takenByTool({ ...repository, workflows });
   const imported = mayImport(repository);
-  const judges = judgedEvals({
-    entries: evals.flatMap((run) => run.entries),
+  const ways = {
     touchpoints,
     sources,
     graph: imported,
     targets: importTargets(repository),
+  };
+  const asksIn = askersIn(ways);
+  const judges = judgedEvals({
+    ...ways,
+    entries: evals.flatMap((run) => run.entries),
+    asksIn,
     // What is not parsed may read any file.
     isKept: evalFiles?.length
       ? undefined

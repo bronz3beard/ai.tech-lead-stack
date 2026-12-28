@@ -81,13 +81,18 @@ const isShown = (s: ts.Statement | undefined): boolean =>
 
 type Call = ts.CallExpression | ts.NewExpression;
 
-/** Whether something may judge the values that come from `starts`. `isKept` says
- * whether a call only keeps them. */
-export function mayJudge(
-  starts: readonly ts.Node[],
-  sources: ReadonlyMap<string, ts.SourceFile>,
-  isKept: (call: Call) => boolean = () => false
-): boolean {
+/** Whether the values that come from `starts` come to a place that `isEnd` looks
+ * for. It is asked about each place `p` that gets a value `e` and does more with
+ * it than to show it or to hand it on. */
+export function comesTo({
+  starts,
+  sources,
+  isEnd,
+}: {
+  starts: readonly ts.Node[];
+  sources: ReadonlyMap<string, ts.SourceFile>;
+  isEnd: (p: ts.Node, e: ts.Node) => boolean;
+}): boolean {
   // The set grows while it is read.
   const seen = new Set(starts);
   /** The variables and functions whose uses are in it. */
@@ -119,11 +124,10 @@ export function mayJudge(
     });
     return !!own;
   };
-  /** Whether a call may judge the value `e` that it gets. */
-  const judges = (call: Call, e: ts.Node): boolean => {
+  /** Whether a call does more with the value `e` that it gets. */
+  const takes = (call: Call, e: ts.Node): boolean => {
     const { expression: callee } = call;
-    if (isLog(call) || SHOWS.test(callee.getText()) || isKept(call))
-      return false;
+    if (isLog(call) || SHOWS.test(callee.getText())) return false;
     const name = ts.isPropertyAccessExpression(callee) ? callee.name.text : '';
     const list = ADDS.test(name) ? rootOf(callee) : null;
     if (list) hold(list);
@@ -150,63 +154,68 @@ export function mayJudge(
     );
   };
 
-  for (const e of seen) {
-    const { parent: p } = e;
+  /** Follows the value one step, to `p`; whether `p` does more with it. */
+  const follow = (p: ts.Node, e: ts.Node): boolean => {
     if (goesOn(p, e)) seen.add(p);
-    else if (ts.isCallExpression(p) || ts.isNewExpression(p)) {
-      if ((p.expression === e ? asks : judges)(p, e)) return true;
-    } else if (ts.isVariableDeclaration(p)) hold(p.name);
+    else if (ts.isCallExpression(p) || ts.isNewExpression(p))
+      return (p.expression === e ? asks : takes)(p, e);
+    else if (ts.isVariableDeclaration(p)) hold(p.name);
     else if (ts.isForOfStatement(p)) hold(p.initializer);
     else if (isAssignment(p) && p.right === e) {
       const to = rootOf(p.left);
-      if (!to) return true;
-      hold(to);
+      if (to) hold(to);
       seen.add(p);
+      return !to;
     } else if (ts.isReturnStatement(p)) giveBack(enclosingFunction(p)!);
-    else if (
-      !ts.isExpressionStatement(p) &&
-      !ts.isVoidExpression(p) &&
-      !(isAssignment(p) && p.left === e) &&
-      !(
-        ts.isIfStatement(p) &&
-        isShown(p.thenStatement) &&
-        isShown(p.elseStatement)
-      )
-    )
-      return true;
+    else
+      return (
+        !ts.isExpressionStatement(p) &&
+        !ts.isVoidExpression(p) &&
+        !(isAssignment(p) && p.left === e) &&
+        !(
+          ts.isIfStatement(p) &&
+          isShown(p.thenStatement) &&
+          isShown(p.elseStatement)
+        )
+      );
+    return false;
+  };
+
+  for (const e of seen) {
+    const { parent: p } = e;
+    if (!follow(p, e)) continue;
+    if (isEnd(p, e)) return true;
+    if (ts.isExpression(p)) seen.add(p);
   }
   return false;
 }
 
-/** Whether something may judge the answers that an eval gets: in its own file,
- * or in the files of the repository that it asks through and the app does not
- * use. */
-export function judgedEvals({
-  entries,
-  touchpoints,
-  sources,
-  graph,
-  targets,
-  isKept,
-}: {
-  entries: readonly string[];
-  touchpoints: readonly Pick<Touchpoint, 'file' | 'line' | 'class'>[];
+/** Whether something may judge the values that come from `starts`. `isKept` says
+ * whether a call only keeps them. */
+export const mayJudge = (
+  starts: readonly ts.Node[],
+  sources: ReadonlyMap<string, ts.SourceFile>,
+  isKept: (call: ts.Node) => boolean = () => false
+) => comesTo({ starts, sources, isEnd: (p) => !isKept(p) });
+
+type Calls = readonly Pick<Touchpoint, 'file' | 'line' | 'class'>[];
+type Graph = ReadonlyMap<string, readonly string[]>;
+interface Repository {
+  touchpoints: Calls;
   sources: ReadonlyMap<string, ts.SourceFile>;
   /** Each file → the files that it may import. */
-  graph: ReadonlyMap<string, readonly string[]>;
+  graph: Graph;
   targets: (from: string, specifier: string) => readonly string[];
-  isKept?: (call: Call) => boolean;
-}): (entry: string) => boolean {
-  const calls = touchpoints.filter((t) => t.class !== 'prompt');
-  const from = calls.map((t) => t.file);
+}
+const codeCalls = (touchpoints: Calls) =>
+  touchpoints.filter((t) => t.class !== 'prompt');
+
+/** Where a file names what it imports of the files that lead to a call, and
+ * where it loads one of them. */
+export function askersIn({ touchpoints, graph, targets }: Repository) {
+  const from = codeCalls(touchpoints).map((t) => t.file);
   const leadHere = reachedFrom({ graph: usersOf(graph), from });
-  const ofEvals = reachedFrom({ graph, from: entries });
-  const others = [...sources.keys()].filter(
-    (f) => !ofEvals.has(f) && !isTestPath(f) && !isEvalFile(f)
-  );
-  const ofApp = reachedFrom({ graph, from: others });
-  /** Where a file asks for an answer. */
-  const asksIn = oncePer((sf: ts.SourceFile): ts.Node[] => {
+  return oncePer((sf: ts.SourceFile): ts.Node[] => {
     const leads = (specifier: string) =>
       targets(sf.fileName, specifier).some((f) => leadHere.has(f));
     const names = new Set(
@@ -230,6 +239,28 @@ export function judgedEvals({
     visit(sf);
     return out;
   });
+}
+
+/** Whether something may judge the answers that an eval gets: in its own file,
+ * or in the files of the repository that it asks through and the app does not
+ * use. */
+export function judgedEvals({
+  entries,
+  asksIn,
+  isKept,
+  ...repository
+}: Repository & {
+  entries: readonly string[];
+  asksIn: ReturnType<typeof askersIn>;
+  isKept?: (call: ts.Node) => boolean;
+}): (entry: string) => boolean {
+  const { sources, graph } = repository;
+  const calls = codeCalls(repository.touchpoints);
+  const ofEvals = reachedFrom({ graph, from: entries });
+  const others = [...sources.keys()].filter(
+    (f) => !ofEvals.has(f) && !isTestPath(f) && !isEvalFile(f)
+  );
+  const ofApp = reachedFrom({ graph, from: others });
   return (entry) => {
     const sf = sources.get(entry);
     if (!sf) return true;
