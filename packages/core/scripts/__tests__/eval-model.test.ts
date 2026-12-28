@@ -42,6 +42,26 @@ it('lists the models here that answer text, most parameters first', () => {
     { name: 'small:4b', size: '4.2B' },
   ]);
 });
+it('compares sizes in thousands, millions, billions and trillions', () => {
+  const sizes: Record<string, string> = {
+    a: '900K',
+    b: '800M',
+    c: '70B',
+    d: '1.5T',
+  };
+  const run: Ollama = ([verb, name]) =>
+    verb === 'ls'
+      ? `NAME    ID    SIZE\n${Object.keys(sizes)
+          .map((n) => `${n}    x    1 GB\n`)
+          .join('')}`
+      : `    parameters    ${sizes[name]}\n    completion\n`;
+  expect(strongest(run).map((m) => m.size)).toEqual([
+    '1.5T',
+    '70B',
+    '800M',
+    '900K',
+  ]);
+});
 it('lists nothing without Ollama', () => {
   expect(strongest(() => null)).toEqual([]);
 });
@@ -109,6 +129,12 @@ it('takes the next one when the strongest does not load', () => {
   const { chosen, said } = choose({ run: fake({ broken: ['big:95b'] }).run });
   expect(chosen?.id).toBe('small:4b');
   expect(said).toMatch(/big:95b did not load/);
+});
+it('takes the next one when Ollama says yes but the model is not loaded', () => {
+  const { run } = fake();
+  const forgets: Ollama = (args) =>
+    args.join(' ') === 'run big:95b ' ? '' : run(args);
+  expect(choose({ run: forgets }).chosen?.id).toBe('small:4b');
 });
 it('--model picks a local model even with a key, and names the choices when it is unknown', () => {
   expect(
