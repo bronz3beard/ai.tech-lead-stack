@@ -112,3 +112,22 @@ export function shellFiles({
     .filter((f): f is string => f !== null);
   return [...new Set(files)].sort();
 }
+
+/** The code files `text` names, comment lines left out, as they may be written
+ * from `dir` or the root. A leading `$VAR/` stands for one of the two. */
+export function codeFiles({
+  dir,
+  text,
+}: {
+  dir: string;
+  text: string;
+}): string[] {
+  const words = text
+    .split('\n')
+    .filter((line) => !line.trimStart().startsWith('#'))
+    .flatMap((line) => line.split(/[\s"'`()=;|&<>]+/))
+    .map((w) => (w.startsWith('$') ? w.slice(w.indexOf('/') + 1) : w))
+    .filter((w) => CODE_FILE.test(w) && !w.includes('*'));
+  const files = words.flatMap((w) => [under(dir, w), under('', w)]);
+  return [...new Set(files)].filter((f): f is string => f !== null).sort();
+}

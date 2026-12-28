@@ -101,7 +101,7 @@ function importedText(
 }
 
 /** Every path a file names, itself or through a `const` it imports. */
-const namesIn = (
+export const namesIn = (
   sf: ts.SourceFile | undefined,
   sources: ReadonlyMap<string, ts.SourceFile>
 ) => (sf ? [...pathsIn(sf), ...importedText(sf, sources)] : []);
@@ -122,7 +122,7 @@ function evalEntries({
 /** What the strings of an eval name: this prompt (its folder, and a path part
  * equal to its file name), only its folder, or neither. A path to one prompt
  * says nothing about the others in the folder. */
-function namedIn(
+export function namedIn(
   literals: readonly string[],
   file: string
 ): 'prompt' | 'folder' | null {

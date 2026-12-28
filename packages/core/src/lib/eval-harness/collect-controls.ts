@@ -16,7 +16,11 @@ import {
   testControls,
   typeControls,
 } from './detect-controls';
-import { ciGateControls, hookControls } from './detect-gates';
+import {
+  checkProgramNotes,
+  ciGateControls,
+  hookControls,
+} from './detect-gates';
 import { limitsInput } from './detect-safeguards';
 import { importersOf, importGraph, reaches } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
@@ -233,6 +237,7 @@ export function collectControls({
     ...unreadCiNotes({ touchpoints, meta }),
     ...evalNotes({ touchpoints, manifests, sources }),
     ...callerBudgetNotes({ touchpoints, graph, sources }),
+    ...checkProgramNotes({ touchpoints, ...meta, sources }),
   ];
   return { touchpoints, controls, checks: judged.checks, notes };
 }

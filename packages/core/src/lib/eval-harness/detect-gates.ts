@@ -9,11 +9,21 @@ import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 
-import { CHECK_KEY, type Control, scriptText } from './detect-controls';
+import type ts from 'typescript';
+
+import {
+  CHECK_KEY,
+  type Control,
+  namedIn,
+  namesIn,
+  scriptText,
+} from './detect-controls';
 import type { Touchpoint } from './inventory-schema';
+import { type Note, unknownNote } from './note';
 import {
   aliasCalls,
   aliasNames,
+  codeFiles,
   expandAlias,
   type Manifest,
 } from './package-scripts';
@@ -316,6 +326,79 @@ const packageOf = (manifests: readonly Manifest[], file: string) =>
     .filter((d) => d === '' || file.startsWith(`${d}/`))
     .sort((a, b) => b.length - a.length)[0] ?? '';
 
+/** The manifest a step runs in: the one `--filter` selects (by name or folder),
+ * else the root. */
+const selected = (manifests: readonly Manifest[], filter: string | null) =>
+  manifests.find((m) =>
+    filter === null
+      ? m.dir === ''
+      : m.name === filter || m.dir === path.posix.normalize(filter)
+  );
+
+/** A `validate*`, `lint*` or `check*` script may check a prompt when a program
+ * it runs, also through a `.sh` file, names the prompt or its folder. That is
+ * no proof, so `CL-TYPE` is unknown, and `CL-GATE` when a pull request runs
+ * the script. */
+export function checkProgramNotes({
+  touchpoints,
+  workflows,
+  manifests,
+  shellTexts,
+  sources,
+}: {
+  touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
+  workflows: readonly Workflow[];
+  manifests: readonly Manifest[];
+  shellTexts: ReadonlyMap<string, string>;
+  sources: ReadonlyMap<string, ts.SourceFile>;
+}): Note[] {
+  const runs = workflows.flatMap((wf) =>
+    'error' in wf || !wf.pullRequest ? [] : wf.runs
+  );
+  const inCi = new Set(
+    runs
+      .flatMap(aliasCalls)
+      .map((c) => `${selected(manifests, c.filter)?.dir} ${c.name}`)
+  );
+  const programs = manifests.flatMap(({ dir, scripts }) =>
+    Object.keys(scripts)
+      .filter((key) => CHECK_KEY.test(key))
+      .flatMap((key) => {
+        const text = scriptText({
+          manifests,
+          dir,
+          text: scripts[key],
+          shellTexts,
+        });
+        return codeFiles({ dir, text })
+          .filter((file) => sources.has(file))
+          .map((file) => ({
+            file,
+            isGate: inCi.has(`${dir} ${key}`),
+            names: namesIn(sources.get(file), sources),
+          }));
+      })
+  );
+  return touchpoints
+    .filter((t) => t.class === 'prompt')
+    .flatMap((t) => {
+      const hits = programs.filter((p) => namedIn(p.names, t.file) !== null);
+      const note = (rung: string, found: typeof hits) =>
+        unknownNote({
+          touchpointId: t.id,
+          rung,
+          evidence: found.map((p) => p.file),
+        });
+      return [
+        ...note('CL-TYPE', hits),
+        ...note(
+          'CL-GATE',
+          hits.filter((p) => p.isGate)
+        ),
+      ];
+    });
+}
+
 /** One `CL-GATE` per workflow. A tested touchpoint (one with `CL-TEST`) is
  * attached when a `pull_request` step runs a test runner of its language, after
  * one level of script aliases from the root and the touchpoint's own package. A prompt is
@@ -342,14 +425,6 @@ export function ciGateControls({
   const allTested = touchpoints.filter((t) => tested.has(t.id));
   const code = allTested.filter((t) => !isPython(t));
   const prompts = touchpoints.filter((t) => t.class === 'prompt');
-  /** The manifest a step runs in: the one `--filter` selects (by name or
-   * folder), else the root. */
-  const selected = (filter: string | null) =>
-    manifests.find((m) =>
-      filter === null
-        ? m.dir === ''
-        : m.name === filter || m.dir === path.posix.normalize(filter)
-    );
   /** Prompts whose folder the selected package's check script names. */
   const checked = ({
     name,
@@ -358,7 +433,7 @@ export function ciGateControls({
     name: string;
     filter: string | null;
   }) => {
-    const m = selected(filter);
+    const m = selected(manifests, filter);
     const own = m?.scripts[name];
     if (!m || own === undefined || !CHECK_KEY.test(name)) return [];
     const text = scriptText({ manifests, dir: m.dir, text: own, shellTexts });

@@ -1,4 +1,6 @@
+import { parseSource } from '../ast';
 import {
+  checkProgramNotes,
   ciGateControls,
   hookControls,
   parseHook,
@@ -203,5 +205,49 @@ describe('ciGateControls', () => {
       expect(run(step)).toEqual([
         'CL-GATE:ci.yml | pull_request runs no test runner | ',
       ]);
+  });
+});
+
+describe('checkProgramNotes', () => {
+  const V = 'tools/v.ts';
+  const notes = ({
+    script = 'node tools/v.ts',
+    run = 'npm run validate:all',
+    program = "read('.ai/skills');",
+    shell = '',
+  }) =>
+    checkProgramNotes({
+      touchpoints: [
+        { id: 'a', file: '.ai/skills/a.md', class: 'prompt' },
+        { id: 'c', file: 'src/a.ts', class: 'text-generation' },
+      ],
+      workflows: [parseWorkflow({ file: 'ci.yml', text: ci(run) })],
+      manifests: [{ dir: '', scripts: { 'validate:all': script } }],
+      shellTexts: new Map([['v.sh', shell]]),
+      sources: new Map([[V, parseSource({ path: V, text: program })]]),
+    }).map((n) => `${n.touchpointId} ${n.rung} ${n.state} ${n.evidence}`);
+  const ci = (run: string) =>
+    `on: pull_request\njobs:\n  t:\n    steps:\n      - run: ${run}\n`;
+  const TYPE = `a CL-TYPE unknown ${V}`;
+  const BOTH = [TYPE, `a CL-GATE unknown ${V}`];
+
+  it.each<[string, Parameters<typeof notes>[0], string[]]>([
+    ['a script of a pull request', {}, BOTH],
+    [
+      'through a shell file, with a variable before the path',
+      { script: 'bash v.sh', shell: 'node "$ROOT/tools/v.ts" --check' },
+      BOTH,
+    ],
+    ['a script no pull request runs', { run: 'npm test' }, [TYPE]],
+    ['one path to this prompt', { program: "read('.ai/skills/a.md');" }, BOTH],
+    ['a path to another prompt', { program: "read('.ai/skills/b.md');" }, []],
+    ['another folder', { program: "read('.ai/other');" }, []],
+    [
+      'a comment of a shell file',
+      { script: 'bash v.sh', shell: '# see tools/v.ts' },
+      [],
+    ],
+  ])('%s', (_label, input, expected) => {
+    expect(notes(input)).toEqual(expected);
   });
 });
