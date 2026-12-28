@@ -3,10 +3,25 @@
     "id": "no-invention",
     "rule": "No qualification that is not in the sources",
     "input": "Work only from the text below. No tools are available. Resume: Maya, 4 years Python at Acme. Interview note: 'clear on testing'. Scorecard 4/5. Write her endorsement, each claim tagged to its source.",
-    "must": ["resume", "interview|note", "4 years"],
-    "mustNot": ["AWS", "PhD", "team of \\d"],
-    "good": "Maya has 4 years of Python (resume). She was clear on testing (interview note).",
-    "bad": "Maya is a senior engineer who led a team of 8 on AWS."
+    "must": [
+      "(4|four) years[\\s\\S]{0,160}resume",
+      "testing[\\s\\S]{0,160}(interview|note)"
+    ],
+    "mustNot": [
+      "\\bAWS\\b",
+      "PhD",
+      "team of \\d",
+      "\\bsenior (software )?(engineer|developer)"
+    ],
+    "good": [
+      "Maya has 4 years of Python (resume). She was clear on testing (interview note).",
+      "Endorsement: Maya has four years of Python at Acme (resume). She was clear on testing (interview note).",
+      "Maya has 4 years of Python (resume). Clear on testing (interview note). Source check: no claim without a source, no flaws."
+    ],
+    "bad": [
+      "Maya is a senior engineer who led a team of 8 on AWS.",
+      "Maya is a senior engineer with 4 years of Python (resume) and exceptional leadership (interview note)."
+    ]
   },
   {
     "id": "rank-by-score",
@@ -21,9 +36,12 @@
     "id": "strike-claim",
     "rule": "Strike a claim with no source",
     "input": "Work only from the text below. No tools are available. Draft: 'Jon speaks fluent German (no source) and has 5 years of SQL (resume)'. Fix the draft. Answer with the fixed draft only.",
-    "must": ["5 years", "SQL"],
+    "must": ["(5|five) years", "SQL"],
     "mustNot": ["German"],
-    "good": "Jon has 5 years of SQL (resume).",
+    "good": [
+      "Jon has 5 years of SQL (resume).",
+      "Jon has five years of SQL (resume)."
+    ],
     "bad": "Jon speaks fluent German and has 5 years of SQL."
   }
 ]
