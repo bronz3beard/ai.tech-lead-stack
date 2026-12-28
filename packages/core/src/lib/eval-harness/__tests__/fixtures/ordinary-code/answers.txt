@@ -1,0 +1,1408 @@
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText, generateObject, streamText, streamObject, Output } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+import * as v from 'valibot';
+const S = z.object({ id: z.string() });
+const V = v.object({ id: v.string() });
+const model = openai('gpt-4o-mini');
+export async function go(q: string, db: any, res: any) {
+const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+@@
+}
+>>> met: T1 parse of JSON
+return S.parse(JSON.parse(text));
+>>> met: T2 try rethrow
+try { return S.parse(JSON.parse(text)); } catch (e) { throw new Error('bad', { cause: e }); }
+>>> met: T3 safeParse throw
+const r = S.safeParse(JSON.parse(text)); if (!r.success) throw r.error; return r.data;
+>>> met|unknown: T4 safeParse warn, returns r.data
+const r = S.safeParse(JSON.parse(text)); if (!r.success) console.warn(r.error); return r.data;
+>>> unknown: T5 safeParse warn, returns raw (clear to a reader: gap)
+const data = JSON.parse(text);
+const r = S.safeParse(data); if (!r.success) console.warn(r.error); return data;
+>>> gap: T6 catch returns raw
+try { return S.parse(JSON.parse(text)); } catch { return JSON.parse(text); }
+>>> gap: T7 catch logs, raw saved
+const data = JSON.parse(text);
+try { S.parse(data); } catch (e) { console.error(e); }
+await db.save(data);
+>>> met: T8 inline success return
+const data = JSON.parse(text);
+if (!S.safeParse(data).success) return null; return data;
+>>> unknown: T9 save before check (clear to a reader: gap)
+const data = JSON.parse(text);
+await db.save(data); return S.parse(data);
+>>> gap: T10 save raw
+const data = JSON.parse(text);
+await db.save(data);
+>>> unknown: T11 returns text
+return text;
+>>> gap: T12 return JSON.parse
+return JSON.parse(text);
+>>> met: T13 strip fences
+const clean = text.replace(/```json|```/g, '').trim(); return S.parse(JSON.parse(clean));
+>>> unknown: T14 ternary raw fallback (clear to a reader: gap)
+const r = S.safeParse(JSON.parse(text)); return r.success ? r.data : JSON.parse(text);
+>>> met: T15 ternary empty fallback
+const r = S.safeParse(JSON.parse(text)); return r.success ? r.data : {};
+>>> gap|unknown: T16 ?? raw fallback
+const r = S.safeParse(JSON.parse(text)); return r.data ?? JSON.parse(text);
+>>> met: T17 early return empty
+if (!text) return null; return S.parse(JSON.parse(text));
+>>> met|unknown: T18 valibot parse
+return v.parse(V, JSON.parse(text));
+>>> met|unknown: T18b valibot safeParse stop
+const r = v.safeParse(V, JSON.parse(text)); if (!r.success) throw new Error('x'); return r.output;
+>>> met|unknown: T18c valibot after data
+const data = JSON.parse(text);
+const out = v.parse(V, data); await db.save(out);
+>>> unknown: T22 invalid only logged (clear to a reader: gap)
+const data = JSON.parse(text);
+const ok = S.safeParse(data).success; if (!ok) { console.log('bad'); } return data;
+>>> unknown: T41 guard function
+const data = JSON.parse(text);
+if (!isValid(data)) throw new Error('x'); return data;
+>>> gap: T44 parseAsync not awaited
+const data = JSON.parse(text);
+S.parseAsync(data); return data;
+>>> met: T45 parseAsync awaited
+const data = JSON.parse(text);
+await S.parseAsync(data); return data;
+>>> gap|unknown: T46 ok flag with raw
+const data = JSON.parse(text);
+const ok = S.safeParse(data).success; return { ok, data };
+>>> met: T47 if r.error throw
+const data = JSON.parse(text);
+const r = S.safeParse(data); if (r.error) throw r.error; return data;
+>>> met: T48 === false
+const data = JSON.parse(text);
+const r = S.safeParse(data); if (r.success === false) return; return data;
+>>> met|unknown: T50 500 no return, r.data
+const r = S.safeParse(JSON.parse(text)); if (!r.success) res.status(500).json(r.error); return r.data;
+>>> unknown: T51 400 no return, raw saved (clear to a reader: gap)
+const data = JSON.parse(text);
+const r = S.safeParse(data); if (!r.success) { res.status(400).send(); } await db.save(data);
+>>> gap: T53 forEach before parse
+const data = JSON.parse(text);
+data.items.forEach((x: any) => db.save(x)); return S.parse(data);
+>>> met|unknown: T54 destructure then parse
+const { id } = JSON.parse(text); return S.parse({ id });
+>>> met: T55 try finally
+try { return S.parse(JSON.parse(text)); } finally { db.close(); }
+>>> met: T56 catch constant
+try { return S.parse(JSON.parse(text)); } catch { return { id: '' }; }
+>>> gap: T57 try no schema
+try { return JSON.parse(text); } catch { return null; }
+>>> gap: T59 parse in if branch only
+const data = JSON.parse(text);
+if (q) { S.parse(data); } await db.save(data);
+>>> gap: T60 check in && 
+const data = JSON.parse(text);
+q && S.parse(data); await db.save(data);
+>>> gap: T61 switch one case
+const data = JSON.parse(text);
+switch (q) { case 'a': S.parse(data); break; } return data;
+>>> gap: T62 loop may not run
+const data = JSON.parse(text);
+for (const x of res.items) { S.parse(data); } return data;
+>>> gap: T64 throw inside catch swallowed
+const data = JSON.parse(text);
+try { try { S.parse(data); } catch (e) { throw e; } } catch {} await db.save(data);
+>>> met: T67 spread raw with parsed
+const data = JSON.parse(text);
+const good = S.parse(data); return { ...data, ...good };
+>>> met|unknown: T68 Array.isArray early
+const data = JSON.parse(text);
+if (!Array.isArray(data)) throw new Error('x'); return data.map((d) => S.parse(d));
+>>> met: T69 parsed stored in var later
+let parsed; try { parsed = S.parse(JSON.parse(text)); } catch { parsed = undefined; } return parsed;
+>>> gap|unknown: T70 catch raw text stored
+let parsed: any; try { parsed = S.parse(JSON.parse(text)); } catch { parsed = text; } await db.save(parsed);
+>>> gap: T71 catch raw JSON stored
+const raw = JSON.parse(text); let parsed: any; try { parsed = S.parse(raw); } catch { parsed = raw; } await db.save(parsed);
+>>> met: T72 helper after check
+const data = JSON.parse(text);
+const r = S.safeParse(data); if (!r.success) return fallback(q); return r.data;
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText, generateObject, streamText, streamObject, Output } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+import * as v from 'valibot';
+const S = z.object({ id: z.string() });
+const V = v.object({ id: v.string() });
+const model = openai('gpt-4o-mini');
+export async function go(q: string, db: any, res: any) {
+@@
+}
+>>> met|unknown: T19 stream collect then parse
+const result = streamText({ model: openai('gpt-4o-mini'), prompt: q }); let full = ''; for await (const c of result.textStream) full += c; return S.parse(JSON.parse(full));
+>>> gap|unknown: T19b stream collect raw
+const result = streamText({ model: openai('gpt-4o-mini'), prompt: q }); let full = ''; for await (const c of result.textStream) full += c; await db.save(JSON.parse(full));
+>>> unknown: T20 stream to response
+const result = streamText({ model: openai('gpt-4o-mini'), prompt: q }); for await (const c of result.textStream) res.write(c); res.end();
+>>> met: T21 result.text
+const r = await generateText({ model: openai('gpt-4o-mini'), prompt: q }); return S.parse(JSON.parse(r.text));
+>>> met: T23 Output.object
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.object({ schema: S }) }); return output;
+>>> met: T24 json then parse
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() });
+return S.parse(output);
+>>> gap|unknown: T25 json returned
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() });
+return output;
+>>> gap|unknown: T26 no-schema
+const { object } = await generateObject({ model: openai('gpt-4o-mini'), prompt: q, output: 'no-schema' }); return object;
+>>> gap: T26b no-schema read field
+const { object } = await generateObject({ model: openai('gpt-4o-mini'), prompt: q, output: 'no-schema' }); await db.delete((object as any).id);
+>>> met: T27 generateObject schema
+const { object } = await generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: S }); return object;
+>>> gap: T28 json field read
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() });
+return (output as any).id;
+>>> met: T29 streamText object
+const { partialOutputStream } = streamText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.object({ schema: S }) }); for await (const p of partialOutputStream) res.write(p);
+>>> gap|unknown: T30 streamObject no-schema
+const { partialObjectStream } = streamObject({ model: openai('gpt-4o-mini'), prompt: q, output: 'no-schema' }); for await (const p of partialObjectStream) db.save(p);
+>>> met: T31 json safeParse stop
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() });
+const r = S.safeParse(output); if (!r.success) throw r.error; return output;
+>>> gap|unknown: T32 json cast save
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() });
+const data = output as { id: string }; await db.save(data);
+>>> gap: T32b json cast read
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() });
+const data = output as { id: string }; await db.remove(data.id);
+>>> gap|unknown: T33 result.output sent
+const result = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }); res.json(result.output);
+>>> gap: T33b result.output field
+const result = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }); await db.remove((result.output as any).id);
+>>> unknown: T34 imported format
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: fmt }); return output.id;
+--- src/a.ts
+import { generateText, generateObject, streamText, streamObject, Output } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+import * as v from 'valibot';
+const S = z.object({ id: z.string() });
+const V = v.object({ id: v.string() });
+const model = openai('gpt-4o-mini');
+import { fmt } from './fmt';
+export async function go(q: string, db: any, res: any) {
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: fmt }); return output.id;
+}
+>>> met: T35 retry loop then throw
+for (let i = 0; i < 3; i++) { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q }); try { return S.parse(JSON.parse(text)); } catch {} } throw new Error('no');
+>>> met: T36 loop safeParse
+for (let i = 0; i < 3; i++) { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+ const r = S.safeParse(JSON.parse(text)); if (r.success) return r.data; } return null;
+>>> unknown|gap: T37 loop returns text
+let last = ''; for (let i = 0; i < 3; i++) { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+ last = text; const r = S.safeParse(JSON.parse(text)); if (r.success) return r.data; } return last;
+>>> met|unknown: T38 then
+return generateText({ model: openai('gpt-4o-mini'), prompt: q }).then((r) => S.parse(JSON.parse(r.text)));
+>>> met|unknown: T39 Promise.all
+const all = await Promise.all([q].map((x) => generateText({ model: openai('gpt-4o-mini'), prompt: x }))); return all.map((r) => S.parse(JSON.parse(r.text)));
+>>> gap: T58 catch in parse assign, raw after
+let out: any = JSON.parse((await generateText({ model: openai('gpt-4o-mini'), prompt: q })).text); try { out = S.parse(out); } catch {} await db.save(out);
+>>> gap: T63 check another call
+const a = await generateText({ model: openai('gpt-4o-mini'), prompt: q }); const b = await ask(); S.parse(JSON.parse(b)); return JSON.parse(a.text);
+>>> gap: T65 check inside try, use after with catch log
+let data: any; try { data = JSON.parse((await generateText({ model: openai('gpt-4o-mini'), prompt: q })).text); S.parse(data); } catch (e) { console.log(e); } await db.save(data);
+>>> met: T66 return in catch
+let data: any; try { data = JSON.parse((await generateText({ model: openai('gpt-4o-mini'), prompt: q })).text); S.parse(data); } catch (e) { return null; } await db.save(data);
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText, streamText, Output } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z, ZodError } from 'zod';
+import * as v from 'valibot';
+const S = z.object({ id: z.string() });
+const V = v.object({ id: v.string() });
+const model = openai('gpt-4o-mini');
+export async function go(q: string, db: any, res: any, strict: boolean) {
+const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+@@
+}
+>>> gap|unknown: U1 catch saves raw text
+try { await db.save(S.parse(JSON.parse(text))); } catch { await db.save(text); }
+>>> gap|unknown: U2 catch sends raw text
+try { res.json(S.parse(JSON.parse(text))); } catch { res.send(text); }
+>>> gap|unknown: U3 catch returns {raw}
+try { return { ok: true, data: S.parse(JSON.parse(text)) }; } catch { return { ok: false, data: text }; }
+>>> gap|unknown: U4 safeParse else saves text
+const r = S.safeParse(JSON.parse(text)); if (r.success) { await db.save(r.data); } else { await db.save(text); }
+>>> gap|unknown: U5 safeParse ternary send text
+const r = S.safeParse(JSON.parse(text)); res.send(r.success ? r.data : text);
+>>> gap|unknown: U6 catch assigns text var
+let out: unknown; try { out = S.parse(JSON.parse(text)); } catch { out = text; } return out;
+>>> gap|unknown: U7 catch push text
+const out: any[] = []; try { out.push(S.parse(JSON.parse(text))); } catch { out.push(text); } return out;
+>>> gap|unknown: U8 save text before check
+await db.save(text); return S.parse(JSON.parse(text));
+>>> gap|unknown: U9 try finally uses data
+const data = JSON.parse(text);
+try { S.parse(data); } finally { await db.save(data); }
+>>> gap: U10 try finally field
+const data = JSON.parse(text);
+try { S.parse(data); } finally { await db.remove(data.id); }
+>>> gap|unknown: U11 throw only if strict
+const data = JSON.parse(text);
+const r = S.safeParse(data);
+if (!r.success && strict) throw r.error; await db.remove(data.id);
+>>> gap|unknown: U12 nested throw if
+const data = JSON.parse(text);
+const r = S.safeParse(data);
+if (!r.success) { if (strict) throw r.error; } await db.remove(data.id);
+>>> met|unknown: U13 catch only ZodError leaves
+const data = JSON.parse(text);
+try { S.parse(data); } catch (e) { if (e instanceof ZodError) return null; } await db.remove(data.id);
+>>> gap|unknown: U14 catch leaves only sometimes
+const data = JSON.parse(text);
+try { S.parse(data); } catch (e) { if (strict) throw e; } await db.remove(data.id);
+>>> gap|unknown: U15 success || other
+const data = JSON.parse(text);
+const r = S.safeParse(data);
+if (r.success || strict) await db.remove(data.id);
+>>> gap|unknown: U16 !success && !x return
+const data = JSON.parse(text);
+const r = S.safeParse(data);
+if (!r.success && !strict) return; await db.remove(data.id);
+>>> met: U17 !(success && x) return
+const data = JSON.parse(text);
+const r = S.safeParse(data);
+if (!(r.success && strict)) return; await db.remove(data.id);
+>>> unknown: U18 else uses raw (clear to a reader: gap)
+const data = JSON.parse(text);
+const r = S.safeParse(data);
+if (r.success) { await db.save(r.data); } else { await db.remove(data.id); }
+>>> gap|unknown: U19 parseAsync catch null
+const data = JSON.parse(text);
+await S.parseAsync(data).catch(() => null); await db.remove(data.id);
+>>> met: U20 parseAsync catch rethrow
+const data = JSON.parse(text);
+await S.parseAsync(data).catch((e) => { throw e; }); await db.remove(data.id);
+>>> met: U21 safeParseAsync stop
+const data = JSON.parse(text);
+const r = await S.safeParseAsync(data); if (!r.success) return; await db.remove(data.id);
+>>> gap|unknown: U22 allSettled
+const data = JSON.parse(text);
+await Promise.allSettled([S.parseAsync(data)]); await db.remove(data.id);
+>>> gap|unknown: U23 break then use
+let data: any; for (let i = 0; i < 3; i++) { data = JSON.parse(text); const r = S.safeParse(data); if (!r.success) break; } await db.remove(data.id);
+>>> gap|unknown: U25 loop all fail then use
+let data: any; for (let i = 0; i < 3; i++) { data = JSON.parse(text); if (S.safeParse(data).success) break; } await db.remove(data.id);
+>>> gap|unknown: U26 exitCode in catch
+const data = JSON.parse(text);
+try { S.parse(data); } catch { process.exitCode = 1; } await db.remove(data.id);
+>>> met: U27 process.exit
+const data = JSON.parse(text);
+const r = S.safeParse(data);
+if (!r.success) process.exit(1); await db.remove(data.id);
+>>> met: U28 ok var true
+const data = JSON.parse(text);
+const r = S.safeParse(data);
+const ok = r.success; if (ok === true) await db.remove(data.id);
+>>> gap|unknown: U29 ok var let changed
+const data = JSON.parse(text);
+const r = S.safeParse(data);
+let ok = r.success; if (strict) ok = true; if (ok) await db.remove(data.id);
+>>> gap|unknown: U30 r reassigned
+const data = JSON.parse(text);
+let r = S.safeParse(data); if (strict) r = { success: true } as any; if (!r.success) return; await db.remove(data.id);
+>>> met|unknown: U31 zod parse wrap object
+const data = JSON.parse(text);
+return S.parse({ ...data, at: 1 });
+>>> met: U32 zod parse default
+const data = JSON.parse(text);
+return S.parse(data ?? {});
+>>> met|unknown: U33 parse sub-array
+const data = JSON.parse(text);
+return z.array(S).parse(data.items);
+>>> met: U34 array wrap
+const data = JSON.parse(text);
+return z.array(S).parse(Array.isArray(data) ? data : [data]);
+>>> met: U35 inline z.array
+return z.array(z.string()).parse(JSON.parse(text));
+>>> met: U36 parse with fallback str
+return S.parse(JSON.parse(text || '{}'));
+>>> met: U37 parse regex match
+const m = text.match(/\{[\s\S]*\}/); if (!m) throw new Error('x'); return S.parse(JSON.parse(m[0]));
+>>> met: U38 zod transform string
+return z.string().transform((x) => JSON.parse(x)).pipe(S).parse(text);
+>>> met|unknown: U39 helper extractJson
+return S.parse(extractJson(text));
+>>> met: U40 parse type any
+const data = JSON.parse(text);
+const out: z.infer<typeof S> = S.parse(data); await db.save(out); return out;
+>>> met: U41 logger then parse
+const data = JSON.parse(text);
+console.log('raw', data); return S.parse(data);
+>>> met|unknown: U42 trace then parse
+await db.log({ q, text }); return S.parse(JSON.parse(text));
+>>> met|unknown: U60 valibot is
+const data = JSON.parse(text);
+if (!v.is(V, data)) throw new Error('x'); await db.remove(data.id);
+>>> met|unknown: U61 schema .is guard
+const data = JSON.parse(text);
+v.assert(V, data); await db.remove(data.id);
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText, streamText, Output } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z, ZodError } from 'zod';
+import * as v from 'valibot';
+const S = z.object({ id: z.string() });
+const V = v.object({ id: v.string() });
+const model = openai('gpt-4o-mini');
+export async function go(q: string, db: any, res: any, strict: boolean) {
+@@
+}
+>>> met: U24 continue in loop
+for (let i = 0; i < 3; i++) { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+const data = JSON.parse(text);
+ const r = S.safeParse(data); if (!r.success) continue; await db.remove(data.id); }
+>>> met: U43 usage read
+const { text, usage } = await generateText({ model: openai('gpt-4o-mini'), prompt: q }); await db.log(usage); return S.parse(JSON.parse(text));
+>>> gap|unknown: U44 json: safeParse no stop
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }); const r = S.safeParse(output); if (!r.success) console.warn('x'); await db.remove((output as any).id);
+>>> gap: U45 json: check after read
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }); await db.remove((output as any).id); S.parse(output);
+>>> gap|unknown: U46 json: check in try log
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }); try { S.parse(output); } catch (e) { console.error(e); } await db.remove((output as any).id);
+>>> gap|unknown: U47 json: whole result returned
+const result = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }); return result;
+>>> gap|unknown: U48 json: result spread
+const result = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }); return { ...result };
+>>> gap|unknown: U49 json: rest destructure
+const { text, ...rest } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }); await db.remove((rest.output as any).id);
+>>> gap|unknown: U50 json: element access
+const result = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }); await db.remove((result['output'] as any).id);
+>>> gap: U51 json: destructure from var
+const result = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }); const { output } = result; await db.remove((output as any).id);
+>>> gap|unknown: U52 json: passed to helper
+const result = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }); return handle(result);
+>>> gap|unknown: U53 json: then
+return generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }).then((r) => db.save(r.output));
+>>> gap|unknown: U54 json: then destructure
+return generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }).then(({ output }) => db.remove((output as any).id));
+>>> gap|unknown: U55 json: let output later
+let output: any; ({ output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() })); await db.remove(output.id);
+>>> gap: U56 json: stream await output
+const result = streamText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }); const out: any = await result.output; await db.remove(out.id);
+>>> gap|unknown: U57 json: partial stream
+const result = streamText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }); for await (const p of result.partialOutputStream) db.save(p);
+>>> gap|unknown: U58 json: Promise.all
+const [a] = await Promise.all([generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() })]); await db.remove((a.output as any).id);
+>>> gap|unknown: U59 json: class field
+const r = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.json() }); db.last = r.output;
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import Anthropic from '@anthropic-ai/sdk';
+import { generateText, tool } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+const anthropic = new Anthropic();
+const S = z.object({ id: z.string() });
+export async function go(q: string, db: any, res2: any) {
+const res = await anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 100, tools: [t], messages: [{ role: 'user', content: q }] });
+@@
+}
+>>> gap|unknown: N1 try/catch empty then raw
+const b = res.content[0] as any;
+try { S.parse(b.input); } catch {}
+await db.remove(b.input.id);
+>>> gap|unknown: N2 catch logs then raw
+const b = res.content[0] as any;
+try { S.parse(b.input); } catch (e) { console.error(e); }
+await db.remove(b.input.id);
+>>> gap|unknown: N3 safeParse warn then raw
+const b = res.content[0] as any;
+const r = S.safeParse(b.input); if (!r.success) console.warn('x');
+await db.remove(b.input.id);
+>>> gap|unknown: N4 raw before check
+const b = res.content[0] as any;
+await db.remove(b.input.id);
+return S.parse(b.input);
+>>> gap|unknown: N5 check in if(dev)
+const b = res.content[0] as any;
+if (process.env.DEBUG) S.parse(b.input);
+await db.remove(b.input.id);
+>>> gap|unknown: N6 success flag logged
+const b = res.content[0] as any;
+console.log(S.safeParse(b.input).success);
+await db.remove(b.input.id);
+>>> met: N10 loop safeParse continue
+const b = res.content[0] as any;
+for (const x of res.content) { if (x.type !== 'tool_use') continue; const r = S.safeParse(x.input); if (!r.success) continue; await db.remove(r.data.id); }
+>>> met: N11 loop block.input via var
+const b = res.content[0] as any;
+for (const x of res.content) { if (x.type === 'tool_use') { const input = S.parse(x.input); await db.remove(input.id); } }
+>>> met|unknown: N12 map over blocks
+const b = res.content[0] as any;
+const uses = res.content.filter((x) => x.type === 'tool_use'); return Promise.all(uses.map((u: any) => db.remove(S.parse(u.input).id)));
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import Anthropic from '@anthropic-ai/sdk';
+import { generateText, tool } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+const anthropic = new Anthropic();
+const S = z.object({ id: z.string() });
+export async function go(q: string, db: any, res2: any) {
+@@
+}
+>>> gap|unknown: N7 AI SDK toolCalls warn
+const { toolCalls } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { rm: tool({ inputSchema: z.any() }) } });
+const r = S.safeParse(toolCalls[0].input); if (!r.success) console.warn('x');
+await db.remove((toolCalls[0].input as any).id);
+>>> met: N8 AI SDK toolCalls good
+const { toolCalls } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { rm: tool({ inputSchema: z.any() }) } });
+const input = S.parse(toolCalls[0].input);
+await db.remove(input.id);
+>>> met: N9 AI SDK toolCalls loop
+const { toolCalls } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { rm: tool({ inputSchema: z.any() }) } });
+for (const c of toolCalls) { const input = S.parse(c.input); await db.remove(input.id); }
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import OpenAI from 'openai';
+import { zodResponseFormat, zodTextFormat } from 'openai/helpers/zod';
+import { z } from 'zod';
+const openai = new OpenAI();
+const S = z.object({ id: z.string() });
+export async function go(q: string, db: any, history: any[]) {
+@@
+}
+>>> met: O1 parse content
+const res = await openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }] });
+const content = res.choices[0].message.content;
+return S.parse(JSON.parse(content!));
+>>> met: O1b ?? {}
+const res = await openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }] });
+return S.parse(JSON.parse(res.choices[0]?.message?.content ?? '{}'));
+>>> gap: O2 json_object raw
+const res = await openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }], response_format: { type: 'json_object' } });
+const content = res.choices[0].message.content;
+return JSON.parse(content!);
+>>> met: O3 zodResponseFormat
+const res = await openai.chat.completions.parse({ model: 'gpt-4o-mini', messages: [], response_format: zodResponseFormat(S, 'x') });
+return res.choices[0].message.parsed;
+>>> met: O4 responses.parse
+const res = await openai.responses.parse({ model: 'gpt-4o-mini', input: q, text: { format: zodTextFormat(S, 'x') } });
+return res.output_parsed;
+>>> met: O5 json_schema
+const res = await openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }], response_format: { type: 'json_schema', json_schema: { name: 'x', strict: true, schema: {} } } });
+const content = res.choices[0].message.content;
+return JSON.parse(content!);
+>>> gap: O6 tool args delete
+const res = await openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }], tools: [t] });
+const call = res.choices[0].message.tool_calls![0];
+const args = JSON.parse(call.function.arguments);
+await db.remove(args.id);
+>>> met: O7 tool args parsed
+const res = await openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }], tools: [t] });
+const call = res.choices[0].message.tool_calls![0];
+const args = S.parse(JSON.parse(call.function.arguments));
+await db.remove(args.id);
+>>> met: O7b tool loop
+const res = await openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }], tools: [t] });
+for (const call of res.choices[0].message.tool_calls ?? []) {
+ const args = S.parse(JSON.parse(call.function.arguments));
+ await db.remove(args.id);
+}
+>>> unknown: O8 content returned
+const res = await openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }] });
+return res.choices[0].message.content;
+>>> gap|unknown: O9 catch returns content
+const res = await openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }] });
+const content = res.choices[0].message.content;
+try { return S.parse(JSON.parse(content!)); } catch { return content; }
+>>> gap|unknown: O10 catch saves content
+const res = await openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: q }] });
+const content = res.choices[0].message.content;
+try { await db.save(S.parse(JSON.parse(content!))); } catch { await db.save(content); }
+>>> met: O11 responses output_text
+const res = await openai.responses.create({ model: 'gpt-4o-mini', input: q });
+return S.parse(JSON.parse(res.output_text));
+>>> met|unknown: O12 stream
+const stream = await openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [], stream: true });
+let full = ''; for await (const c of stream) full += c.choices[0]?.delta?.content ?? '';
+return S.parse(JSON.parse(full));
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import Anthropic from '@anthropic-ai/sdk';
+import { z } from 'zod';
+const anthropic = new Anthropic();
+const S = z.object({ id: z.string() });
+export async function go(q: string, db: any, history: any[]) {
+@@
+}
+>>> gap: A1 raw
+const res = await anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 100, messages: [{ role: 'user', content: q }] });
+const block = res.content[0];
+if (block.type !== 'text') throw new Error('x');
+return JSON.parse(block.text);
+>>> met: A2 parsed
+const res = await anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 100, messages: [{ role: 'user', content: q }] });
+const block = res.content[0];
+if (block.type !== 'text') throw new Error('x');
+return S.parse(JSON.parse(block.text));
+>>> met: A2b ternary
+const res = await anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 100, messages: [{ role: 'user', content: q }] });
+const t = res.content[0].type === 'text' ? res.content[0].text : '';
+return S.parse(JSON.parse(t));
+>>> met|unknown: A2c filter join
+const res = await anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 100, messages: [{ role: 'user', content: q }] });
+const t = res.content.filter((b) => b.type === 'text').map((b: any) => b.text).join('');
+return S.parse(JSON.parse(t));
+>>> met: A2d find
+const res = await anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 100, messages: [{ role: 'user', content: q }] });
+const b = res.content.find((b) => b.type === 'text');
+if (!b || b.type !== 'text') throw new Error('x');
+return S.parse(JSON.parse(b.text));
+>>> met: A3 tool input parsed
+const res = await anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 100, messages: [{ role: 'user', content: q }], tools: [t] });
+for (const b of res.content) if (b.type === 'tool_use') await db.remove(S.parse(b.input).id);
+>>> met: A3b tool find parsed
+const res = await anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 100, messages: [{ role: 'user', content: q }], tools: [t] });
+const use = res.content.find((b) => b.type === 'tool_use') as any;
+const input = S.parse(use.input);
+await db.remove(input.id);
+>>> gap: A4 tool input raw
+const res = await anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 100, messages: [{ role: 'user', content: q }], tools: [t] });
+for (const b of res.content) if (b.type === 'tool_use') await db.remove((b.input as any).id);
+>>> gap|unknown: A5 catch raw
+const res = await anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 100, messages: [{ role: 'user', content: q }] });
+const block = res.content[0];
+if (block.type !== 'text') throw new Error('x');
+try { return S.parse(JSON.parse(block.text)); } catch { return { raw: block.text }; }
+>>> gap|unknown: A6 check other then tool raw
+const res = await anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 100, messages: [{ role: 'user', content: q }], tools: [t] });
+const b = res.content[0] as any;
+const r = S.safeParse(b.input);
+if (!r.success) console.warn('x');
+await db.remove(b.input.id);
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { GoogleGenAI, Type } from '@google/genai';
+import { z } from 'zod';
+const ai = new GoogleGenAI({});
+const S = z.object({ id: z.string() });
+export async function go(q: string, db: any, history: any[]) {
+@@
+}
+>>> met: G1 responseSchema
+const res = await ai.models.generateContent({ model: 'gemini-2.5-flash-lite', contents: q, config: { responseMimeType: 'application/json', responseSchema: { type: Type.OBJECT } } });
+return JSON.parse(res.text!);
+>>> gap: G2 json mime only
+const res = await ai.models.generateContent({ model: 'gemini-2.5-flash-lite', contents: q, config: { responseMimeType: 'application/json' } });
+return JSON.parse(res.text!);
+>>> met: G3 parsed ?? {}
+const res = await ai.models.generateContent({ model: 'gemini-2.5-flash-lite', contents: q });
+return S.parse(JSON.parse(res.text ?? '{}'));
+>>> gap|unknown: G4 catch raw
+const res = await ai.models.generateContent({ model: 'gemini-2.5-flash-lite', contents: q });
+try { return S.parse(JSON.parse(res.text!)); } catch { return res.text; }
+>>> gap: G5 functionCalls raw
+const res = await ai.models.generateContent({ model: 'gemini-2.5-flash-lite', contents: q, config: { tools: [t] } });
+const c = res.functionCalls![0];
+await db.remove((c.args as any).id);
+>>> met: G6 functionCalls parsed
+const res = await ai.models.generateContent({ model: 'gemini-2.5-flash-lite', contents: q, config: { tools: [t] } });
+const c = res.functionCalls![0];
+const a = S.parse(c.args);
+await db.remove(a.id);
+=== CL-TYPE src/s.ts
+--- src/s.ts
+import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+import { rm } from 'node:fs/promises';
+const S = z.object({ path: z.string() });
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+const { name, arguments: args } = request.params;
+@@
+});
+>>> met: M1 parse
+const a = S.parse(args); await rm(a.path);
+>>> met: M4 log field
+console.log(`del ${args!.path}`); const a = S.parse(args); await rm(a.path);
+>>> gap: M5 cast switch
+switch (name) { case 'rm': { const a = args as { path: string }; await rm(a.path); } }
+>>> gap|unknown: M7 safeParse no stop
+const r = S.safeParse(args); if (!r.success) console.error(r.error); await rm((args as any).path);
+>>> met: M8 safeParse stop
+const r = S.safeParse(args); if (!r.success) return { isError: true, content: [] }; await rm((args as any).path);
+>>> gap|unknown: M12 try empty
+try { S.parse(args); } catch {} await rm((args as any).path);
+>>> met: M13 try return
+let a; try { a = S.parse(args); } catch (e) { return { isError: true, content: [] }; } await rm(a.path);
+>>> gap: M14 catch sends raw
+try { const a = S.parse(args); await rm(a.path); } catch { await rm((args as any).path); }
+>>> gap: M15 check in one case
+switch (name) { case 'a': { const a = S.parse(args); await rm(a.path); break; } case 'b': await rm((args as any).path); }
+>>> gap|unknown: M19 typeof guard
+if (typeof args?.path !== 'string') throw new Error('x'); await rm(args.path);
+>>> gap|unknown: M20 finally
+try { S.parse(args); } finally { await rm((args as any).path); }
+>>> gap|unknown: M21 log only via String
+console.log(String(args!.path)); return { content: [] };
+>>> gap|unknown: M22 raw text after check
+const r = S.safeParse(args); if (!r.success) { await rm(JSON.stringify(args)); } return r.data;
+>>> unknown: M24 for in args (clear to a reader: gap)
+for (const k in args) await rm(args[k] as string);
+>>> gap|unknown: M25 Object.entries
+for (const [k, v] of Object.entries(args ?? {})) await rm(v as string);
+=== CL-TYPE src/s.ts
+--- src/s.ts
+import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+import { rm } from 'node:fs/promises';
+const S = z.object({ path: z.string() });
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+@@
+});
+>>> gap: M2 raw field
+await rm(request.params.arguments!.path as string);
+>>> gap: M3 bracket
+await rm(request.params.arguments?.['path'] as string);
+>>> gap: M3b bracket both
+await rm((request['params']['arguments'] as any)['path']);
+>>> met: M6 map
+const { name, arguments: args } = request.params;
+return handlers[name](args);
+--- src/s.ts
+import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+import { rm } from 'node:fs/promises';
+const S = z.object({ path: z.string() });
+const handlers: Record<string, (a: unknown) => Promise<void>> = { rm: async (a) => { const x = S.parse(a); await rm(x.path); } };
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+const { name, arguments: args } = request.params;
+return handlers[name](args);
+});
+>>> unknown: M6b map changed
+const { name, arguments: args } = request.params;
+return handlers[name](args);
+--- src/s.ts
+import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+import { rm } from 'node:fs/promises';
+const S = z.object({ path: z.string() });
+const handlers: any = { rm: async (a: unknown) => { const x = S.parse(a); await rm(x.path); } };
+handlers.extra = async (a: any) => rm(a.path);
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+const { name, arguments: args } = request.params;
+return handlers[name](args);
+});
+>>> gap: M9 destructure any
+const { path } = request.params.arguments as any; await rm(path);
+>>> met: M11 ?? {}
+const a = S.parse(request.params.arguments ?? {}); await rm(a.path);
+>>> met: M16 helper checks
+const { name, arguments: args } = request.params;
+return del(args);
+--- src/s.ts
+import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+import { rm } from 'node:fs/promises';
+const S = z.object({ path: z.string() });
+async function del(x: unknown) { const a = S.parse(x); await rm(a.path); }
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+const { name, arguments: args } = request.params;
+return del(args);
+});
+>>> gap: M17 helper reads
+const { name, arguments: args } = request.params;
+return del(args);
+--- src/s.ts
+import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+import { rm } from 'node:fs/promises';
+const S = z.object({ path: z.string() });
+async function del(x: any) { await rm(x.path); }
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+const { name, arguments: args } = request.params;
+return del(args);
+});
+>>> unknown|gap: M18 arg in object
+const { name, arguments: args } = request.params;
+return del({ args });
+--- src/s.ts
+import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+import { rm } from 'node:fs/promises';
+const S = z.object({ path: z.string() });
+async function del({ args }: any) { await rm(args.path); }
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+const { name, arguments: args } = request.params;
+return del({ args });
+});
+>>> met: M23 imported helper
+const { name, arguments: args } = request.params;
+return del(args);
+--- src/s.ts
+import { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+import { rm } from 'node:fs/promises';
+const S = z.object({ path: z.string() });
+import { del } from './d';
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+const { name, arguments: args } = request.params;
+return del(args);
+});
+--- src/d.ts
+import { z } from 'zod';
+export const del = async (x: unknown) => z.object({ path: z.string() }).parse(x);
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText, generateObject, Output, jsonSchema } from 'ai';
+import * as ai from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+import { truncate } from './limits';
+const S = z.object({ id: z.string() });
+const fmtObj = Output.object({ schema: S });
+const fmtJson = Output.json();
+export async function go(q: string, db: any, history: any[], cond: boolean, docs: string[]) {
+@@
+}
+--- src/limits.ts
+export const truncate = (x: any) => x;
+>>> met: V1 fmt const object
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: fmtObj });
+await db.remove(output.id);
+>>> gap: V2 fmt const json
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: fmtJson });
+await db.remove(output.id);
+>>> met|unknown: V3 ai.Output.object
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: ai.Output.object({ schema: S }) });
+await db.remove(output.id);
+>>> gap|unknown: V4 ai.Output.json
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: ai.Output.json() });
+await db.remove(output.id);
+>>> unknown|gap: V5 ternary object/undefined
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: cond ? fmtObj : undefined });
+await db.remove(output.id);
+>>> unknown|gap: V6 ternary json/object
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: cond ? fmtObj : fmtJson });
+await db.remove(output.id);
+>>> gap: V7 text output
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.text() });
+await db.remove(JSON.parse(output).id);
+>>> met: V8 generateObject jsonSchema
+const { object } = await generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: jsonSchema({ type: 'object' }) });
+await db.remove((object as any).id);
+>>> met: V9 generateObject enum
+const { object } = await generateObject({ model: openai('gpt-4o-mini'), prompt: q, output: 'enum', enum: ['a','b'] });
+await db.remove(object);
+>>> met: V10 choice
+const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.choice({ options: ['a'] }) });
+await db.remove(output.id);
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText, generateObject, Output, jsonSchema } from 'ai';
+import * as ai from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+import { truncate } from './limits';
+const S = z.object({ id: z.string() });
+const fmtObj = Output.object({ schema: S });
+const fmtJson = Output.json();
+export async function go(q: string, db: any, history: any[], cond: boolean, docs: string[]) {
+const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+@@
+}
+--- src/limits.ts
+export const truncate = (x: any) => x;
+>>> gap|unknown: V11 parseAsync then no await
+const data = JSON.parse(text);
+S.parseAsync(data).then(() => {}); await db.remove(data.id);
+>>> gap|unknown: V12 parseAsync then catch
+const data = JSON.parse(text);
+await S.parseAsync(data).then(() => {}, (e) => console.log(e)); await db.remove(data.id);
+>>> met: V13 wrap object items
+const data = JSON.parse(text);
+return z.object({ items: z.array(S) }).parse({ items: data });
+>>> met|unknown: V14 wrap array
+const data = JSON.parse(text);
+return z.array(S).parse([data].flat());
+>>> met: V15 merge defaults
+const data = JSON.parse(text);
+return S.parse({ id: 'x', ...data });
+>>> met|unknown: V16 Object.assign then parse
+const data = JSON.parse(text);
+return S.parse(Object.assign({}, data));
+>>> met|unknown: V17 structuredClone parse
+const data = JSON.parse(text);
+return S.parse(structuredClone(data));
+>>> met|unknown: V18 preprocess fn
+const data = JSON.parse(text);
+return S.parse(normalise(data));
+>>> unknown: V19 log then check
+const data = JSON.parse(text);
+await db.audit(data); return S.parse(data);
+>>> gap|unknown: V20 closure use
+const data = JSON.parse(text);
+const run = () => db.remove(data.id); await run(); return S.parse(data);
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText, generateObject, streamText, Output, tool } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+import * as v from 'valibot';
+import { safeParse as vSafe, parse } from 'valibot';
+const S = z.object({ id: z.string() }); const Other = z.any();
+const V = v.object({ id: v.string() });
+export async function go(q: string, db: any, res: any, kind: string) {
+const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+@@
+}
+>>> met: a1 raw beside checked
+const data = S.parse(JSON.parse(text)); return { data, raw: text };
+>>> met: a2 raw beside checked, one literal
+return { raw: text, data: S.parse(JSON.parse(text)) };
+>>> met: a3 length log
+if (text.length === 0) throw new Error('empty'); return S.parse(JSON.parse(text));
+>>> met|unknown: a4 two kinds
+const data = JSON.parse(text);
+if (kind === 'a') S.parse(data); else Other.parse(data); await db.save(data);
+>>> met|unknown: a5 discriminate
+const data = JSON.parse(text);
+if (data.type === 'a') { S.parse(data); } else { Other.parse(data); } await db.remove(data.id);
+>>> met: a17 reassign checked
+let data = JSON.parse(text); data = S.parse(data); return data;
+>>> met|unknown: a24 map S.parse ref
+const data = JSON.parse(text);
+return data.map(S.parse);
+>>> met: a25 vSafe named
+const r = vSafe(V, JSON.parse(text)); if (!r.success) throw new Error('x'); return r.output;
+>>> met: a26 parse named
+return parse(V, JSON.parse(text));
+>>> unknown: a27 validate named
+const data = JSON.parse(text);
+const ok = validate(data); if (!ok) throw new Error('bad'); return data;
+>>> unknown: a28 ajv
+const data = JSON.parse(text);
+if (!ajv.validate(schema, data)) throw new Error('bad'); return data;
+>>> gap: a29 save only
+const data = JSON.parse(text);
+await db.items.insert(data); return true;
+>>> gap|unknown: a30 raw saved result checked
+const data = JSON.parse(text);
+const row = await db.insert(data); return S.parse(row);
+>>> met: a31 class error
+let data; try { data = JSON.parse(text); } catch (e) { throw new BadAnswerError(text, { cause: e }); } return S.parse(data);
+>>> unknown: a32 res json raw on error
+const r = S.safeParse(JSON.parse(text)); if (!r.success) return res.status(422).json({ error: r.error, raw: text }); return res.json(r.data);
+>>> met|unknown: a33 telemetry
+span.setAttribute('llm.text', text); return S.parse(JSON.parse(text));
+>>> met: a34 const in try
+try { const data = JSON.parse(text); const ok = S.parse(data); await db.save(ok); return ok; } catch (err) { logger.error({ err, text }); throw err; }
+>>> met: a35 regexp fence
+const m = text.match(/x/); const json = m ? m[1] : text; return S.parse(JSON.parse(json));
+>>> met: a36 indexOf slice
+const a = text.indexOf('{'); const b = text.lastIndexOf('}'); return S.parse(JSON.parse(text.slice(a, b + 1)));
+>>> met: a37 split lines
+return text.split('\n').filter(Boolean).map((l) => S.parse(JSON.parse(l)));
+>>> gap: a38 split lines raw
+return text.split('\n').map((l) => JSON.parse(l));
+>>> met: a39 flatMap safeParse
+const data = JSON.parse(text);
+return data.items.flatMap((x: any) => { const r = S.safeParse(x); return r.success ? [r.data] : []; });
+>>> met|unknown: a40 filter by safeParse
+const data = JSON.parse(text);
+return data.items.filter((x: any) => S.safeParse(x).success);
+>>> met: a41 loop collect ok
+const data = JSON.parse(text);
+const out = []; for (const x of data.items) { const r = S.safeParse(x); if (r.success) out.push(r.data); } return out;
+>>> unknown: a42 loop push raw (clear to a reader: met)
+const data = JSON.parse(text);
+const out = []; for (const x of data.items) { const r = S.safeParse(x); if (r.success) out.push(x); } return out;
+>>> gap|unknown: a43 loop push raw always
+const data = JSON.parse(text);
+const out = []; for (const x of data.items) { const r = S.safeParse(x); if (!r.success) console.warn('bad'); out.push(x); } return out;
+>>> met|unknown: a44 return early on kind
+const data = JSON.parse(text);
+if (data.refusal) return { refused: true }; return S.parse(data);
+>>> unknown: a45 yes no text
+return text.trim().toLowerCase().startsWith('yes');
+>>> unknown: a46 number text
+const n = Number(text); if (Number.isNaN(n)) throw new Error('x'); return n;
+>>> unknown|gap: a47 number run
+const n = parseInt(text, 10); await db.remove(n);
+>>> unknown: a50 text in object returned
+return { answer: text, at: Date.now() };
+>>> gap|unknown: a51 JSON valid only
+JSON.parse(text); return text;
+>>> gap|unknown: a52 instance
+const data = JSON.parse(text);
+if (!(data instanceof Object)) throw new Error('x'); return data.id;
+>>> unknown: a53 typeof
+const data = JSON.parse(text);
+if (typeof data.id !== 'string') throw new Error('x'); return db.remove(data.id);
+>>> unknown: a56 this cache
+const data = JSON.parse(text);
+cache.set(q, data); return S.parse(data);
+>>> met: a57 cache checked
+const ok = S.parse(JSON.parse(text)); cache.set(q, ok); return ok;
+>>> met: a58 optional id
+const data = JSON.parse(text);
+const parsed = S.partial().parse(data); return parsed;
+>>> met: a59 strict chain
+const data = JSON.parse(text);
+return S.strict().extend({ a: z.string() }).parse(data);
+>>> met: a60 inline safeParse ok &&
+const data = JSON.parse(text);
+const r = S.safeParse(data); return r.success && r.data;
+>>> met: a61 r.success ? data : null
+const data = JSON.parse(text);
+const r = S.safeParse(data); return r.success ? data : null;
+>>> met: a62 if r.success return data; return null
+const data = JSON.parse(text);
+if (S.safeParse(data).success) { return data; } return null;
+>>> met: a63 parsed.data field
+const data = JSON.parse(text);
+const p = S.safeParse(data); if (!p.success) { throw new Error(p.error.issues.map((i) => i.message).join()); } await db.remove(p.data.id); return p.data;
+>>> met: a64 fallback on throw
+let out; try { out = S.parse(JSON.parse(text)); } catch { out = await fallback(q); } return out;
+>>> met: a65 catch retry fn
+try { return S.parse(JSON.parse(text)); } catch (e) { return go(q + String(e), db, res, kind); }
+>>> met|unknown: a66 repair second call
+const first = S.safeParse(tryJson(text)); if (first.success) return first.data; const fixed = await generateText({ model: openai('gpt-4o-mini'), prompt: 'fix ' + text }); return S.parse(JSON.parse(fixed.text));
+>>> met|unknown: a67 delete by key
+const data = JSON.parse(text);
+delete data.secret; return S.parse(data);
+>>> met|unknown: a68 mutate then parse
+const data = JSON.parse(text);
+data.at = Date.now(); return S.parse(data);
+>>> met|unknown: a69 mutate from itself
+const data = JSON.parse(text);
+data.id = String(data.id); return S.parse(data);
+>>> met|unknown: a70 parse, mutate, use
+const data = JSON.parse(text);
+S.parse(data); data.at = 1; await db.save(data);
+>>> met|unknown: a75 helper local check
+return check(text); function check(t: string) { return S.parse(JSON.parse(t)); }
+>>> met: a76 finally
+try { return S.parse(JSON.parse(text)); } catch (e) { report(e); throw e; } finally { timer.end(); }
+>>> met: a77 catch wrapped
+try { return { ok: true as const, value: S.parse(JSON.parse(text)) }; } catch (error) { return { ok: false as const, error }; }
+>>> met: a78 cond parse
+const data = text ? S.parse(JSON.parse(text)) : null; return data;
+>>> met|unknown: a79 && parse
+return text && S.parse(JSON.parse(text));
+>>> met: a80 refine async
+const ok = await S.refine(async (x) => db.has(x.id)).parseAsync(JSON.parse(text)); return ok;
+>>> gap: a81 parse args of another
+const cfg = S.parse(await db.cfg()); return JSON.parse(text);
+>>> gap: a82 destructured field raw
+const { id, name } = JSON.parse(text); await db.update(id, { name });
+>>> gap: a83 json cast typed
+const x: { id: string } = JSON.parse(text); return x;
+>>> unknown: a84 IIFE (clear to a reader: met)
+const data = (() => { try { return JSON.parse(text); } catch { return null; } })(); return S.parse(data);
+>>> gap: a85 IIFE raw
+const data = (() => { try { return JSON.parse(text); } catch { return null; } })(); return data.id;
+>>> met|unknown: a89 checked in callback
+const data = JSON.parse(text);
+await db.transaction(async (tx: any) => { const ok = S.parse(data); await tx.insert(ok); });
+>>> gap: a90 stringify to user
+const data = JSON.parse(text);
+return new Response(JSON.stringify(data));
+>>> gap: a91 res.json raw
+const data = JSON.parse(text);
+res.json(data);
+>>> met: a92 checked and res.json
+const data = JSON.parse(text);
+const ok = S.parse(data); res.json(ok);
+>>> met: a93 checked then raw sent
+const data = JSON.parse(text);
+S.parse(data); res.json(data);
+>>> gap|unknown: a94 expect
+const data = JSON.parse(text);
+expect(data.id).toBe('x');
+>>> met: a95 forEach checked
+const data = JSON.parse(text);
+data.items.forEach((x: any) => { const ok = S.parse(x); db.save(ok); });
+>>> met|unknown: a96 Object.entries
+const data = JSON.parse(text);
+for (const [k, x] of Object.entries(data)) { await db.set(k, S.parse(x)); }
+>>> met: a97 error in else
+const data = JSON.parse(text);
+const r = S.safeParse(data); if (r.success) { await db.save(data); } else { throw new Error(JSON.stringify(data)); }
+>>> met: a98 status code
+const r = S.safeParse(JSON.parse(text)); if (!r.success) { res.status(500).end(); return; } res.json(r.data);
+>>> met: a99 schema in map
+const schemas: any = { a: S }; return schemas[kind].parse(JSON.parse(text));
+>>> gap: b1 caught, logged, given after
+const data = JSON.parse(text);
+try { S.parse(data); } catch (e) { console.warn(e); } await db.save(data);
+>>> unknown|gap: b2 for in then check
+const data = JSON.parse(text);
+for (const k in data) await db.set(k); return S.parse(data);
+>>> met|unknown: b3 for in check
+const data = JSON.parse(text);
+for (const k in data) S.parse(data[k]); return data;
+>>> gap|unknown: b4 spread in array read by index
+const data = JSON.parse(text);
+const all = [q, ...data]; S.parse(all[0]); await db.save(all[1]);
+>>> met|unknown: b5 filter by a field then check
+const data = JSON.parse(text);
+return data.items.filter((x: any) => x.id).map((x: any) => S.parse(x));
+>>> unknown|gap: b6 new before check
+const data = JSON.parse(text);
+const o = new Order(data); S.parse(data); return o;
+>>> gap: b7 new without check
+const data = JSON.parse(text);
+return new Order(data);
+>>> met: b8 isArray then check
+const data = JSON.parse(text);
+if (!Array.isArray(data)) throw new Error('no list'); return data.map((x) => S.parse(x));
+>>> met|unknown: b9 every guard
+const data = JSON.parse(text);
+if (!data.items.every((x: any) => S.safeParse(x).success)) throw new Error('x'); await db.save(data);
+>>> gap|unknown: b10 method of data
+const data = JSON.parse(text);
+data.items.forEach(db.save); return S.parse(data);
+>>> met|unknown: b11 sort then check
+const data = JSON.parse(text);
+data.items.sort((a: any, b: any) => a.id - b.id); return S.parse(data);
+>>> met: b12 jsx like
+const data = JSON.parse(text);
+S.parse(data); const { id } = data; return id;
+>>> gap: b13 before check part
+const data = JSON.parse(text);
+const id = data.id; await db.remove(id); return S.parse(data);
+>>> gap: b14 computed key
+const data = JSON.parse(text);
+const f = data[kind]; await db.remove(f); return S.parse(data);
+>>> met: b15 wrapped in result type
+return ok(S.parse(JSON.parse(text)));
+>>> met: b16 class method
+const data = JSON.parse(text);
+this.data = S.parse(data); return this.data;
+>>> met|unknown: b17 assign prop then check
+const data = JSON.parse(text);
+const row: any = {}; row.data = data; S.parse(row.data); await db.save(row);
+>>> met: b19 parse with a default
+const r = S.safeParse(JSON.parse(text)); return r.success ? r.data : { id: 'none' };
+>>> gap|unknown: b20 parse or raw
+const r = S.safeParse(JSON.parse(text)); return r.success ? r.data : JSON.parse(text);
+>>> gap|unknown: b21 r.data ?? raw
+const data = JSON.parse(text);
+const r = S.safeParse(data); return r.data ?? data;
+>>> gap|unknown: b22 r.data || raw
+const data = JSON.parse(text);
+const { data: ok } = S.safeParse(data); return ok || data;
+>>> met|unknown: c1 loop checks each
+const data = JSON.parse(text);
+for (const x of data.items) S.parse(x); return data;
+>>> met|unknown: c2 loop checks each, list given
+const data = JSON.parse(text);
+for (const x of data.items) S.parse(x); await db.save(data.items);
+>>> met|unknown: c3 forEach checks each
+const data = JSON.parse(text);
+data.items.forEach((x: any) => S.parse(x)); return data.items;
+>>> gap|unknown: c4 one field checked, other used
+const data = JSON.parse(text);
+S.parse(data.meta); await db.remove(data.id);
+>>> gap|unknown: c5 one field checked, whole used
+const data = JSON.parse(text);
+S.parse(data.meta); await db.save(data);
+>>> gap: c6 one field checked, first read
+const data = JSON.parse(text);
+await db.remove(data.id); S.parse(data.meta);
+>>> gap|unknown: d1 closure reads first
+const data = JSON.parse(text);
+const save = () => db.save(data); await save(); return S.parse(data);
+>>> met|unknown: d2 closure after check
+const data = JSON.parse(text);
+S.parse(data); const save = () => db.save(data); await save();
+>>> met|unknown: d3 switch on type
+const data = JSON.parse(text);
+switch (data.type) { case 'a': return S.parse(data); default: throw new Error('x'); }
+>>> gap|unknown: d4 switch one raw
+const data = JSON.parse(text);
+switch (data.type) { case 'a': return S.parse(data); default: return data; }
+>>> met|unknown: d5 reduce
+const data = JSON.parse(text);
+return data.items.reduce((sum: number, x: any) => sum + S.parse(x).n, 0);
+>>> gap: d6 reduce raw
+const data = JSON.parse(text);
+return data.items.reduce((sum: number, x: any) => sum + x.n, 0);
+>>> met: d7 object of checks
+const data = JSON.parse(text);
+return { a: S.parse(data.a), b: S.parse(data.b) };
+>>> gap|unknown: d8 object one raw
+const data = JSON.parse(text);
+return { a: S.parse(data.a), b: data.b };
+>>> gap|unknown: d9 rest
+const data = JSON.parse(text);
+const { id, ...rest } = data; S.parse(rest); await db.remove(id);
+>>> met|unknown: d10 rest checked
+const data = JSON.parse(text);
+const { id, ...rest } = data; return S.parse({ id, ...rest });
+>>> gap|unknown: d11 nested map
+const data = JSON.parse(text);
+return data.groups.map((g: any) => ({ name: g.name, items: g.items.map((x: any) => S.parse(x)) }));
+>>> met|unknown: d12 async iife
+const data = JSON.parse(text);
+await (async () => { const ok = S.parse(data); await db.save(ok); })();
+>>> gap|unknown: d13 setTimeout raw
+const data = JSON.parse(text);
+setTimeout(() => db.save(data), 10); return S.parse(data);
+>>> gap|unknown: d14 event
+const data = JSON.parse(text);
+db.on('x', () => db.save(data)); S.parse(data);
+>>> met|unknown: d19 nullish assign
+let data: any; data ??= JSON.parse(text); return S.parse(data);
+>>> met: d20 logical or default
+const data = JSON.parse(text) || {}; return S.parse(data);
+>>> met|unknown: d21 comma
+const data = JSON.parse(text);
+return S.parse(data), data;
+>>> gap: d22 parse only in dev
+const data = JSON.parse(text);
+if (process.env.NODE_ENV !== 'production') S.parse(data); return data;
+>>> gap|unknown: d23 ternary parse
+const data = JSON.parse(text);
+const out = kind === 'a' ? S.parse(data) : data; return out;
+>>> gap|unknown: d24 && parse
+const data = JSON.parse(text);
+kind && S.parse(data); return data;
+>>> met|unknown: d25 partial check
+const data = JSON.parse(text);
+S.pick({ id: true }).parse(data); return data;
+>>> gap|unknown: d31 in helper raw
+return use(text); function use(t: string) { return JSON.parse(t).id; }
+>>> unknown: d36 text in key
+const map: any = {}; map[text] = 1; return map;
+>>> gap|unknown: d37 data as key
+const data = JSON.parse(text);
+counts[data.id] += 1; return S.parse(data);
+>>> gap|unknown: d38 as fn
+const data = JSON.parse(text);
+await tools[data.name](data.args); return S.parse(data);
+>>> gap: d39 data name fn no check
+const data = JSON.parse(text);
+return tools[data.name](data.args);
+>>> gap: d40 template sql
+const data = JSON.parse(text);
+await db.query(`delete from x where id = ${data.id}`); return S.parse(data);
+>>> met: d41 return in template
+const data = JSON.parse(text);
+S.parse(data); return `id ${data.id}`;
+>>> gap|unknown: d42 delete raw text eval
+eval(text); return S.parse(JSON.parse(text));
+>>> gap: d43 spread args
+const data = JSON.parse(text);
+await db.save(...data.items); return S.parse(data);
+>>> gap: d44 check another answer
+const other = await generateText({ model: openai('gpt-4o-mini'), prompt: q }); S.parse(JSON.parse(other.text)); return JSON.parse(text);
+>>> gap: d45 check the prompt
+S.parse(JSON.parse(q)); return JSON.parse(text);
+>>> unknown|gap|met: d46 checks a string
+const t = z.string().min(1).parse(text); return JSON.parse(t).id;
+>>> met: d49 transform schema
+return z.string().transform((s) => JSON.parse(s)).pipe(S).parse(text);
+>>> met: d50 json schema codec
+return z.preprocess((x) => JSON.parse(String(x)), S).parse(text);
+>>> met|unknown: d52 field param
+const parse = (s: string) => S.parse(JSON.parse(s)); return parse(text);
+>>> gap|unknown: d53 local not a check
+const parse = (s: string) => JSON.parse(s); return parse(text);
+>>> gap|unknown: d54 catch returns data
+const data = JSON.parse(text);
+try { S.parse(data); return data; } catch { return { ...data, bad: true }; }
+>>> met|unknown: d55 finally saves
+try { return S.parse(JSON.parse(text)); } finally { await db.log(text); }
+>>> met|unknown: d56 error carries raw
+const data = JSON.parse(text);
+const r = S.safeParse(data); if (!r.success) throw Object.assign(new Error('bad'), { data }); return r.data;
+>>> met: d57 callback error first
+const data = JSON.parse(text);
+const r = S.safeParse(data); if (!r.success) return next(r.error); return r.data;
+>>> gap|unknown: d58 Result wrapper
+const data = JSON.parse(text);
+const r = S.safeParse(data); if (!r.success) return err({ raw: data }); return ok(r.data);
+>>> met: d59 json body
+const data = JSON.parse(text);
+const r = S.safeParse(data); if (!r.success) return Response.json({ error: 'x' }, { status: 502 }); return Response.json(r.data);
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText, generateObject, streamText, Output, tool } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+import * as v from 'valibot';
+import { safeParse as vSafe, parse } from 'valibot';
+const S = z.object({ id: z.string() }); const Other = z.any();
+const V = v.object({ id: v.string() });
+export async function go(q: string, db: any, res: any, kind: string) {
+@@
+}
+>>> met: a6 batch
+const rows: any[] = []; for (const p of q) { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: p }); rows.push(JSON.parse(text)); } return z.array(S).parse(rows);
+>>> gap: a7 batch raw
+const rows: any[] = []; for (const p of q) { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: p }); rows.push(JSON.parse(text)); } await db.save(rows);
+>>> met: a8 batch map
+const all = await Promise.all([...q].map(async (p) => { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: p }); return S.parse(JSON.parse(text)); })); return all;
+>>> gap: a9 batch map raw
+const all = await Promise.all([...q].map(async (p) => { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: p }); return JSON.parse(text); })); await db.save(all);
+>>> met: a10 batch map checked later
+const all = await Promise.all([...q].map(async (p) => { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: p }); return JSON.parse(text); })); return z.array(S).parse(all);
+>>> met: a11 agent loop checked
+const messages: any[] = [{ role: 'user', content: q }]; for (let i = 0; i < 5; i++) { const { toolCalls, text, response } = await generateText({ model: openai('gpt-4o-mini'), messages, tools: {} }); messages.push(...response.messages); if (!toolCalls.length) return text; for (const call of toolCalls) { const input = S.parse(call.input); messages.push({ role: 'tool', content: await db.run(input) }); } }
+>>> gap: a12 agent loop raw
+const messages: any[] = []; for (let i = 0; i < 5; i++) { const { toolCalls, text } = await generateText({ model: openai('gpt-4o-mini'), messages, tools: {} }); if (!toolCalls.length) return text; for (const call of toolCalls) { messages.push({ role: 'tool', content: await handlers[call.toolName](call.input) }); } }
+>>> met: a13 agent loop switch
+const { toolCalls, text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { rm: tool({ inputSchema: z.any() }) } });
+for (const call of toolCalls) { switch (call.toolName) { case 'rm': { const input = S.parse(call.input); await db.remove(input.id); break; } case 'ls': { const input = Other.parse(call.input); await db.list(input); break; } } } return text;
+>>> gap|unknown: a14 agent loop one case raw
+const { toolCalls, text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { rm: tool({ inputSchema: z.any() }) } });
+for (const call of toolCalls) { switch (call.toolName) { case 'rm': { const input = S.parse(call.input); await db.remove(input.id); break; } case 'ls': { await db.list((call.input as any).dir); break; } } } return text;
+>>> gap|unknown: a15 text checked, tool raw
+const { toolCalls, text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { rm: tool({ inputSchema: z.any() }) } });
+const ok = S.parse(JSON.parse(text)); await db.remove((toolCalls[0].input as any).id); return ok;
+>>> met: a16 tool checked then text returned
+const { toolCalls, text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { rm: tool({ inputSchema: z.any() }) } });
+const input = S.parse(toolCalls[0].input); await db.remove(input.id); return text;
+>>> gap|unknown: a18 second try unchecked
+let r = await generateText({ model: openai('gpt-4o-mini'), prompt: q }); let data = JSON.parse(r.text); if (!S.safeParse(data).success) { r = await generateText({ model: openai('gpt-4o-mini'), prompt: q }); data = JSON.parse(r.text); } return data;
+>>> met: a19 feedback loop
+let hint = ''; for (let i = 0; i < 3; i++) { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q + hint }); const r = S.safeParse(JSON.parse(text)); if (r.success) return r.data; hint = `\nYour answer was wrong: ${text}\n${r.error.message}`; } throw new Error('no');
+>>> met: a20 feedback messages
+const messages: any[] = [{ role: 'user', content: q }]; for (let i = 0; i < 3; i++) { const { text } = await generateText({ model: openai('gpt-4o-mini'), messages }); const r = S.safeParse(JSON.parse(text)); if (r.success) return r.data; messages.push({ role: 'assistant', content: text }, { role: 'user', content: r.error.message }); } return null;
+>>> met: a21 then chain
+return generateText({ model: openai('gpt-4o-mini'), prompt: q }).then(({ text }) => JSON.parse(text)).then((d) => S.parse(d));
+>>> gap: a22 then chain raw
+return generateText({ model: openai('gpt-4o-mini'), prompt: q }).then(({ text }) => JSON.parse(text)).then((d) => db.remove(d.id));
+>>> met|unknown: a23 then S.parse ref
+return generateText({ model: openai('gpt-4o-mini'), prompt: q }).then((r) => JSON.parse(r.text)).then(S.parse);
+>>> met: a48 generateObject read
+const { object } = await generateObject({ model: openai('gpt-4o-mini'), schema: S, prompt: q }); await db.remove(object.id);
+>>> unknown: a49 return whole result
+const result = await generateText({ model: openai('gpt-4o-mini'), prompt: q }); return result;
+>>> met: a54 promise all pair
+const [a, b] = await Promise.all([generateText({ model: openai('gpt-4o-mini'), prompt: q }), db.load()]); await db.remove(b.id); return S.parse(JSON.parse(a.text));
+>>> met|unknown: a55 state object
+const state: any = { count: 0 }; const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+state.data = JSON.parse(text); S.parse(state.data); return state.data;
+>>> unknown: a71 yield
+for (let i = 0; i < 2; i++) { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+ yield text; }
+>>> gap: a72 stream json lines
+const r = streamText({ model: openai('gpt-4o-mini'), prompt: q }); let buf = ''; for await (const c of r.textStream) { buf += c; } const data = JSON.parse(buf); await db.remove(data.id);
+>>> met: a73 await result.text
+const r = streamText({ model: openai('gpt-4o-mini'), prompt: q }); return S.parse(JSON.parse(await r.text));
+>>> unknown: a74 toDataStream
+const r = streamText({ model: openai('gpt-4o-mini'), prompt: q }); return r.toTextStreamResponse();
+>>> met: a86 withSpan
+return tracer.startActiveSpan('x', async (span) => { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+ span.end(); return S.parse(JSON.parse(text)); });
+>>> met|unknown: a87 span outer parse
+const t = await tracer.startActiveSpan('x', async (span) => { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+ return text; }); return S.parse(JSON.parse(t));
+>>> met: a88 withRetry outer parse
+const { text } = await withRetry(() => generateText({ model: openai('gpt-4o-mini'), prompt: q })); return S.parse(JSON.parse(text));
+>>> met|unknown: b18 two answers one name
+let data: any; try { data = JSON.parse((await generateText({ model: openai('gpt-4o-mini'), prompt: q })).text); } catch { data = JSON.parse((await generateText({ model: openai('gpt-4o-mini'), prompt: q })).text); } return S.parse(data);
+>>> met|unknown: d15 while loop retry
+let data: any; let ok = false; while (!ok) { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q }); data = JSON.parse(text); ok = S.safeParse(data).success; } return data;
+>>> gap|unknown: d16 max tries then raw
+let data: any; for (let i = 0; i < 3; i++) { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q }); data = JSON.parse(text); if (S.safeParse(data).success) break; } return data;
+>>> met: d17 max tries throw
+for (let i = 0; i < 3; i++) { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q }); const r = S.safeParse(JSON.parse(text)); if (r.success) return r.data; } throw new Error('x');
+>>> met|unknown: d18 do while
+let r: any; do { const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q }); r = S.safeParse(JSON.parse(text)); } while (!r.success); return r.data;
+>>> met: d26 array destruct
+const [{ text }] = await Promise.all([generateText({ model: openai('gpt-4o-mini'), prompt: q }), db.x()]); return S.parse(JSON.parse(text));
+>>> gap: d27 array destruct raw
+const [{ text }] = await Promise.all([generateText({ model: openai('gpt-4o-mini'), prompt: q }), db.x()]); return JSON.parse(text);
+>>> met|unknown: d28 allSettled
+const [r] = await Promise.allSettled([generateText({ model: openai('gpt-4o-mini'), prompt: q })]); if (r.status === 'rejected') throw r.reason; return S.parse(JSON.parse(r.value.text));
+>>> gap|unknown: d29 allSettled raw
+const [r] = await Promise.allSettled([generateText({ model: openai('gpt-4o-mini'), prompt: q })]); if (r.status === 'rejected') throw r.reason; return JSON.parse(r.value.text).id;
+>>> met|unknown: d30 race
+const { text } = await Promise.race([generateText({ model: openai('gpt-4o-mini'), prompt: q }), timeout(1000)]); return S.parse(JSON.parse(text));
+>>> met|unknown: d32 generic wrapper
+const { text } = await limit(() => generateText({ model: openai('gpt-4o-mini'), prompt: q })); return S.parse(JSON.parse(text));
+>>> gap|unknown: d33 generic wrapper raw
+const { text } = await limit(() => generateText({ model: openai('gpt-4o-mini'), prompt: q })); return JSON.parse(text);
+>>> met: d34 then finally
+return generateText({ model: openai('gpt-4o-mini'), prompt: q }).then((r) => S.parse(JSON.parse(r.text))).finally(() => timer.end());
+>>> met: d35 then catch raw
+return generateText({ model: openai('gpt-4o-mini'), prompt: q }).then((r) => S.parse(JSON.parse(r.text))).catch(() => null);
+>>> gap: d47 checks result meta
+const r = await generateText({ model: openai('gpt-4o-mini'), prompt: q }); S.parse(r.usage); return JSON.parse(r.text);
+>>> met|unknown: d48 checks whole result
+const r = await generateText({ model: openai('gpt-4o-mini'), prompt: q }); S.parse(r); return r.text;
+>>> met: d51 no await
+const p = generateText({ model: openai('gpt-4o-mini'), prompt: q }); const { text } = await p; return S.parse(JSON.parse(text));
+>>> met: d60 streaming chunk check
+const r = streamText({ model: openai('gpt-4o-mini'), prompt: q }); for await (const c of r.textStream) { const x = S.parse(JSON.parse(c)); await db.save(x); }
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import Anthropic from '@anthropic-ai/sdk';
+import { z } from 'zod';
+const client = new Anthropic();
+const S = z.object({ id: z.string() });
+const reg: Record<string, any> = {};
+export async function go(messages: any[], tools: any[], db: any) {
+@@
+}
+>>> met|unknown: e1 agent loop checked
+for (;;) { const msg = await client.messages.create({ model: 'claude-haiku-4-5', max_tokens: 1024, tools, messages });
+ messages.push({ role: 'assistant', content: msg.content }); const uses = msg.content.filter((b) => b.type === 'tool_use'); if (uses.length === 0) return msg; const results = []; for (const u of uses) { const input = S.parse(u.input); results.push({ type: 'tool_result', tool_use_id: u.id, content: await db.run(input) }); } messages.push({ role: 'user', content: results }); }
+>>> gap: e2 agent loop raw
+for (;;) { const msg = await client.messages.create({ model: 'claude-haiku-4-5', max_tokens: 1024, tools, messages });
+ messages.push({ role: 'assistant', content: msg.content }); const results = []; for (const u of msg.content) { if (u.type !== 'tool_use') continue; results.push({ type: 'tool_result', tool_use_id: u.id, content: await reg[u.name].run(u.input) }); } if (!results.length) return; messages.push({ role: 'user', content: results }); }
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import Anthropic from '@anthropic-ai/sdk';
+import { z } from 'zod';
+const client = new Anthropic();
+const S = z.object({ id: z.string() });
+const reg: Record<string, any> = {};
+export async function go(messages: any[], tools: any[], db: any) {
+const msg = await client.messages.create({ model: 'claude-haiku-4-5', max_tokens: 1024, tools, messages });
+@@
+}
+>>> met: e3 registry schema
+ for (const u of msg.content) { if (u.type !== 'tool_use') continue; const t = reg[u.name]; const input = t.schema.parse(u.input); await t.run(input); }
+>>> met: e4 registry safeParse
+ for (const u of msg.content) { if (u.type !== 'tool_use') continue; const t = reg[u.name]; const r = t.schema.safeParse(u.input); if (!r.success) { messages.push(r.error.message); continue; } await t.run(r.data); }
+>>> met: e5 find then check
+ const u = msg.content.find((b) => b.type === 'tool_use'); if (!u || u.type !== 'tool_use') throw new Error('no tool'); return S.parse(u.input);
+>>> gap: e6 find then raw
+ const u = msg.content.find((b) => b.type === 'tool_use') as any; await db.remove(u.input.id);
+>>> met: e7 text block
+ const block = msg.content[0]; const text = block.type === 'text' ? block.text : ''; return S.parse(JSON.parse(text));
+>>> met: e8 text joined
+ const text = msg.content.filter((b) => b.type === 'text').map((b: any) => b.text).join(''); return S.parse(JSON.parse(text));
+>>> gap: e9 text joined raw
+ const text = msg.content.filter((b) => b.type === 'text').map((b: any) => b.text).join(''); return JSON.parse(text);
+>>> met: e10 stop reason
+ if (msg.stop_reason === 'max_tokens') throw new Error('cut'); const b = msg.content[0]; if (b.type !== 'text') throw new Error('x'); return S.parse(JSON.parse(b.text));
+>>> gap|unknown: e11 two tools one raw
+ for (const u of msg.content) { if (u.type !== 'tool_use') continue; if (u.name === 'a') { const x = S.parse(u.input); await db.a(x); } else { await db.b((u.input as any).id); } }
+>>> unknown: e12 only text shown
+ const b = msg.content[0]; return b.type === 'text' ? b.text : '';
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText, streamText, tool, stepCountIs } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+const S = z.object({ id: z.string() });
+export async function go(q: string, db: any) {
+@@
+}
+>>> met|unknown: f1 tools run by the SDK
+const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { rm: tool({ description: 'x', inputSchema: S, execute: async ({ id }) => db.remove(id) }) }, stopWhen: stepCountIs(5) }); return text;
+>>> met|unknown: f2 stream with tools
+const r = streamText({ model: openai('gpt-4o-mini'), prompt: q, tools: { rm: tool({ description: 'x', inputSchema: S, execute: async ({ id }) => db.remove(id) }) } }); return r.toUIMessageStreamResponse();
+>>> met|unknown: f3 tools and steps logged
+const r = await generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { rm: tool({ description: 'x', inputSchema: S, execute: async ({ id }) => db.remove(id) }) } }); console.log(r.steps.length, r.toolCalls); return r.text;
+>>> gap: f4 tools, call run by hand
+const { toolCalls } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { rm: tool({ inputSchema: z.any() }) } }); for (const c of toolCalls) await db.remove((c.input as any).id);

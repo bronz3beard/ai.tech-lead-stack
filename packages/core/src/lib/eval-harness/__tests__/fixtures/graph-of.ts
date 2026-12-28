@@ -25,3 +25,29 @@ export async function graphOf(
     await rm(root, { recursive: true, force: true });
   }
 }
+
+export type Verdict = 'gap' | 'met' | 'unknown' | 'not-applicable';
+
+/** The verdict the graph gives for one requirement of the touchpoint in `file`. */
+export async function verdictOf(
+  files: Files,
+  file: string,
+  requirement: string
+): Promise<Verdict> {
+  const graph = await graphOf(files);
+  const t = graph.touchpoints.find((x) => x.file === file);
+  if (!t) throw new Error(`no touchpoint in ${file}`);
+  if (
+    graph.gaps.some(
+      (g) => g.touchpointId === t.id && g.requirement === requirement
+    )
+  )
+    return 'gap';
+  const lr7 = t.requirements.lr7.find((c) => c.id === requirement);
+  if (!lr7 && !t.requirements.required.includes(requirement))
+    return 'not-applicable';
+  const unseen = lr7
+    ? lr7.met === null
+    : t.unknown.includes(`control:${requirement}`);
+  return unseen ? 'unknown' : 'met';
+}

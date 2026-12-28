@@ -83,7 +83,7 @@ export const namesIn = (name: ts.BindingName): string[] =>
       );
 
 /** Declarations a scope node introduces for its own body. */
-function ownDeclarations(n: ts.Node): ts.BindingName[] {
+export function ownDeclarations(n: ts.Node): ts.BindingName[] {
   if (ts.isFunctionLike(n)) {
     const own = ts.isFunctionExpression(n) && n.name ? [n.name] : [];
     return [...own, ...n.parameters.map((p) => p.name)];

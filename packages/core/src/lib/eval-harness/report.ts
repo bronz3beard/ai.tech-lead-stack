@@ -51,8 +51,13 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Safeguards',
-    'retries, budgets or shape checks under other names; a check in a callback or in another function; an answer taken by `({ output } = …)`, without a declaration; a limit around all options at once, in a callback, in another function of the file, or two or more files away; a retry in the caller; a caller that limits other data, or a limit beside a raw value, gives `?`',
-    'a listed name that does not actually bound the input; a `.parse` of another library that checks no shape; raw text that a function gets before the check',
+    'retries or budgets under other names; a limit around all options at once, in a callback, in another function of the file, or two or more files away; a retry in the caller; a caller that limits other data, or a limit beside a raw value, gives `?`',
+    'a listed name that does not actually bound the input',
+  ],
+  [
+    'Answer checks',
+    'a check inside a function whose name does not say so (`save(data)`); `?` for a check that is not a schema’s `parse` (`isValid(data)`), for a function of the project between the answer and its check, for a raw answer that is also saved, returned or given to a function, for a failed check that is only logged, and for an answer kept in a property',
+    'a `.parse` of another library that checks no shape; a schema that takes anything (`z.any()`)',
   ],
   [
     'Context size',

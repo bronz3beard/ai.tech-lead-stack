@@ -4,7 +4,9 @@
  */
 import ts from 'typescript';
 
-import { oncePer } from './ast';
+import { enclosingFunction, importsOf, oncePer, unwrap } from './ast';
+import { declarationOf } from './classify-provider';
+import { importOf, isPackage } from './trace-client';
 import { isAssignment, readsAfter } from './variables';
 
 /** The methods of a schema that check a value. */
@@ -14,6 +16,59 @@ export const SCHEMA_CHECKS = new Set([
   'parseAsync',
   'safeParseAsync',
 ]);
+
+/** Their `parse` reads a format; it does not check a shape. */
+const FORMAT_PARSERS = new Set(
+  (
+    'JSON JSON5 json5 JSONC jsonc superjson SuperJSON devalue Date URL url path ' +
+    'qs querystring YAML yaml TOML toml Papa csv marked cheerio acorn'
+  ).split(' ')
+);
+/** By a package's or a global name: a `url` of this repository may be a
+ * schema. */
+export function isFormatParse({ expression: e }: ts.PropertyAccessExpression) {
+  if (!ts.isIdentifier(e) || !FORMAT_PARSERS.has(e.text)) return false;
+  const d = declarationOf(e);
+  if (d === null) return false;
+  if (!d) {
+    const from = importOf(e.getSourceFile(), e.text)?.ref.specifier;
+    return from === undefined || isPackage(from);
+  }
+  const text = d.initializer?.getText().slice(0, 100) ?? '';
+  const from = /^[(\s]*(?:await\s+)?(?:require|import)\(\s*['"]([^'"]*)/.exec(
+    text
+  );
+  return !!from && isPackage(from[1]);
+}
+
+/** The last name of a function: `parse` for `S.parse`, and for `p` after
+ * `import { parse as p }`. */
+export function nameOf(f: ts.Expression): string {
+  const e = unwrap(f);
+  if (ts.isPropertyAccessExpression(e)) return e.name.text;
+  if (!ts.isIdentifier(e)) return '';
+  const name = importOf(e.getSourceFile(), e.text)?.name ?? 'default';
+  return name === 'default' ? e.text : name;
+}
+
+const VALIBOT = 'valibot';
+/** What a schema check gets: `S.parse(x)`, or `v.parse(S, x)` of valibot;
+ * undefined for any other call. */
+export function checkedBy(call: ts.CallExpression): ts.Expression | undefined {
+  if (!SCHEMA_CHECKS.has(nameOf(call.expression))) return undefined;
+  const e = unwrap(call.expression);
+  const root = ts.isPropertyAccessExpression(e) ? unwrap(e.expression) : e;
+  if (ts.isIdentifier(root) && declarationOf(root) === undefined) {
+    const sf = call.getSourceFile();
+    const from =
+      importOf(sf, root.text)?.ref ??
+      importsOf(sf).find((r) => r.namespace === root.text);
+    if (from?.specifier === VALIBOT) return call.arguments[1];
+  }
+  return ts.isPropertyAccessExpression(e) && !isFormatParse(e)
+    ? call.arguments[0]
+    : undefined;
+}
 
 /** The code in `node`, or all that runs after it. It runs only when the check
  * passed, or, when that is not sure, after an answer that something uses. */
@@ -31,11 +86,20 @@ export function calledAs({ expression: e }: ts.CallExpression): string {
     : '';
 }
 
-export const isLog = (n: ts.Node): n is ts.CallExpression =>
-  ts.isCallExpression(n) &&
-  /^(?:console\.|log(?:ger)?\.(?:trace|debug|info|log|warn|error)$)/.test(
-    calledAs(n)
+/** `console.log(…)`, `logger.info(…)`, `this.log.warn(…)`. */
+export function isLog(n: ts.Node): n is ts.CallExpression {
+  if (!ts.isCallExpression(n)) return false;
+  const e = n.expression;
+  if (!ts.isPropertyAccessExpression(e)) return false;
+  const { expression: of, name } = e;
+  const last = ts.isPropertyAccessExpression(of) ? of.name : of;
+  if (!ts.isIdentifier(last)) return false;
+  return (
+    last.text === 'console' ||
+    (/^log(?:ger)?$/i.test(last.text) &&
+      /^(?:trace|debug|info|log|warn|error|fatal)$/.test(name.text))
   );
+}
 
 /** Only turns a value into text. */
 export const isText = (n: ts.Node): n is ts.CallExpression =>
@@ -100,6 +164,19 @@ function leaves(s: ts.Statement | undefined): boolean {
   );
 }
 
+/** Whether a `catch` may leave: it does so sometimes, or it calls something
+ * that is no log. */
+const mayLeave = oncePer((block: ts.Block): boolean => {
+  const todo: ts.Node[] = [block];
+  for (let n = todo.pop(); n; n = todo.pop()) {
+    if (ts.isStatement(n) && n !== block && !ts.isBlock(n) && leaves(n))
+      return true;
+    if (ts.isCallExpression(n) && !isLog(n)) return true;
+    if (!ts.isFunctionLike(n)) ts.forEachChild(n, (c) => void todo.push(c));
+  }
+  return false;
+});
+
 /** Whether a check passed when a value is true, and when it is false. */
 interface Truth {
   whenTrue: boolean;
@@ -116,6 +193,9 @@ const PARTS = new Map([
   ['success', GOOD],
   ['data', GOOD],
   ['error', BAD],
+  // valibot
+  ['output', GOOD],
+  ['issues', BAD],
 ]);
 const not = ({ whenTrue, whenFalse }: Truth): Truth => ({
   whenTrue: whenFalse,
@@ -189,7 +269,15 @@ export const regionsOf = oncePer((check: ts.CallExpression) => {
       to && ts.isObjectBindingPattern(to)
         ? new Map(to.elements.map((x) => [x.name.getText(), x]))
         : null;
-    if (!reads) isUsed = true;
+    if (!reads) {
+      isUsed = true;
+      // The variable gets other values too: code after them may ask it.
+      const { left } = e.parent as Partial<ts.BinaryExpression>;
+      const kept = left && ts.isIdentifier(left) && declarationOf(left);
+      let at = e;
+      while (kept && at.parent.pos >= kept.end) at = at.parent;
+      after(at, false);
+    }
     for (const [name, all] of reads ?? []) {
       const part = parts?.get(name);
       const says = parts
@@ -246,9 +334,7 @@ export const regionsOf = oncePer((check: ts.CallExpression) => {
     }
   };
 
-  const method = ts.isPropertyAccessExpression(check.expression)
-    ? check.expression.name.text
-    : '';
+  const method = nameOf(check.expression);
   add({
     of: check,
     says: method.startsWith('safe') ? 'answer' : 'throws',
@@ -276,6 +362,11 @@ export const regionsOf = oncePer((check: ts.CallExpression) => {
       else isUsed = true;
     } else {
       isUsed = true;
+      // `list.filter((x) => S.safeParse(x).success)`: the list may be checked.
+      const isGiven = ts.isReturnStatement(p) || ts.isArrowFunction(p);
+      const f = isGiven && enclosingFunction(e);
+      if (f && ts.isCallExpression(outerOf(f).parent))
+        after(outerOf(f).parent, false);
       if (isLater) after(e, false);
       else if (typeof says !== 'string') test(v, e, says);
     }
@@ -287,8 +378,13 @@ export const regionsOf = oncePer((check: ts.CallExpression) => {
  * so, or no check guards it. */
 export type Cover = 'checked' | 'maybe' | 'open';
 
-/** Each part of the code → where what `regions` guard in it begins. */
-function startsOf(regions: readonly Region[]) {
+/** Each part of the code → where what `regions` guard in it begins.
+ * `catchLeaves`: whether a `catch` goes away, so that what comes after its
+ * `try` ran only when the check passed. */
+function startsOf(
+  regions: readonly Region[],
+  catchLeaves: (block: ts.Block) => boolean
+) {
   const out = new Map<ts.Node, number>();
   for (const { node, isAfter } of regions) {
     if (!isAfter) out.set(node, node.pos);
@@ -302,30 +398,36 @@ function startsOf(regions: readonly Region[]) {
         p &&
         ts.isTryStatement(p) &&
         p.tryBlock === part &&
-        (!p.catchClause || leaves(p.catchClause.block));
+        (!p.catchClause || catchLeaves(p.catchClause.block));
       at = goesOn ? p : null;
     }
   }
-  /** The first start in the parts around a node. */
-  const known = new Map<ts.Node, number>();
-  return (n: ts.Node): number => {
-    const path: ts.Node[] = [];
-    let x = n;
-    for (; x && !known.has(x); x = x.parent) path.push(x);
-    let first = known.get(x) ?? Infinity;
-    for (const y of path.reverse()) {
-      first = Math.min(first, out.get(y) ?? Infinity);
-      known.set(y, first);
-    }
-    return first;
-  };
+  return out;
 }
 
 export function coverOf(regions: readonly Region[]) {
-  const sure = startsOf(regions.filter((r) => r.isSure));
-  const maybe = startsOf(regions.filter((r) => !r.isSure));
+  const sure = startsOf(
+    regions.filter((r) => r.isSure),
+    leaves
+  );
+  const maybe = startsOf(regions, mayLeave);
+  /** The first starts in the parts around a node. */
+  const known = new Map<ts.Node, { sure: number; maybe: number }>();
   return (use: ts.Node): Cover => {
-    if (sure(use) <= use.end) return 'checked';
-    return maybe(use) <= use.end ? 'maybe' : 'open';
+    const path: ts.Node[] = [];
+    let x = use;
+    for (; x && !known.has(x); x = x.parent) path.push(x);
+    let first = known.get(x) ?? { sure: Infinity, maybe: Infinity };
+    for (let y = path.pop(); y; y = path.pop()) {
+      const [a = Infinity, b = Infinity] = [sure.get(y), maybe.get(y)];
+      if (a < first.sure || b < first.maybe)
+        first = {
+          sure: Math.min(a, first.sure),
+          maybe: Math.min(b, first.maybe),
+        };
+      known.set(y, first);
+    }
+    if (first.sure <= use.end) return 'checked';
+    return first.maybe <= use.end ? 'maybe' : 'open';
   };
 }

@@ -10,6 +10,7 @@ import {
   type Cover,
   coverOf,
   isError,
+  isFormatParse,
   isLog,
   isTested,
   isText,
@@ -19,7 +20,6 @@ import {
 } from './checks';
 import type { Control } from './detect-controls';
 import { callAt } from './detect-direct-calls';
-import { isFormatParse } from './detect-safeguards';
 import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';

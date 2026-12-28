@@ -4,9 +4,9 @@ import ts from 'typescript';
 
 import { callsOf, enclosingFunction, lineOf, unwrap } from './ast';
 import { declarationOf } from './classify-provider';
+import { nameOf } from './checks';
 import { callAt } from './detect-direct-calls';
 import { agentCommandsOf } from './detect-other';
-import { parseOfResult } from './detect-safeguards';
 import { reaches } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
@@ -210,21 +210,14 @@ function resultCalls(sf: ts.SourceFile, t: Call): ts.CallExpression[] {
   return call ? [call] : [];
 }
 
-/** The body of the function around a call, or the whole file. */
-function scopeOf(sf: ts.SourceFile, call: ts.CallExpression): ts.Node {
-  const fn = enclosingFunction(call);
-  return fn && 'body' in fn && fn.body ? fn.body : sf;
-}
-
 /** What is done with each result of a touchpoint. */
 const usesOf = (sf: ts.SourceFile, t: Call) =>
   resultCalls(sf, t).map((call) => {
-    const at = { scope: scopeOf(sf, call), call };
     const isData =
       t.class === 'structured-output' &&
       !t.usesSchema &&
       /^(?:generate|stream)(?:Object|Text)$/.test(t.callee);
-    return { use: useOfResult({ ...at, isData }), check: parseOfResult(at) };
+    return useOfResult({ call, isData });
   });
 
 /** `CL-TYPE` is unknown for data that is used where a check may not have passed;
@@ -243,7 +236,7 @@ export function typeNotes({
     if (!sf) return [];
     const uses = usesOf(sf, t).map((u) => u.use);
     const isAgent = t.class === 'agent-cli';
-    const isText = isAgent || t.class === 'text-generation';
+    const isText = isAgent || /^(?:text-generation|tool-use)$/.test(t.class);
     const isUnknown =
       uses.includes('unsure') ||
       (isText && uses.includes('open')) ||
@@ -282,9 +275,9 @@ export function typeControls({
     const uses = usesOf(sf, t);
     const parse = uses[0]?.check;
     if (!parse || uses.some((u) => u.use !== 'checked')) return [];
-    if (!ts.isPropertyAccessExpression(parse.expression)) return [];
-    const how = parse.expression.name.text;
-    return own(`${how} of the result at line ${lineOf(sf, parse)}`);
+    return own(
+      `${nameOf(parse.expression)} of the result at line ${lineOf(sf, parse)}`
+    );
   });
 }
 

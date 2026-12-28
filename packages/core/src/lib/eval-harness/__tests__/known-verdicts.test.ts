@@ -1,30 +1,4 @@
-import { type Files, graphOf } from './fixtures/graph-of';
-
-type Verdict = 'gap' | 'met' | 'unknown' | 'not-applicable';
-
-/** The verdict the graph gives for one requirement of the touchpoint in `file`. */
-async function verdictOf(
-  files: Files,
-  file: string,
-  requirement: string
-): Promise<Verdict> {
-  const graph = await graphOf(files);
-  const t = graph.touchpoints.find((x) => x.file === file);
-  if (!t) throw new Error(`no touchpoint in ${file}`);
-  if (
-    graph.gaps.some(
-      (g) => g.touchpointId === t.id && g.requirement === requirement
-    )
-  )
-    return 'gap';
-  const lr7 = t.requirements.lr7.find((c) => c.id === requirement);
-  if (!lr7 && !t.requirements.required.includes(requirement))
-    return 'not-applicable';
-  const unseen = lr7
-    ? lr7.met === null
-    : t.unknown.includes(`control:${requirement}`);
-  return unseen ? 'unknown' : 'met';
-}
+import { type Files, type Verdict, verdictOf } from './fixtures/graph-of';
 
 const BUDGET = 'LR7-context-budget';
 const prompt = (name: string) =>
@@ -253,7 +227,8 @@ const CASES: Case[] = [
   ['D8', 'a failed check returns before the data is used', { 'b.ts': text("  const r = S.safeParse(JSON.parse(text));\n  if (!r.success) return null;\n  return r.data;") }, 'b.ts', 'CL-TYPE', 'met'],
   ['D8', 'a failed check gives a default', { 'b.ts': text("  try {\n    return S.parse(JSON.parse(text));\n  } catch {\n    return {};\n  }") }, 'b.ts', 'CL-TYPE', 'met'],
   ['D8', 'each try of a loop is checked', { 'b.ts': call("  await writeFile('x', q);\n  for (;;) {\n    const { text } = await generateText({ model, prompt: q });\n    const r = S.safeParse(JSON.parse(text));\n    if (r.success) return r.data;\n  }") }, 'b.ts', 'CL-TYPE', 'met'],
-  ['D8', 'the text is logged and saved, then checked', { 'b.ts': text("  console.log(text);\n  await writeFile('raw', text);\n  return S.parse(JSON.parse(text));") }, 'b.ts', 'CL-TYPE', 'met'],
+  ['D8', 'the text is saved before the check', { 'b.ts': text("  await writeFile('raw', text);\n  return S.parse(JSON.parse(text));") }, 'b.ts', 'CL-TYPE', 'unknown'],
+  ['D8', 'the text is logged, then checked', { 'b.ts': text("  console.log(text);\n  return S.parse(JSON.parse(text));") }, 'b.ts', 'CL-TYPE', 'met'],
   ['D8', 'the data is logged, then checked', { 'b.ts': text("  const data = JSON.parse(text);\n  if (!data) return null;\n  console.log('got', JSON.stringify(data.id));\n  S.parse(data);\n  return data;") }, 'b.ts', 'CL-TYPE', 'met'],
   ['D8', 'the data is read in a try, then checked', { 'b.ts': text("  let data;\n  try {\n    data = JSON.parse(text);\n  } catch {\n    return null;\n  }\n  return S.parse(data);") }, 'b.ts', 'CL-TYPE', 'met'],
   ['D8', 'the data is checked in one branch only', { 'b.ts': text("  if (q) S.parse(JSON.parse(text));\n  return JSON.parse(text);") }, 'b.ts', 'CL-TYPE', 'gap'],

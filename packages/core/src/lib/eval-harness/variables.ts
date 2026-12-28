@@ -5,7 +5,7 @@
 import ts from 'typescript';
 
 import { oncePer } from './ast';
-import { declarationOf, namesIn } from './classify-provider';
+import { declarationOf, namesIn, ownDeclarations } from './classify-provider';
 
 /** `a.name`, `{ name: … }`, `{ name: x } = …`: a name, not a use of a value. */
 export const isName = (n: ts.Node) => {
@@ -34,35 +34,70 @@ const isScope = (n: ts.Node) =>
   ts.isCatchClause(n) ||
   ts.isIterationStatement(n, false);
 
+/** Where a name is written that declares `id`: of a variable, a parameter or a
+ * loop. */
+function writtenAt(id: ts.Identifier): ts.BindingName | undefined {
+  const d = declarationOf(id);
+  if (d !== null) return d?.name;
+  for (let n: ts.Node | undefined = id.parent; n; n = n.parent) {
+    const own = ownDeclarations(n).find((b) => namesIn(b).includes(id.text));
+    if (own) return own;
+  }
+  return undefined;
+}
+
 /** Where each variable of a file is read, and where it is set again. */
 const usesIn = oncePer((sf: ts.SourceFile) => {
-  const out = new Map<ts.VariableDeclaration, Map<string, Uses>>();
-  /** `names`: the uses of each name in the scope around `n`. */
-  const visit = (n: ts.Node, names: Map<string, Uses>): void => {
+  const out = new Map<ts.BindingName, Map<string, Uses>>();
+  /** `names`: the uses of each name in the scope around `n`. A list, for code
+   * can be nested deeper than the stack allows. */
+  const todo = [{ n: sf as ts.Node, names: new Map<string, Uses>() }];
+  for (let next = todo.pop(); next; next = todo.pop()) {
+    const { n, names } = next;
     if (ts.isIdentifier(n) && !isName(n)) {
       let uses = names.get(n.text);
       if (!uses) {
-        const d = declarationOf(n);
-        const known = (d && out.get(d)) ?? new Map<string, Uses>();
+        const at = writtenAt(n);
+        const known = (at && out.get(at)) ?? new Map<string, Uses>();
         uses = known.get(n.text) ?? { read: [], set: [] };
-        if (d) out.set(d, known.set(n.text, uses));
+        if (at) out.set(at, known.set(n.text, uses));
         names.set(n.text, uses);
       }
       const isSet = isAssignment(n.parent) && n.parent.left === n;
       uses[isSet ? 'set' : 'read'].push(n);
     }
     const inner = isScope(n) ? new Map<string, Uses>() : names;
-    ts.forEachChild(n, (c) => visit(c, inner));
-  };
-  visit(sf, new Map());
+    ts.forEachChild(n, (c) => void todo.push({ n: c, names: inner }));
+  }
   return out;
 });
 
 const usesOf = (d: ts.VariableDeclaration, name: string) =>
-  usesIn(d.getSourceFile()).get(d)?.get(name);
+  usesIn(d.getSourceFile()).get(d.name)?.get(name);
+
+/** The reads of the variable that `name` declares or stands for, and every
+ * value it gets, the first one too. */
+export function historyOf(name: ts.Identifier): {
+  read: readonly ts.Identifier[];
+  values: readonly ts.Expression[];
+} {
+  let at: ts.BindingName | undefined = name;
+  while (at && ts.isBindingElement(at.parent)) at = at.parent.parent;
+  const all = usesIn(name.getSourceFile());
+  if (at && !all.has(at)) at = writtenAt(name);
+  const { read = [], set = [] } = (at && all.get(at)?.get(name.text)) ?? {};
+  const first = at && ts.isVariableDeclaration(at.parent) && at.parent;
+  return {
+    read,
+    values: [
+      ...(first && first.initializer ? [first.initializer] : []),
+      ...set.map((s) => (s.parent as ts.BinaryExpression).right),
+    ],
+  };
+}
 
 /** `null`, `undefined`, `''`, `{}` or `[]`. */
-const isEmpty = (e: ts.Expression) =>
+export const isEmpty = (e: ts.Expression) =>
   e.getFullWidth() < 100 &&
   /^(?:null|undefined|''|""|\{\s*\}|\[\s*\])$/.test(e.getText());
 
