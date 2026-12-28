@@ -78,7 +78,7 @@ describe('detectSafeguards: retry by loop', () => {
       [
         'while (true) {',
         '  const r = await generateText({});',
-        '  const ok = schema.safeParse(r.output);',
+        '  const ok = schema.safeParse(r.output); if (ok.success) break;',
         '}',
       ],
       'loop-parse@4',

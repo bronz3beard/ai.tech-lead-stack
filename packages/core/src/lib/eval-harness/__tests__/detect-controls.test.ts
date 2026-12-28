@@ -200,6 +200,8 @@ describe('typeControls: what counts as a check of the shape', () => {
     'let d = r.text; d = other; return Schema.parse(d);',
     'const d = d.x; return Schema.parse(d);',
     'return Schema.parse(r.text && config);',
+    'Schema.safeParse(r.text); return r.text;',
+    'const ok = Schema.safeParse(r.text); return r.text;',
     "const yaml = require('yaml'); return yaml.parse(r.text);",
     "var qs = require('qs'); return qs.parse(r.text);",
     "const qs = (await import('qs')).default; return qs.parse(r.text);",
@@ -485,7 +487,7 @@ describe('an agent command', () => {
     ],
     [
       'parsed, taken apart',
-      "const [bin, ...rest] = ['codex', 'exec', q];\nconst out = cp.execFileSync(bin, rest);\nS.safeParse(out);",
+      "const [bin, ...rest] = ['codex', 'exec', q];\nconst out = cp.execFileSync(bin, rest);\ngo(S.safeParse(out));",
       ['safeParse of the result at line 4'],
     ],
     [

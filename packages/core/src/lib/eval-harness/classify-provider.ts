@@ -75,7 +75,7 @@ function created(provider: string, call: ts.CallExpression): Candidate {
 }
 
 /** The names a binding (identifier or destructuring pattern) introduces. */
-const namesIn = (name: ts.BindingName): string[] =>
+export const namesIn = (name: ts.BindingName): string[] =>
   ts.isIdentifier(name)
     ? [name.text]
     : name.elements.flatMap((e) =>

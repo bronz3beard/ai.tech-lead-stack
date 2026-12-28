@@ -6,7 +6,7 @@
 import ts from 'typescript';
 
 import { callsOf, lineOf, objectKeys, oncePer, unwrap } from './ast';
-import { bindingOf, declarationOf } from './classify-provider';
+import { bindingOf, declarationOf, namesIn } from './classify-provider';
 import type { Touchpoint } from './inventory-schema';
 import { optionAt } from './options';
 import { importOf, isPackage } from './trace-client';
@@ -164,6 +164,33 @@ export const SCHEMA_CHECKS = new Set([
   'safeParseAsync',
 ]);
 
+/** How often each name is written in a part of a file. */
+const nameCounts = oncePer((scope: ts.Node) => {
+  const out = new Map<string, number>();
+  const visit = (n: ts.Node): void => {
+    if (ts.isIdentifier(n)) out.set(n.text, (out.get(n.text) ?? 0) + 1);
+    ts.forEachChild(n, visit);
+  };
+  visit(scope);
+  return out;
+});
+
+/** Whether a check can stop bad data: it throws in time, or its answer is
+ * used. `S.safeParse(x);` alone changes nothing. */
+export function stopsBadData(check: ts.CallExpression): boolean {
+  const method = calleeName(check);
+  let outer: ts.Node = check;
+  while (ts.isExpression(outer.parent) && unwrap(outer.parent) === check)
+    outer = outer.parent;
+  const p = outer.parent;
+  const isInTime = method === 'parseAsync' && ts.isAwaitExpression(outer);
+  if (method === 'parse' || isInTime) return true;
+  if (ts.isExpressionStatement(p)) return false;
+  if (!ts.isVariableDeclaration(p)) return true;
+  const counts = nameCounts(enclosingFunction(check) ?? check.getSourceFile());
+  return namesIn(p.name).some((name) => (counts.get(name) ?? 0) > 1);
+}
+
 /** Each call → the first shape check of its result inside a scope, and the
  * first `JSON.parse` or the like of it. */
 const parsesIn = oncePer((scope: ts.Node) => {
@@ -179,7 +206,8 @@ const parsesIn = oncePer((scope: ts.Node) => {
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
       SCHEMA_CHECKS.has(node.expression.name.text) &&
-      node.arguments[0]
+      node.arguments[0] &&
+      stopsBadData(node)
     ) {
       const { out, done } = isFormatParse(node.expression) ? format : shape;
       const calls = callsBehind(node.arguments[0]);

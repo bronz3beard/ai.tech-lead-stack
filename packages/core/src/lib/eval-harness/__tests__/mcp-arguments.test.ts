@@ -92,6 +92,46 @@ it.each<[string, string, string]>([
     '(r) => map[r.params.name](r.params.arguments)',
     '? 0',
   ],
+  [
+    'read before the check',
+    `(r) => { ${TAKE} remove(args.id); return S.parse(args); }`,
+    'checked, read',
+  ],
+  [
+    'passed on before the check',
+    `(r) => { ${TAKE} save(args); return S.parse(args); }`,
+    'checked, save 0',
+  ],
+  [
+    'checked in the same call',
+    `(r) => { ${TAKE} return save(S.parse(args), args); }`,
+    'checked',
+  ],
+  [
+    'checked, and the answer left out',
+    `(r) => { ${TAKE} S.safeParse(args); return args.id; }`,
+    'read',
+  ],
+  [
+    'checked, and the answer never looked at',
+    `(r) => { ${TAKE} const ok = S.safeParse(args); return args.id; }`,
+    'read',
+  ],
+  [
+    'checked, and the answer taken apart',
+    `(r) => { ${TAKE} const { success } = S.safeParse(args); if (!success) return; return args.id; }`,
+    'checked',
+  ],
+  [
+    'checked without waiting for it',
+    `(r) => { ${TAKE} S.parseAsync(args); return args.id; }`,
+    'read',
+  ],
+  [
+    'checked, and waited for',
+    `async (r) => { ${TAKE} await S.parseAsync(args); return args.id; }`,
+    'checked',
+  ],
   ['checked later', '(r) => S.parseAsync(r.params.arguments)', 'checked'],
   [
     'checked later, without a throw',

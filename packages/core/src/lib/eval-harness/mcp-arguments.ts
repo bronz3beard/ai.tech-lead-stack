@@ -8,7 +8,11 @@ import { lineOf, unwrap } from './ast';
 import { type Callee, calleesIn, isFunction } from './callees';
 import type { Control } from './detect-controls';
 import { callAt } from './detect-direct-calls';
-import { isFormatParse, SCHEMA_CHECKS } from './detect-safeguards';
+import {
+  isFormatParse,
+  SCHEMA_CHECKS,
+  stopsBadData,
+} from './detect-safeguards';
 import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
@@ -156,8 +160,9 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
       ts.isPropertyAccessExpression(e) &&
       SCHEMA_CHECKS.has(e.name.text) &&
       !isFormatParse(e);
-    if (isCheck && i === 0 && left.length === 0) checks.push(call);
-    else
+    if (isCheck && i === 0 && left.length === 0) {
+      if (stopsBadData(call)) checks.push(call);
+    } else
       passed.push({
         callee: calleeName(e),
         to: e,
@@ -213,13 +218,23 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
   if (parameter) bind(parameter.name, rest);
   if (fn.body) visit(fn.body);
 
-  const parts = new Set(checks.map(partOf));
-  const isOpen = (n: ts.Node): boolean =>
-    !parts.has(n) && (n === fn || isOpen(n.parent));
+  /** Each part of the function with a check → where the first one ends. */
+  const checkedFrom = new Map<ts.Node, number>();
+  for (const c of checks) {
+    const part = partOf(c);
+    if (!checkedFrom.has(part)) checkedFrom.set(part, c.end);
+  }
+  /** Whether no check runs before the arguments are used at `at`. */
+  const isOpen = (n: ts.Node, from = n.end): boolean => {
+    for (let x = n; ; x = x.parent) {
+      if ((checkedFrom.get(x) ?? Infinity) <= from) return false;
+      if (x === fn) return true;
+    }
+  };
   return {
     checked: checks.length > 0,
-    read: reads.some(isOpen),
-    lost: lost.some(isOpen),
+    read: reads.some((n) => isOpen(n)),
+    lost: lost.some((n) => isOpen(n)),
     passed: passed
       .filter((p) => isOpen(p.node))
       .map(({ node: _call, ...p }) => p),
