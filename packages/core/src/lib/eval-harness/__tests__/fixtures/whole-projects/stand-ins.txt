@@ -808,7 +808,7 @@ class Canned:
 
 def test_answer():
     assert Desk(Canned()).answer("say hi") == "hi"
->>> eval tick: Python, a tool of an eval with the same method as the agent
+>>> eval tick: Python, a tool and a store of an eval with methods of the same name
 --- evals/run.py
 from agent.agent import Agent
 
@@ -818,4 +818,24 @@ class Weather:
     def run(self, text):
         return "sunny in " + text
 
-assert "sunny" in Agent(tools=[Weather()]).run("Weather in Paris?")
+class Notes:
+    def __init__(self):
+        self.rows = []
+
+    def create(self, row):
+        self.rows.append(row)
+
+agent = Agent(tools=[Weather()], store=Notes())
+assert "sunny" in agent.run("Weather in Paris?")
+>>> no eval tick: Python, a client of an eval with a class in a class
+--- evals/run.py
+from agent.agent import Agent
+
+class Replay:
+    class chat:
+        class completions:
+            @staticmethod
+            def create(**options):
+                return "sunny"
+
+assert "sunny" in Agent(Replay()).run("Weather in Paris?")

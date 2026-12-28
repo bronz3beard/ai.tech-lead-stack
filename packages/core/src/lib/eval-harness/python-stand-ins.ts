@@ -175,11 +175,28 @@ export function pythonStandIns({
     callee: string;
     isEval: boolean;
   }): boolean => {
-    const last = callee.split('.').at(-1)!;
+    const [last, ...before] = callee.split('.').reverse();
     const asked = callee === 'endpoint' ? SENDS : `${last}(?:_\\w+)?`;
     const isAsked = new RegExp(`^(?:${asked}|__getattr__)$`);
     const doesLead = (p: Part) => leads.has(nodeOf(p));
     const placesOf = insteadIn(surely);
+    /** Whether the test also has the names on the way to the method: `responses`
+     * of `client.responses.create`. */
+    const hasNames = oncePer((_: null) => {
+      const all = new Set(own);
+      for (const p of all) for (const m of names.allInside(p)) all.add(m);
+      return before.every((name) => {
+        const word = new RegExp(`\\b${name}\\b`);
+        return [...all].some((p) => {
+          effort.left -= sizeOf(p);
+          return p.lines.some(
+            (l) =>
+              word.test(l.text) ||
+              names.textsIn(p, l).some((t) => word.test(t.text))
+          );
+        });
+      });
+    });
     /** A class of the test that answers in the place of the client, and does not
      * pass on to the real one. */
     const answers = oncePer((p: Part): boolean =>
@@ -189,7 +206,11 @@ export function pythonStandIns({
         const passesOn = new RegExp(
           `\\.\\s*${m.name}\\s*\\(|\\bgetattr\\s*\\(`
         );
-        return !doesLead(m) && !m.lines.some((l) => passesOn.test(l.text));
+        return (
+          !doesLead(m) &&
+          !m.lines.some((l) => passesOn.test(l.text)) &&
+          (m.name === '__getattr__' || hasNames(null))
+        );
       })
     );
     if (isEval && isHanded({ own, fixtures, effort }, answers)) return true;
