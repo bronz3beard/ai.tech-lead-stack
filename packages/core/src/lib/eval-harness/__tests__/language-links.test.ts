@@ -649,18 +649,28 @@ const HOSTILE: [string, string[]][] = [
     ],
   ],
   ['a.rs', ['\n', 'use a::{', 'use a;\n', 'pub(', 'fn a\n', 'use a::b as ']],
-  ['a.swift', ['\n', 'import a\n', '@a ', 'func a\n']],
+  ['a.swift', ['\n', 'import a\n', '@a ', 'func a\n', '#']],
   ['a.dart', ['\n', 'a ', 'a\n', 'a<', 'import "a";\n', 'class A\n']],
   ['b.rb', ['%w[', '%(', '(/']],
   ['b.ex', ['~s(', '~r/']],
-  ['b.rs', ['r##"', '#"', 'enum A ', 'enum A {']],
+  ['b.rs', ['#', 'r##"', '#"', 'enum A ', 'enum A {']],
   ['b.kt', ['class A<', 'fun <A, ', 'enum class A {']],
 ];
+/** The processor time of a file, in milliseconds. The time on the clock also
+ * counts what other programs do. */
+function timeOf(file: string, text: string) {
+  const started = process.cpuUsage();
+  links({ [file]: text }, file);
+  const { user, system } = process.cpuUsage(started);
+  return (user + system) / 1000;
+}
 describe.each(HOSTILE)('a hostile 1 MB %s', (file, parts) => {
   it.each(parts)('%j ends within 2 seconds', (part) => {
     const text = part.repeat(1_000_000 / part.length);
-    const started = Date.now();
-    links({ [file]: text }, file);
-    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(timeOf(file, text)).toBeLessThan(2_000);
   });
+});
+it.each(['a.rs', 'a.swift'])('a string of # in %s is read once', (file) => {
+  const text = `let s = "${'#'.repeat(200_000)} end";\n`;
+  expect(timeOf(file, text)).toBeLessThan(2_000);
 });

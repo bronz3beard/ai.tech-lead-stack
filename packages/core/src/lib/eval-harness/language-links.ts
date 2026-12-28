@@ -92,7 +92,7 @@ function withoutRawStrings({ code, uncommented }: Lexed) {
   let out = '';
   let from = 0;
   const unclosed = new Set<string>();
-  for (const m of uncommented.matchAll(/(#+)"/g)) {
+  for (const m of uncommented.matchAll(/(?<!#)(#+)"/g)) {
     const close = `"${m[1]}`;
     if (m.index < from || unclosed.has(close)) continue;
     const end = uncommented.indexOf(close, m.index + m[0].length);
