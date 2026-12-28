@@ -151,6 +151,7 @@ const FORMS: Record<string, { judges: string[]; shows: string[] }> = {
       'assert {:ok, ^want} = †',
       '{:ok, :refund} = †',
       '%{label: "refund"} = †',
+      'a = †\ngrade a',
       'case † do\n  :refund -> exit(:normal)\n  _ -> exit(1)\nend',
     ],
     shows: [
@@ -231,6 +232,51 @@ describe.each(Object.entries(LISTS))(
   }
 );
 
+/** The same on one line and on many. */
+describe('a block of Ruby', () => {
+  const judge = (does: string) => {
+    const c = CASES.Ruby;
+    const asks = does.replace(/\bask\((.*?\])\)/g, 'Asker.new.ask(real, $1)');
+    const files = {
+      ...c.project,
+      [c.file]: c.code,
+      [c.eval[0]]:
+        `require_relative "../lib/ask"\nCASES = [{ q: "Capital of France?", want: "Paris" }]\n${asks}\n`,
+    };
+    return verdictsOf({ files, file: c.file })['CL-EVAL'];
+  };
+  it.each([
+    'CASES.each { |c| c[:got] = ask(c[:q]) }\nCASES.each { |c| puts(c[:got] == c[:want] ? "ok" : "wrong") }',
+    'CASES.each do |c|\n  c[:got] = ask(c[:q])\nend\nCASES.each do |c|\n  puts(c[:got] == c[:want] ? "ok" : "wrong")\nend',
+    'got = {}\nCASES.each { |c| got[c[:q]] = ask(c[:q]) }\nputs got.count { |q, a| a.include?("Paris") }',
+    'rows = CASES.map { |c| { want: c[:want], got: ask(c[:q]) } }\nputs rows.count { |r| r[:got].include?(r[:want]) }',
+    'CASES.each { |c| a = ask(c[:q]); puts a; exit 1 unless a =~ /Paris/ }',
+    'CASES.each { |c| [c].each { |d| abort "wrong" if ask(d[:q]) != d[:want] } }',
+    'CASES.each { |c| ask(c[:q]).then { |a| grade a } }',
+    'CASES.each do |c|\n  a = ask(c[:q])\n  grade a\nend',
+    'CASES.each { |c| c[:got] = ask(c[:q]) }\nCASES.each { |r| puts(r[:got] == r[:want] ? "ok" : "wrong") }',
+    'rows = CASES.each { |c| c[:got] = ask(c[:q]) }\nputs rows.count { |r| r[:got] == r[:want] }',
+    'for c in CASES do\n  c[:got] = ask(c[:q])\nend\nCASES.each { |r| puts(r[:got] == r[:want] ? "ok" : "wrong") }',
+  ])('is judged in: %s', (does) => {
+    expect(judge(does)).toBe(`present ${CASES.Ruby.eval[0]}`);
+  });
+  it.each([
+    'rows = CASES.map { |c| [c[:q], ask(c[:q])] }\nrows.each { |q, a| puts "#{q} #{a}" }',
+    'rows = CASES.map { |c| { q: c[:q], a: ask(c[:q]) } }\nrows.each { |r| puts "#{r[:q].ljust(40)} #{r[:a]}" }',
+    'rows = CASES.map { |c| { q: c[:q], a: ask(c[:q]) } }\nrows.each do |r|\n  puts r[:q]\n  puts r[:a]\nend',
+    'answers = {}\nCASES.each { |c| answers[c[:q]] = ask(c[:q]) }\nanswers.each { |q, a| puts "#{q}: #{a}" }',
+    'answers = {}\nCASES.each { |c| answers[c[:q]] = ask(c[:q]) }\nanswers.each do |q, a|\n  puts "#{q}: #{a}"\nend',
+    'CASES.each { |c| a = ask(c[:q]); puts c[:q]; puts a }',
+    'CASES.each { |c| [c].each { |d| puts ask(d[:q]) } }',
+    'CASES.each { |c| c[:got] = ask(c[:q]) }\nCASES.each { |r| puts r[:got] }',
+    'CASES.each { |c| c = ask(c[:q]); puts c }\nputs "many" if CASES.size > 3',
+    'RUNS.each { |n| CASES.each { |c| c[:got] = ask(c[:q]) } }\nputs "many" if RUNS.size > 3',
+    'def run(c)\n  return { q: c[:q], a: ask(c[:q]) }\nend\nrows = CASES.map { |c| run(c) }\nrows.each { |r| puts r[:a] }',
+  ])('is only shown in: %s', (does) => {
+    expect(judge(does)).toBe(`unknown ${CASES.Ruby.eval[0]}`);
+  });
+});
+
 /** The largest eval that is read: 200 KB. */
 it.each([
   ['e.go', 'xN := xN\n'],
@@ -241,8 +287,11 @@ it.each([
   ['e.kt', 'x x '],
   ['e.rb', 'x |> x '],
   ['e.rb', 'puts xN\n'],
+  ['e.rb', 'x { |x| x } '],
+  ['e.rb', 'x { '],
   ['e.go', 'for _, x := range x {\n'],
   ['e.kt', 'x.map { x -> x }\n'],
+  ['e.go', 'for _, x := range x {\nx.y = x\n'],
   ['e.go', 'func a(x int) { a(x) }\n'],
   ['e.rb', 'def x(x)\n'],
   ['e.kt', 'x.let { it }\n'],

@@ -23,6 +23,7 @@ import {
   split,
   type Statement,
 } from './language-statements';
+import { withBlocks } from './ruby-blocks';
 
 /** Where an eval asks for something of the product that leads to the call. */
 export interface Asked {
@@ -38,6 +39,7 @@ const MAX_TEXT = 5_000;
 const IN_BRACKETS = /[([{][^()[\]{}]+[)\]}]/g;
 const MAX_ROUNDS = 20;
 const MAX_CALLS = 20;
+const MAX_NESTED = 20;
 
 /** They show what they are given. */
 const SHOWS =
@@ -172,15 +174,20 @@ export function onlyShows({
   if (asked.length === 0) return false;
   const files = units.flatMap((unit): Own[] => {
     const { file } = unit;
-    const code = codeIn(unit);
-    if (!code) return [];
+    const read = codeIn(unit);
+    if (!read) return [];
+    const code = withBlocks(read);
+    const words = code.statements.map((s) => [...new Set(wordsOf(s.text))]);
     const asks: Own['asks'] = new Map();
     for (const a of asked)
       if (a.file === file) {
-        const i = statementAt(code, a.at);
+        let i = statementAt(code, a.at);
+        // Ruby: the blocks of one line all have its place.
+        const { at } = code.statements[i] ?? {};
+        while (code.statements[i - 1]?.at === at && !words[i].includes(a.name))
+          i--;
         asks.set(i, (asks.get(i) ?? new Set()).add(a.name));
       }
-    const words = code.statements.map((s) => [...new Set(wordsOf(s.text))]);
     const [held, gets, gives] = [
       new Set<string>(),
       new Set<number>(),
@@ -214,7 +221,10 @@ export function onlyShows({
   const marked = ({ code, words, asks, held, gets, gives }: Own, i: number) => {
     const { statements, syntax } = code;
     // `let` is no name of a call elsewhere.
-    let text = statements[i].text.replace(/\.let(?=\s*\()/g, '.also');
+    let text = statements[i].text
+      .replace(/\.let(?=\s*\()/g, '.also')
+      // Ruby: what a block gets.
+      .replace(/^\|[^|]*\|\s*/, '');
     const head = code.heads.get(i);
     if (head) {
       // What stands behind the parameters: `= asker.ask(q)`.
@@ -400,12 +410,6 @@ export function onlyShows({
       const end = closing(text, head[0].length) + 1;
       return [text.slice(0, end), text.slice(end).trim()];
     }
-    // `it("asks") { Asker.new.ask(q) }`
-    const block =
-      syntax === 'ruby' && DROPS.test(text)
-        ? /^([^{]*)\{\s*(?:\|[^|]*\|)?([\s\S]*)\}$/.exec(text)
-        : null;
-    if (block && !hasAnswer(block[1])) return [block[2].trim()];
     if (!isArm(code, i)) return [text];
     const [form, guard = ''] = (/^(?:case|default)\b(?![^:]*[=-]>)/.test(text)
       ? /^[\s\S]*?(\bwhere\b[\s\S]*?)?:(?![\w:])\s*/
@@ -430,6 +434,31 @@ export function onlyShows({
         add(own.held, name);
     return true;
   };
+  /** A part of a list holds an answer now: `cases.each { |c| c[:got] = … }`. */
+  const holdIn = ({ code, held }: Own, i: number, name: string) => {
+    const { statements, syntax } = code;
+    let p = statements[i].parent;
+    for (let n = 0; p >= 0 && n < MAX_NESTED; p = statements[p].parent, n++) {
+      const { text } = statements[p];
+      const isLoop = /^for(?:each)?\b/.test(text);
+      const names = isLoop
+        ? boundIn(text, syntax)
+        : lambdaIn(statements[p + 1].text);
+      if (!names.includes(name)) continue;
+      const own = isLoop
+        ? text.replace(/^.*?(?::|\bin\b)/, '')
+        : (assignmentIn(text)?.right ?? text);
+      const [list] = pathsIn(own);
+      if (list) add(held, lastRoot(list));
+    }
+  };
+  /** `answers.forEach { println(it) }`, `puts answers.count { |a| … }` */
+  const intoBlock = ({ code, held, gets }: Own, i: number, text: string) => {
+    if (!/_answer[^;]*(?:\{\}|\bdo\b|\{\s*\|)/.test(text)) return;
+    add(gets, i);
+    const first = code.statements[i + 1]?.text ?? '';
+    for (const name of [...lambdaIn(text), ...lambdaIn(first)]) add(held, name);
+  };
   /** Whether a part of statement `i` may judge the answers in it. */
   const mayJudge = (own: Own, i: number, source: string): boolean => {
     const { code } = own;
@@ -453,7 +482,10 @@ export function onlyShows({
       (/^(?:ruby|elixir)$/.test(syntax) && /_answer(?:\.\w+)*\?/.test(text))
     )
       return true;
-    if (SHOWS_NEXT.test(text)) return false;
+    if (SHOWS_NEXT.test(text)) {
+      intoBlock(own, i, text);
+      return false;
+    }
     const { text: written } = statements[i];
     if (TAKES_APART.test(text) && !own.gives.has(i)) return !takesApart(own, i);
     const form = MUST_BE.exec(text)?.[1];
@@ -470,24 +502,20 @@ export function onlyShows({
     }
     if (hasAnswer(assignmentIn(text)?.right ?? '')) {
       for (const name of assignmentIn(written)?.names ?? [])
-        if (!(syntax === 'go' && /^(?:err|_$)/.test(name)))
+        if (!(syntax === 'go' && /^(?:err|_$)/.test(name))) {
           add(own.held, lastRoot(name));
+          if (/\w\./.test(name)) holdIn(own, i, lastRoot(name));
+        }
       return false;
     }
     if (isLoop) {
       for (const name of boundIn(written, syntax)) add(own.held, name);
       return false;
     }
-    // `answers.forEach { println(it) }`
-    if (/_answer[^;]*(?:\{\}|\bdo\b|\{\s*\|)/.test(text)) {
-      add(own.gets, i);
-      const first = statements[i + 1]?.text ?? '';
-      for (const name of [...lambdaIn(text), ...lambdaIn(first)])
-        add(own.held, name);
-    }
+    intoBlock(own, i, text);
     const isReturn = /^return\b/.test(text);
     if (!isReturn && !IS_ALONE.test(text))
-      return syntax === 'ruby' || !IS_MADE.test(text);
+      return /^(?:ruby|elixir)$/.test(syntax) || !IS_MADE.test(text);
     if (
       isReturn ||
       (GIVES_LAST.test(syntax) && (isArm(code, i) || isLast(code, i)))
