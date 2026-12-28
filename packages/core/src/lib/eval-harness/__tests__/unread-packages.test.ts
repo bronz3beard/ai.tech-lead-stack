@@ -1,0 +1,161 @@
+import { UNREAD_PACKAGES } from '../../stack/ai-rules';
+import { parseSource } from '../ast';
+import { unreadPackages } from '../unread-packages';
+import { type Files, graphOf } from './fixtures/graph-of';
+
+const named = (text: string, path = 'a.ts') =>
+  unreadPackages(parseSource({ path, text }));
+
+/** One import per entry of the list, and the package it names. */
+const IMPORTS: [string, string][] = [
+  ['langchain', 'langchain'],
+  ['langchain/chat_models/universal', 'langchain'],
+  ['@langchain/openai', '@langchain/openai'],
+  ['@langchain/core/prompts', '@langchain/core'],
+  ['@mastra/core/agent', '@mastra/core'],
+  ['llamaindex', 'llamaindex'],
+  ['@llamaindex/openai', '@llamaindex/openai'],
+  ['@openai/agents', '@openai/agents'],
+  ['@openai/agents-core', '@openai/agents-core'],
+  ['@openai/agents-openai', '@openai/agents-openai'],
+  ['@openai/agents-realtime', '@openai/agents-realtime'],
+  ['@openai/codex-sdk', '@openai/codex-sdk'],
+  ['@anthropic-ai/claude-agent-sdk', '@anthropic-ai/claude-agent-sdk'],
+  ['@anthropic-ai/claude-code', '@anthropic-ai/claude-code'],
+  ['@anthropic-ai/bedrock-sdk', '@anthropic-ai/bedrock-sdk'],
+  ['@anthropic-ai/vertex-sdk', '@anthropic-ai/vertex-sdk'],
+  ['@anthropic-ai/foundry-sdk', '@anthropic-ai/foundry-sdk'],
+  ['@anthropic-ai/aws-sdk', '@anthropic-ai/aws-sdk'],
+  ['@google/generative-ai', '@google/generative-ai'],
+  ['@google-cloud/vertexai', '@google-cloud/vertexai'],
+  ['@google/adk', '@google/adk'],
+  ['genkit', 'genkit'],
+  ['genkit/beta', 'genkit'],
+  ['@genkit-ai/ai', '@genkit-ai/ai'],
+  ['@aws-sdk/client-bedrock-runtime', '@aws-sdk/client-bedrock-runtime'],
+  [
+    '@aws-sdk/client-bedrock-agent-runtime',
+    '@aws-sdk/client-bedrock-agent-runtime',
+  ],
+  ['@mistralai/mistralai', '@mistralai/mistralai'],
+  ['cohere-ai', 'cohere-ai'],
+  ['groq-sdk', 'groq-sdk'],
+  ['together-ai', 'together-ai'],
+  ['replicate', 'replicate'],
+  ['@huggingface/inference', '@huggingface/inference'],
+  ['@cerebras/cerebras_cloud_sdk', '@cerebras/cerebras_cloud_sdk'],
+  ['@perplexity-ai/perplexity_ai', '@perplexity-ai/perplexity_ai'],
+  ['@openrouter/sdk', '@openrouter/sdk'],
+  ['@openrouter/agent', '@openrouter/agent'],
+  ['@azure-rest/ai-inference', '@azure-rest/ai-inference'],
+  ['@azure/openai', '@azure/openai'],
+  ['@github/copilot-sdk', '@github/copilot-sdk'],
+  ['@microsoft/copilot-sdk', '@microsoft/copilot-sdk'],
+  ['@cursor/sdk', '@cursor/sdk'],
+  ['@opencode-ai/sdk', '@opencode-ai/sdk'],
+  ['@lmstudio/sdk', '@lmstudio/sdk'],
+  ['beeai-framework/backend/chat', 'beeai-framework'],
+  ['@strands-agents/sdk', '@strands-agents/sdk'],
+  ['@voltagent/core', '@voltagent/core'],
+  ['@inngest/agent-kit', '@inngest/agent-kit'],
+  ['@copilotkit/runtime', '@copilotkit/runtime'],
+  ['@browserbasehq/stagehand', '@browserbasehq/stagehand'],
+  ['node-llama-cpp', 'node-llama-cpp'],
+  ['@mlc-ai/web-llm', '@mlc-ai/web-llm'],
+  ['@tanstack/ai', '@tanstack/ai'],
+  ['portkey-ai', 'portkey-ai'],
+  ['@instructor-ai/instructor', '@instructor-ai/instructor'],
+  ['@ax-llm/ax', '@ax-llm/ax'],
+  ['@boundaryml/baml', '@boundaryml/baml'],
+];
+
+describe('a package without rules in TypeScript and JavaScript', () => {
+  it.each(IMPORTS)('names %s', (specifier, name) => {
+    expect(named(`import { x } from '${specifier}';`)).toEqual([name]);
+  });
+
+  it('has a line here for every entry of the list', () => {
+    const without = UNREAD_PACKAGES.filter(
+      (entry) =>
+        !IMPORTS.some(([, name]) =>
+          entry.endsWith('/') ? name.startsWith(entry) : name === entry
+        )
+    );
+    expect(without).toEqual([]);
+  });
+
+  it.each([
+    ['a side effect only', "import '@langchain/openai';"],
+    ['a re-export', "export { ChatOpenAI } from '@langchain/openai';"],
+    ['an import while it runs', "const m = await import('@langchain/openai');"],
+    ['a require', "const { ChatOpenAI } = require('@langchain/openai');"],
+  ])('reads %s', (_, text) => {
+    expect(named(text)).toEqual(['@langchain/openai']);
+  });
+
+  it('names each package once, in order', () => {
+    const text = `import { Agent } from '@mastra/core/agent';
+import { Mastra } from '@mastra/core';
+import { ChatOpenAI } from '@langchain/openai';
+`;
+    expect(named(text)).toEqual(['@langchain/openai', '@mastra/core']);
+  });
+
+  it.each([
+    [
+      'types only',
+      "import type { BaseMessage } from '@langchain/core/messages';",
+    ],
+    ['a longer name', "import x from 'langchain-lookalike';"],
+    [
+      'a longer name of a scoped package',
+      "import x from '@tanstack/ai-notes';",
+    ],
+    ['a file of the project', "import x from './langchain';"],
+    ['a path alias', "import x from '@/genkit';"],
+    ['a package with rules', "import OpenAI from 'openai';"],
+    ['a comment', "// import x from 'langchain';\nconst y = 1;"],
+    ['a string', 'const s = "import x from \'langchain\'";'],
+  ])('does not name %s', (_, text) => {
+    expect(named(text)).toEqual([]);
+  });
+});
+
+describe('a file with such a package in the report', () => {
+  const limitsOf = async (files: Files) =>
+    (await graphOf(files)).couldNotSee.filter((l) => /^\S+\.ts: /.test(l));
+  const CHAIN = "import { ChatOpenAI } from '@langchain/openai';\n";
+
+  it('is named, a test file is not', async () => {
+    expect(
+      await limitsOf({
+        'src/a.ts': CHAIN,
+        'src/a.test.ts': CHAIN,
+      })
+    ).toEqual([
+      'src/a.ts: imports @langchain/openai, but no known call form was found',
+    ]);
+  });
+
+  it('shares its line with a known SDK without a found call', async () => {
+    expect(
+      await limitsOf({ 'a.ts': `${CHAIN}import OpenAI from 'openai';\n` })
+    ).toEqual([
+      'a.ts: imports @langchain/openai, openai, but no known call form was found',
+    ]);
+  });
+
+  it('is named beside the found or the unread call of another package', async () => {
+    const openai = `${CHAIN}import OpenAI from 'openai';\nconst client = new OpenAI();\n`;
+    const line =
+      'a.ts: imports @langchain/openai, but no known call form was found';
+    expect(
+      await limitsOf({
+        'a.ts': `${openai}await client.responses.create({});\n`,
+      })
+    ).toEqual([line]);
+    expect(
+      await limitsOf({ 'a.ts': `${openai}await client.images.generate({});\n` })
+    ).toEqual(['a.ts: calls images.generate, which no rule reads', line]);
+  });
+});

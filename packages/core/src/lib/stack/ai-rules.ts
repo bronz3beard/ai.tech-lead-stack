@@ -416,3 +416,20 @@ export const PARSED_SDKS: readonly ParsedSdk[] = [
     ],
   },
 ];
+
+/** The same as `UNREAD` for TypeScript and JavaScript: common AI packages, by
+ * name or, with a `/` at the end, by scope. Each was looked up in the npm
+ * registry on 2026-12-27. Providers for `ai` (`@ai-sdk/*`) are not here: the
+ * calls that use them are found. */
+// prettier-ignore
+export const UNREAD_PACKAGES: readonly string[] = [
+  'langchain', '@langchain/', '@mastra/', 'llamaindex', '@llamaindex/', 'genkit', '@genkit-ai/',
+  '@openai/agents', '@openai/agents-core', '@openai/agents-openai', '@openai/agents-realtime', '@openai/codex-sdk',
+  '@anthropic-ai/claude-agent-sdk', '@anthropic-ai/claude-code', '@anthropic-ai/bedrock-sdk', '@anthropic-ai/vertex-sdk', '@anthropic-ai/foundry-sdk', '@anthropic-ai/aws-sdk',
+  '@google/generative-ai', '@google-cloud/vertexai', '@google/adk',
+  '@aws-sdk/client-bedrock-runtime', '@aws-sdk/client-bedrock-agent-runtime',
+  '@azure/openai', '@azure-rest/ai-inference', '@github/copilot-sdk', '@microsoft/copilot-sdk', '@cursor/sdk', '@opencode-ai/sdk',
+  '@mistralai/mistralai', 'cohere-ai', 'groq-sdk', 'together-ai', 'replicate', '@huggingface/inference', '@cerebras/cerebras_cloud_sdk', '@perplexity-ai/perplexity_ai', '@openrouter/sdk', '@openrouter/agent', 'portkey-ai',
+  '@lmstudio/sdk', 'node-llama-cpp', '@mlc-ai/web-llm',
+  '@strands-agents/sdk', '@voltagent/core', '@inngest/agent-kit', '@copilotkit/runtime', '@browserbasehq/stagehand', 'beeai-framework', '@tanstack/ai', '@instructor-ai/instructor', '@ax-llm/ax', '@boundaryml/baml',
+];

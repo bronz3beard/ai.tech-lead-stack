@@ -170,11 +170,11 @@ call.
   Each known AI package a file imports without a known call form is named under
   "What I could not see".
 - **AI packages without rules** (LangChain, LlamaIndex, Pydantic AI, Spring AI,
-  Semantic Kernel, Bedrock's own SDKs and more; the list is `UNREAD` in the same
-  file) are not read: a file that imports one is named under "What I could not
-  see". It gives no touchpoint, no gap and no passed check. A package that is on
-  neither list is not named.
-
+  Semantic Kernel, Bedrock's own SDKs and more; the lists are `UNREAD` and, for
+  TypeScript and JavaScript, `UNREAD_PACKAGES` in the same file) are not read: a
+  file that imports one is named under "What I could not see". It gives no
+  touchpoint, no gap and no passed check. A package that is on no list is not
+  named.
 - **Provider hosts** are `api.openai.com`, `api.anthropic.com`,
   `generativelanguage.googleapis.com`, `*.openai.azure.com`,
   `bedrock-runtime.*.amazonaws.com` (cloud) and Ollama on `localhost:11434` or

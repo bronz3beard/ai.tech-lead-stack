@@ -42,6 +42,7 @@ import { readSources } from './read-sources';
 import { readRepoMeta } from './repo-meta';
 import { smallModelIn } from './small-models';
 import { importedAs } from './trace-client';
+import { unreadPackages } from './unread-packages';
 import { isTestPath, walk } from './walk';
 
 /** Fields only SDK calls can set; other touchpoints get these values. */
@@ -66,8 +67,9 @@ const NO_CALL_FACTS: Pick<
   role: 'subject',
 };
 
-/** Known SDKs whose calls were not found: a client that cannot be traced, or an
- * import that leads to no call here nor through this file's client. */
+/** AI packages whose calls were not found: a client that cannot be traced, an
+ * import that leads to no call here nor through this file's client, or a
+ * package without rules. */
 function unseenSdks({
   sources,
   direct,
@@ -98,15 +100,16 @@ function unseenSdks({
           ? [`${file}: calls ${others.join(', ')}, which no rule reads`]
           : []),
       ];
-      if (lines.length) return lines;
-      const missing = [...sdkImports(sf).used]
-        .filter((p) => !seen.has(`${file} ${p}`))
-        .sort();
-      return missing.length
-        ? [
-            `${file}: imports ${missing.join(', ')}, but no known call form was found`,
-          ]
-        : [];
+      // The calls named above say more about a known SDK than its import does.
+      const missing = lines.length
+        ? []
+        : [...sdkImports(sf).used].filter((p) => !seen.has(`${file} ${p}`));
+      const imported = [...missing, ...unreadPackages(sf)].sort();
+      if (imported.length)
+        lines.push(
+          `${file}: imports ${imported.join(', ')}, but no known call form was found`
+        );
+      return lines;
     });
 }
 
