@@ -50,6 +50,8 @@ interface Name {
 
 /** More of them no person wrote. */
 const MAX_LEADS = 200;
+/** One function asks no more often for one thing. */
+const MAX_ASKS = 20;
 const MAX_NAMES = 2_000;
 const MAX_VALUES = 50;
 /** What is in brackets is not longer. */
@@ -724,28 +726,32 @@ export function asksIn({
     );
     const first = place && leadAt(file, place);
     const at = placeOf(own, start + own.body.slice(start).search(/\S/));
-    const seen = new Map<string, Step>();
+    /** The ways to the call from each of them, and how often it asks. */
+    const seen = new Map<string, { ways: Step[]; asks: number }>();
     const queue: Step[] = [];
-    const add = (step: Step) => {
-      const { lead, given, stops } = step;
+    const add = (step: Omit<Step, 'stops'>, stopsNow: () => Step['stops']) => {
+      const { lead, given } = step;
       const key = [lead.file, lead.type, lead.name].join(' ');
-      const before = seen.get(key);
-      if (before) {
-        // One way to the call that does not end is enough.
-        step.stops = before.stops.filter((a) =>
-          stops.some((b) => a.index === b.index && a.kind === b.kind)
+      const known = seen.get(key) ?? { ways: [], asks: 0 };
+      seen.set(key, known);
+      known.asks++;
+      /** Whether a test that comes to the call on this way does so already. */
+      const isKnown = (stops: readonly Stop[]) =>
+        known.ways.some(
+          (way) =>
+            (given.length > 0 || way.given.length === 0) &&
+            way.stops.every((a) =>
+              stops.some((b) => a.index === b.index && a.kind === b.kind)
+            )
         );
-        const isFreer = before.given.length > 0 && given.length === 0;
-        if (!isFreer && step.stops.length === before.stops.length) return;
-        // What asks for it may come to the call now.
-        if (!isFreer)
-          Object.assign(step, { given: before.given, way: before.way });
-      }
-      seen.set(key, step);
-      queue.push(step);
+      if (known.asks > MAX_ASKS || isKnown([])) return;
+      const next = { ...step, stops: stopsNow() };
+      if (isKnown(next.stops)) return;
+      known.ways.push(next);
+      queue.push(next);
     };
     const stops = stopsOf({ code: codeIn(own), at, find });
-    if (first) add({ lead: first, given: [], way: [], stops });
+    if (first) add({ lead: first, given: [], way: [] }, () => stops);
     /** Whether a call beside it, in the same file, gets only an empty value. */
     const getsNothingAt = (unit: Unit, at: number) =>
       getsNothing({ code: codeIn(unit), at, name: first?.name ?? '', stops });
@@ -785,12 +791,9 @@ export function asksIn({
           const around = reader.around(ask.at);
           const next = around && leadAt(from, around);
           if (!next) continue;
-          const own = stopsOf({
-            ...asked,
-            next: { name: lead.name, stops },
-            find,
-          });
-          add({ lead: next, given: all, way, stops: own });
+          add({ lead: next, given: all, way }, () =>
+            stopsOf({ ...asked, next: { name: lead.name, stops }, find })
+          );
         }
       }
     }

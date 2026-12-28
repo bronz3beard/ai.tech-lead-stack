@@ -1,0 +1,154 @@
+=== src/main/java/shop/Asker.java
+--- pom.xml
+<project><modelVersion>4.0.0</modelVersion><artifactId>shop</artifactId></project>
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: mvn -B test
+--- src/main/java/shop/Asker.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+
+public class Asker {
+    private final OpenAIClient client;
+
+    public Asker(OpenAIClient client) {
+        this.client = client;
+    }
+
+    public String ask(String question) {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(question).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+}
+--- src/test/java/shop/ReplyTest.java
+package shop;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import org.junit.jupiter.api.Test;
+
+class ReplyTest {
+    static class Canned extends Asker {
+        Canned() { super(null); }
+        @Override public String ask(String question) { return "Hello"; }
+    }
+
+    @Test
+    void repliesWithTheAnswer() {
+        assertEquals("Paris", Reply.reply(new Canned(), "What is the capital of France?"));
+    }
+}
+>>> no test tick: Java, only the asker of the test is asked
+--- src/main/java/shop/Reply.java
+package shop;
+
+public class Reply {
+    static String reply(Asker asker, String question) {
+        return asker.ask(question);
+    }
+}
+>>> tick: Java, the one that is given is asked after an asker of the code
+--- src/main/java/shop/Answers.java
+package shop;
+
+public class Answers {
+    static String answer(String question) {
+        return new Asker(Clients.shared()).ask(question);
+    }
+}
+--- src/main/java/shop/Given.java
+package shop;
+
+public class Given {
+    static String greet(Asker asker) {
+        return asker.ask("Hello");
+    }
+}
+--- src/main/java/shop/Reply.java
+package shop;
+
+public class Reply {
+    static String reply(Asker asker, String question) {
+        if (question.isEmpty()) {
+            return Given.greet(asker);
+        }
+        return Answers.answer(question);
+    }
+}
+>>> tick: Java, an asker of the code is asked after the one that is given
+--- src/main/java/shop/Given.java
+package shop;
+
+public class Given {
+    static String greet(Asker asker) {
+        return asker.ask("Hello");
+    }
+}
+--- src/main/java/shop/Reply.java
+package shop;
+
+public class Reply {
+    static String reply(Asker asker, String question) {
+        return Given.greet(asker) + Shared.answer(question);
+    }
+}
+--- src/main/java/shop/Shared.java
+package shop;
+
+public class Shared {
+    static String answer(String question) {
+        return new Asker(Clients.shared()).ask(question);
+    }
+}
+>>> no test tick: Java, an empty text goes only to the one that is given
+--- src/main/java/shop/Reply.java
+package shop;
+
+public class Reply {
+    static String reply(Asker asker, String question) {
+        if (question.isEmpty()) {
+            return Given.greet(asker);
+        }
+        return Answers.answer(question);
+    }
+}
+--- src/main/java/shop/Answers.java
+package shop;
+
+public class Answers {
+    static String answer(String question) {
+        return new Asker(Clients.shared()).ask(question);
+    }
+}
+--- src/main/java/shop/Given.java
+package shop;
+
+public class Given {
+    static String greet(Asker asker) {
+        return asker.ask("Hello");
+    }
+}
+--- src/test/java/shop/ReplyTest.java
+package shop;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import org.junit.jupiter.api.Test;
+
+class ReplyTest {
+    static class Canned extends Asker {
+        Canned() { super(null); }
+        @Override public String ask(String question) { return "Hello"; }
+    }
+
+    @Test
+    void greetsWithoutAQuestion() {
+        assertEquals("Hello", Reply.reply(new Canned(), ""));
+    }
+}

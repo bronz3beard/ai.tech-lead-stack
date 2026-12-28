@@ -322,6 +322,45 @@ it('stays fast on helpers of a test that ask each other again and again', () => 
     getsNothing({ code, at: text.indexOf('ask'), name: 'ask', stops });
   expect(timeOf(() => expect(ask()).toBe(true))).toBeLessThan(8_000);
 });
+/** One way to the call that does not end is enough, and nobody writes a
+ * hundred of them in one function. */
+it.each([
+  ['with no check', ''],
+  ['behind a check', 'if q0 == "" { return "" }\n'],
+])('stays fast on a thousand calls %s', (_, check) => {
+  const { file, code, project } = CASES.Go;
+  const names = Array.from({ length: 10 }, (_, i) => `q${i}`);
+  const calls = 'ask.Ask(c, q0)\n'.repeat(1_100);
+  const files = {
+    ...project,
+    [file]: code,
+    'web/h.go': `package web\nimport "example.com/x/ask"\nfunc H(${names.join(', ')} string) string {\n${check}${calls}}\n`,
+    'web/h_test.go': `package web\nfunc TestH(t *testing.T) { check(H(${names.map(() => '""').join(', ')})) }\n`,
+  };
+  let test: string | undefined;
+  const judge = () => {
+    test = verdictsOf({ files, file })['CL-TEST'];
+  };
+  expect(timeOf(judge)).toBeLessThan(8_000);
+  expect(test).toBe(check ? undefined : 'present web/h_test.go');
+});
+it('stays fast on functions that ask each other in a circle', () => {
+  const { file, code, project } = CASES.Go;
+  const names = Array.from({ length: 50 }, (_, i) => `q${i}`);
+  const wide = Array.from({ length: 27 }, (_, i) => {
+    const next = `f${(i + 1) % 27}(${names.join(', ')})`;
+    const other = `f${(i * 7 + 3) % 27}(${[...names].reverse().join(', ')})`;
+    return `func f${i}(${names.join(', ')} string) {\n${next}\n${other}\nask.Ask(c, q3)\n}\n`;
+  });
+  const files = {
+    ...project,
+    [file]: code,
+    'web/h.go': `package web\nimport "example.com/x/ask"\n${wide.join('')}`,
+    'web/h_test.go': `package web\nfunc TestF(t *testing.T) { f0(${names.map(() => '""').join(', ')}) }\n`,
+  };
+  const judge = () => verdictsOf({ files, file });
+  expect(timeOf(judge)).toBeLessThan(10_000);
+});
 /** The field `x` of each case is asked. */
 describe('the cases of a test', () => {
   const isNothing = (file: string, text: string) => {

@@ -192,8 +192,11 @@ function readFor({
     const { at, end } = code.statements[fn.index];
     const label = fn.params.findIndex((p) => p.name === given.label);
     const index = label < 0 ? given.index : label;
-    const args = argumentsAt({ code, at: nameAt(code, fn.index), name });
-    // Elixir: `def check([]), do: {:error, :empty}`
+    // `def check([]), do: {:error, :empty}`
+    const args =
+      code.syntax === 'elixir'
+        ? argumentsAt({ code, at: nameAt(code, fn.index), name })
+        : [];
     if (kindOf(args[index] ?? '') === q.kind)
       return [THROWS, GIVES_ERROR].some((x) =>
         x.test(code.text.slice(at, end))
