@@ -4,8 +4,9 @@
  * @description Proves a packed `tech-lead-stack` tarball works before it is
  * published: installs it into an empty folder, starts the MCP server through
  * `npx` with no database or API keys, and checks it completes the MCP
- * handshake and serves a bundled skill. Then it runs doctor, a shipped script
- * and the eval-harness program. Exits non-zero on any failure.
+ * handshake and serves a bundled skill. Then it runs doctor, a shipped script,
+ * and the commands that the served eval-harness skill gives, in a project set up
+ * with `init`. Exits non-zero on any failure.
  * Usage: node scripts/smoke-npm-package.mjs <path/to/tech-lead-stack-x.y.z.tgz>
  */
 
@@ -81,6 +82,12 @@ async function smoke(tarball) {
   );
   // Empty, not absent: the settings file must not send this test's event.
   env.TECH_LEAD_STACK_URL = '';
+  // `init` writes editor settings: never into the home folder of whoever runs this.
+  env.HOME = path.join(dir, 'home');
+  delete env.CLAUDE_CONFIG_DIR;
+  fs.mkdirSync(env.HOME);
+  // Only the installed tarball may answer, never the published version.
+  env.npm_config_offline = 'true';
   const child = spawn('npx', ['--no-install', 'tech-lead-stack'], {
     cwd: dir,
     env,
@@ -97,6 +104,21 @@ async function smoke(tarball) {
 
   try {
     const { request, notify } = connect(child);
+    const loadSkill = async (skillName) => {
+      const skill = await request('tools/call', {
+        name: 'get_skills',
+        arguments: {
+          skillName,
+          projectName: 'smoke',
+          model: 'smoke',
+          agent: 'smoke',
+        },
+      });
+      if (skill.isError || !toolText(skill).includes(`name: ${skillName}`)) {
+        throw new Error(`get_skills did not return the "${skillName}" skill.`);
+      }
+      return toolText(skill);
+    };
     const run = async () => {
       await request('initialize', {
         protocolVersion: '2025-06-18',
@@ -113,25 +135,10 @@ async function smoke(tarball) {
           `list_skills does not include the bundled "${EXPECTED_SKILL}" skill.`
         );
       }
-      const skill = await request('tools/call', {
-        name: 'get_skills',
-        arguments: {
-          skillName: EXPECTED_SKILL,
-          projectName: 'smoke',
-          model: 'smoke',
-          agent: 'smoke',
-        },
-      });
-      if (
-        skill.isError ||
-        !toolText(skill).includes(`name: ${EXPECTED_SKILL}`)
-      ) {
-        throw new Error(
-          `get_skills did not return the "${EXPECTED_SKILL}" skill.`
-        );
-      }
+      await loadSkill(EXPECTED_SKILL);
+      return loadSkill('eval-harness');
     };
-    await Promise.race([run(), exited]);
+    const harnessSkill = await Promise.race([run(), exited]);
 
     // The same command with a subcommand must run it instead of the server.
     const report = JSON.parse(
@@ -168,38 +175,44 @@ async function smoke(tarball) {
         '`tech-lead-stack tool delivery-forecast` gave no dates.'
       );
     }
-    // The built program must run too, on a project with no JavaScript in it.
+    // The commands of the served skill must work in a project that `init` set
+    // up, here one with no JavaScript in it.
     const goProject = path.join(dir, 'go-project');
-    fs.mkdirSync(goProject);
+    fs.mkdirSync(path.join(goProject, '.git'), { recursive: true });
     fs.writeFileSync(path.join(goProject, 'go.mod'), 'module example.com/a\n');
     fs.writeFileSync(
       path.join(goProject, 'chat.go'),
       'package main\n\nimport "github.com/openai/openai-go"\n\nfunc ask(client openai.Client) {\n\tclient.Chat.Completions.New(nil, openai.ChatCompletionNewParams{})\n}\n'
     );
-    const harness = execFileSync(
-      'npx',
-      ['--no-install', 'tech-lead-stack', 'tool', 'eval-harness'].concat([
-        'run',
-        '--root',
-        goProject,
-        '--model-class',
-        'small',
-      ]),
-      { cwd: dir, env, encoding: 'utf8' }
-    );
-    const reportFile = harness.match(/^report: (.+)$/m)?.[1];
-    if (
-      !reportFile ||
-      !fs
-        .readFileSync(reportFile, 'utf8')
-        .includes('chat.go#Chat.Completions.New:1')
-    ) {
+    const inProject = (command) =>
+      execFileSync('bash', ['-c', command], {
+        cwd: goProject,
+        env: { ...env, LOCAL_MODEL_CLASS: 'small' },
+        encoding: 'utf8',
+      });
+    const installed = 'npx --no-install tech-lead-stack';
+    inProject(`${installed} init --yes --no-rtk --ide cursor`);
+    const step = harnessSkill.match(
+      /`(\.\/\.ai\/rtk-run run eval-harness run)`/
+    )?.[1];
+    const fallback = harnessSkill.match(
+      /`npx -y tech-lead-stack@latest (tool eval-harness) …`/
+    )?.[1];
+    if (!step || !fallback) {
       throw new Error(
-        '`tech-lead-stack tool eval-harness run` did not report the Go call.'
+        'The served eval-harness skill lacks ./.ai/rtk-run or its npx form.'
       );
     }
+    for (const command of [step, `${installed} ${fallback} run`]) {
+      const reportFile = inProject(command).match(/^report: (.+)$/m)?.[1];
+      const text = reportFile && fs.readFileSync(reportFile, 'utf8');
+      if (!text?.includes('chat.go#Chat.Completions.New:1')) {
+        throw new Error(`\`${command}\` did not report the Go call.`);
+      }
+      fs.rmSync(reportFile);
+    }
     console.log(
-      `Smoke test passed: ${path.basename(tarball)} starts, serves bundled skills, runs doctor, a shipped script and eval-harness.`
+      `Smoke test passed: ${path.basename(tarball)} starts, serves bundled skills, runs doctor, a shipped script and the commands of the eval-harness skill.`
     );
   } finally {
     child.removeAllListeners('exit');

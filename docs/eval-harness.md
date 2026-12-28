@@ -25,9 +25,11 @@ is true.
 
 From a linked project: `./.ai/rtk-run run eval-harness run`. In this repository:
 `bash scripts/eval-harness.sh run`. The target is the current directory unless
-you pass `--root <dir>`. It needs a cloned stack: the npm package ships some
-scripts, but not this one, so on an npm-only install the skill stops and says so
-instead of building an inventory by hand.
+you pass `--root <dir>`. Both an npm install and a clone have the script. In a
+project without `./.ai/rtk-run`, use
+`npx -y tech-lead-stack@latest tool eval-harness run`. Do the same when
+`./.ai/rtk-run` says that the tool is not in the npm package: that file is from
+an older version, and `npx -y tech-lead-stack@latest init` updates it.
 
 `eval-harness <command> [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]`
 

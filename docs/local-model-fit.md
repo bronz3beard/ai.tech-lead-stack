@@ -300,13 +300,19 @@ release, so check the behaviour in yours.
 ### When the harness cannot reach MCP
 
 Without MCP, `get_skills` and `plan_pipeline` never run, so no skill and no
-floor applies. Two scripts still work from a cloned stack (the npm package ships
-no `scripts/` folder). With `LOCAL_MODEL_CLASS=small` they run no model at all
-and print `mode: script-only` on stderr:
+floor applies. Two scripts still work from a clone of this repository. With
+`LOCAL_MODEL_CLASS=small` they run no model at all and print `mode: script-only`
+on stderr:
 
 ```bash
 LOCAL_MODEL_CLASS=small bash scripts/eval-harness.sh run
 LOCAL_MODEL_CLASS=small npm run retro-digest -- --kind loop-out --run .loop-out/your-run-id
+```
+
+The first one also runs without a clone, in the project you want to check:
+
+```bash
+LOCAL_MODEL_CLASS=small npx -y tech-lead-stack@latest tool eval-harness run
 ```
 
 Details: [eval-harness](eval-harness.md),
