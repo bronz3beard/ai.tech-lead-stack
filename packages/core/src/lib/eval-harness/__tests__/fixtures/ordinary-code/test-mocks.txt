@@ -1,0 +1,116 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- src/b.ts
+import { go } from './a';
+export const b = () => go('x');
+--- src/b.test.ts
+import { b } from './b';
+@@
+it('x', () => b());
+--- package.json
+{"scripts":{"test":"jest"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm ci
+          npm test
+>>> met: another file is mocked
+jest.mock('./log');
+--- src/log.ts
+export const log = () => {};
+>>> met: the SDK is mocked
+jest.mock('ai', () => ({ generateText: jest.fn() }));
+>>> met: a spy on something else
+jest.spyOn(console, 'error').mockImplementation(() => {});
+>>> met: another test does not mock it
+jest.mock('./a');
+--- src/a.test.ts
+import { go } from './a';
+it('x', () => go('q'));
+>>> gap: the file is mocked
+jest.mock('./a');
+>>> gap: the file is mocked by a factory
+import { vi } from 'vitest';
+vi.mock('./a', () => ({ go: vi.fn() }));
+--- package.json
+{"scripts":{"test":"vitest run"}}
+>>> gap: the file is mocked by its import
+import { vi } from 'vitest';
+vi.mock(import('./a'), () => ({ go: vi.fn() }));
+--- package.json
+{"scripts":{"test":"vitest run"}}
+>>> gap: the file is mocked and imported by the test too
+import { go } from './a';
+jest.mock('./a.js', () => ({ go: jest.fn() }));
+>>> gap: the file between is mocked
+jest.mock('./b');
+>>> unknown: a mock that keeps the real code
+jest.mock('./a', () => ({ ...jest.requireActual('./a') }));
+>>> unknown: a mock that gets the real code
+import { vi } from 'vitest';
+vi.mock('./a', async (importOriginal) => ({ ...(await importOriginal()), log: vi.fn() }));
+--- package.json
+{"scripts":{"test":"vitest run"}}
+>>> unknown: a mock that only watches the real code
+import { vi } from 'vitest';
+vi.mock('./a', { spy: true });
+--- package.json
+{"scripts":{"test":"vitest run"}}
+>>> unknown: a mock by a factory from somewhere else
+import { factory } from './fakes';
+jest.mock('./a', factory);
+--- src/fakes.ts
+export const factory = () => ({});
+>>> unknown: a mock that is taken away for some tests
+jest.mock('./a');
+beforeEach(() => { jest.unmock('./a'); });
+>>> unknown: a mock with the real code elsewhere in the test
+jest.mock('./a');
+const { go } = jest.requireActual('./a');
+>>> unknown: a mock in a file beside it
+jest.mock('./a');
+--- src/__mocks__/a.ts
+export const { go } = jest.requireActual('../a');
+>>> unknown: a mock from there on
+beforeEach(() => { jest.doMock('./a', () => ({ go: jest.fn() })); });
+>>> unknown: a mock by an alias
+jest.mock('@/a', () => ({ go: jest.fn() }));
+>>> unknown: a mock of node
+import { mock } from 'node:test';
+mock.module('./a', { namedExports: { go: () => 'x' } });
+--- package.json
+{"scripts":{"test":"node --import tsx --test"}}
+>>> unknown: a spy
+import * as llm from './a';
+jest.spyOn(llm, 'go').mockResolvedValue({} as never);
+>>> unknown: a stub on what a require gives
+const llm = require('./a');
+sinon.stub(llm, 'go').resolves({});
+>>> unknown: a spy on an object of a class
+import { Chat } from './b';
+const chat = new Chat();
+jest.spyOn(chat, 'ask').mockResolvedValue('x');
+--- src/b.ts
+import { go } from './a';
+export class Chat { ask() { return go('x'); } }
+export const b = () => new Chat().ask();
+>>> unknown: a mock in a helper
+import './fakes';
+--- src/fakes.ts
+jest.mock('./a', () => ({ go: jest.fn() }));
+>>> unknown: a mock in a file for all tests
+--- jest.setup.ts
+jest.mock('./src/a', () => ({ go: jest.fn() }));
+>>> unknown: the test loads it in another way
+--- src/b.test.ts
+import proxyquire from 'proxyquire';
+const { b } = proxyquire('./b', { './log': {} });
+it('x', () => b());

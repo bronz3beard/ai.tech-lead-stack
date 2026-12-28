@@ -1,9 +1,11 @@
+import { parseSource } from '../ast';
 import {
+  checkProgramNotes,
   ciGateControls,
   hookControls,
   parseHook,
   parseWorkflow,
-  runnerIn,
+  runsOn,
 } from '../detect-gates';
 import type { Manifest } from '../package-scripts';
 
@@ -34,6 +36,74 @@ describe('parseWorkflow', () => {
       error: expect.stringMatching(/./),
     });
   });
+});
+
+describe('runsOn', () => {
+  const when = (trigger: string, file = 'packages/a/src/ask.ts') =>
+    runsOn(
+      parseWorkflow({
+        file: 'ci.yml',
+        text: `on:\n  pull_request: ${trigger}\njobs: {}\n`,
+      }),
+      file
+    );
+
+  it.each([
+    '',
+    '{}',
+    '{ types: [opened, synchronize, reopened, ready_for_review] }',
+    '{ branches: [main] }',
+    "{ branches: ['release/**', 'v[0-9]+', master] }",
+    "{ branches: '**' }",
+    '{ branches-ignore: [gh-pages] }',
+    "{ paths: ['packages/a/**'] }",
+    "{ paths: ['**.ts'] }",
+    "{ paths: ['docs/**', '**/*.ts'] }",
+    "{ paths: ['**', '!docs/**'] }",
+    "{ paths-ignore: ['docs/**', '**.md'] }",
+  ])('always, for a change of the file: %s', (trigger) => {
+    expect(when(trigger)).toBe('always');
+  });
+  it.each([
+    '{ types: [closed] }',
+    "{ paths: ['packages/b/**'] }",
+    "{ paths: ['src/*.ts'] }",
+    "{ paths: ['packages/*.ts'] }",
+    "{ paths: ['**', '!packages/a/**'] }",
+    "{ paths-ignore: ['packages/**'] }",
+  ])('never: %s', (trigger) => {
+    expect(when(trigger)).toBe('never');
+  });
+  it.each([
+    // Not for each new commit, or only on demand.
+    '{ types: [opened] }',
+    '{ types: labeled }',
+    // Which branch pull requests go to is not in the files.
+    "{ branches: ['release/**'] }",
+    "{ branches: ['**', '!main'] }",
+    '{ branches-ignore: [main] }',
+    // Signs of a pattern that are not read here.
+    "{ paths: ['packages/[ab]/**'] }",
+    "{ paths-ignore: ['packages/a?/**'] }",
+  ])('maybe: %s', (trigger) => {
+    expect(when(trigger)).toBe('maybe');
+  });
+  it('stays fast on hostile filters', () => {
+    const long = 'a'.repeat(4_000);
+    const lists = [
+      ["'" + 'a**'.repeat(300_000) + "b'"],
+      ["'" + '*'.repeat(1_000_000) + "'"],
+      ["'a**a**a**b'"],
+      Array<string>(100_000).fill("'a**a*b'"),
+    ];
+    for (const list of lists)
+      for (const key of ['paths', 'paths-ignore', 'branches']) {
+        const { user } = process.cpuUsage();
+        when(`{ ${key}: [${list.join(',')}] }`, long);
+        // The time of this process, so that a busy machine does not count.
+        expect(process.cpuUsage().user - user).toBeLessThan(8_000_000);
+      }
+  }, 60_000);
 });
 
 describe('parseHook', () => {
@@ -96,19 +166,6 @@ describe('hookControls', () => {
   });
 });
 
-describe('runnerIn', () => {
-  it.each([
-    ['npx jest --ci', 'jest'],
-    ['node --test scripts/x.test.mjs', 'node --test'],
-    ['pnpm -r test', 'pnpm -r test'],
-    ["sh -c 'npm test'", 'npm test'],
-    ['pnpm run test:scripts', undefined],
-    ['npm run jest-config', undefined],
-  ])('%s ⇒ %s', (text, expected) => {
-    expect(runnerIn(text)).toBe(expected);
-  });
-});
-
 describe('ciGateControls', () => {
   const tp = (file: string) => ({
     id: `${file}#generateText:1`,
@@ -156,19 +213,19 @@ describe('ciGateControls', () => {
       shellTexts: new Map([['scripts/v.sh', 'ls .ai/skills']]),
     }).map((c) => `${c.id} | ${c.evidence} | ${c.attachedTo}`);
 
-  it('gates every tested touchpoint when a pull_request step runs a test runner, one alias level', () => {
-    // The plan's rule: a runner in the step, not "this runner runs T's test"
-    // (a pinned false positive, listed under detector limits).
+  it('attaches nothing to a step whose test runner names another test', () => {
     expect(
       gates([wf('ci.yml', true, ['pnpm run build', 'pnpm run test:scripts'])])
-    ).toEqual([
-      'CL-GATE:ci.yml | pull_request runs node --test | packages/core/src/c.ts#generateText:1,src/a.ts#generateText:1',
-    ]);
+    ).toEqual(['CL-GATE:ci.yml | pull_request runs node --test | ']);
   });
 
   it("expands the touchpoint's own package scripts", () => {
-    expect(gates([wf('ci.yml', true, ['pnpm run test:unit'])])).toEqual([
+    expect(gates([wf('ci.yml', true, ['pnpm -r run test:unit'])])).toEqual([
       'CL-GATE:ci.yml | pull_request runs jest | packages/core/src/c.ts#generateText:1',
+    ]);
+    // The root has no script of that name, so nothing runs.
+    expect(gates([wf('ci.yml', true, ['pnpm run test:unit'])])).toEqual([
+      'CL-GATE:ci.yml | pull_request runs no test runner | ',
     ]);
   });
 
@@ -203,5 +260,83 @@ describe('ciGateControls', () => {
       expect(run(step)).toEqual([
         'CL-GATE:ci.yml | pull_request runs no test runner | ',
       ]);
+  });
+});
+
+describe('checkProgramNotes', () => {
+  const V = 'tools/v.ts';
+  const notes = ({
+    key = 'validate:all',
+    script = 'node tools/v.ts',
+    run = 'npm run validate:all',
+    program = "read('.ai/skills');",
+    shell = '',
+  }) =>
+    checkProgramNotes({
+      touchpoints: [
+        { id: 'a', file: '.ai/skills/a.md', class: 'prompt' },
+        { id: 'c', file: 'src/a.ts', class: 'text-generation' },
+      ],
+      workflows: [parseWorkflow({ file: 'ci.yml', text: ci(run) })],
+      manifests: [{ dir: '', scripts: { [key]: script } }],
+      shellTexts: new Map([['v.sh', shell]]),
+      sources: new Map([[V, parseSource({ path: V, text: program })]]),
+    }).map((n) => `${n.touchpointId} ${n.rung} ${n.state} ${n.evidence}`);
+  const ci = (run: string) =>
+    `on: pull_request\njobs:\n  t:\n    steps:\n      - run: ${run}\n`;
+  const TYPE = `a CL-TYPE unknown ${V}`;
+  const BOTH = [TYPE, `a CL-GATE unknown ${V}`];
+
+  it.each<[string, Parameters<typeof notes>[0], string[]]>([
+    ['a script of a pull request', {}, BOTH],
+    [
+      'through a shell file, with a variable before the path',
+      { script: 'bash v.sh', shell: 'node "$ROOT/tools/v.ts" --check' },
+      BOTH,
+    ],
+    ['a script no pull request runs', { run: 'npm test' }, [TYPE]],
+    ['one path to this prompt', { program: "read('.ai/skills/a.md');" }, BOTH],
+    ['a path to another prompt', { program: "read('.ai/skills/b.md');" }, []],
+    ['another folder', { program: "read('.ai/other');" }, []],
+    [
+      'a comment of a shell file',
+      { script: 'bash v.sh', shell: '# see tools/v.ts' },
+      [],
+    ],
+  ])('%s', (_label, input, expected) => {
+    expect(notes(input)).toEqual(expected);
+  });
+
+  const GATE = (file: string) => [
+    `a CL-TYPE unknown ${file}`,
+    `a CL-GATE unknown ${file}`,
+  ];
+  it.each<[string, string, string[]]>([
+    ['node tools/v.ts', '', BOTH],
+    ['npx tsx tools/v.ts --check', '', BOTH],
+    ['pnpm exec tsx@4 ./tools/v.ts', '', BOTH],
+    ['bun tools/v.ts', '', BOTH],
+    ['deno run -A tools/v.ts', '', BOTH],
+    ['cd tools && node v.ts', '', BOTH],
+    ['node ${{ github.workspace }}/tools/v.ts', '', BOTH],
+    ['bash v.sh', 'npx tsx tools/v.ts', BOTH],
+    [
+      'bash v.sh',
+      'for f in .ai/skills/*.md; do head -1 $f; done',
+      GATE('v.sh'),
+    ],
+    ['node tools/w.ts .ai/skills', '', GATE('ci.yml')],
+    ['npx prettier --check tools/v.ts', '', []],
+    ['ls .ai/skills', '', []],
+    ['node tools/w.ts', '', []],
+  ])('a step that runs %s', (run, shell, expected) => {
+    expect(notes({ script: 'jest', run, shell })).toEqual(expected);
+    // The same behind a package script whose key names no check.
+    const key = 'prompts:verify';
+    const behind = expected.map((n) => n.replace('ci.yml', 'package.json'));
+    expect(notes({ key, script: run, run: `npm run ${key}`, shell })).toEqual(
+      behind
+    );
+    expect(notes({ key, script: run, run: 'npm test', shell })).toEqual([]);
   });
 });

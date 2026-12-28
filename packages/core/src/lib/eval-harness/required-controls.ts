@@ -27,6 +27,19 @@ export const REQUIRED_BY_CLASS: Record<TouchpointClass, readonly string[]> = {
   prompt: ['CL-TYPE', 'CL-EVAL'],
 };
 
+/** The classes whose call options the script reads, so an LR7 check can be met.
+ * A prompt file, an agent command and a tool list have no such options. */
+const CALL_CLASSES: ReadonlySet<TouchpointClass> = new Set([
+  'text-generation',
+  'structured-output',
+  'tool-use',
+  'embedding',
+] as const);
+
+/** A judge is the check itself, not product code: it needs no eval, judge or
+ * gate of its own, also when it writes its labels. */
+const NOT_FOR_JUDGES: readonly string[] = ['CL-EVAL', 'CL-JUDGE', 'CL-GATE'];
+
 /** Added for any class with blast radius 1 or more. */
 export const BLAST_REQUIRED: readonly string[] = ACT;
 
@@ -90,7 +103,22 @@ function lr7Applies({ provider, modelId }: Touchpoint): boolean {
   return isSmallModel(modelId);
 }
 
-const isParsed = (file: string) =>
+/** Before anything is known of the size of its model. */
+const baseRungs = ({ class: cls, blast }: Touchpoint): readonly string[] => [
+  ...REQUIRED_BY_CLASS[cls],
+  ...(blast >= 1 ? BLAST_REQUIRED : []),
+];
+
+/** The checks that only a small model needs, when the call names one that may
+ * not be the model it asks. */
+export const askedIfSmall = (t: Touchpoint): string[] =>
+  t.smallModelIn === undefined || lr7Applies(t)
+    ? []
+    : ['CL-TYPE', 'LR7-context-budget', 'LR7-retry', 'LR7-schema-tools'].filter(
+        (id) => !baseRungs(t).includes(id)
+      );
+
+export const isParsed = (file: string) =>
   PARSED_EXTENSIONS.has(path.posix.extname(file));
 
 /** Whether the call itself was read from a syntax tree: its schema, tools,
@@ -110,6 +138,7 @@ export function unknownFor({
   promptChecksSeen,
   gateSeen = false,
   optionsSeen = true,
+  maybe = [],
 }: {
   touchpoint: Touchpoint;
   requirements: Requirements;
@@ -122,28 +151,42 @@ export function unknownFor({
   gateSeen?: boolean;
   /** False when a direct SDK call's options could not be read. */
   optionsSeen?: boolean;
+  /** Rungs a detector could not tell (its `unknown` notes). */
+  maybe?: readonly string[];
 }): string[] {
   if (t.class === 'prompt' && !promptChecksSeen)
     return requirements.required
       .filter((id) => !present.includes(id))
       .map((id) => `control:${id}`);
-  if (callSeen(t) && optionsSeen) return [];
-  const parsed = isParsed(t.file);
+  const parsed = isParsed(t.file) || t.class === 'prompt';
+  const read = callSeen(t) && optionsSeen;
   return [
     ...requirements.required
-      .filter((id) => !present.includes(id) && (!parsed || id === 'CL-TYPE'))
+      .filter((id) => !present.includes(id))
+      .filter(
+        (id) => !parsed || maybe.includes(id) || (id === 'CL-TYPE' && !read)
+      )
       .filter((id) => id !== 'CL-GATE' || !gateSeen)
       .map((id) => `control:${id}`),
     ...requirements.lr7
       .filter((c) => c.met === null)
       .map((c) => c.id.replace('LR7-', 'lr7:')),
-    ...(blastSeen(t.file) || t.blast === 3 ? [] : ['blast']),
+    ...(parsed || blastSeen(t.file) || t.blast === 3 ? [] : ['blast']),
   ];
 }
 
 /** The LR7 checks, by id; retry only for structured or tool output. All are
- * unknown (`null`) when the call was not read. */
-function lr7Checks(t: Touchpoint, optionsSeen: boolean): Requirements['lr7'] {
+ * unknown (`null`) when the call was not read, or when a note says that they may
+ * be met or need not be. */
+function lr7Checks({
+  t,
+  optionsSeen,
+  maybe,
+}: {
+  t: Touchpoint;
+  optionsSeen: boolean;
+  maybe: readonly string[];
+}): Requirements['lr7'] {
   if (callSeen(t) && !optionsSeen)
     return [
       { id: 'LR7-context-budget', met: t.hasContextBudget || null },
@@ -155,11 +198,26 @@ function lr7Checks(t: Touchpoint, optionsSeen: boolean): Requirements['lr7'] {
       (id) => ({ id, met: null })
     );
   return [
-    { id: 'LR7-context-budget', met: t.hasContextBudget },
+    {
+      id: 'LR7-context-budget',
+      met:
+        t.hasContextBudget ||
+        (maybe.includes('LR7-context-budget') ? null : false),
+    },
     ...(t.usesSchema || t.usesTools
-      ? [{ id: 'LR7-retry', met: t.hasRetry }]
+      ? [
+          {
+            id: 'LR7-retry',
+            met: t.hasRetry || (maybe.includes('LR7-retry') ? null : false),
+          },
+        ]
       : []),
-    { id: 'LR7-schema-tools', met: !(t.usesSchema && t.usesTools) },
+    {
+      id: 'LR7-schema-tools',
+      met:
+        !(t.usesSchema && t.usesTools) ||
+        (maybe.includes('LR7-schema-tools') ? null : false),
+    },
   ];
 }
 
@@ -175,25 +233,33 @@ export function requiredFor({
   touchpoint,
   ladder,
   optionsSeen = true,
+  maybe = [],
 }: {
   touchpoint: Touchpoint;
   ladder: LadderRungs;
   optionsSeen?: boolean;
+  /** Checks a detector could not tell (its `unknown` notes). */
+  maybe?: readonly string[];
 }): Requirements {
-  const lr7 = lr7Applies(touchpoint);
+  const lr7 = lr7Applies(touchpoint) || touchpoint.smallModelIn !== undefined;
   const wanted = new Set([
-    ...REQUIRED_BY_CLASS[touchpoint.class],
-    ...(touchpoint.blast >= 1 ? BLAST_REQUIRED : []),
+    ...baseRungs(touchpoint),
     ...(lr7 ? ['CL-TYPE'] : []),
   ]);
   const rungs = ladder.rungs
     .filter((r) => wanted.has(r.id))
+    .filter(
+      (r) => touchpoint.role !== 'judge' || !NOT_FOR_JUDGES.includes(r.id)
+    )
     .sort((a, b) => a.order - b.order);
   return {
     required: rungs.filter((r) => r.status === 'active').map((r) => r.id),
     unvetted: rungs.flatMap((r) =>
       r.status === 'active' ? [] : [{ id: r.id, status: r.status }]
     ),
-    lr7: lr7 ? lr7Checks(touchpoint, optionsSeen) : [],
+    lr7:
+      lr7 && CALL_CLASSES.has(touchpoint.class)
+        ? lr7Checks({ t: touchpoint, optionsSeen, maybe })
+        : [],
   };
 }

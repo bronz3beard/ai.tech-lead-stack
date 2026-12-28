@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -23,6 +23,7 @@ beforeAll(async () => {
   await put('package.json', JSON.stringify({ name: 'app', scripts }));
   await put('packages/a/package.json', '{');
   await put('scripts/v.sh', 'ls .ai/skills\n');
+  await put('e.ts', '');
   await put(
     '.ai/hooks/h.json',
     '{"id":"h","action":"block","condition":{"diffContains":["src/**"]}}'
@@ -111,6 +112,71 @@ describe('readRepoMeta', () => {
       manifestFiles: ['package.json', 'packages/a/package.json'],
     });
     expect([...meta.shellTexts]).toEqual([['scripts/v.sh', 'ls .ai/skills\n']]);
+  });
+
+  it('reads the shell files pull requests run', async () => {
+    const files = {
+      '.github/workflows/w.yml':
+        'on: pull_request\njobs:\n  t:\n    steps:\n      - run: ./go.sh\n        working-directory: tools\n',
+      '.github/workflows/x.yml':
+        'on: push\njobs:\n  t:\n    steps:\n      - run: bash other.sh\n',
+      'tools/go.sh': 'bash in.sh\n',
+      'tools/in.sh': 'node v.mjs\n',
+      'other.sh': 'ls\n',
+    };
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'eh-step-'));
+    for (const [file, text] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
+      await writeFile(path.join(dir, file), text);
+    }
+    const meta = await readRepoMeta({ root: dir, manifestFiles: [] });
+    await rm(dir, { recursive: true, force: true });
+    expect([...meta.shellTexts.keys()]).toEqual(['tools/go.sh', 'tools/in.sh']);
+  });
+
+  it('names a shell file or a workflow that it cannot read, and goes on', async () => {
+    const outside = path.join(root, 'outside.sh');
+    await writeFile(outside, 'ls .ai/skills');
+    const repo = path.join(root, 'odd');
+    await mkdir(path.join(repo, 'folder.sh'), { recursive: true });
+    await mkdir(path.join(repo, '.github/workflows/old.yml'), {
+      recursive: true,
+    });
+    await writeFile(path.join(repo, 'plain.sh'), 'ls .ai/skills');
+    const links = {
+      'inside.sh': 'plain.sh',
+      'loop.sh': 'loop.sh',
+      'outside.sh': outside,
+      'zero.sh': '/dev/zero',
+    };
+    for (const [link, to] of Object.entries(links))
+      await symlink(to, path.join(repo, link));
+    const long = `${'a'.repeat(400)}.sh`;
+    // prettier-ignore
+    const names = ['folder.sh', 'plain.sh', ...Object.keys(links), long, 'gone.sh', 'plain.sh/in.sh'];
+    const scripts = Object.fromEntries(names.map((n) => [n, `bash ${n}`]));
+    await writeFile(
+      path.join(repo, 'package.json'),
+      JSON.stringify({ scripts })
+    );
+    const meta = await readRepoMeta({
+      root: repo,
+      manifestFiles: ['package.json'],
+    });
+    expect([...meta.shellTexts]).toEqual([
+      ['inside.sh', 'ls .ai/skills'],
+      ['plain.sh', 'ls .ai/skills'],
+    ]);
+    expect(meta.problems.sort()).toEqual([
+      '.github/workflows/old.yml: not read (EISDIR)',
+      `${long.slice(0, 80)}…: not read (ENAMETOOLONG)`,
+      'folder.sh: not read (not a plain file)',
+      'loop.sh: not read (ELOOP)',
+      'outside.sh: not read (a link out of the repository)',
+      'package.json: "gone.sh" is not counted (gone.sh is not there)',
+      'package.json: "plain.sh/in.sh" is not counted (plain.sh/in.sh is not there)',
+      'zero.sh: not read (a link out of the repository)',
+    ]);
   });
 
   it('reads the calibration and its labels', async () => {

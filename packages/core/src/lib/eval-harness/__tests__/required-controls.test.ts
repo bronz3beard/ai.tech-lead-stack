@@ -70,6 +70,15 @@ describe('requiredFor', () => {
   });
 });
 
+describe('a call inside an eval or audit script', () => {
+  it('needs no eval, judge or gate of its own, but keeps the type check', () => {
+    const judge = tp({ role: 'judge', blast: 1 });
+    expect(
+      requiredFor({ touchpoint: judge, ladder: ladder() }).required
+    ).toEqual(['CL-TYPE']);
+  });
+});
+
 describe('assertTableIdsInLadder', () => {
   it('passes for the v1 ladder', () => {
     expect(() => assertTableIdsInLadder(ladder())).not.toThrow();
@@ -138,6 +147,16 @@ describe('LR7 requirements', () => {
       'LR7-schema-tools',
     ]);
   });
+
+  it.each(['prompt', 'agent-cli', 'mcp-tool-surface'] as const)(
+    'has no check for a local %s, whose call options are not read',
+    (cls) => {
+      const t = tp({ class: cls, provider: local, modelId: null });
+      const r = requiredFor({ touchpoint: t, ladder: ladder() });
+      expect(r.lr7).toEqual([]);
+      expect(r.required).toContain('CL-TYPE');
+    }
+  );
 
   it('applies to a dynamic provider with a local candidate', () => {
     const provider: Touchpoint['provider'] = {
@@ -228,6 +247,22 @@ describe('unknownFor', () => {
       'control:CL-EVAL',
       'control:CL-JUDGE',
     ]);
+  });
+
+  it('lists a required rung a detector could not tell, unless it was found', () => {
+    const t = tp({ blast: 2 });
+    const requirements = requiredFor({ touchpoint: t, ladder: ladder() });
+    const maybe = ['CL-GATE', 'CL-TEST'];
+    const of = (present: string[]) =>
+      unknownFor({
+        touchpoint: t,
+        requirements,
+        present,
+        promptChecksSeen: true,
+        maybe,
+      });
+    expect(of([])).toEqual(['control:CL-GATE']);
+    expect(of(['CL-GATE'])).toEqual([]);
   });
 
   it('lists the blast unless the path already gives the highest', () => {

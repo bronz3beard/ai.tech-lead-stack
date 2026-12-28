@@ -6,7 +6,10 @@
 import ts from 'typescript';
 
 import { callsOf, importsOf } from './ast';
-import type { TouchpointClass } from './inventory-schema';
+import { literalText } from './classify-provider';
+import { callAt, type Shape, shapedBy, shapeOf } from './detect-direct-calls';
+import type { Touchpoint, TouchpointClass } from './inventory-schema';
+import { optionAt, valueOf } from './options';
 
 const SDK_FUNCTIONS = new Set([
   'generateText',
@@ -29,16 +32,44 @@ export interface SdkCall {
   call: ts.CallExpression;
 }
 
-const usesSchemaOf = (callee: string, keys: string[]) =>
-  callee.endsWith('Object') ||
-  keys.includes('output') ||
-  keys.includes('schema');
+/** The shape a call asks its answer to have. One written at the call counts,
+ * also when other options are spread after it. */
+function askedShape(callee: string, options: ts.Expression | undefined): Shape {
+  const output = optionAt(options, 'output');
+  if (callee.endsWith('Object')) {
+    const kind = output && literalText(valueOf(output));
+    if (kind === 'no-schema') return 'json';
+    return shapedBy(options, kind === 'enum' ? 'enum' : 'schema');
+  }
+  if (output) return shapeOf(output, false);
+  return optionAt(options, 'schema') ? 'schema' : 'none';
+}
 
-function classOf(callee: string, keys: string[]): TouchpointClass {
+function classOf(
+  { callee, shape }: { callee: string; shape: Shape },
+  keys: string[]
+): TouchpointClass {
   if (callee === 'embed' || callee === 'embedMany') return 'embedding';
   if (keys.includes('tools')) return 'tool-use';
-  return usesSchemaOf(callee, keys) ? 'structured-output' : 'text-generation';
+  return shape === 'none' ? 'text-generation' : 'structured-output';
 }
+
+/** The calls whose output cannot be read (`output` passed in, options from
+ * elsewhere): their missing schema is unknown, not absent. */
+export const unreadOutputs = ({
+  touchpoints,
+  sources,
+}: {
+  touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'line' | 'callee'>[];
+  sources: ReadonlyMap<string, ts.SourceFile>;
+}): string[] =>
+  touchpoints
+    .filter((t) => {
+      const sf = SDK_FUNCTIONS.has(t.callee) && sources.get(t.file);
+      const call = sf && callAt(sf, t);
+      return call && askedShape(t.callee, call.arguments[0]) === 'unread';
+    })
+    .map((t) => t.id);
 
 export function detectSdkCalls(sf: ts.SourceFile): SdkCall[] {
   const named = new Map<string, string>();
@@ -59,15 +90,16 @@ export function detectSdkCalls(sf: ts.SourceFile): SdkCall[] {
     if (!fn) return [];
     const n = (ordinal.get(fn) ?? 0) + 1;
     ordinal.set(fn, n);
+    const shape = askedShape(fn, node.arguments[0]);
     return [
       {
         id: `${sf.fileName}#${fn}:${n}`,
         file: sf.fileName,
         line,
         callee: fn,
-        class: classOf(fn, keys),
+        class: classOf({ callee: fn, shape }, keys),
         usesTools: keys.includes('tools'),
-        usesSchema: usesSchemaOf(fn, keys),
+        usesSchema: shape === 'schema',
         hasOutputCap: keys.includes('maxOutputTokens'),
         call: node,
       },

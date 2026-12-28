@@ -73,9 +73,10 @@ command -v claude
 
 describe('a long line without spaces (minified code)', () => {
   it('is read in linear time', () => {
-    const started = Date.now();
+    const { user } = process.cpuUsage();
     expect(ids('a.c', 'a('.repeat(200_000))).toEqual([]);
-    expect(Date.now() - started).toBeLessThan(5_000);
+    // The time of this process, so that a busy machine does not count.
+    expect(process.cpuUsage().user - user).toBeLessThan(5_000_000);
   });
 });
 

@@ -1,0 +1,315 @@
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { ollama } from 'ollama-ai-provider';
+import { createOpenAI } from '@ai-sdk/openai';
+import { truncate } from './text';
+import { encoding_for_model } from 'tiktoken';
+import { encode, decode } from 'gpt-tokenizer';
+import _ from 'lodash';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+const enc = encoding_for_model('gpt-4');
+const MAX = 8000;
+export async function go(doc: string, history: any[], sys: string) {
+  @@
+}
+--- src/text.ts
+export const truncate = (s: string, n: number) => s.slice(0, n);
+>>> met|unknown: slice
+return generateText({ model: local('llama3'), prompt: doc.slice(0, MAX) });
+>>> met|unknown: slice const
+const clipped = doc.slice(0, 4000);
+return generateText({ model: local('llama3'), prompt: clipped });
+>>> met|unknown: substring
+return generateText({ model: local('llama3'), prompt: doc.substring(0, MAX) });
+>>> met|unknown: substr in template
+return generateText({ model: local('llama3'), prompt: `Summarise:\n${doc.substr(0, MAX)}` });
+>>> met: lodash truncate
+return generateText({ model: local('llama3'), prompt: _.truncate(doc, { length: MAX }) });
+>>> met: helper truncate
+return generateText({ model: local('llama3'), prompt: truncate(doc, MAX) });
+>>> met|unknown: token slice
+const tokens = encode(doc).slice(0, 2000);
+return generateText({ model: local('llama3'), prompt: decode(tokens) });
+>>> met|unknown: token count guard throw
+const n = enc.encode(doc).length;
+if (n > MAX) throw new Error('too long');
+return generateText({ model: local('llama3'), prompt: doc });
+>>> met|unknown: length guard throw
+if (doc.length > MAX) throw new Error('too long');
+return generateText({ model: local('llama3'), prompt: doc });
+>>> met|unknown: length guard return
+if (doc.length > MAX) {
+  return { error: 'too long' };
+}
+return generateText({ model: local('llama3'), prompt: doc });
+>>> met|unknown: ternary slice
+return generateText({ model: local('llama3'), prompt: doc.length > MAX ? doc.slice(0, MAX) : doc });
+>>> met|unknown: if reassign slice
+let input = doc;
+if (input.length > MAX) input = input.slice(0, MAX);
+return generateText({ model: local('llama3'), prompt: input });
+>>> met|unknown: history slice last
+return generateText({ model: local('llama3'), messages: history.slice(-10) });
+>>> met|unknown: history slice with system
+return generateText({ model: local('llama3'), system: 'Be brief.', messages: history.slice(-10) });
+>>> met|unknown: while shift budget
+const msgs = [...history];
+while (JSON.stringify(msgs).length > MAX) msgs.shift();
+return generateText({ model: local('llama3'), messages: msgs });
+>>> unknown|met: imported fitter
+return generateText({ model: local('llama3'), prompt: shorten(doc) });
+>>> gap: trim only
+return generateText({ model: local('llama3'), prompt: doc.trim() });
+>>> gap: slice from start only
+return generateText({ model: local('llama3'), prompt: doc.slice(5) });
+>>> gap: substring from only
+return generateText({ model: local('llama3'), prompt: doc.substring(10) });
+>>> gap: raw
+return generateText({ model: local('llama3'), prompt: doc });
+>>> gap: raw template
+return generateText({ model: local('llama3'), prompt: `Summarise: ${doc}` });
+>>> gap: split join
+return generateText({ model: local('llama3'), prompt: doc.split('\n').join(' ') });
+>>> gap: max tokens only
+return generateText({ model: local('llama3'), prompt: doc, maxOutputTokens: 500 });
+>>> gap: slice the answer not input
+const r = await generateText({ model: local('llama3'), prompt: doc });
+return r.text.slice(0, MAX);
+>>> gap: slice for log
+console.log(doc.slice(0, 100));
+return generateText({ model: local('llama3'), prompt: doc });
+>>> gap: slice for cache key
+const key = doc.slice(0, 64);
+await cache.set(key, 1);
+return generateText({ model: local('llama3'), prompt: doc });
+>>> gap: count but no condition
+const n = enc.encode(doc).length;
+console.log('tokens', n);
+return generateText({ model: local('llama3'), prompt: doc });
+>>> gap: count only warns
+if (enc.encode(doc).length > MAX) console.warn('long input');
+return generateText({ model: local('llama3'), prompt: doc });
+>>> gap: empty check
+if (!doc.length) throw new Error('empty');
+return generateText({ model: local('llama3'), prompt: doc });
+>>> gap: min length check
+if (doc.length < 10) throw new Error('too short');
+return generateText({ model: local('llama3'), prompt: doc });
+>>> gap: slice one of two
+return generateText({ model: local('llama3'), system: sys, prompt: doc });
+>>> gap: cut system only, raw prompt
+return generateText({ model: local('llama3'), system: sys.slice(0, 100), prompt: doc });
+>>> unknown|gap: cut prompt, system param raw
+return generateText({ model: local('llama3'), system: sys, prompt: doc.slice(0, MAX) });
+>>> unknown|gap: cut plus raw concat
+return generateText({ model: local('llama3'), prompt: doc.slice(0, MAX) + sys });
+>>> met|unknown: map lines cut then whole slice
+return generateText({ model: local('llama3'), prompt: history.map((m) => m.content).join('\n').slice(0, MAX) });
+>>> unknown|gap: map each cut
+return generateText({ model: local('llama3'), prompt: history.map((m) => m.content.slice(0, 200)).join('\n') });
+>>> met|unknown: history slice then map
+return generateText({ model: local('llama3'), messages: history.slice(-6).map((m) => ({ role: m.role, content: m.content.slice(0, 500) })) });
+>>> gap: history map raw
+return generateText({ model: local('llama3'), messages: history.map((m) => ({ role: m.role, content: m.content })) });
+>>> gap: history filter raw
+return generateText({ model: local('llama3'), messages: history.filter((m) => m.role !== 'system') });
+>>> gap: dedupe slice on unrelated list
+const tags = ['a', 'b', 'c'].slice(0, 2);
+return generateText({ model: local('llama3'), prompt: doc });
+>>> gap|unknown: slice doc id not doc
+return generateText({ model: local('llama3'), prompt: `Id ${history[0].id.slice(0, 8)}: ${doc}` });
+>>> gap: iso date slice beside raw
+return generateText({ model: local('llama3'), prompt: `Today ${new Date().toISOString().slice(0, 10)}. ${doc}` });
+>>> gap: iso date slice alone
+return generateText({ model: local('llama3'), prompt: new Date().toISOString().slice(0, 10) + doc });
+>>> gap: slice date in system
+return generateText({ model: local('llama3'), system: `Date ${new Date().toISOString().slice(0, 10)}`, prompt: doc });
+>>> gap|unknown: basename slice
+return generateText({ model: local('llama3'), prompt: `${sys.split('/').slice(-1)[0]}: ${doc}` });
+>>> gap: at last
+return generateText({ model: local('llama3'), prompt: history.at(-1).content });
+>>> unknown|gap: last item slice(-1)
+return generateText({ model: local('llama3'), messages: history.slice(-1) });
+>>> gap: slice copy
+return generateText({ model: local('llama3'), messages: history.slice() });
+>>> gap: slice zero
+return generateText({ model: local('llama3'), messages: history.slice(0) });
+>>> gap: slice all but first
+return generateText({ model: local('llama3'), messages: history.slice(1) });
+>>> gap: slice drop last
+return generateText({ model: local('llama3'), prompt: doc.slice(0, -1) });
+>>> gap: slice drop fence
+return generateText({ model: local('llama3'), prompt: doc.slice(3, -3) });
+>>> met|unknown: Math.min slice
+return generateText({ model: local('llama3'), prompt: doc.slice(0, Math.min(doc.length, MAX)) });
+>>> gap|unknown: slice to length
+return generateText({ model: local('llama3'), prompt: doc.slice(0, doc.length) });
+>>> gap|unknown: slice Infinity
+return generateText({ model: local('llama3'), prompt: doc.slice(0, Infinity) });
+>>> met|unknown: splice keep
+return generateText({ model: local('llama3'), messages: history.slice(Math.max(0, history.length - 8)) });
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { truncate, countTokens, fitToContext, estimateTokens, truncateToTokens } from './text';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+const MAX = 8000;
+export async function go(doc: string, history: any[], sys: string, opts: any, logger: any) {
+  @@
+}
+--- src/text.ts
+export const truncate = (s: any, n?: number) => s.slice(0, n);
+export const truncateToTokens = (s: any, n?: number) => s.slice(0, n);
+export const fitToContext = (s: any) => s;
+export const countTokens = (s: any) => s.length;
+export const estimateTokens = (s: any) => s.length;
+>>> met: count guard throw
+if (countTokens(doc) > MAX) throw new Error('too long');
+return generateText({ model: local('llama3'), prompt: doc });
+>>> met: count guard return
+const n = estimateTokens(doc);
+if (n > MAX) return null;
+return generateText({ model: local('llama3'), prompt: doc });
+>>> gap: count guard warns
+if (countTokens(doc) > MAX) logger.warn('long');
+return generateText({ model: local('llama3'), prompt: doc });
+>>> gap: count of other thing guards
+if (countTokens(sys) > MAX) throw new Error('system too long');
+return generateText({ model: local('llama3'), system: sys, prompt: doc });
+>>> gap|unknown: count guard after call
+const r = await generateText({ model: local('llama3'), prompt: doc });
+if (countTokens(doc) > MAX) throw new Error('too long');
+return r;
+>>> gap: truncate other value
+const title = truncate(doc, 60);
+await db.save(title);
+return generateText({ model: local('llama3'), prompt: doc });
+>>> gap: truncate in log
+logger.info(truncate(doc, 60));
+return generateText({ model: local('llama3'), prompt: doc });
+>>> gap: truncate in metadata
+return generateText({ model: local('llama3'), prompt: doc, experimental_telemetry: { metadata: { head: truncate(doc, 50) } } });
+>>> gap: truncate after call
+const r = await generateText({ model: local('llama3'), prompt: doc });
+return truncate(r.text, 100);
+>>> gap|unknown: truncate only in other branch
+if (!opts.short) {
+  return generateText({ model: local('llama3'), prompt: doc });
+}
+return generateText({ model: local('llama3'), prompt: truncate(doc, MAX) });
+>>> met|unknown: truncate both branches
+const input = opts.short ? truncate(doc, 100) : truncate(doc, MAX);
+return generateText({ model: local('llama3'), prompt: input });
+>>> unknown: ternary one side raw
+return generateText({ model: local('llama3'), prompt: opts.full ? doc : truncate(doc, MAX) });
+>>> unknown|gap: let reassigned raw later
+let input = truncate(doc, MAX);
+input = doc;
+return generateText({ model: local('llama3'), prompt: input });
+>>> met|unknown: shadow
+const input = truncate(doc, MAX);
+return generateText({ model: local('llama3'), prompt: input });
+>>> gap: shadowed in inner scope
+{
+  const input = truncate(doc, MAX);
+  console.log(input);
+}
+const input = doc;
+return generateText({ model: local('llama3'), prompt: input });
+>>> gap: cut in sibling function
+return generateText({ model: local('llama3'), prompt: doc });
+}
+export function other(doc: string) {
+  return truncate(doc, 10);
+>>> met: num_ctx
+return generateText({ model: local('llama3'), prompt: doc, providerOptions: { ollama: { num_ctx: 8192 } } });
+>>> met: cut messages content
+return generateText({ model: local('llama3'), messages: [{ role: 'user', content: truncate(doc, MAX) }] });
+>>> met: cut messages with written system
+return generateText({ model: local('llama3'), messages: [{ role: 'system', content: 'Be brief.' }, { role: 'user', content: truncate(doc, MAX) }] });
+>>> unknown: cut with raw history
+return generateText({ model: local('llama3'), messages: [...history, { role: 'user', content: truncate(doc, MAX) }] });
+>>> met: fit whole
+return generateText({ model: local('llama3'), messages: fitToContext([...history, { role: 'user', content: doc }]) });
+>>> met: fit await const
+const messages = await fitToContext(history);
+return generateText({ model: local('llama3'), messages });
+>>> met: cut system template and prompt
+return generateText({ model: local('llama3'), system: 'You are a bot.', prompt: `Doc:\n"""\n${truncate(doc, MAX)}\n"""` });
+>>> unknown: template two values
+return generateText({ model: local('llama3'), prompt: `${truncate(doc, MAX)} ${sys}` });
+>>> unknown|met: array join of cut
+return generateText({ model: local('llama3'), prompt: ['Summarise', truncate(doc, MAX)].join('\n') });
+>>> unknown|gap: array join with raw
+return generateText({ model: local('llama3'), prompt: ['Summarise', truncate(doc, MAX), sys].join('\n') });
+=== LR7-context-budget src/c.ts
+--- src/c.ts
+import ollama from 'ollama';
+import { truncate } from './text';
+const MAX = 4000;
+export async function go(doc: string, history: any[]) {
+  @@
+}
+--- src/text.ts
+export const truncate = (s: any, n?: number) => s.slice(0, n);
+>>> met: ollama options num_ctx
+return ollama.chat({ model: 'llama3', messages: [{ role: 'user', content: doc }], options: { num_ctx: 8192 } });
+>>> met: ollama generate cut
+return ollama.generate({ model: 'llama3', prompt: truncate(doc, MAX) });
+>>> gap: ollama options temperature
+return ollama.chat({ model: 'llama3', messages: [{ role: 'user', content: doc }], options: { temperature: 0 } });
+>>> unknown|met: ollama options const
+const options = { num_ctx: 8192 };
+return ollama.chat({ model: 'llama3', messages: history, options });
+>>> met: ollama options spread
+const base = { num_ctx: 8192 };
+return ollama.generate({ model: 'llama3', prompt: doc, options: { ...base, temperature: 0 } });
+>>> unknown|gap: ollama options from param
+return ollama.generate({ model: 'llama3', prompt: doc, options: history[0] });
+=== LR7-context-budget src/o.ts
+--- src/o.ts
+import OpenAI from 'openai';
+import Anthropic from '@anthropic-ai/sdk';
+import { truncate } from './text';
+const openai = new OpenAI();
+const anthropic = new Anthropic();
+export async function go(doc: string, history: any[], sys: string) {
+  @@
+}
+--- src/text.ts
+export const truncate = (s: any, n?: number) => s.slice(0, n);
+>>> met: chat cut content
+return openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'system', content: 'x' }, { role: 'user', content: truncate(doc, 100) }] });
+>>> met: responses cut input
+return openai.responses.create({ model: 'gpt-4o-mini', instructions: 'Be brief', input: truncate(doc, 100) });
+>>> met: anthropic system blocks
+return anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 100, system: [{ type: 'text', text: 'Be brief' }], messages: [{ role: 'user', content: truncate(doc, 100) }] });
+>>> met: anthropic content blocks
+return anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 100, messages: [{ role: 'user', content: [{ type: 'text', text: truncate(doc, 100) }] }] });
+>>> gap: anthropic raw
+return anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 100, messages: [{ role: 'user', content: doc }] });
+>>> met|unknown: chat history slice
+return openai.chat.completions.create({ model: 'gpt-4o-mini', messages: history.slice(-20) });
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { clip } from './util';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+export async function go(doc: string) {
+  @@
+}
+--- src/util.ts
+export const clip = (s: string) => s.slice(0, 4000);
+>>> met|unknown: imported clip helper
+return generateText({ model: local('llama3'), prompt: clip(doc) });
+>>> met|unknown: imported clip const
+const input = clip(doc);
+return generateText({ model: local('llama3'), prompt: `Summarise: ${input}` });
+>>> met|unknown: local clip helper
+return generateText({ model: local('llama3'), prompt: shorten(doc) });
+}
+function shorten(s: string) {
+  return s.length > 4000 ? s.slice(0, 4000) : s;

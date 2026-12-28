@@ -61,82 +61,83 @@ const PROMPT_FIX: Record<string, Fix> = {
     'S'
   ),
   'CL-EVAL': fix(
-    "Add an eval script whose entry file names this prompt's folder and checks reference cases.",
+    'Add an eval script whose entry file names this prompt file and checks reference cases.',
     'M'
   ),
-  'LR7-context-budget': fix(
-    'Feed the model byte-capped script output, not whole files, and say so in the prompt.',
-    'S'
-  ),
 };
+
+// The script reads code: it sees what is not there, not the harm. So each
+// sentence below says what was looked for and what may happen.
 
 const LR7_FAILURE: Record<string, string> = {
   'LR7-context-budget':
-    "An input longer than a small model's context is cut silently, so the answer rests on part of it.",
+    'No token or byte limit on the input was found in the functions around the call or in a file that imports it, so a small local model may drop part of it.',
   'LR7-retry':
-    'One malformed structured answer from a small model fails the run instead of being retried once.',
+    'No check with a retry of the answer was found at the call, so one malformed answer from a small model may stop the run.',
   'LR7-schema-tools':
-    'Tools and a structured output in one call: small models often break one of the two.',
+    'Tools and a structured output were found in one call, so a small model may break one of the two.',
 };
 
-const unchecked = (what: string) =>
-  `A change to ${what} merges without any check running on the pull request.`;
+/** For every code class. */
+const UNGATED =
+  'No pull request step that runs a test reaching this file was found, so a change may merge unchecked.';
 
 const RUNG_FAILURE: Partial<Record<TouchpointClass, Record<string, string>>> = {
   'structured-output': {
     'CL-TYPE':
-      'Model output that does not match the expected shape reaches the caller unvalidated.',
-    'CL-GATE': unchecked('the output contract'),
+      'No schema check of the model output was found at the call, so output of another shape may reach the caller.',
+    'CL-GATE': UNGATED,
     'CL-CAPABILITY':
-      'Nothing limits what the parsed output may trigger downstream.',
+      'No check on what the output may trigger was found in code, so a wrong answer may cause an unwanted action.',
   },
   embedding: {
     'CL-TYPE':
-      'A vector of the wrong size, or an error body, is stored or compared as if valid.',
-    'CL-GATE': unchecked('the embedding call'),
+      'No schema check of the vector was found at the call, so an error body or a vector of the wrong size may be stored.',
+    'CL-GATE': UNGATED,
     'CL-CAPABILITY':
-      'Nothing limits where the request is sent or what is written with its result.',
+      'No check on where the request goes or what is written was found in code, so a wrong target may get the data.',
   },
   'tool-use': {
     'CL-TYPE':
-      'Tool arguments the model produced reach the handlers without a checked shape.',
-    'CL-GATE': unchecked('the tools or their handlers'),
+      'No schema check of the result was found at the call, so output of another shape may reach the code that acts on it.',
+    'CL-GATE': UNGATED,
     'CL-CAPABILITY':
-      'The model can call every tool it is given; no allowlist is checked in code.',
+      'No allowlist of tools was found in code, so the model may call every tool it is given.',
   },
   'agent-cli': {
-    'CL-TYPE': "The agent's output is used without checking its shape.",
-    'CL-GATE': unchecked('the agent command'),
+    'CL-TYPE':
+      "No schema check of the agent's output was found where the command runs, so output of another shape may reach the caller.",
+    'CL-GATE': UNGATED,
     'CL-CAPABILITY':
-      'The spawned agent runs with whatever permissions its CLI defaults to.',
+      'No limit on what the agent may do was found at the command, so it may act with the default permissions of its tool.',
   },
   'mcp-tool-surface': {
     'CL-TYPE':
-      'Tool call arguments from a client reach the handlers without a checked shape.',
-    'CL-GATE': unchecked('the tool handlers'),
+      'No schema check of the tool arguments was found in the handlers listed, so a malformed call may reach their code.',
+    'CL-GATE': UNGATED,
     'CL-CAPABILITY':
-      'Any connected client can call every tool; no capability boundary is checked in code.',
+      'No allowlist of tools was found in code, so any connected client may call every tool.',
   },
   'text-generation': {
     'CL-TYPE':
-      'Generated text is used as data (parsed, stored, run) without a checked shape.',
-    'CL-GATE': unchecked('the prompt or the call'),
+      'No schema check of the generated text was found where it is parsed, so text of another shape may reach the code that uses it.',
+    'CL-GATE': UNGATED,
     'CL-CAPABILITY':
-      'Nothing limits what the generated text may trigger downstream.',
+      'No check on what the text may trigger was found in code, so a wrong answer may cause an unwanted action.',
     'CL-EVAL':
-      'A prompt or model change degrades answers on known inputs; no reference cases catch it.',
+      'No eval script that reaches this file was found, so a prompt or model change may make known answers worse unseen.',
     'CL-JUDGE':
-      'Open-ended answers outside the reference cases are never scored.',
+      'No calibrated judge for this call was found, so a poor open-ended answer may go unnoticed.',
   },
   prompt: {
     'CL-TYPE':
-      'Malformed frontmatter or a missing input contract ships without a validator noticing.',
+      'No check script that names this prompt or its folder was found, so a prompt with malformed frontmatter may ship.',
     'CL-GATE':
-      'A change to the prompt merges without its validator running on the pull request.',
+      'No pull request step that runs a check of this prompt or its folder was found, so a change may merge unchecked.',
     'CL-CAPABILITY':
-      'The prompt may ask for any action its host allows; no boundary is declared and checked.',
+      'No declared limit on what the prompt may ask for was found, so it may ask for any action its host allows.',
     'CL-EVAL':
-      "A wording change degrades the prompt's behaviour; no reference cases catch it.",
+      'No eval script that names this prompt was found, so a change of wording may make its answers worse unseen.',
   },
 };
 

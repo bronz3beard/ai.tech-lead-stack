@@ -1,0 +1,54 @@
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from './lib';
+export const go = (doc: string) => generateText({ model: openai('gpt-4o-mini'), prompt: doc });
+@@
+--- src/lib.ts
+import { createOpenAI } from '@ai-sdk/openai';
+export const openai = createOpenAI({ apiKey: process.env.KEY });
+>>> gap: factory instance from another file
+export const x = 1;
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import provider, { openai, maybe, hidden, wrap } from './lib';
+import { openai as aliased } from '@/lib';
+import { again } from './index';
+import { gone } from './gone';
+const SMALL = 'gpt-4o-mini';
+export async function go(doc: string, given: any) {
+@@
+}
+--- src/index.ts
+export { openai as again } from './lib';
+--- src/lib.ts
+import { createOpenAI, openai as ready } from '@ai-sdk/openai';
+const made = createOpenAI({ apiKey: process.env.KEY });
+export { made as openai, ready };
+export default made;
+export const maybe = process.env.KEY ? createOpenAI({ apiKey: process.env.KEY }) : null;
+export let hidden = createOpenAI({ apiKey: process.env.KEY });
+export const wrap = (name: string) => made(name);
+>>> gap: a factory that is exported by its name
+return generateText({ model: openai('gpt-4o-mini'), prompt: doc });
+>>> gap: a factory that is the default
+return generateText({ model: provider(SMALL), prompt: doc });
+>>> gap: a chat model of the factory
+return generateText({ model: openai.chat('gpt-4o-mini'), prompt: doc });
+>>> gap: a factory behind an alias
+return generateText({ model: aliased('gpt-4o-mini'), prompt: doc });
+>>> gap: a factory that another file passes on
+return generateText({ model: again('gpt-4o-mini'), prompt: doc });
+>>> gap: a factory that is there when there is a key
+return generateText({ model: maybe!('gpt-4o-mini'), prompt: doc });
+>>> not-applicable: a large model of the factory
+return generateText({ model: openai('gpt-5'), prompt: doc });
+>>> not-applicable: a model that is passed in
+return generateText({ model: given, prompt: doc });
+>>> unknown: a factory of a file that is not there
+return generateText({ model: gone('gpt-4o-mini'), prompt: doc });
+>>> unknown: a function that makes a model
+return generateText({ model: wrap('gpt-4o-mini'), prompt: doc });
+>>> unknown: a factory that may change
+return generateText({ model: hidden('gpt-4o-mini'), prompt: doc });

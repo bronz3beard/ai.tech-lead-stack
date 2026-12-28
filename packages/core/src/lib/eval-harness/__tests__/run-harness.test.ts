@@ -13,6 +13,7 @@ import path from 'node:path';
 
 import { renderReport } from '../report';
 import { readLatestGraph, runHarness, writeOutput } from '../run-harness';
+import { graphOf } from './fixtures/graph-of';
 import { ladderV1 } from './fixtures/inputs';
 
 let root: string;
@@ -23,16 +24,15 @@ const put = async (file: string, text: string) => {
 
 beforeAll(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), 'eh-run-'));
-  await put(
-    'src/chat.ts',
-    "import { generateText } from 'ai';\nexport const go = (model) => generateText({ model });\n"
-  );
-  await put('src/chat.test.ts', "import { go } from './chat';\ngo;\n");
+  await put('src/chat.ts', CALL);
+  await put('src/chat.test.ts', "import { go } from './chat';\nit('x', go);\n");
   await put('package.json', JSON.stringify({ scripts: { test: 'jest' } }));
 });
 afterAll(() => rm(root, { recursive: true, force: true }));
 
 const now = new Date('2026-12-14T09:30:00Z');
+const CALL =
+  "import { generateText } from 'ai';\nexport const go = (model) => generateText({ model });\n";
 
 describe('runHarness', () => {
   it('builds the graph of a repo: touchpoints, controls, source statuses', async () => {
@@ -56,6 +56,24 @@ describe('runHarness', () => {
     ]);
   });
 
+  it('names what a path cannot name, and keeps going', async () => {
+    const graph = await graphOf({
+      '~/lib/a.ts': CALL,
+      '~/package.json': '{}',
+      'x:/b.py': 'import openai\n',
+      '~$notes.md': '',
+      'src/c\\d.ts': CALL,
+      'src/~e/f.ts': CALL,
+    });
+    expect(graph.touchpoints.map((t) => t.file)).toEqual(['src/~e/f.ts']);
+    expect(graph.couldNotSee.filter((l) => l.includes('a path'))).toEqual(
+      ['src/c\\d.ts', 'x:/', '~$notes.md', '~/'].map(
+        (place) =>
+          `${place}: not read (a path may not start with ~ or a drive, or hold a backslash)`
+      )
+    );
+  });
+
   it('names an unreadable test file in couldNotSee and keeps going', async () => {
     const test = path.join(root, 'src/locked.test.ts');
     await writeFile(test, 'export {};\n');
@@ -73,6 +91,37 @@ describe('runHarness', () => {
       expect(graph.touchpoints).toHaveLength(1);
     } finally {
       await rm(test, { force: true });
+    }
+  });
+
+  it('names a file that is nested too deep and keeps going', async () => {
+    const deep: Record<string, string> = {
+      // The parser itself gives up on the first, a walk over the tree on the rest.
+      'src/deep-list.ts': `export const a = ${'['.repeat(9000)}${']'.repeat(9000)};\n`,
+      'src/deep-sum.ts': `export const b = 1${' + 1'.repeat(9000)};\n`,
+      'src/deep-sum.test.ts': `it('adds', () => 1${' + 1'.repeat(9000)});\n`,
+    };
+    for (const [file, text] of Object.entries(deep)) await put(file, text);
+    try {
+      const graph = await runHarness({
+        root,
+        mode: 'script-only',
+        ladder: ladderV1,
+        now,
+      });
+      expect(
+        graph.couldNotSee.filter((s) => s.includes('deep')).sort()
+      ).toEqual(
+        Object.keys(deep)
+          .map((file) => `${file}: not read (nested too deep)`)
+          .sort()
+      );
+      expect(graph.touchpoints.map((t) => [t.id, t.present])).toEqual([
+        ['src/chat.ts#generateText:1', ['CL-TEST']],
+      ]);
+    } finally {
+      for (const file of Object.keys(deep))
+        await rm(path.join(root, file), { force: true });
     }
   });
 
@@ -131,8 +180,12 @@ describe('a repo in several languages', () => {
     expect(
       graph.touchpoints.map((t) => [t.id, t.present.join(), own(t)])
     ).toEqual([
-      ['svc/app.py#responses.create:1', '', ''],
-      ['svc/app.py#chat:1', '', ''],
+      ['svc/app.py#responses.create:1', '', 'control:CL-EVAL control:CL-JUDGE'],
+      [
+        'svc/app.py#chat:1',
+        '',
+        'control:CL-TYPE control:CL-EVAL control:CL-JUDGE lr7:context-budget lr7:retry lr7:schema-tools',
+      ],
       [
         'svc/auth/login.py#chat:1',
         'CL-GATE',
@@ -222,8 +275,8 @@ describe('a repo in several languages', () => {
       .find((l) => l.startsWith('| svc/app.py#chat:1 |'));
     expect(line).toContain('| CL-TYPE ? | CL-EVAL ? |');
     expect(line).toContain('LR7-retry ?');
-    // The blast of Python is read, so 0 is exact; that of Lua is not.
-    expect(line).toMatch(/\| 0 \|$/);
+    // Any of these may be missing, which would raise the priority.
+    expect(line).toMatch(/≥ 0 \(unknown: .*lr7:schema-tools\) \|$/);
     expect(report).toMatch(/\| tools\/ask\.lua#endpoint:1 .*≥ 0 \(unknown: /);
   });
 });

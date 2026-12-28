@@ -1,0 +1,242 @@
+=== CL-TYPE .ai/skills/a.md
+--- .ai/skills/a.md
+---
+name: a
+modes: [mcp]
+targets: [local]
+---
+Do it.
+--- scripts/there.mjs
+check(process.argv[2]);
+--- scripts/setup.mjs
+globalThis.x = 1;
+--- scripts/plain.js
+check(process.argv[2]);
+--- scripts/folder/index.js
+check(process.argv[2]);
+--- scripts/built.ts
+check(process.argv[2]);
+--- scripts/there.py
+check()
+--- scripts/there.sh
+ls "$1"
+--- package.json
+{ "scripts": { "lint": "@@", "other": "node scripts/gone.mjs .ai/skills" } }
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm run lint
+>>> gap: node scripts/gone.mjs .ai/skills
+node scripts/gone.mjs .ai/skills
+>>> gap: node ./scripts/gone.mjs .ai/skills
+node ./scripts/gone.mjs .ai/skills
+>>> gap: node scripts/gone .ai/skills
+node scripts/gone .ai/skills
+>>> gap: tsx scripts/gone.ts .ai/skills
+tsx scripts/gone.ts .ai/skills
+>>> gap: npx tsx scripts/gone.ts .ai/skills
+npx tsx scripts/gone.ts .ai/skills
+>>> gap: pnpm exec tsx scripts/gone.ts .ai/skills
+pnpm exec tsx scripts/gone.ts .ai/skills
+>>> gap: NODE_ENV=test node --enable-source-maps scripts/gone.mjs .ai/skills
+NODE_ENV=test node --enable-source-maps scripts/gone.mjs .ai/skills
+>>> gap: node --import tsx scripts/gone.ts .ai/skills
+node --import tsx scripts/gone.ts .ai/skills
+>>> gap: node --import ./scripts/gone.mjs scripts/there.mjs .ai/skills
+node --import ./scripts/gone.mjs scripts/there.mjs .ai/skills
+>>> gap: bun run scripts/gone.ts .ai/skills
+bun run scripts/gone.ts .ai/skills
+>>> gap: deno run -A scripts/gone.ts .ai/skills
+deno run -A scripts/gone.ts .ai/skills
+>>> gap: python3 scripts/gone.py .ai/skills
+python3 scripts/gone.py .ai/skills
+>>> gap: uv run python scripts/gone.py .ai/skills
+uv run python scripts/gone.py .ai/skills
+>>> gap: uv run scripts/gone.py .ai/skills
+uv run scripts/gone.py .ai/skills
+>>> gap: bash scripts/gone.sh .ai/skills
+bash scripts/gone.sh .ai/skills
+>>> gap: ./scripts/gone.sh .ai/skills
+./scripts/gone.sh .ai/skills
+>>> gap: ./scripts/gone.mjs .ai/skills
+./scripts/gone.mjs .ai/skills
+>>> gap: eslint . && node scripts/gone.mjs .ai/skills
+eslint . && node scripts/gone.mjs .ai/skills
+>>> gap: cd scripts && node gone.mjs ../.ai/skills
+cd scripts && node gone.mjs ../.ai/skills
+>>> gap: doppler run -- node scripts/gone.mjs .ai/skills
+doppler run -- node scripts/gone.mjs .ai/skills
+>>> gap: concurrently "eslint ." "node scripts/gone.mjs .ai/skills"
+concurrently \"eslint .\" \"node scripts/gone.mjs .ai/skills\"
+>>> gap: npm run other
+npm run other
+>>> gap: node scripts/gone.mjs .ai/skills > out.txt || exit 1
+node scripts/gone.mjs .ai/skills > out.txt || exit 1
+>>> met: node scripts/there.mjs .ai/skills
+node scripts/there.mjs .ai/skills
+>>> met: node scripts/there.mjs .ai/skills --out scripts/report.js
+node scripts/there.mjs .ai/skills --out scripts/report.js
+>>> met: node --enable-source-maps scripts/there.mjs .ai/skills reports/all.js
+node --enable-source-maps scripts/there.mjs .ai/skills reports/all.js
+>>> met: node --import ./scripts/setup.mjs scripts/there.mjs .ai/skills
+node --import ./scripts/setup.mjs scripts/there.mjs .ai/skills
+>>> met: node -r dotenv/config scripts/plain.js .ai/skills
+node -r dotenv/config scripts/plain.js .ai/skills
+>>> met: node --env-file=.env scripts/there.mjs .ai/skills
+node --env-file=.env scripts/there.mjs .ai/skills
+>>> met: node scripts/plain .ai/skills
+node scripts/plain .ai/skills
+>>> met: node scripts/folder .ai/skills
+node scripts/folder .ai/skills
+>>> met: cd scripts && node there.mjs ../.ai/skills
+cd scripts && node there.mjs ../.ai/skills
+>>> met: python3 scripts/there.py .ai/skills
+python3 scripts/there.py .ai/skills
+>>> met: python3 -m scripts.there .ai/skills
+python3 -m scripts.there .ai/skills
+>>> met: bash scripts/there.sh .ai/skills
+bash scripts/there.sh .ai/skills
+>>> met: ./scripts/there.sh .ai/skills
+./scripts/there.sh .ai/skills
+>>> met: markdownlint .ai/skills
+markdownlint .ai/skills
+>>> met: node node_modules/markdownlint-cli/markdownlint.js .ai/skills
+node node_modules/markdownlint-cli/markdownlint.js .ai/skills
+>>> met: node -e "require('fs').readdirSync('.ai/skills')"
+node -e \"require('fs').readdirSync('.ai/skills')\"
+>>> met|unknown: node dist/validate.js .ai/skills
+node dist/validate.js .ai/skills
+>>> met|unknown: node scripts/built.js .ai/skills
+node scripts/built.js .ai/skills
+>>> met|unknown: node $DIR/gone.mjs .ai/skills
+node $DIR/gone.mjs .ai/skills
+>>> met|unknown: node ../tools/check.mjs .ai/skills
+node ../tools/check.mjs .ai/skills
+>>> met|unknown: cd $DIR && node gone.mjs .ai/skills
+cd $DIR && node gone.mjs .ai/skills
+>>> met|unknown: tool x node scripts/there.mjs .ai/skills
+tool x node scripts/there.mjs .ai/skills
+=== CL-GATE .ai/skills/a.md
+--- .ai/skills/a.md
+---
+name: a
+modes: [mcp]
+targets: [local]
+---
+Do it.
+--- scripts/there.mjs
+check(process.argv[2]);
+--- scripts/setup.mjs
+globalThis.x = 1;
+--- scripts/plain.js
+check(process.argv[2]);
+--- scripts/folder/index.js
+check(process.argv[2]);
+--- scripts/built.ts
+check(process.argv[2]);
+--- scripts/there.py
+check()
+--- scripts/there.sh
+ls "$1"
+--- package.json
+{ "scripts": { "lint": "@@", "other": "node scripts/gone.mjs .ai/skills" } }
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm run lint
+>>> gap: node scripts/gone.mjs .ai/skills
+node scripts/gone.mjs .ai/skills
+>>> gap: node ./scripts/gone.mjs .ai/skills
+node ./scripts/gone.mjs .ai/skills
+>>> gap: node scripts/gone .ai/skills
+node scripts/gone .ai/skills
+>>> gap: tsx scripts/gone.ts .ai/skills
+tsx scripts/gone.ts .ai/skills
+>>> gap: npx tsx scripts/gone.ts .ai/skills
+npx tsx scripts/gone.ts .ai/skills
+>>> gap: pnpm exec tsx scripts/gone.ts .ai/skills
+pnpm exec tsx scripts/gone.ts .ai/skills
+>>> gap: NODE_ENV=test node --enable-source-maps scripts/gone.mjs .ai/skills
+NODE_ENV=test node --enable-source-maps scripts/gone.mjs .ai/skills
+>>> gap: node --import tsx scripts/gone.ts .ai/skills
+node --import tsx scripts/gone.ts .ai/skills
+>>> gap: node --import ./scripts/gone.mjs scripts/there.mjs .ai/skills
+node --import ./scripts/gone.mjs scripts/there.mjs .ai/skills
+>>> gap: bun run scripts/gone.ts .ai/skills
+bun run scripts/gone.ts .ai/skills
+>>> gap: deno run -A scripts/gone.ts .ai/skills
+deno run -A scripts/gone.ts .ai/skills
+>>> gap: python3 scripts/gone.py .ai/skills
+python3 scripts/gone.py .ai/skills
+>>> gap: uv run python scripts/gone.py .ai/skills
+uv run python scripts/gone.py .ai/skills
+>>> gap: uv run scripts/gone.py .ai/skills
+uv run scripts/gone.py .ai/skills
+>>> gap: bash scripts/gone.sh .ai/skills
+bash scripts/gone.sh .ai/skills
+>>> gap: ./scripts/gone.sh .ai/skills
+./scripts/gone.sh .ai/skills
+>>> gap: ./scripts/gone.mjs .ai/skills
+./scripts/gone.mjs .ai/skills
+>>> gap: eslint . && node scripts/gone.mjs .ai/skills
+eslint . && node scripts/gone.mjs .ai/skills
+>>> gap: cd scripts && node gone.mjs ../.ai/skills
+cd scripts && node gone.mjs ../.ai/skills
+>>> gap: doppler run -- node scripts/gone.mjs .ai/skills
+doppler run -- node scripts/gone.mjs .ai/skills
+>>> gap: concurrently "eslint ." "node scripts/gone.mjs .ai/skills"
+concurrently \"eslint .\" \"node scripts/gone.mjs .ai/skills\"
+>>> gap: npm run other
+npm run other
+>>> gap: node scripts/gone.mjs .ai/skills > out.txt || exit 1
+node scripts/gone.mjs .ai/skills > out.txt || exit 1
+>>> met: node scripts/there.mjs .ai/skills
+node scripts/there.mjs .ai/skills
+>>> met: node scripts/there.mjs .ai/skills --out scripts/report.js
+node scripts/there.mjs .ai/skills --out scripts/report.js
+>>> met: node --enable-source-maps scripts/there.mjs .ai/skills reports/all.js
+node --enable-source-maps scripts/there.mjs .ai/skills reports/all.js
+>>> met: node --import ./scripts/setup.mjs scripts/there.mjs .ai/skills
+node --import ./scripts/setup.mjs scripts/there.mjs .ai/skills
+>>> met: node -r dotenv/config scripts/plain.js .ai/skills
+node -r dotenv/config scripts/plain.js .ai/skills
+>>> met: node --env-file=.env scripts/there.mjs .ai/skills
+node --env-file=.env scripts/there.mjs .ai/skills
+>>> met: node scripts/plain .ai/skills
+node scripts/plain .ai/skills
+>>> met: node scripts/folder .ai/skills
+node scripts/folder .ai/skills
+>>> met: cd scripts && node there.mjs ../.ai/skills
+cd scripts && node there.mjs ../.ai/skills
+>>> met: python3 scripts/there.py .ai/skills
+python3 scripts/there.py .ai/skills
+>>> met: python3 -m scripts.there .ai/skills
+python3 -m scripts.there .ai/skills
+>>> met: bash scripts/there.sh .ai/skills
+bash scripts/there.sh .ai/skills
+>>> met: ./scripts/there.sh .ai/skills
+./scripts/there.sh .ai/skills
+>>> met: markdownlint .ai/skills
+markdownlint .ai/skills
+>>> met: node node_modules/markdownlint-cli/markdownlint.js .ai/skills
+node node_modules/markdownlint-cli/markdownlint.js .ai/skills
+>>> met: node -e "require('fs').readdirSync('.ai/skills')"
+node -e \"require('fs').readdirSync('.ai/skills')\"
+>>> met|unknown: node dist/validate.js .ai/skills
+node dist/validate.js .ai/skills
+>>> met|unknown: node scripts/built.js .ai/skills
+node scripts/built.js .ai/skills
+>>> met|unknown: node $DIR/gone.mjs .ai/skills
+node $DIR/gone.mjs .ai/skills
+>>> met|unknown: node ../tools/check.mjs .ai/skills
+node ../tools/check.mjs .ai/skills
+>>> met|unknown: cd $DIR && node gone.mjs .ai/skills
+cd $DIR && node gone.mjs .ai/skills
+>>> met|unknown: tool x node scripts/there.mjs .ai/skills
+tool x node scripts/there.mjs .ai/skills

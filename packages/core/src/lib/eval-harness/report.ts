@@ -21,12 +21,12 @@ type Kind = (typeof KINDS)[number];
 export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'SDK calls',
-    'a wrapper that re-exports `generateText` under another name; a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); SDKs outside the fixed list; tools and an output cap in options the script cannot read',
-    'a tool list passed in from elsewhere counts as given, even when it is empty at run time',
+    'a wrapper that re-exports `generateText` under another name, or a package with its own (`ai-sdk-ollama`); a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); SDKs outside the fixed list; tools and an output cap in options the script cannot read',
+    'a tool list passed in from elsewhere counts as given, even when it is empty at run time; an output written at the call counts, even when a spread after it replaces it',
   ],
   [
     'Provider',
-    'factories created in another file and passed in (reported `dynamic`)',
+    'factories created in another file and passed in, or built in an `if` block or by a helper (reported `dynamic`)',
     'a `baseURL` env name outside the fixed list (reported `unknown`, never `local`)',
   ],
   [
@@ -36,8 +36,13 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Agent CLI',
-    'commands built by string concatenation; in a shell script, more than 200 characters between the command and its prompt flag',
-    'an array that is printed, not spawned',
+    'a command in one string (`exec("claude -p …")`), or with its name or arguments in a parameter; in a shell script, more than 200 characters between the command and its prompt flag; no miss, but slow: 8,000 command lists in one file take about 9 s',
+    'output read through events, in another function or not at all gives `?`; a list or call with such words that runs nothing',
+  ],
+  [
+    'MCP tools',
+    'a handler built at run time, a default export, and a map that is not written out in the same file give `?`, and so do arguments read after a check whose answer goes to a function (`assert(ok)`) or a loop condition',
+    'another method or export with the same name may be read',
   ],
   [
     'Prompts',
@@ -46,13 +51,23 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Safeguards',
-    'retries, budgets or shape checks implemented under other names',
-    'a listed name that does not actually bound the input; a `.parse` of the result by an object other than `JSON`, `Date`, `YAML` and the like that checks no shape',
+    'a limit around all options at once, in a callback, or two or more files away; a cut by hand in the caller (`ask(doc.slice(0, MAX))`); a retry more than three functions away from the call; `?` for retries or budgets under other names; for a call that something else may run again: the function around it calls itself, is given to a function that is not known to run it once, or is called again in a `catch` or a loop, or a name, an option or a decorator says `retry`, `backoff` or `attempts`; for a retry that runs once (`retries: 0`, `i < 1`); for a cut by hand (`slice`, `substring`, `splice`, `Math.min`, a condition on the length), also of a small part beside the text (`id.slice(0, 8)`), for a function of a package that gets the text, for a listed count after the call, for a caller that limits other data, for a limit beside a raw value or a system text that is not written in the code, for a limited list that is changed or given to a function, for a limit in a function of the project, and for a loop that need not run the call again (over data, or left at the first failure) or an answer or a stream that the retry does not wait for',
+    'a listed name that does not actually bound the input, or run its callback again',
+  ],
+  [
+    'Answer checks',
+    'a check inside a function of a package whose name says that it saves, sends or shows (`db.save(data)`); `?` for a `.parse` whose schema is not traced to zod or valibot (ajv, yup and joi, a schema from `require`, a parameter without a type), for a schema that takes anything (`z.any()`), for a check by hand (`Array.isArray`, `instanceof`, `isValid(data)`, `vector.length !== 1536`), for an answer given to another function of a package, for a function of the project between the answer and its check, for a raw answer that is also saved, returned or given to a function, for a failed check that is only logged, for a raw answer used after a check that runs only when there is one (`if (data) S.parse(data)`), and for an answer kept in a property',
+    'a field that the schema does not name, read from the raw answer after the check; a schema that says little (`z.object({})`, `z.array(z.any())`)',
+  ],
+  [
+    'Context size',
+    'prompts, agent commands and MCP tools are not checked: their call options are not read; an embedding made with `fetch` gives `?`',
+    'none: the check is not required there',
   ],
   [
     'Small-model class',
-    'small models outside the fixed patterns, and any model chosen at run time',
-    'a large model whose id contains a listed word',
+    'small models outside the fixed patterns, a model that is imported, passed in or held in a `let`, a setting without a default in the code, and a key of the project (`pick("fast")`): the checks for small models are then not asked for; `?` where the name of a small model is written but is not known to be the id that is used: given to a function of the project or to a package that no `package.json` lists, in a condition, or behind a setting (`MODEL ?? "gpt-4o-mini"`)',
+    'a large model whose id contains a listed word; a key that a package of another repository takes, read as the id',
   ],
   [
     'Stack discovery',
@@ -86,18 +101,28 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Prompt checks elsewhere',
-    'a check in another language that names neither the prompt’s file nor its folder, and lists files in a way outside the fixed list (a shell `find`, a library)',
-    'none: a string that names the folder for another reason, or code that lists other files, gives `?`',
+    'a check in another language that names neither the prompt’s file nor its folder, and lists files outside the fixed ways (a shell `find`, a library); a folder built from parts in a variable; shell code in a workflow step; a script whose program is built or downloaded into a folder other than `dist`, `build`, `out` and the like (the script counts as not there); `?` for an eval that names only the folder, and for a `.sh` file behind a program that may not run it (`docker`, `ssh`)',
+    'a string, program or test that names the folder for another reason gives `?`; a common file name used elsewhere, or a script that runs in a package, can tick',
+  ],
+  [
+    'Judges',
+    'a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record; a judge in a file that the app imports too, or that has the name of a file the app imports by a path alias',
+    'a `chosenAtRun` record whose judge now runs on another model: the script cannot see which one ran',
   ],
   [
     'CI gate',
-    'runners outside the fixed list; CI other than GitHub Actions (named, not read)',
-    'the runner in a pull_request step need not be the one that runs the touchpoint’s test',
+    'CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a step that may run the test but need not (a condition, a lost failure, another path or flag, `make test`, `nx test`) gives `?` for that file; a runner outside the fixed list whose command and script say nothing of tests (`npm run ci` with `uvu`), and a test that starts the code through a package script, a bundle with another name (`dist/index.js`) or an alias import outside the test show as absent',
+    'the config of a runner is not read: it may leave the test out; `**` without quotes, which many shells read as one folder; a `branches` filter with `main`, `master`, `develop`, `dev` or `trunk` counts for every pull request; another file with the name of a bundle or of an alias import gives `?`',
   ],
   [
     'Python tests and CI',
     'a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step outside the fixed list, an import by name or a module found in two places gives `?`',
-    'the step need not run that test (`pytest other/`, a `paths` filter); a `conftest.py` that is loaded but not used; an import only for types',
+    'the step need not run that test (`pytest other/`); a `conftest.py` that is loaded but not used; an import only for types',
+  ],
+  [
+    'Blast radius',
+    'one level of importers, so an `index.ts` that re-exports hides the real caller; Python reads the call’s own file only',
+    'an importer that acts, but not on the answer; a type imported without the word `type`',
   ],
   [
     'Python blast radius',
@@ -203,6 +228,7 @@ export function renderReport({
   const gaps = graph.gaps.map((g, i) => [
     String(i + 1),
     g.touchpointId,
+    g.evidence[0],
     g.requirement,
     priorityText(g),
     g.failureMode,
@@ -273,6 +299,7 @@ export function renderReport({
           [
             '#',
             'Touchpoint',
+            'Where',
             'Required',
             'Priority',
             'Failure mode',

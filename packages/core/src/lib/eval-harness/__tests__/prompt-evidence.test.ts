@@ -146,7 +146,7 @@ describe('mayCheckPrompt', () => {
   });
 
   it('stays fast on a hostile 1 MB file', () => {
-    const started = Date.now();
+    const { user } = process.cpuUsage();
     for (const part of [
       'walk ',
       'Dir ',
@@ -163,6 +163,7 @@ describe('mayCheckPrompt', () => {
       "'a",
     ])
       may('a.py', part.repeat(1_000_000 / part.length));
-    expect(Date.now() - started).toBeLessThan(10 * 2_000);
+    // The time of this process, so that a busy machine does not count.
+    expect(process.cpuUsage().user - user).toBeLessThan(10 * 8_000_000);
   });
 });

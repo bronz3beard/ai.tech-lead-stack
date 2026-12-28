@@ -9,15 +9,26 @@ import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 
-import { CHECK_KEY, type Control, scriptText } from './detect-controls';
+import type ts from 'typescript';
+
+import { CHECK_KEY, type Control, manifestFile } from './detect-controls';
+import { globFits } from './globs';
 import type { Touchpoint } from './inventory-schema';
+import { type Note, unknownNote } from './note';
 import {
   aliasCalls,
-  aliasNames,
-  expandAlias,
+  codeFiles,
+  isPlaceUnknown,
   type Manifest,
+  programWords,
+  scriptOf,
+  scriptParts,
+  wordsOf,
 } from './package-scripts';
+import { namedIn, namesIn } from './prompt-names';
 import { pythonStep } from './python-ci';
+import { runnersOf, runsOf, type Step, stepRuns } from './test-runs';
+import type { SettingsOf } from './test-settings';
 
 export type Workflow =
   | {
@@ -26,12 +37,22 @@ export type Workflow =
       runs: string[];
       /** The same steps for Python: where each runs, and whether every pull
        * request runs it and fails with it. */
-      steps: { run: string; dir: string; sure: boolean }[];
+      steps: Step[];
       /** What a pull request may run that is not read: actions outside the
        * known ones, reusable workflows, another shell or trigger. */
       unread: string[];
+      /** Set when some pull requests may not start it: see `runsOn`. */
+      filter?: Filter;
     }
   | { file: string; error: string };
+type When = 'always' | 'never' | 'maybe';
+interface Filter {
+  /** By its events and branches. */
+  when: When;
+  /** What `paths` and `paths-ignore` list. */
+  paths?: string[];
+  ignored?: string[];
+}
 export type Hook =
   | { file: string; id: string; action: string; diffContains: string[] }
   | { file: string; error: string };
@@ -87,6 +108,19 @@ const hookSchema = z.looseObject({
     .optional(),
 });
 
+const list = z
+  .union([z.string().transform((s) => [s]), z.array(z.coerce.string())])
+  .optional();
+const triggerSchema = z
+  .looseObject({
+    types: list,
+    branches: list,
+    'branches-ignore': list,
+    paths: list,
+    'paths-ignore': list,
+  })
+  .nullish();
+
 const message = (error: unknown) =>
   error instanceof z.ZodError ? z.prettifyError(error) : String(error);
 
@@ -98,13 +132,84 @@ const SHELLS = /^(?:bash|sh)(?:$| (?:.{0,99} )?-\w{0,9}e)/;
 /** Triggers that also check a pull request. */
 const OTHER_TRIGGERS = ['pull_request_target', 'merge_group'];
 
+/** A package script that may test or check something. */
+const MAY_CHECK = /test|^(?:validate|lint|check)/;
+
 /** Runs on every pull request, and fails it. */
 const isSure = (s: { if?: unknown; 'continue-on-error'?: unknown }) =>
   !s['continue-on-error'] &&
   (s.if === undefined ||
-    /^\s*(?:\$\{\{\s*)?(?:always\(\)|success\(\)|!\s*cancelled\(\)|true)\s*(?:\}\})?\s*$/.test(
+    /^\s*(?:\$\{\{\s*)?(?:always\(\)|success\(\)|!\s*cancelled\(\)|true|github\.event_name\s*==\s*'pull_request')\s*(?:\}\})?\s*$/.test(
       String(s.if)
     ));
+
+/** Whether a pattern of a filter fits: `*` stays in a folder, `**` does not.
+ * Null for one with other signs, or with more to try than is worth it. */
+function fits(pattern: string, text: string): boolean | null {
+  const stars = pattern.match(/\*+/g) ?? [];
+  if (/[?+[\]\\]|\*{3}/.test(pattern) || stars.length > 3) return null;
+  if (text.length > 500) return null;
+  const source = pattern
+    .replace(/[\\.^${}()|]/g, '\\$&')
+    .replace(/\*\*\/?|\*/g, (s) =>
+      s === '*' ? '[^/]*' : s === '**' ? '.*' : '(?:.*/)?'
+    );
+  return new RegExp(`^${source}$`, 's').test(text);
+}
+/** Of a list in which the last pattern that fits decides. */
+const included = (patterns: readonly string[], text: string): When =>
+  patterns.reduce<When>((state, p) => {
+    const isNot = p.startsWith('!');
+    const isFit = fits(isNot ? p.slice(1) : p, text);
+    if (isFit === null) return (state === 'always') === isNot ? 'maybe' : state;
+    return isFit ? (isNot ? 'never' : 'always') : state;
+  }, 'never');
+
+/** Where pull requests usually go; the files do not say it. */
+const BASES = ['main', 'master', 'develop', 'dev', 'trunk'];
+/** More patterns than this are not tried. */
+const MAX_PATTERNS = 200;
+
+/** The filter of a `pull_request` trigger; none when it leaves nothing out. */
+function filterOf(trigger: unknown): Filter | undefined {
+  const t = triggerSchema.parse(trigger) ?? {};
+  const { types, branches, paths, 'paths-ignore': ignored } = t;
+  const notTo = [
+    ...(t['branches-ignore'] ?? []),
+    ...(branches ?? []).flatMap((b) => (b.startsWith('!') ? b.slice(1) : [])),
+  ];
+  const isLong = [branches, notTo, paths, ignored].some(
+    (l) => l && l.length > MAX_PATTERNS
+  );
+  if (isLong) return { when: 'maybe' };
+  const isUsual =
+    (!types || ['opened', 'synchronize'].every((e) => types.includes(e))) &&
+    (!branches || BASES.some((b) => included(branches, b) === 'always')) &&
+    !notTo.some((p) => BASES.some((b) => fits(p, b) !== false));
+  const when = isUsual
+    ? 'always'
+    : types?.every((e) => e === 'closed')
+      ? 'never'
+      : 'maybe';
+  return isUsual && !paths && !ignored ? undefined : { when, paths, ignored };
+}
+
+/** Whether a pull request that changes `file` starts the workflow. */
+export function runsOn(workflow: Workflow, file: string): When {
+  if ('error' in workflow) return 'maybe';
+  if (!workflow.pullRequest) return 'never';
+  if (!workflow.filter) return 'always';
+  const { when, paths, ignored = [] } = workflow.filter;
+  const left = ignored.map((p) => fits(p, file));
+  const all: When[] = [
+    when,
+    paths ? included(paths, file) : 'always',
+    left.includes(true) ? 'never' : left.includes(null) ? 'maybe' : 'always',
+  ];
+  return (
+    all.find((w) => w === 'never') ?? all.find((w) => w === 'maybe') ?? 'always'
+  );
+}
 
 export function parseWorkflow({
   file,
@@ -118,7 +223,8 @@ export function parseWorkflow({
     const triggers =
       typeof on === 'string' ? [on] : Array.isArray(on) ? on : Object.keys(on);
     const pullRequest = triggers.includes('pull_request');
-    const jobList = Object.values(jobs ?? {});
+    const byName = new Map(Object.entries(jobs ?? {}));
+    const jobList = [...byName.values()];
     const sureJobs = new Map<object, boolean>();
     /** A job is skipped with a job it needs; one that needs itself never runs. */
     const isJobSure = (job: (typeof jobList)[number]): boolean => {
@@ -128,7 +234,7 @@ export function parseWorkflow({
       const sure =
         isSure(job) &&
         [job.needs ?? []].flat().every((name) => {
-          const needed = jobs?.[name];
+          const needed = byName.get(name);
           return needed !== undefined && isJobSure(needed);
         });
       sureJobs.set(job, sure);
@@ -163,6 +269,13 @@ export function parseWorkflow({
             ...steps.flatMap((s) =>
               !SHELLS.test(s.shell) ? [`shell ${s.shell}`] : []
             ),
+            ...steps.flatMap((s) =>
+              aliasCalls(s.run ?? '')
+                .filter(
+                  (c) => MAY_CHECK.test(c.name) && isPlaceUnknown(c, s.dir)
+                )
+                .map((c) => `${c.name} in a folder of a variable`)
+            ),
           ]
         : []),
     ];
@@ -170,7 +283,11 @@ export function parseWorkflow({
       run === undefined ? [] : [{ run, dir, sure }]
     );
     const runs = own.map((s) => s.run);
-    return { file, pullRequest, runs, steps: own, unread };
+    const filter =
+      typeof on === 'object' && !Array.isArray(on) && pullRequest
+        ? filterOf(on.pull_request)
+        : undefined;
+    return { file, pullRequest, runs, steps: own, unread, filter };
   } catch (error) {
     return { file, error: message(error) };
   }
@@ -209,7 +326,7 @@ export function hookControls({
     .map((h) => {
       const rung = h.action === HUMAN_ACTION ? 'CL-HUMAN' : 'CL-GATE';
       const hit = touchpoints.filter((t) =>
-        h.diffContains.some((glob) => path.matchesGlob(t.file, glob))
+        h.diffContains.some((glob) => globFits(glob, t.file))
       );
       return {
         id: `${rung}:${h.file}`,
@@ -220,66 +337,6 @@ export function hookControls({
       };
     })
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-}
-
-export const RUNNERS = [
-  'jest',
-  'vitest',
-  'node --test',
-  'playwright test',
-  'pnpm -r test',
-  'npm test',
-  'pnpm test',
-];
-/** Whether `text` has the runner as a whole command word. */
-const isRun = (runner: string, text: string) =>
-  new RegExp(`(^|[\\s;&|'"])${runner}($|[\\s;&|'"])`).test(text);
-/** The first test runner `text` runs. */
-export const runnerIn = (text: string) => RUNNERS.find((r) => isRun(r, text));
-
-/** The package-manager runners, which may run a script in any language. */
-const ALIASES = new Set(['pnpm -r test', 'npm test', 'pnpm test']);
-const DIRECT_RUNNERS = RUNNERS.filter((r) => !ALIASES.has(r));
-
-const runsOther = (text: string) =>
-  [...DIRECT_RUNNERS, 'cypress', 'playwright'].some((r) => isRun(r, text));
-
-/** The first runner of `run` that may check TypeScript: not an `npm test`
- * whose script runs Python tests and nothing else. */
-function runnerFor({
-  run,
-  dir,
-  manifests,
-}: {
-  run: string;
-  dir: string;
-  manifests: readonly Manifest[];
-}): string | undefined {
-  const text = expandAlias({ manifests, dir, text: run });
-  const runner = runnerIn(text);
-  if (!runner || !ALIASES.has(runner)) return runner;
-  if (DIRECT_RUNNERS.some((r) => isRun(r, text))) return runner;
-  const steps = aliasNames(run).map((name) => {
-    const own = [dir, '']
-      .map((d) => manifests.find((m) => m.dir === d)?.scripts)
-      .find((scripts) => scripts?.[name] !== undefined);
-    const script = [own?.[`pre${name}`], own?.[name], own?.[`post${name}`]]
-      .filter(Boolean)
-      .join('\n');
-    return {
-      understood:
-        !runsOther(script) &&
-        pythonStep({ run: script, manifests: [] }).understood,
-      isPython: !!pythonStep({ run: own?.[name] ?? '', manifests: [] }).runs,
-      isTest: name === 'test',
-    };
-  });
-  const onlyPython =
-    !runsOther(run) &&
-    pythonStep({ run, dir, manifests }).understood &&
-    steps.some((s) => s.isTest) &&
-    steps.every((s) => s.understood && (s.isPython || !s.isTest));
-  return onlyPython ? undefined : runner;
 }
 
 /** What the steps of pull requests do for Python tests. `understood`: every
@@ -309,105 +366,239 @@ export function pythonCi({
   };
 }
 
-/** The folder of the nearest `package.json` above `file`. */
-const packageOf = (manifests: readonly Manifest[], file: string) =>
-  manifests
-    .map((m) => m.dir)
-    .filter((d) => d === '' || file.startsWith(`${d}/`))
-    .sort((a, b) => b.length - a.length)[0] ?? '';
+/** The steps that pull requests run. */
+const stepsOf = (wf: Workflow) =>
+  'error' in wf || !wf.pullRequest ? [] : wf.steps;
 
-/** One `CL-GATE` per workflow. A tested touchpoint (one with `CL-TEST`) is
- * attached when a `pull_request` step runs a test runner of its language, after
- * one level of script aliases from the root and the touchpoint's own package. A prompt is
- * attached when a `pull_request` step runs a `validate*`, `lint*` or
- * `check*` script whose text names the prompt's folder (as `CL-TYPE`), read
- * from the package the step's `--filter` selects, else from the root. */
-export function ciGateControls({
+/** A `validate*`, `lint*` or `check*` script may check a prompt when a program
+ * it runs, also through a `.sh` file, names the prompt or its folder. That is
+ * no proof, so `CL-TYPE` is unknown, and `CL-GATE` when a pull request runs
+ * the script. A step of a pull request that runs such a program itself, or
+ * through a script with another key, has no key to tell a check by: both are
+ * unknown, also when only its command or the `.sh` file names the prompt. */
+export function checkProgramNotes({
   touchpoints,
   workflows,
   manifests,
-  tested,
   shellTexts,
-  unittestFits = false,
+  sources,
 }: {
   touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
   workflows: readonly Workflow[];
   manifests: readonly Manifest[];
-  tested: ReadonlySet<string>;
   shellTexts: ReadonlyMap<string, string>;
-  /** See `PythonTests`. */
-  unittestFits?: boolean;
-}): Control[] {
-  const isPython = (t: { file: string }) => t.file.endsWith('.py');
-  const allTested = touchpoints.filter((t) => tested.has(t.id));
-  const code = allTested.filter((t) => !isPython(t));
-  const prompts = touchpoints.filter((t) => t.class === 'prompt');
-  /** The manifest a step runs in: the one `--filter` selects (by name or
-   * folder), else the root. */
-  const selected = (filter: string | null) =>
-    manifests.find((m) =>
-      filter === null
-        ? m.dir === ''
-        : m.name === filter || m.dir === path.posix.normalize(filter)
-    );
-  /** Prompts whose folder the selected package's check script names. */
-  const checked = ({
-    name,
-    filter,
-  }: {
-    name: string;
-    filter: string | null;
-  }) => {
-    const m = selected(filter);
-    const own = m?.scripts[name];
-    if (!m || own === undefined || !CHECK_KEY.test(name)) return [];
-    const text = scriptText({ manifests, dir: m.dir, text: own, shellTexts });
-    return prompts.filter((p) => text.includes(path.posix.dirname(p.file)));
-  };
-  return workflows
-    .flatMap((wf) => {
-      if ('error' in wf) return [];
-      const runners = new Set<string>();
-      const hit = new Set<string>();
-      for (const run of wf.pullRequest ? wf.runs : []) {
-        const dirs = new Set([
-          '',
-          ...code.map((t) => packageOf(manifests, t.file)),
-        ]);
-        for (const call of aliasCalls(run)) {
-          const named = checked(call);
-          if (named.length > 0) runners.add(`"${call.name}"`);
-          for (const p of named) hit.add(p.id);
-        }
-        for (const dir of dirs) {
-          const runner = runnerFor({ run, dir, manifests });
-          if (!runner) continue;
-          runners.add(runner);
-          for (const t of code)
-            if (packageOf(manifests, t.file) === dir) hit.add(t.id);
-        }
+  sources: ReadonlyMap<string, ts.SourceFile>;
+}): Note[] {
+  /** Each script that pull requests run, with the workflows that do. */
+  const inCi = new Map<string, Workflow[]>();
+  for (const wf of workflows)
+    for (const step of stepsOf(wf))
+      for (const { dir, name } of runsOf(step, { manifests, shellTexts })
+        .scripts) {
+        const key = `${dir} ${name}`;
+        inCi.set(key, [...(inCi.get(key) ?? []), wf]);
       }
-      for (const step of wf.pullRequest ? wf.steps : []) {
-        const { runs } = pythonStep({ ...step, manifests });
-        if (!step.sure || !runs || (runs === 'unittest' && !unittestFits))
-          continue;
-        runners.add(runs);
-        for (const t of allTested.filter(isPython))
-          if (step.dir === '' || t.file.startsWith(`${step.dir}/`))
-            hit.add(t.id);
-      }
-      const evidence = !wf.pullRequest
-        ? 'not triggered by pull_request'
-        : `pull_request runs ${[...runners].sort().join(', ') || 'no test runner'}`;
+  const programsAt = (files: readonly string[], gates: readonly Workflow[]) =>
+    [...new Set(files)]
+      .filter((file) => sources.has(file))
+      .map((file) => ({
+        file,
+        gates,
+        names: namesIn(sources.get(file), sources),
+      }));
+  const withoutKey = ({
+    file,
+    gates,
+    ...script
+  }: Omit<Parameters<typeof scriptParts>[0], 'shellTexts'> & {
+    file: string;
+    gates: readonly Workflow[];
+  }) =>
+    scriptParts({ ...script, shellTexts }).flatMap((part) => [
+      {
+        file: part.from ?? file,
+        gates,
+        names: (part.from ? wordsOf : programWords)(part.text),
+      },
+      ...programsAt(
+        codeFiles({ dir: script.dir, ...part, words: programWords }),
+        gates
+      ),
+    ]);
+  const inSteps = workflows.flatMap((wf) =>
+    stepsOf(wf).flatMap(({ run: text, dir }) =>
+      // Its aliases are the package scripts, read below by their keys.
+      withoutKey({ file: wf.file, gates: [wf], manifests: [], dir, text })
+    )
+  );
+  const inScripts = manifests.flatMap(({ dir, scripts }) =>
+    Object.keys(scripts).flatMap((key) => {
+      const text = scripts[key];
+      const gates = inCi.get(`${dir} ${key}`) ?? [];
+      const file = manifestFile(dir);
+      if (!CHECK_KEY.test(key))
+        return gates.length > 0
+          ? withoutKey({ file, gates, manifests, dir, text })
+          : [];
+      const parts = scriptParts({ manifests, dir, text, shellTexts });
+      const files = parts.flatMap((part) => codeFiles({ dir, ...part }));
       return [
-        {
-          id: `CL-GATE:${wf.file}`,
-          rung: 'CL-GATE',
-          file: wf.file,
-          evidence,
-          attachedTo: [...hit].sort(),
-        },
+        ...programsAt(files, gates),
+        ...parts.flatMap(({ text: own, from, isGuess }) =>
+          from && isGuess ? [{ file: from, gates, names: wordsOf(own) }] : []
+        ),
       ];
     })
-    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  );
+  const programs = [...inScripts, ...inSteps];
+  return touchpoints
+    .filter((t) => t.class === 'prompt')
+    .flatMap((t) => {
+      const hits = programs.filter((p) => namedIn(p.names, t.file) !== null);
+      const note = (rung: string, found: typeof hits) =>
+        unknownNote({
+          touchpointId: t.id,
+          rung,
+          evidence: found.map((p) => p.file),
+        });
+      return [
+        ...note('CL-TYPE', hits),
+        ...note(
+          'CL-GATE',
+          hits.filter((p) =>
+            p.gates.some((wf) => runsOn(wf, t.file) !== 'never')
+          )
+        ),
+      ];
+    });
 }
+
+/** Whether a pull request that changes `changed` may run the test `file`. */
+export function runsTest({
+  file,
+  changed = file,
+  workflows,
+  manifests,
+  shellTexts = NO_SHELLS,
+  settings,
+}: {
+  file: string;
+  changed?: string;
+  workflows: readonly Workflow[];
+  manifests: readonly Manifest[];
+  shellTexts?: ReadonlyMap<string, string>;
+  settings?: SettingsOf;
+}): boolean {
+  const repo = { manifests, shellTexts, settings };
+  return workflows.some(
+    (wf) =>
+      runsOn(wf, changed) !== 'never' &&
+      stepsOf(wf).some((step) => stepRuns(step, file, repo) !== 'no')
+  );
+}
+const NO_SHELLS: ReadonlyMap<string, string> = new Map();
+
+interface GateInput {
+  touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
+  workflows: readonly Workflow[];
+  manifests: readonly Manifest[];
+  tested: ReadonlySet<string>;
+  /** The test files of each tested touchpoint. */
+  testsOf?: ReadonlyMap<string, readonly string[]>;
+  shellTexts: ReadonlyMap<string, string>;
+  /** What the settings of the test runners say. */
+  settings?: SettingsOf;
+  /** See `PythonTests`. */
+  unittestFits?: boolean;
+}
+
+/** What the steps of each workflow do for the touchpoints: `yes` for a check
+ * that every change of the file runs and that fails the workflow. */
+function gatesOf({
+  touchpoints,
+  workflows,
+  manifests,
+  tested,
+  testsOf,
+  shellTexts,
+  settings,
+  unittestFits = false,
+}: GateInput) {
+  const repo = { manifests, shellTexts, settings };
+  const allTested = touchpoints.filter((t) => tested.has(t.id));
+  const prompts = touchpoints.filter((t) => t.class === 'prompt');
+  /** The prompts whose folder a check script names. */
+  const checked = ({ dir, name }: { dir: string; name: string }) => {
+    if (!CHECK_KEY.test(name)) return [];
+    const text =
+      scriptOf(
+        manifests.find((m) => m.dir === dir),
+        name
+      ) ?? '';
+    const words = scriptParts({ ...repo, dir, text })
+      .filter((part) => !part.isGuess)
+      .flatMap((part) => wordsOf(part.text));
+    return prompts.filter((p) => namedIn(words, p.file) !== null);
+  };
+  return workflows.flatMap((wf) => {
+    if ('error' in wf) return [];
+    const runners = new Set<string>();
+    const sure = new Set<string>();
+    const maybe = new Set<string>();
+    const add = (t: { id: string; file: string }, isSure: boolean) => {
+      const when = runsOn(wf, t.file);
+      if (when !== 'never')
+        (isSure && when === 'always' ? sure : maybe).add(t.id);
+    };
+    for (const step of stepsOf(wf)) {
+      for (const script of runsOf(step, repo).scripts) {
+        const named = checked(script);
+        if (named.length > 0) runners.add(`"${script.name}"`);
+        for (const p of named) add(p, script.isSure);
+      }
+      for (const runner of runnersOf(step, repo)) runners.add(runner);
+      const python = pythonStep({ ...step, manifests }).runs;
+      const isPythonRun =
+        step.sure && python && (python !== 'unittest' || unittestFits);
+      if (isPythonRun) runners.add(python);
+      for (const t of allTested) {
+        if (t.file.endsWith('.py')) {
+          const isBelow = step.dir === '' || t.file.startsWith(`${step.dir}/`);
+          if (isPythonRun && isBelow) add(t, true);
+          continue;
+        }
+        const answers = (testsOf?.get(t.id) ?? [t.file]).map((file) =>
+          stepRuns(step, file, repo)
+        );
+        if (answers.some((a) => a !== 'no')) add(t, answers.includes('yes'));
+      }
+    }
+    return [{ wf, runners, sure, maybe }];
+  });
+}
+
+/** One `CL-GATE` per workflow. A tested touchpoint (one with `CL-TEST`) is
+ * attached when a `pull_request` step runs one of its tests, itself or through
+ * package scripts and `.sh` files. A prompt is attached when such a step runs a
+ * `validate*`, `lint*` or `check*` script whose text names the prompt's folder
+ * (as `CL-TYPE`). */
+export const ciGateControls = (input: GateInput): Control[] =>
+  gatesOf(input)
+    .map(({ wf, runners, sure }) => ({
+      id: `CL-GATE:${wf.file}`,
+      rung: 'CL-GATE',
+      file: wf.file,
+      evidence: !wf.pullRequest
+        ? 'not triggered by pull_request'
+        : `pull_request runs ${[...runners].sort().join(', ') || 'no test runner'}`,
+      attachedTo: [...sure].sort(),
+    }))
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+/** `CL-GATE` is unknown where a workflow may run the check, but need not. */
+export const ciGateNotes = (input: GateInput): Note[] =>
+  gatesOf(input).flatMap(({ wf, maybe }) =>
+    [...maybe].flatMap((touchpointId) =>
+      unknownNote({ touchpointId, rung: 'CL-GATE', evidence: [wf.file] })
+    )
+  );

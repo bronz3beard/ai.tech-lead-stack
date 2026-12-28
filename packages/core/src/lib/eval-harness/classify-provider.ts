@@ -1,40 +1,60 @@
 /**
  * Provider and locality of an SDK call's model (plan E1c), from the syntax at
- * the call site only. A model built elsewhere is `dynamic`, never guessed.
+ * the call and of the factory that it names. A model built elsewhere is
+ * `dynamic`, never guessed.
  */
 import ts from 'typescript';
 
-import { callsOf, importsOf, oncePer } from './ast';
+import { callsOf, importsOf, oncePer, unwrap } from './ast';
 import type { Provider } from './inventory-schema';
+import { packageNamed } from './package-scripts';
 
 export type Candidate = NonNullable<Provider['candidates']>[number];
 
-const PACKAGES: Record<string, 'anthropic' | 'google' | 'openai'> = {
-  '@ai-sdk/anthropic': 'anthropic',
-  '@ai-sdk/google': 'google',
-  '@ai-sdk/openai': 'openai',
-};
-const DEFAULTS = new Set(['anthropic', 'google', 'openai']);
+type Maker = 'anthropic' | 'google' | 'openai' | 'ollama' | 'unknown';
+/** The community packages for Ollama are the ones that the documentation of the
+ * AI SDK names (`ollama-ai-provider` in that of version 4). */
+const PACKAGES = new Map<string, Maker>([
+  ['@ai-sdk/anthropic', 'anthropic'],
+  ['@ai-sdk/google', 'google'],
+  ['@ai-sdk/openai', 'openai'],
+  ['ollama-ai-provider', 'ollama'],
+  ['ollama-ai-provider-v2', 'ollama'],
+  ['ai-sdk-ollama', 'ollama'],
+  ['ai-sdk-ollama/browser', 'ollama'],
+]);
+const DEFAULTS = new Set(['anthropic', 'google', 'openai', 'ollama']);
 const CREATES = new Set([
   'createAnthropic',
   'createGoogleGenerativeAI',
   'createOpenAI',
+  'createOllama',
 ]);
+/** What makes a factory in any other package. A registry is made of the
+ * providers of the project, under names of the project. */
+const CREATE = /^create(?!.*Registry)/;
 const LOCAL_ENV = new Set(['LOCAL_MODEL_ENDPOINT', 'OLLAMA_URL']);
 
-/** Local name → `{ provider, create }` for the provider packages' imports. */
-function factoryImports(sf: ts.SourceFile) {
-  const out = new Map<string, { provider: string; create: boolean }>();
-  for (const ref of importsOf(sf)) {
-    const provider = PACKAGES[ref.specifier];
-    if (!provider) continue;
-    for (const n of ref.named) {
-      if (DEFAULTS.has(n.imported) || CREATES.has(n.imported))
-        out.set(n.local, { provider, create: CREATES.has(n.imported) });
+/** Local name → `{ provider, create }` for the imports of the provider packages,
+ * and of all others that are `installed`. */
+const factoryImports = oncePer((installed: ReadonlySet<string>) =>
+  oncePer((sf: ts.SourceFile) => {
+    const out = new Map<string, { provider: Maker; create: boolean }>();
+    for (const ref of importsOf(sf)) {
+      const provider = PACKAGES.get(ref.specifier);
+      const isOther = !provider && installed.has(packageNamed(ref.specifier));
+      for (const { imported, local } of ref.named)
+        if (isOther)
+          out.set(local, {
+            provider: 'unknown',
+            create: CREATE.test(imported),
+          });
+        else if (provider && (DEFAULTS.has(imported) || CREATES.has(imported)))
+          out.set(local, { provider, create: CREATES.has(imported) });
     }
-  }
-  return out;
-}
+    return out;
+  })
+);
 
 export const isLocalUrl = (node: ts.Expression): boolean =>
   ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
@@ -56,26 +76,36 @@ const argProp = (call: ts.CallExpression, name: string) => {
   return ts.isPropertyAssignment(p) ? p.initializer : (p.name as ts.Identifier);
 };
 
-/** What a `createX({ … })` call makes; only openai looks at `baseURL`. */
-function created(provider: string, call: ts.CallExpression): Candidate {
-  if (provider !== 'openai')
-    return { name: provider as Candidate['name'], locality: 'cloud' };
+/** Where a factory's models run when it is given no address. */
+const HOME = {
+  anthropic: 'cloud',
+  google: 'cloud',
+  openai: 'cloud',
+  ollama: 'local',
+  unknown: 'unknown',
+} as const;
+
+/** What a `createX({ … })` call makes; anthropic and google are not asked for
+ * their `baseURL`. */
+function created(provider: Maker, call: ts.CallExpression): Candidate {
   const arg = call.arguments[0];
-  const baseURL = argProp(call, 'baseURL');
+  const address = written(argProp(call, 'baseURL'));
   const allKeysVisible =
     !arg ||
     (ts.isObjectLiteralExpression(arg) &&
       !arg.properties.some(ts.isSpreadAssignment));
-  if (!baseURL && allKeysVisible) return { name: 'openai', locality: 'cloud' };
-  if (!baseURL) return { name: 'openai-compatible', locality: 'unknown' };
+  // `client` is one of Ollama's own, made with an address.
+  const isPlain = !address && allKeysVisible && !argProp(call, 'client');
+  if (isPlain || provider === 'anthropic' || provider === 'google')
+    return { name: provider, locality: HOME[provider] };
   return {
-    name: 'openai-compatible',
-    locality: isLocalUrl(baseURL) ? 'local' : 'unknown',
+    name: provider === 'openai' ? 'openai-compatible' : provider,
+    locality: address && isLocalUrl(address) ? 'local' : 'unknown',
   };
 }
 
 /** The names a binding (identifier or destructuring pattern) introduces. */
-const namesIn = (name: ts.BindingName): string[] =>
+export const namesIn = (name: ts.BindingName): string[] =>
   ts.isIdentifier(name)
     ? [name.text]
     : name.elements.flatMap((e) =>
@@ -83,7 +113,7 @@ const namesIn = (name: ts.BindingName): string[] =>
       );
 
 /** Declarations a scope node introduces for its own body. */
-function ownDeclarations(n: ts.Node): ts.BindingName[] {
+export function ownDeclarations(n: ts.Node): ts.BindingName[] {
   if (ts.isFunctionLike(n)) {
     const own = ts.isFunctionExpression(n) && n.name ? [n.name] : [];
     return [...own, ...n.parameters.map((p) => p.name)];
@@ -101,13 +131,13 @@ function ownDeclarations(n: ts.Node): ts.BindingName[] {
   return [];
 }
 
-type Declarations = Map<string, ts.VariableDeclaration | null>;
+type Declared = ts.VariableDeclaration | ts.FunctionDeclaration | null;
+type Declarations = Map<string, Declared>;
 const declare = (out: Declarations, d: ts.VariableDeclaration) => {
   for (const name of namesIn(d.name)) if (!out.has(name)) out.set(name, d);
 };
 
-/** What the statements of a block or file declare; null for a function or a
- * class. */
+/** What the statements of a block or file declare; null for a class. */
 const declaredIn = oncePer(
   (scope: ts.Block | ts.SourceFile | ts.ModuleBlock): Declarations => {
     const out: Declarations = new Map();
@@ -119,7 +149,7 @@ const declaredIn = oncePer(
         st.name &&
         !out.has(st.name.text)
       )
-        out.set(st.name.text, null);
+        out.set(st.name.text, ts.isFunctionDeclaration(st) ? st : null);
     return out;
   }
 );
@@ -146,13 +176,11 @@ const nestedVars = oncePer((scope: ts.Node): Declarations => {
 /**
  * The declaration `id` refers to at its use, nearest enclosing scope first:
  * the `const`/`let`/`var` declaration that binds it (also by destructuring;
- * a `var` in a nested block belongs to its function);
- * null for a parameter, a catch or loop variable, a function or a class;
+ * a `var` in a nested block belongs to its function), or the function;
+ * null for a parameter, a catch or loop variable or a class;
  * undefined when no local binding exists (an import or a global).
  */
-export function declarationOf(
-  id: ts.Identifier
-): ts.VariableDeclaration | null | undefined {
+export function declaredAs(id: ts.Identifier): Declared | undefined {
   for (let n: ts.Node | undefined = id.parent; n; n = n.parent) {
     if (ownDeclarations(n).some((b) => namesIn(b).includes(id.text)))
       return null;
@@ -167,6 +195,14 @@ export function declarationOf(
   return undefined;
 }
 
+/** `declaredAs` for a variable only; null for a function too. */
+export function declarationOf(
+  id: ts.Identifier
+): ts.VariableDeclaration | null | undefined {
+  const d = declaredAs(id);
+  return d && ts.isFunctionDeclaration(d) ? null : d;
+}
+
 /**
  * What `id` refers to: the initializer of a plain `const id = …`; null for
  * any other binding; undefined when no local binding exists.
@@ -178,43 +214,109 @@ export function bindingOf(id: ts.Identifier): ts.Expression | null | undefined {
   return isConst && ts.isIdentifier(d.name) ? (d.initializer ?? null) : null;
 }
 
-/** The model factory an expression stands for, following one `const`. */
-function factoryOf(sf: ts.SourceFile, expr: ts.Expression): Candidate | null {
-  const imports = factoryImports(sf);
+const isNothing = (e: ts.Expression) =>
+  e.kind === ts.SyntaxKind.NullKeyword ||
+  (ts.isIdentifier(e) && e.text === 'undefined');
+
+/** The one call `e` gives, or nothing: `key ? createX() : null`. Null when it
+ * may give another value, which could be a local model. */
+function onlyCall(e: ts.Expression): ts.CallExpression | null {
+  const x = unwrap(e);
+  if (ts.isCallExpression(x)) return x;
+  if (!ts.isConditionalExpression(x)) return null;
+  const some = [x.whenTrue, x.whenFalse].filter((b) => !isNothing(unwrap(b)));
+  return some.length === 1 ? onlyCall(some[0]) : null;
+}
+
+const NONE: ReadonlySet<string> = new Set();
+/** What is known of the repository around a call. */
+interface Around {
+  /** What a name of another file of the repository stands for. */
+  exportedAs?: (id: ts.Identifier) => ts.Node | undefined;
+  /** The packages that are no part of the repository. */
+  installed?: ReadonlySet<string>;
+}
+
+/** The model factory an expression stands for, following one `const`, and with
+ * `exportedAs` also into the file that exports it. */
+function factoryOf({
+  sf,
+  expr,
+  exportedAs,
+  installed = NONE,
+  steps = 3,
+}: Around & {
+  sf: ts.SourceFile;
+  expr: ts.Expression;
+  steps?: number;
+}): Candidate | null {
+  const imports = factoryImports(installed)(sf);
   const createdBy = (call: ts.CallExpression) => {
     const f = ts.isIdentifier(call.expression)
       ? imports.get(call.expression.text)
       : undefined;
     return f?.create ? created(f.provider, call) : null;
   };
-  const target = ts.isPropertyAccessExpression(expr) ? expr.expression : expr;
+  const called = unwrap(expr);
+  const target = ts.isPropertyAccessExpression(called)
+    ? unwrap(called.expression)
+    : called;
   if (ts.isCallExpression(target)) return createdBy(target);
   if (!ts.isIdentifier(target)) return null;
   const init = bindingOf(target);
   if (init === undefined) {
     const f = imports.get(target.text);
-    return f && !f.create
-      ? { name: f.provider as Candidate['name'], locality: 'cloud' }
-      : null;
+    if (f && !f.create) return { name: f.provider, locality: HOME[f.provider] };
+    const from = steps > 0 ? exportedAs?.(target) : undefined;
+    if (!from || !ts.isExpression(from)) return null;
+    return factoryOf({
+      sf: from.getSourceFile(),
+      expr: onlyCall(from) ?? unwrap(from),
+      exportedAs,
+      installed,
+      steps: steps - 1,
+    });
   }
-  return init && ts.isCallExpression(init) ? createdBy(init) : null;
+  const made = init && onlyCall(init);
+  return made ? createdBy(made) : null;
+}
+
+export const literalText = (node: ts.Node | undefined) =>
+  node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+    ? node.text
+    : null;
+
+/** `e` without its type, or what is written in the `const` that it names. */
+function written(e: ts.Expression | undefined): ts.Expression | undefined {
+  const x = e && unwrap(e);
+  const init = x && ts.isIdentifier(x) ? bindingOf(x) : null;
+  return init ? unwrap(init) : x;
+}
+
+type ModelAt = Around & { sf: ts.SourceFile; call: ts.CallExpression };
+
+/** The factory of the `model` option and the id that it is given, at the call or
+ * in a `const` of the same file. A function of a package that nothing is known
+ * of is a factory only with an id. */
+function factoryAt({ sf, call, ...around }: ModelAt) {
+  const model = written(argProp(call, 'model'));
+  if (!model || !ts.isCallExpression(model)) return null;
+  const made = factoryOf({ sf, expr: model.expression, ...around });
+  const id = literalText(written(model.arguments[0]));
+  return made && (made.name !== 'unknown' || id !== null)
+    ? { made, id, model }
+    : null;
 }
 
 export function classifyProvider({
-  sf,
-  call,
   candidates,
-}: {
-  sf: ts.SourceFile;
-  call: ts.CallExpression;
-  candidates: Candidate[];
-}): Provider {
-  const model = argProp(call, 'model');
-  if (model && ts.isCallExpression(model)) {
-    const made = factoryOf(sf, model.expression);
-    if (made) return { ...made, evidence: model.getText(sf).slice(0, 120) };
-  }
-  const passed = model ? model.getText(sf).slice(0, 100) : '(no model key)';
+  ...at
+}: ModelAt & { candidates: Candidate[] }): Provider {
+  const found = factoryAt(at);
+  if (found)
+    return { ...found.made, evidence: found.model.getText().slice(0, 120) };
+  const model = argProp(at.call, 'model');
+  const passed = model ? model.getText().slice(0, 100) : '(no model key)';
   return {
     name: 'unknown',
     locality: 'dynamic',
@@ -223,30 +325,15 @@ export function classifyProvider({
   };
 }
 
-export const literalText = (node: ts.Node | undefined) =>
-  node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
-    ? node.text
-    : null;
-
 /**
- * The model id written in code at the call: `model: 'id'`, or a string passed
- * to a recognised provider factory (`anthropic('id')`, `createOpenAI(…)('id')`).
- * Anything chosen at run time, or passed to another function, is null.
+ * The model id written in code: `model: 'id'`, or a string passed to a provider
+ * factory (`anthropic('id')`, `createOpenAI(…)('id')`), at the call or in a
+ * `const` of the same file. The factory may come from another file
+ * (`exportedAs`). Anything chosen at run time, or passed to another function, is
+ * null.
  */
-export function modelIdOf({
-  sf,
-  call,
-}: {
-  sf: ts.SourceFile;
-  call: ts.CallExpression;
-}): string | null {
-  const model = argProp(call, 'model');
-  if (model && ts.isCallExpression(model))
-    return factoryOf(sf, model.expression)
-      ? literalText(model.arguments[0])
-      : null;
-  return literalText(model);
-}
+export const modelIdOf = (at: ModelAt): string | null =>
+  factoryAt(at)?.id ?? literalText(written(argProp(at.call, 'model')));
 
 /** Sorted by name then locality, without repeats (the schema's order). */
 export function sortCandidates(cs: Candidate[]): Candidate[] {
@@ -255,18 +342,18 @@ export function sortCandidates(cs: Candidate[]): Candidate[] {
 }
 
 /**
- * Every model factory called in a file: `createX(…)` and the default
+ * Every known model factory called in a file: `createX(…)` and the default
  * providers (`anthropic('id')`, `google.chat('id')`). Joined over the scanned
  * tree, these are the candidates of a `dynamic` touchpoint.
  */
 export function factoriesIn(sf: ts.SourceFile): Candidate[] {
-  const imports = factoryImports(sf);
+  const imports = factoryImports(NONE)(sf);
   return sortCandidates(
     callsOf(sf).flatMap(({ node, callee, receiver }) => {
       const f = imports.get(receiver ?? callee);
       if (!f) return [];
       if (f.create) return receiver ? [] : [created(f.provider, node)];
-      return [{ name: f.provider as Candidate['name'], locality: 'cloud' }];
+      return [{ name: f.provider, locality: HOME[f.provider] }];
     })
   );
 }

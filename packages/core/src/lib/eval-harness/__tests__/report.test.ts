@@ -1,5 +1,5 @@
 import { buildGraph } from '../graph';
-import { priorityText, renderReport } from '../report';
+import { DETECTOR_LIMITS, priorityText, renderReport } from '../report';
 import { discoverStack } from '../../stack/stack';
 import { ladderV1, touchpoint } from './fixtures/inputs';
 
@@ -115,6 +115,7 @@ describe('renderReport', () => {
       expect(line).toContain(g.failureMode);
       expect(line).toContain(g.cheapestControl);
       expect(line).toContain(`| ${g.effort} |`);
+      expect(line).toContain(`| ${chat.file}:${chat.line} |`);
     }
     expect(gapRows.find((l) => l.includes('CL-JUDGE'))).toContain(
       'Open-ended text has no single reference output'
@@ -122,9 +123,9 @@ describe('renderReport', () => {
   });
 
   it('prints a lower-bound priority with its unknown inputs, never bare', () => {
-    expect(report).not.toMatch(/\| 4 \|/);
+    expect(report).not.toMatch(/\| 6 \|/);
     expect(
-      gapRows.every((l) => l.includes('≥ 4 (unknown: exposure:clean-code)'))
+      gapRows.every((l) => l.includes('≥ 6 (unknown: exposure:clean-code)'))
     ).toBe(true);
   });
 
@@ -140,9 +141,7 @@ describe('renderReport', () => {
     expect(report).toContain(
       '| clean-code | not-run | /tls:clean-code-audit |'
     );
-    expect(report).toContain(
-      'need not be the one that runs the touchpoint’s test'
-    );
+    expect(report).toContain('a step that may run the test but need not');
     expect(report).toContain(
       '| Stack discovery | extensions outside the fixed lists'
     );
@@ -155,6 +154,95 @@ describe('renderReport', () => {
       'Keys and model ids',
     ])
       expect(report).toContain(`| ${detector} | `);
+  });
+});
+
+/** What a reader has to know about a tick, a gap and a `?` of these checks. */
+describe('the detector limits', () => {
+  const missed: [string, string[]][] = [
+    [
+      'Safeguards',
+      [
+        'retries or budgets under other names',
+        'a limit beside a raw value or a system text that is not written in the code',
+        'a limited list that is changed or given to a function',
+        'a limit in a function of the project',
+        'a cut by hand (`slice`, `substring`, `splice`, `Math.min`, a condition on the length)',
+        'a function of a package that gets the text',
+        'a cut by hand in the caller',
+        'a loop that need not run the call again (over data, or left at the first failure)',
+        'an answer or a stream that the retry does not wait for',
+        'the function around it calls itself, is given to a function that is not known to run it once, or is called again in a `catch` or a loop',
+        'a name, an option or a decorator says `retry`, `backoff` or `attempts`',
+        'a retry that runs once (`retries: 0`, `i < 1`)',
+        'a retry more than three functions away from the call',
+      ],
+    ],
+    [
+      'Answer checks',
+      [
+        'a `.parse` whose schema is not traced to zod or valibot (ajv, yup and joi',
+        'a schema that takes anything (`z.any()`)',
+        'a check by hand (`Array.isArray`, `instanceof`',
+        'an answer given to another function of a package',
+        'a function of the project between the answer and its check',
+        'a raw answer that is also saved, returned or given to a function',
+        'a failed check that is only logged',
+        'an answer kept in a property',
+      ],
+    ],
+    [
+      'Small-model class',
+      [
+        'a model that is imported, passed in or held in a `let`, a setting without a default in the code, and a key of the project (`pick("fast")`)',
+        '`?` where the name of a small model is written but is not known to be the id that is used: given to a function of the project or to a package that no `package.json` lists, in a condition, or behind a setting (`MODEL ?? "gpt-4o-mini"`)',
+      ],
+    ],
+    [
+      'Prompt checks elsewhere',
+      [
+        'a `.sh` file behind a program that may not run it (`docker`, `ssh`)',
+        'an eval that names only the folder',
+        'a script whose program is built or downloaded into a folder other than',
+      ],
+    ],
+    [
+      'CI gate',
+      [
+        'CI other than GitHub Actions is named, not read',
+        'a condition, a lost failure, another path or flag, `make test`, `nx test`',
+        'a runner outside the fixed list whose command and script say nothing of tests',
+        'an alias import outside the test show as absent',
+      ],
+    ],
+  ];
+  const slow: [string, string[]][] = [
+    ['Agent CLI', ['8,000 command lists in one file take about 9 s']],
+  ];
+  const wrongTicks: [string, string[]][] = [
+    ['Safeguards', ['a listed name that does not actually bound the input']],
+    ['Answer checks', ['a schema that says little (`z.object({})`']],
+    ['Small-model class', ['a key that a package of another repository takes']],
+    [
+      'CI gate',
+      ['the config of a runner is not read', 'a `branches` filter with `main`'],
+    ],
+    [
+      'Python tests and CI',
+      ['the step need not run that test (`pytest other/`);'],
+    ],
+  ];
+  const cell = (detector: string, column: number) =>
+    DETECTOR_LIMITS.find(([name]) => name === detector)![column];
+
+  it.each(missed)('say what %s misses', (detector, claims) => {
+    for (const claim of claims) expect(cell(detector, 1)).toContain(claim);
+  });
+  it.each(slow)('say when %s is slow', (detector, claims) => {
+    for (const claim of claims) expect(cell(detector, 1)).toContain(claim);
+  });
+  it.each(wrongTicks)('say what %s ticks wrongly', (detector, claims) => {
+    for (const claim of claims) expect(cell(detector, 2)).toContain(claim);
   });
 });
 

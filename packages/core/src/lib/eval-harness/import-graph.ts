@@ -1,19 +1,23 @@
 /**
  * Relative imports between the scanned files (plan E2a; resolution starts in
- * E1i for the MCP tool handlers). `.js`→`.ts` as the core jest
- * `moduleNameMapper`, extensionless specifiers, and folder index files.
+ * E1i for the MCP tool handlers), by `import` or a written `require`: a built
+ * ending (`.js`→`.ts`), no ending, and folder index files.
  */
 import path from 'node:path';
 
 import type ts from 'typescript';
 
-import { importsOf } from './ast';
+import { importsOf, requiresOf } from './ast';
+import { CODE_FILE, type Manifest } from './package-scripts';
+import { isTestPath } from './walk';
 
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs'];
-const TS_FOR: Record<string, string> = {
-  '.js': '.ts',
-  '.mjs': '.mts',
-  '.cjs': '.cts',
+/** The ending of a built file → those of its source. */
+const TS_FOR: Record<string, string[]> = {
+  '.js': ['.ts', '.tsx'],
+  '.jsx': ['.tsx'],
+  '.mjs': ['.mts'],
+  '.cjs': ['.cts'],
 };
 
 /** The scanned file a relative specifier points at, else null. */
@@ -32,12 +36,19 @@ export function resolveImport({
   const ext = path.posix.extname(base);
   const candidates = [
     base,
-    ...(TS_FOR[ext] ? [base.slice(0, -ext.length) + TS_FOR[ext]] : []),
+    ...(TS_FOR[ext] ?? []).map((e) => base.slice(0, -ext.length) + e),
     ...EXTENSIONS.map((e) => base + e),
     ...EXTENSIONS.map((e) => `${base}/index${e}`),
   ];
   return candidates.find((c) => files.has(c)) ?? null;
 }
+
+/** What a file imports or requires to run: a type is gone before the program
+ * starts. */
+export const codeImportsOf = (sf: ts.SourceFile): string[] => [
+  ...importsOf(sf).flatMap((i) => (i.typeOnly ? [] : [i.specifier])),
+  ...requiresOf(sf),
+];
 
 /** Each parsed file → the parsed files it imports relatively, sorted. */
 export function importGraph(
@@ -46,7 +57,7 @@ export function importGraph(
   const files = new Set(sources.map((sf) => sf.fileName));
   return new Map(
     sources.map((sf) => {
-      const to = importsOf(sf).flatMap(({ specifier }) => {
+      const to = codeImportsOf(sf).flatMap((specifier) => {
         const f = resolveImport({ from: sf.fileName, specifier, files });
         return f ? [f] : [];
       });
@@ -55,42 +66,142 @@ export function importGraph(
   );
 }
 
-/** Whether `from` imports `to` directly or through other files (cycle safe). */
+/** Each file → the files that import it directly. */
+export function usersOf(
+  graph: Iterable<readonly [string, readonly string[]]>
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const [from, to] of graph)
+    for (const file of to) {
+      const users = out.get(file);
+      if (users) users.push(from);
+      else out.set(file, [from]);
+    }
+  return out;
+}
+
+/** The same without the tests. */
+export const importersOf = (graph: ReadonlyMap<string, readonly string[]>) =>
+  usersOf([...graph].filter(([from]) => !isTestPath(from)));
+
+/** Folder and file names that say nothing about what a file is for. */
+const PLACES = new Set('index main src lib dist build @ ~ . ..'.split(' '));
+
+/** The last part of a path that names a file: `llm` for `src/llm.ts`, for
+ * `@/llm` and for `packages/llm/src/index.ts`. */
+export function programName(file: string): string {
+  const parts = file.replace(CODE_FILE, '').split('/');
+  return parts.filter((p) => !PLACES.has(p)).at(-1) ?? parts.at(-1)!;
+}
+
+/** The code files, without the tests, by `programName`. */
+export function filesByName(files: Iterable<string>): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const file of files) {
+    if (isTestPath(file)) continue;
+    const name = programName(file);
+    out.set(name, [...(out.get(name) ?? []), file]);
+  }
+  return out;
+}
+
+/** The modules of Node. Written out, for `node:module`, which lists them, can
+ * load any module, and the harness imports nothing that can. */
+const NODE_MODULE =
+  /^(?:node:.*|(?:assert|async_hooks|buffer|child_process|cluster|console|constants|crypto|dgram|diagnostics_channel|dns|domain|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|sys|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)(?:\/.*)?)$/;
+
+interface Repository {
+  sources: ReadonlyMap<string, ts.SourceFile>;
+  manifests: readonly Manifest[];
+}
+/** The files that `specifier` may mean in the file `from`: the target of a
+ * relative path, or every file with the last name of another one (`@/llm`,
+ * `src/llm`, `../dist/llm.js`), because the settings of aliases are not read. For
+ * a package of the repository without such a file it is every file in there. A
+ * module of Node and another package that a `package.json` lists are no files
+ * here. */
+export function importTargets({ sources, manifests }: Repository) {
+  const own = new Map(manifests.map((m) => [m.name, m.dir]));
+  const installed = new Set(
+    manifests.flatMap((m) => m.packages ?? []).filter((p) => !own.has(p))
+  );
+  const byName = filesByName(sources.keys());
+  const all = [...byName.values()].flat();
+  const inFolders = new Map<string, string[]>();
+  const filesIn = (dir: string) => {
+    const files =
+      inFolders.get(dir) ??
+      all.filter((f) => dir === '' || f.startsWith(`${dir}/`));
+    inFolders.set(dir, files);
+    return files;
+  };
+  return (from: string, specifier: string): string[] => {
+    const exact = resolveImport({ from, specifier, files: sources });
+    if (exact) return [exact];
+    const [name] = /^(?:@[^/]+\/)?[^/]*/.exec(specifier)!;
+    if (NODE_MODULE.test(specifier) || installed.has(name)) return [];
+    const named = byName.get(programName(specifier.replace(/^#/, ''))) ?? [];
+    const dir = own.get(name);
+    const inside = dir === undefined ? [] : filesIn(dir);
+    const found = named.some((f) => inside.includes(f))
+      ? named
+      : [...named, ...inside];
+    return found.filter((f) => f !== from);
+  };
+}
+
+/** Each parsed file → the files it may import. */
+export function mayImport(repository: Repository): Map<string, string[]> {
+  const targets = importTargets(repository);
+  return new Map(
+    [...repository.sources].map(([file, sf]) => [
+      file,
+      [...new Set(codeImportsOf(sf).flatMap((s) => targets(file, s)))],
+    ])
+  );
+}
+
+/** Whether `from` imports `to` directly or through other files (cycle safe), by
+ * a way on which none of the files in `without` is. */
 export function reaches({
   graph,
   from,
   to,
+  without = [],
 }: {
   graph: ReadonlyMap<string, readonly string[]>;
   from: string;
   to: string;
+  without?: Iterable<string>;
 }): boolean {
-  const seen = new Set<string>();
+  const seen = new Set<string>(without);
   const queue = [...(graph.get(from) ?? [])];
   while (queue.length > 0) {
     const f = queue.shift()!;
-    if (f === to) return true;
     if (seen.has(f)) continue;
+    if (f === to) return true;
     seen.add(f);
     queue.push(...(graph.get(f) ?? []));
   }
   return false;
 }
 
-/** `from` and every file they import, directly or through others. */
+/** `from` and every file that the graph leads to from there, by a way on which
+ * none of the files in `without` is. */
 export function reachedFrom({
   graph,
   from,
+  without = [],
 }: {
   graph: ReadonlyMap<string, readonly string[]>;
   from: readonly string[];
+  without?: Iterable<string>;
 }): Set<string> {
-  const seen = new Set<string>();
-  const queue = [...from];
-  for (let f = queue.pop(); f !== undefined; f = queue.pop()) {
-    if (seen.has(f)) continue;
-    seen.add(f);
-    queue.push(...(graph.get(f) ?? []));
-  }
+  const left = new Set(without);
+  const seen = new Set(from);
+  // The set grows while it is read.
+  for (const file of seen)
+    for (const next of graph.get(file) ?? [])
+      if (!left.has(next)) seen.add(next);
   return seen;
 }

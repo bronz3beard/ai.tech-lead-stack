@@ -62,6 +62,9 @@ export const touchpointSchema = z.strictObject({
   class: touchpointClassSchema,
   provider: providerSchema,
   modelId: z.string().min(1).nullable(),
+  /** The file to open, when the call names a small model that may not be the one
+   * it asks. */
+  smallModelIn: z.string().min(1).optional(),
   usesTools: z.boolean(),
   usesSchema: z.boolean(),
   hasOutputCap: z.boolean(),
@@ -72,6 +75,9 @@ export const touchpointSchema = z.strictObject({
       safeguard: z.enum(['retry', 'context-budget']),
       form: z.string().min(1),
       line,
+      /** A limit on a part of the input only, or a retry that need not run:
+       * it does not count. */
+      isPart: z.literal(true).optional(),
     })
   ),
   role: z.enum(['subject', 'judge']),

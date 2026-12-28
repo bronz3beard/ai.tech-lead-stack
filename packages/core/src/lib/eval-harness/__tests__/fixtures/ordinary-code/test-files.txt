@@ -1,0 +1,111 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- src/a.test.ts
+import { go } from './a';
+@@
+--- package.json
+{"scripts":{"test":"jest"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm ci
+          npm test
+>>> met: a test
+it('x', () => go('q'));
+>>> met: tests in groups, for each case
+describe.each(['a'])('%s', (a) => {
+  describe('s', () => { it.each(['b'])('%s', (b) => go(a + b)); });
+});
+>>> met: a test for each row of a table
+test.each`
+  q
+  ${'a'}
+`('$q', ({ q }) => go(q));
+>>> met: with a modifier that runs it
+it.concurrent.only('x', async () => { await go('q'); }, 10_000);
+>>> met: in a loop
+for (const q of ['a', 'b']) test(q, () => go(q));
+>>> met: for each entry of a list
+['a', 'b'].forEach((q) => it(q, () => go(q)));
+>>> met: with settings before the function
+import { describe, test } from 'node:test';
+describe('s', { concurrency: true }, () => { test('x', { timeout: 100, skip: false }, () => go('q')); });
+>>> met: without a name
+import test from 'node:test';
+test(async () => { await go('q'); });
+>>> met: a test of Deno
+Deno.test({ name: 'x', fn: () => go('q') });
+--- package.json
+{"scripts":{"test":"deno test"}}
+>>> met: with fixtures of its own
+import { test as base } from '@playwright/test';
+const test = base.extend({ q: 'q' });
+test.describe('s', () => { test('x', ({ q }) => go(q)); });
+--- package.json
+{"scripts":{"test":"playwright test src"}}
+>>> met: names from a require
+const { describe, it } = require('node:test');
+describe('s', () => { it('x', () => go('q')); });
+>>> met: in a function that the file calls
+const checks = (q: string) => { it(q, () => go(q)); };
+describe('s', () => { checks('a'); });
+>>> met: one that runs beside one that does not
+it.skip('x', () => go('q'));
+it('y', () => go('q'));
+>>> met: a condition inside a test
+it('x', async () => { if (process.env.CI) await go('q'); });
+>>> unknown: skipped
+it.skip('x', () => go('q'));
+>>> unknown: skipped with an x
+xit('x', () => go('q'));
+>>> unknown: in a group that is skipped
+describe.skip('s', () => { it('x', () => go('q')); });
+>>> unknown: in a group that is skipped with an x
+xdescribe('s', () => { describe('t', () => { it('x', () => go('q')); }); });
+>>> unknown: still to write
+it.todo('calls go');
+>>> unknown: no test
+export const run = go;
+>>> unknown: with a setting that skips it
+import test from 'node:test';
+test('x', { skip: true }, () => go('q'));
+>>> unknown: only with a key
+it.skipIf(!process.env.OPENAI_API_KEY)('x', () => go('q'));
+>>> unknown: a group only with a key
+(process.env.OPENAI_API_KEY ? describe : describe.skip)('s', () => { it('x', () => go('q')); });
+>>> unknown: a group by a name that may skip
+const live = process.env.OPENAI_API_KEY ? describe : describe.skip;
+live('s', () => { it('x', () => go('q')); });
+>>> unknown: a test by a usual name that may skip
+const it = process.env.OPENAI_API_KEY ? global.it : global.it.skip;
+it('x', () => go('q'));
+>>> unknown: inside a condition
+if (process.env.OPENAI_API_KEY) { it('x', () => go('q')); }
+>>> unknown: after an early end of the group
+describe('s', () => {
+  if (!process.env.OPENAI_API_KEY) return;
+  it('x', () => go('q'));
+});
+>>> unknown: after a condition that skips all of the file
+import { test } from '@playwright/test';
+test.skip(!process.env.OPENAI_API_KEY, 'needs a key');
+test('x', () => go('q'));
+--- package.json
+{"scripts":{"test":"playwright test src"}}
+>>> unknown: a test that skips itself
+import test from 'node:test';
+test('x', (t) => { t.skip(); return go('q'); });
+>>> unknown: a test of Deno that is ignored
+Deno.test({ name: 'x', ignore: true, fn: () => go('q') });
+--- package.json
+{"scripts":{"test":"deno test"}}
+>>> unknown: in a function that nothing calls
+export const checks = () => { it('x', () => go('q')); };

@@ -1,5 +1,10 @@
 import { parseSource } from '../ast';
-import { importGraph, reaches, resolveImport } from '../import-graph';
+import {
+  importersOf,
+  importGraph,
+  reaches,
+  resolveImport,
+} from '../import-graph';
 
 const files = new Set([
   'src/a.ts',
@@ -7,6 +12,8 @@ const files = new Set([
   'src/handlers/index.ts',
   'src/lib/util.mjs',
   'src/view.tsx',
+  'src/lib/job.mts',
+  'src/lib/old.cts',
 ]);
 
 describe('resolveImport', () => {
@@ -17,6 +24,10 @@ describe('resolveImport', () => {
       'src/handlers/run.ts',
     ],
     ['an extensionless specifier', './view', 'src/view.tsx'],
+    ['a .js specifier to a .tsx file', './view.js', 'src/view.tsx'],
+    ['a .jsx specifier', './view.jsx', 'src/view.tsx'],
+    ['a .mjs specifier', './lib/job.mjs', 'src/lib/job.mts'],
+    ['a .cjs specifier', './lib/old.cjs', 'src/lib/old.cts'],
     ['an exact file', './lib/util.mjs', 'src/lib/util.mjs'],
     ['a folder with an index file', './handlers', 'src/handlers/index.ts'],
     ['a parent folder', '../src/a', 'src/a.ts'],
@@ -48,6 +59,40 @@ describe('importGraph and reaches', () => {
 
   it('maps each file to the scanned files it imports, bare specifiers ignored', () => {
     expect(graph.get('src/run.ts')).toEqual(['src/mid.ts']);
+  });
+
+  it('leaves out a file that only gives types', () => {
+    const text = `import type { A } from './a';
+import { type B } from './b';
+export type { C } from './c';
+import { type D, d } from './d';`;
+    const sources = ['a', 'b', 'c', 'd'].map((n) =>
+      parseSource({ path: `src/${n}.ts`, text: '' })
+    );
+    const all = [...sources, parseSource({ path: 'src/x.ts', text })];
+    expect(importGraph(all).get('src/x.ts')).toEqual(['src/d.ts']);
+  });
+
+  it('follows a relative require with a written path', () => {
+    const text = `const { a } = require('./a');
+const load = (n: string) => require(\`./\${n}\`);
+const b = require(name);
+const zod = require('zod');`;
+    const all = ['a', 'b', 'zod'].map((n) =>
+      parseSource({ path: `src/${n}.ts`, text: '' })
+    );
+    const x = parseSource({ path: 'src/x.cjs', text });
+    expect(importGraph([...all, x]).get('src/x.cjs')).toEqual(['src/a.ts']);
+  });
+
+  it('gives the files that import a file directly, without tests', () => {
+    expect(importersOf(graph)).toEqual(
+      new Map([
+        ['src/mid.ts', ['src/run.ts', 'src/deep.ts']],
+        ['src/deep.ts', ['src/mid.ts']],
+        ['src/run.ts', ['src/mid.ts']],
+      ])
+    );
   });
 
   it('reaches a file two hops away through a .js specifier', () => {

@@ -1,0 +1,264 @@
+=== CL-TYPE .ai/skills/a.md
+--- .ai/skills/a.md
+---
+name: a
+modes: [mcp]
+targets: [local]
+---
+Do it.
+--- scripts/check-skills.sh
+for f in .ai/skills/*.md; do
+  grep -q "^name:" "$f" || exit 1
+done
+--- package.json
+{ "scripts": { "lint": "@@" } }
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm run lint
+>>> met|unknown: bash scripts/check-skills.sh
+bash scripts/check-skills.sh
+>>> met|unknown: timeout 60 bash scripts/check-skills.sh
+timeout 60 bash scripts/check-skills.sh
+>>> met|unknown: timeout 60 ./scripts/check-skills.sh
+timeout 60 ./scripts/check-skills.sh
+>>> met|unknown: dotenv -e .env -- bash scripts/check-skills.sh
+dotenv -e .env -- bash scripts/check-skills.sh
+>>> met|unknown: concurrently "eslint ." "bash scripts/check-skills.sh"
+concurrently \"eslint .\" \"bash scripts/check-skills.sh\"
+>>> met|unknown: yarn run bash scripts/check-skills.sh
+yarn run bash scripts/check-skills.sh
+>>> met|unknown: ls | xargs bash scripts/check-skills.sh
+ls | xargs bash scripts/check-skills.sh
+>>> met|unknown: nice -n 10 bash scripts/check-skills.sh
+nice -n 10 bash scripts/check-skills.sh
+>>> met|unknown: NOW=$(date) bash scripts/check-skills.sh
+NOW=$(date) bash scripts/check-skills.sh
+>>> met|unknown: bash -o pipefail scripts/check-skills.sh
+bash -o pipefail scripts/check-skills.sh
+>>> met|unknown: zsh scripts/check-skills.sh
+zsh scripts/check-skills.sh
+>>> met: timeout -k 5 60s bash scripts/check-skills.sh
+timeout -k 5 60s bash scripts/check-skills.sh
+>>> met: time -p ./scripts/check-skills.sh
+time -p ./scripts/check-skills.sh
+>>> met: nice ./scripts/check-skills.sh
+nice ./scripts/check-skills.sh
+>>> met: env -i PATH=$PATH bash scripts/check-skills.sh
+env -i PATH=$PATH bash scripts/check-skills.sh
+>>> met: env LANG=C ./scripts/check-skills.sh
+env LANG=C ./scripts/check-skills.sh
+>>> met: LANG=C ./scripts/check-skills.sh
+LANG=C ./scripts/check-skills.sh
+>>> met: A="b c" D=$(date +%s) ./scripts/check-skills.sh
+A=\"b c\" D=$(date +%s) ./scripts/check-skills.sh
+>>> met: sudo -E -u me bash scripts/check-skills.sh
+sudo -E -u me bash scripts/check-skills.sh
+>>> met: nohup bash scripts/check-skills.sh
+nohup bash scripts/check-skills.sh
+>>> met: stdbuf -oL ./scripts/check-skills.sh
+stdbuf -oL ./scripts/check-skills.sh
+>>> met: find . -name x | xargs -n 1 bash scripts/check-skills.sh
+find . -name x | xargs -n 1 bash scripts/check-skills.sh
+>>> met: npx --yes bash scripts/check-skills.sh
+npx --yes bash scripts/check-skills.sh
+>>> met: npm exec -- bash scripts/check-skills.sh
+npm exec -- bash scripts/check-skills.sh
+>>> met: pnpm exec bash scripts/check-skills.sh
+pnpm exec bash scripts/check-skills.sh
+>>> met: pnpm bash scripts/check-skills.sh
+pnpm bash scripts/check-skills.sh
+>>> met: yarn bash scripts/check-skills.sh
+yarn bash scripts/check-skills.sh
+>>> met: cross-env CI=1 bash scripts/check-skills.sh
+cross-env CI=1 bash scripts/check-skills.sh
+>>> met: dotenv -- bash scripts/check-skills.sh
+dotenv -- bash scripts/check-skills.sh
+>>> met: dash scripts/check-skills.sh
+dash scripts/check-skills.sh
+>>> met: ksh scripts/check-skills.sh
+ksh scripts/check-skills.sh
+>>> met: /bin/zsh -e scripts/check-skills.sh
+/bin/zsh -e scripts/check-skills.sh
+>>> met: source ./scripts/check-skills.sh
+source ./scripts/check-skills.sh
+>>> met: . ./scripts/check-skills.sh
+. ./scripts/check-skills.sh
+>>> met: concurrently -n a,b "npm:build" "./scripts/check-skills.sh --all"
+concurrently -n a,b \"npm:build\" \"./scripts/check-skills.sh --all\"
+>>> met: concurrently --kill-others 'bash scripts/check-skills.sh'
+concurrently --kill-others 'bash scripts/check-skills.sh'
+>>> met: bash -c "cd . && ./scripts/check-skills.sh"
+bash -c \"cd . && ./scripts/check-skills.sh\"
+>>> met: eval "bash scripts/check-skills.sh"
+eval \"bash scripts/check-skills.sh\"
+>>> met: exec ./scripts/check-skills.sh
+exec ./scripts/check-skills.sh
+>>> met: cd scripts && ./check-skills.sh
+cd scripts && ./check-skills.sh
+>>> met: (cd scripts && ./check-skills.sh)
+(cd scripts && ./check-skills.sh)
+>>> met: bash < scripts/check-skills.sh
+bash < scripts/check-skills.sh
+>>> met: eslint . && ./scripts/check-skills.sh 2>&1 >/dev/null
+eslint . && ./scripts/check-skills.sh 2>&1 >/dev/null
+>>> met: ! ./scripts/check-skills.sh
+! ./scripts/check-skills.sh
+>>> met: out=$(./scripts/check-skills.sh) && echo $out
+out=$(./scripts/check-skills.sh) && echo $out
+>>> met: c8 bash scripts/check-skills.sh
+c8 bash scripts/check-skills.sh
+>>> met: bash \
+bash \\\n  scripts/check-skills.sh
+>>> unknown: docker run -v $PWD:/w img ./scripts/check-skills.sh
+docker run -v $PWD:/w img ./scripts/check-skills.sh
+>>> unknown: ssh host "bash scripts/check-skills.sh"
+ssh host \"bash scripts/check-skills.sh\"
+>>> unknown: docker compose run app sh -c "./scripts/check-skills.sh"
+docker compose run app sh -c \"./scripts/check-skills.sh\"
+>>> unknown: mytool --then bash scripts/check-skills.sh
+mytool --then bash scripts/check-skills.sh
+>>> unknown: watch ./scripts/check-skills.sh
+watch ./scripts/check-skills.sh
+>>> unknown: find . -name x -exec bash scripts/check-skills.sh \;
+find . -name x -exec bash scripts/check-skills.sh \\;
+>>> unknown: trap ./scripts/check-skills.sh EXIT
+trap ./scripts/check-skills.sh EXIT
+>>> unknown: parallel bash ::: scripts/check-skills.sh
+parallel bash ::: scripts/check-skills.sh
+>>> unknown: doppler run -- ./scripts/check-skills.sh
+doppler run -- ./scripts/check-skills.sh
+>>> gap: echo "bash scripts/check-skills.sh"
+echo \"bash scripts/check-skills.sh\"
+>>> gap: echo bash scripts/check-skills.sh
+echo bash scripts/check-skills.sh
+>>> gap: echo 'x; ./scripts/check-skills.sh'
+echo 'x; ./scripts/check-skills.sh'
+>>> gap: printf "run ./scripts/check-skills.sh\n"
+printf \"run ./scripts/check-skills.sh\\n\"
+>>> gap: cat scripts/check-skills.sh
+cat scripts/check-skills.sh
+>>> gap: chmod +x scripts/check-skills.sh
+chmod +x scripts/check-skills.sh
+>>> gap: ls -l scripts/check-skills.sh
+ls -l scripts/check-skills.sh
+>>> gap: shellcheck -s bash scripts/check-skills.sh
+shellcheck -s bash scripts/check-skills.sh
+>>> gap: shfmt -d scripts/check-skills.sh
+shfmt -d scripts/check-skills.sh
+>>> gap: test -x scripts/check-skills.sh && eslint .
+test -x scripts/check-skills.sh && eslint .
+>>> gap: [ -f scripts/check-skills.sh ]
+[ -f scripts/check-skills.sh ]
+>>> gap: git add scripts/check-skills.sh
+git add scripts/check-skills.sh
+>>> gap: cp scripts/check-skills.sh out/
+cp scripts/check-skills.sh out/
+>>> gap: bash -n scripts/check-skills.sh
+bash -n scripts/check-skills.sh
+>>> gap: command -v ./scripts/check-skills.sh
+command -v ./scripts/check-skills.sh
+>>> gap: MSG="x; bash scripts/check-skills.sh" eslint .
+MSG=\"x; bash scripts/check-skills.sh\" eslint .
+>>> gap: eslint . # bash scripts/check-skills.sh
+eslint . # bash scripts/check-skills.sh
+>>> gap: prettier --check scripts/check-skills.sh
+prettier --check scripts/check-skills.sh
+>>> gap: bash run.js scripts/check-skills.sh
+bash run.js scripts/check-skills.sh
+>>> gap: grep -c "bash scripts/check-skills.sh" README.md
+grep -c \"bash scripts/check-skills.sh\" README.md
+>>> gap: cat <<EOF
+cat <<EOF\nbash scripts/check-skills.sh\nEOF
+>>> gap: a shell file: an echo
+bash run.sh
+--- run.sh
+echo "now bash scripts/check-skills.sh"
+>>> gap: a shell file: a comment
+bash run.sh
+--- run.sh
+# bash scripts/check-skills.sh
+true
+>>> met: a shell file: a wrapper
+bash run.sh
+--- run.sh
+set -e
+timeout 60 "$(dirname "$0")/scripts/check-skills.sh"
+>>> unknown: a shell file: a container
+bash run.sh
+--- run.sh
+docker run img ./scripts/check-skills.sh
+>>> gap: a shell file: a heredoc
+bash run.sh
+--- run.sh
+cat <<'EOF' > x
+bash scripts/check-skills.sh
+EOF
+>>> met: a shell file: behind a heredoc
+bash run.sh
+--- run.sh
+cat <<'EOF' > x
+a
+EOF
+bash scripts/check-skills.sh
+>>> met: a shell file: an apostrophe in a comment
+bash run.sh
+--- run.sh
+# don't
+./scripts/check-skills.sh
+=== CL-GATE .ai/skills/a.md
+--- .ai/skills/a.md
+---
+name: a
+modes: [mcp]
+targets: [local]
+---
+Do it.
+--- scripts/check-skills.sh
+for f in .ai/skills/*.md; do
+  grep -q "^name:" "$f" || exit 1
+done
+--- package.json
+{ "scripts": { "lint": "@@" } }
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm run lint
+>>> met|unknown: bash scripts/check-skills.sh
+bash scripts/check-skills.sh
+>>> met|unknown: timeout 60 bash scripts/check-skills.sh
+timeout 60 bash scripts/check-skills.sh
+>>> met|unknown: timeout 60 ./scripts/check-skills.sh
+timeout 60 ./scripts/check-skills.sh
+>>> met|unknown: dotenv -e .env -- bash scripts/check-skills.sh
+dotenv -e .env -- bash scripts/check-skills.sh
+>>> met|unknown: concurrently "eslint ." "bash scripts/check-skills.sh"
+concurrently \"eslint .\" \"bash scripts/check-skills.sh\"
+>>> met|unknown: yarn run bash scripts/check-skills.sh
+yarn run bash scripts/check-skills.sh
+>>> met|unknown: ls | xargs bash scripts/check-skills.sh
+ls | xargs bash scripts/check-skills.sh
+>>> met|unknown: nice -n 10 bash scripts/check-skills.sh
+nice -n 10 bash scripts/check-skills.sh
+>>> met|unknown: NOW=$(date) bash scripts/check-skills.sh
+NOW=$(date) bash scripts/check-skills.sh
+>>> met|unknown: bash -o pipefail scripts/check-skills.sh
+bash -o pipefail scripts/check-skills.sh
+>>> met|unknown: zsh scripts/check-skills.sh
+zsh scripts/check-skills.sh
+>>> unknown: docker run -v $PWD:/w img ./scripts/check-skills.sh
+docker run -v $PWD:/w img ./scripts/check-skills.sh
+>>> unknown: ssh host "bash scripts/check-skills.sh"
+ssh host \"bash scripts/check-skills.sh\"
+>>> unknown: docker compose run app sh -c "./scripts/check-skills.sh"
+docker compose run app sh -c \"./scripts/check-skills.sh\"
+>>> met: timeout 60 bash scripts/check-skills.sh
+timeout 60 bash scripts/check-skills.sh
+>>> gap: echo "bash scripts/check-skills.sh"
+echo \"bash scripts/check-skills.sh\"

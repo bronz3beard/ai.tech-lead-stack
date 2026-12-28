@@ -1,0 +1,180 @@
+=== CL-GATE packages/api/src/a.ts
+--- packages/api/src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- packages/api/src/a.test.ts
+import { go } from './a';
+it('x', () => go('q'));
+--- package.json
+{"private":true,"workspaces":["packages/*"],"scripts":{"test":"npm run test --workspaces"}}
+--- packages/api/package.json
+{"name":"@acme/api","scripts":{"test":"vitest run","lint":"eslint"}}
+--- packages/web/package.json
+{"name":"@acme/web","scripts":{"test":"vitest run"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          @@
+>>> met: npm, all
+npm test
+>>> met: npm, by its folder
+npm test -w packages/api
+>>> met: npm, by its name
+npm test -w @acme/api
+>>> met: npm, by its name after =
+npm test --workspace=@acme/api
+>>> gap: npm, another one
+npm test -w @acme/web
+>>> gap: npm, another folder
+npm test -w packages/web
+>>> gap: pnpm, another one
+pnpm --filter @acme/web test
+>>> met: pnpm, by its name
+pnpm --filter @acme/api test
+>>> met: pnpm, by its short name
+pnpm -F api test
+>>> met: pnpm, all
+pnpm -r test
+>>> met: pnpm, all in turn
+pnpm -r run test
+>>> met: yarn, by its name
+yarn workspace @acme/api test
+>>> gap: yarn, another one
+yarn workspace @acme/web test
+>>> met: yarn, each one
+yarn workspaces foreach -A run test
+>>> met|unknown: turbo, by its name
+npx turbo run test --filter=@acme/api
+>>> gap|unknown: turbo, another one
+npx turbo run test --filter=@acme/web
+>>> gap|unknown: turbo without tests
+npx turbo run lint build
+>>> met|unknown: nx
+npx nx affected -t lint test build
+>>> gap: in the folder of another one
+cd packages/web && npm test
+>>> met: in its folder
+cd packages/api && npm test
+>>> met: in its folder, on lines of their own
+cd packages/api
+npm test
+>>> gap: npm with the folder of another one
+npm --prefix packages/web test
+>>> met: npm with its folder
+npm --prefix packages/api test
+>>> met: yarn with its folder
+yarn --cwd packages/api test
+>>> gap: the runner in the folder of another one
+cd packages/web && npx jest
+>>> gap|unknown: the runner with the folder of another one
+npx jest packages/web
+>>> met: the runner in the root
+npx vitest run
+>>> gap|unknown: vitest with the root of another one
+npx vitest run --root packages/web
+>>> gap|unknown: jest with the root of another one
+npx jest --rootDir packages/web
+>>> gap|unknown: jest with the project of another one
+npx jest --selectProjects web
+>>> gap: a step in the folder of another one
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm test
+        working-directory: packages/web
+>>> met: a step in its folder
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm test
+        working-directory: packages/api
+>>> met|unknown: a step in a folder of a matrix
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm test
+        working-directory: packages/${{ matrix.pkg }}
+>>> met: a job in its folder
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/api
+    steps:
+      - run: npm test
+>>> met|unknown: turbo behind the script of the root
+npm test
+--- package.json
+{"workspaces":["packages/*"],"scripts":{"test":"turbo run test"}}
+--- turbo.json
+{"tasks":{"test":{}}}
+>>> gap: a check with a name for tests
+npm run test:lint
+--- package.json
+{"scripts":{"test:lint":"eslint ."}}
+
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- src/a.test.ts
+import { go } from './a';
+it('x', () => go('q'));
+--- package.json
+@@
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm ci
+          npm run ci
+>>> gap: a script that only ends with an error
+{"scripts":{"ci":"echo \"Error: no test specified\" && exit 1"}}
+>>> gap|unknown: tests in a browser only
+{"scripts":{"ci":"playwright test"}}
+--- playwright.config.ts
+export default { testDir: './e2e' };
+>>> gap|unknown: cypress only
+{"scripts":{"ci":"cypress run"}}
+>>> met: a script with one before it
+{"scripts":{"preci":"tsc","ci":"vitest run"}}
+>>> met: a script after another one
+{"scripts":{"ci":"tsc","postci":"vitest run"}}
+>>> met: run-s
+{"scripts":{"ci":"run-s lint test","lint":"eslint","test":"vitest run"}}
+>>> met|unknown: run-p with a pattern
+{"scripts":{"ci":"run-p test:*","test:unit":"vitest run"}}
+>>> met: npm-run-all
+{"scripts":{"ci":"npm-run-all --parallel lint test","lint":"eslint","test":"jest"}}
+>>> gap: run-s without tests
+{"scripts":{"ci":"run-s lint build","lint":"eslint","build":"tsc","test":"jest"}}
+>>> gap: concurrently without tests
+{"scripts":{"ci":"concurrently \"npm:lint\" \"npm:build\"","lint":"eslint","build":"tsc","test":"jest"}}
+>>> met: concurrently
+{"scripts":{"ci":"concurrently \"npm:lint\" \"npm:test\"","lint":"eslint","test":"jest"}}

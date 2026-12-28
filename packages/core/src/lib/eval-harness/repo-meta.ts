@@ -4,13 +4,14 @@
  * the `.sh` files scripts call, and the judge calibration with its labels;
  * other CI configs are only named.
  * Async reads only; no model, network or child process (LR2). A file that does
- * not parse is skipped and named in `problems` ("what I could not see").
+ * not parse or cannot be read is skipped and named in `problems` ("what I could not see").
  */
-import { access, readdir } from 'node:fs/promises';
+import { access, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import { z } from 'zod';
 
+import { inSkippedDir } from '../stack/scan';
 import {
   type Hook,
   parseHook,
@@ -23,8 +24,14 @@ import {
   type LabelRow,
   labelRowSchema,
 } from './judge-calibration';
-import { expandAlias, type Manifest, shellFiles } from './package-scripts';
+import {
+  expandAlias,
+  type Manifest,
+  programFiles,
+  shellFiles,
+} from './package-scripts';
 import { readIfPresent } from './sources';
+import { SETTINGS_KEYS } from './test-settings';
 
 export const CALIBRATION_FILE = '.ai/judge-calibration.json';
 
@@ -58,6 +65,12 @@ const manifestSchema = z.looseObject({
   name: z.string().optional(),
   scripts: z.record(z.string(), z.string()).optional(),
 });
+const DEPENDENCIES = [
+  'dependencies',
+  'devDependencies',
+  'peerDependencies',
+  'optionalDependencies',
+];
 
 export interface RepoMeta {
   manifests: Manifest[];
@@ -96,12 +109,89 @@ const exists = (file: string) =>
     () => false
   );
 
-/** Each file's text (files that vanished are skipped). */
-async function texts(root: string, files: readonly string[]) {
-  const read = await Promise.all(
-    files.map(async (file) => ({ file, text: await readIfPresent(root, file) }))
+/** Not there, also below a file that is no folder. */
+const isGone = (error: unknown) =>
+  ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '');
+
+const short = (name: string) =>
+  name.length > 80 ? `${name.slice(0, 80)}…` : name;
+
+/** Whether a program is in the repository, or may be once it is built: into a
+ * folder that is not read, or beside its source. Node finds `x.js` by `x`. */
+async function isThere(root: string, file: string): Promise<boolean> {
+  if (inSkippedDir(file)) return true;
+  const names = ['', '.js', '.ts', '.cjs', '/index.js', '/index.ts'];
+  for (const name of [...names.map((n) => file + n), file.replace(/js$/, 'ts')])
+    try {
+      await access(path.join(root, name));
+      return true;
+    } catch (error) {
+      if (!isGone(error)) return true;
+    }
+  return false;
+}
+
+/** Leaves out the scripts whose program is not there: they check nothing. */
+async function dropBroken({
+  root,
+  manifests,
+  problems,
+}: {
+  root: string;
+  manifests: readonly Manifest[];
+  problems: string[];
+}) {
+  for (const { dir, scripts } of manifests)
+    for (const [key, text] of Object.entries(scripts))
+      for (const file of programFiles({ dir, text }))
+        if (key in scripts && !(await isThere(root, file))) {
+          delete scripts[key];
+          problems.push(
+            `${path.posix.join(dir, 'package.json')}: "${short(key)}" is not counted (${short(file)} is not there)`
+          );
+        }
+}
+
+/** The text of a `.sh` file. Its name comes from a script, so it may be a
+ * folder, a device or a link to another place: only a plain file of this
+ * repository is read. */
+async function readShell(root: string, file: string): Promise<string> {
+  const top = await realpath(root);
+  const real = await realpath(path.join(root, file));
+  if (!real.startsWith(`${top}${path.sep}`))
+    throw new Error('a link out of the repository');
+  if (!(await stat(real)).isFile()) throw new Error('not a plain file');
+  return readFile(real, 'utf8');
+}
+
+/** Each file's text. A file that is not there is skipped; one that cannot be
+ * read is named in `problems`, so that it does not end the run. */
+async function texts({
+  root,
+  files,
+  problems,
+  read = readIfPresent,
+}: {
+  root: string;
+  files: readonly string[];
+  problems: string[];
+  read?: (root: string, file: string) => Promise<string | null>;
+}): Promise<{ file: string; text: string }[]> {
+  const found = await Promise.all(
+    files.map(async (file) => {
+      try {
+        return { file, text: await read(root, file), problem: null };
+      } catch (error) {
+        const { code, message } = error as NodeJS.ErrnoException;
+        const problem = isGone(error)
+          ? null
+          : `${short(file)}: not read (${code ?? message})`;
+        return { file, text: null, problem };
+      }
+    })
   );
-  return read.flatMap(({ file, text }) =>
+  problems.push(...found.flatMap((f) => f.problem ?? []));
+  return found.flatMap(({ file, text }) =>
     text === null ? [] : [{ file, text }]
   );
 }
@@ -115,24 +205,46 @@ export async function readRepoMeta({
 }): Promise<RepoMeta> {
   const problems: string[] = [];
   const manifests: Manifest[] = [];
-  for (const { file, text } of await texts(root, manifestFiles)) {
+  for (const { file, text } of await texts({
+    root,
+    files: manifestFiles,
+    problems,
+  })) {
     try {
-      const { name, scripts } = manifestSchema.parse(JSON.parse(text));
+      const manifest = manifestSchema.parse(JSON.parse(text));
+      const { name, scripts } = manifest;
+      const packages = DEPENDENCIES.flatMap((k) =>
+        Object.keys(manifest[k] ?? {})
+      );
+      const settings = SETTINGS_KEYS.filter((k) => k in manifest);
       const dir =
         path.posix.dirname(file) === '.' ? '' : path.posix.dirname(file);
       manifests.push({
         dir,
         ...(name ? { name } : {}),
         scripts: scripts ?? {},
+        ...(packages.length > 0 ? { packages } : {}),
+        ...(settings.length > 0
+          ? {
+              settings: Object.fromEntries(
+                settings.map((k) => [k, manifest[k]])
+              ),
+            }
+          : {}),
       });
     } catch (error) {
       problems.push(notParsed(file, error));
     }
   }
+  await dropBroken({ root, manifests, problems });
   const hookFiles = await filesIn(root, '.ai/hooks', /\.json$/);
-  const hooks = (await texts(root, hookFiles)).map(parseHook);
+  const hooks = (await texts({ root, files: hookFiles, problems })).map(
+    parseHook
+  );
   const workflowFiles = await filesIn(root, '.github/workflows', /\.ya?ml$/);
-  const workflows = (await texts(root, workflowFiles)).map(parseWorkflow);
+  const workflows = (await texts({ root, files: workflowFiles, problems })).map(
+    parseWorkflow
+  );
   for (const parsed of [...hooks, ...workflows])
     if ('error' in parsed)
       problems.push(
@@ -146,18 +258,7 @@ export async function readRepoMeta({
         `${file}: CI config not read (only .github/workflows is), so its gates are not detected`
       );
     }
-  const shells = [
-    ...new Set(
-      manifests.flatMap(({ dir, scripts }) =>
-        Object.values(scripts).flatMap((text) =>
-          shellFiles({ dir, text: expandAlias({ manifests, dir, text }) })
-        )
-      )
-    ),
-  ].sort();
-  const shellTexts = new Map(
-    (await texts(root, shells)).map(({ file, text }) => [file, text])
-  );
+  const shellTexts = await readShells({ root, manifests, workflows, problems });
   const calibration = await readCalibration(root, problems);
   const labels = new Map<string, LabelRow[] | null>();
   for (const file of [...new Set(calibration.map((r) => r.labelsFile))].sort())
@@ -172,6 +273,61 @@ export async function readRepoMeta({
     otherCi,
     problems,
   };
+}
+
+/** The `.sh` files that scripts and pull requests call, and those that these
+ * call in turn. */
+async function readShells({
+  root,
+  manifests,
+  workflows,
+  problems,
+}: {
+  root: string;
+  manifests: readonly Manifest[];
+  workflows: readonly Workflow[];
+  problems: string[];
+}) {
+  const shellTexts = new Map<string, string>();
+  const seen = new Set<string>();
+  /** Two packages may call the same file. */
+  const unreadable: string[] = [];
+  const scripts = [
+    ...manifests.flatMap(({ dir, scripts: own }) =>
+      Object.values(own).map((text) => ({
+        dir,
+        text: expandAlias({ manifests, dir, text }),
+      }))
+    ),
+    ...workflows.flatMap((wf) =>
+      'error' in wf || !wf.pullRequest
+        ? []
+        : wf.steps.map(({ dir, run: text }) => ({ dir, text }))
+    ),
+  ];
+  let calls = scripts.flatMap(({ dir, text }) =>
+    shellFiles({ dir, text }).map((file) => ({ dir, file }))
+  );
+  while (calls.length > 0) {
+    const next = calls.filter(({ dir, file }) => !seen.has(`${dir} ${file}`));
+    next.forEach(({ dir, file }) => seen.add(`${dir} ${file}`));
+    const unread = new Set(next.map((c) => c.file));
+    for (const { file, text } of await texts({
+      root,
+      files: [...unread],
+      problems: unreadable,
+      read: readShell,
+    }))
+      shellTexts.set(file, text);
+    calls = next.flatMap(({ dir, file: from }) => {
+      const text = shellTexts.get(from);
+      return text === undefined
+        ? []
+        : shellFiles({ dir, text, from }).map((file) => ({ dir, file }));
+    });
+  }
+  problems.push(...new Set(unreadable));
+  return new Map([...shellTexts].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
 async function readCalibration(root: string, problems: string[]) {

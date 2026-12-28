@@ -33,15 +33,15 @@ an older version, and `npx -y tech-lead-stack@latest init` updates it.
 
 `eval-harness <command> [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]`
 
-| Command                      | Does                                                                                                           |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `inventory`                  | Prints the inventory (stack, touchpoints, mode) as JSON.                                                       |
-| `run`                        | Inventory, controls, sources, graph and scores; writes `graph.json` and `report.md`.                           |
-| `summary`                    | Prints the ranked gaps of the latest `graph.json`, at most `--max-bytes` (default 8000).                       |
-| `show <touchpointId>`        | Prints one touchpoint with its gaps, controls, checks, linked findings and retro entries, capped the same way. |
-| `pass-prompt <touchpointId>` | Full mode: writes the exact model-pass prompt to `passes/<slug>.prompt.txt`.                                   |
-| `pass-wrap <touchpointId>`   | Full mode: wraps the model's raw `<slug>.answer.txt` into `<slug>.json`.                                       |
-| `merge`                      | Full mode: validates the pass files; when none fails, rewrites `report.md` with them.                          |
+| Command                      | Does                                                                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `inventory`                  | Prints the inventory (stack, touchpoints, mode) as JSON.                                                              |
+| `run`                        | Inventory, controls, sources, graph and scores; writes `graph.json` and `report.md`.                                  |
+| `summary`                    | Prints the ranked gaps of the latest `graph.json`, at most `--max-bytes` (default 8000).                              |
+| `show <touchpointId>`        | Prints one touchpoint with its gaps, notes, controls, checks, linked findings and retro entries, capped the same way. |
+| `pass-prompt <touchpointId>` | Full mode: writes the exact model-pass prompt to `passes/<slug>.prompt.txt`.                                          |
+| `pass-wrap <touchpointId>`   | Full mode: wraps the model's raw `<slug>.answer.txt` into `<slug>.json`.                                              |
+| `merge`                      | Full mode: validates the pass files; when none fails, rewrites `report.md` with them.                                 |
 
 Every command prints `mode: script-only` or `mode: full` on stderr (the model
 class picks it, below), then checks the ladder before it runs the command.
@@ -88,10 +88,10 @@ is the CLI. The library is
 The stack table and walk live in the shared
 [`packages/core/src/lib/stack/`](../packages/core/src/lib/stack), which the MCP
 `discover_stack` tool and `reflexion-loop` also use. The inventory and
-`graph.json` carry the stack and the number of code files read, and are at
-schema version 3. A `graph.json` of another version is not converted: `summary`,
-`show` and the full-mode commands exit 2 and ask you to run `eval-harness run`
-again.
+`graph.json` carry the stack and the number of code files read. The inventory is
+at schema version 3 and `graph.json` at 5. A `graph.json` of another version is
+not converted: `summary`, `show` and the full-mode commands exit 2 and ask you
+to run `eval-harness run` again.
 
 ## Touchpoints
 
@@ -107,30 +107,41 @@ code (`.ts .tsx .mts .cts .js .mjs .cjs`) and prompt files. Test files
 for the control joins. TypeScript and JavaScript are read from their syntax
 tree; there is no type checker. Other languages are read as [below](#languages).
 
-| Class               | Found when                                                                                                                                                                                               | Id                                        |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `text-generation`   | `generateText` or `streamText` imported from `ai`, with no `output`, `schema` or `tools` key                                                                                                             | `<file>#<callee>:<n>`                     |
-| `structured-output` | `generateObject` or `streamObject`, or a call above with `output` or `schema`, and no `tools` key                                                                                                        | `<file>#<callee>:<n>`                     |
-| `tool-use`          | a call above with a `tools` key (it wins over `output`/`schema`)                                                                                                                                         | `<file>#<callee>:<n>`                     |
-| `embedding`         | `embed` or `embedMany` from `ai`; or a plain `fetch(…)` call (not `window.fetch`) whose URL (a literal, or `process.env.X \|\| '<literal>'`, directly or through one `const`) contains `/api/embeddings` | `<file>#<callee>:<n>`, `<file>#fetch:<n>` |
-| `agent-cli`         | an array literal starting with `codex`, `claude`, `gemini`, `agy` or `ollama` that contains `exec`, `-p`, `--print` or `run`                                                                             | `<file>#agent-cli:<cli>:<n>`              |
-| `mcp-tool-surface`  | a `setRequestHandler(CallToolRequestSchema, …)` call                                                                                                                                                     | `<file>#mcp-tools:1`                      |
-| `prompt`            | a markdown file at `.ai/skills/*.md`, `.ai/*-skills/*.md`, `.claude/skills/*/SKILL.md` or `.claude/agents/*.md` whose leading `---` block is YAML with a string `name`                                   | `<file>#prompt:<name>`                    |
+| Class               | Found when                                                                                                                                                                                                                                                             | Id                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `text-generation`   | `generateText` or `streamText` imported from `ai`, with no `tools`, `output` or `schema` key, or with `Output.text()`                                                                                                                                                  |
+| `structured-output` | `generateObject` or `streamObject`, or a call above with `output` or `schema`, and no `tools` key ([which outputs count as a schema](#output-schemas))                                                                                                                 |
+| `tool-use`          | a call above with a `tools` key (it wins over `output`/`schema`)                                                                                                                                                                                                       | `<file>#<callee>:<n>`                     |
+| `embedding`         | `embed` or `embedMany` from `ai`; or a plain `fetch(…)` call (not `window.fetch`) whose URL (a literal, or `process.env.X \|\| '<literal>'`, directly or through one `const`) contains `/api/embeddings`                                                               | `<file>#<callee>:<n>`, `<file>#fetch:<n>` |
+| `agent-cli`         | `codex`, `claude`, `gemini`, `agy` or `ollama` with `exec`, `-p`, `--print` or `run` among its words: an array literal (`['claude', '-p', q]`), a call with the name and an array (`spawn('claude', ['-p', q])`, the array also in a `const`), or a template after `$` | `<file>#agent-cli:<cli>:<n>`              |
+| `mcp-tool-surface`  | a `setRequestHandler(CallToolRequestSchema, …)` call                                                                                                                                                                                                                   | `<file>#mcp-tools:1`                      |
+| `prompt`            | a markdown file at `.ai/skills/*.md`, `.ai/*-skills/*.md`, `.claude/skills/*/SKILL.md` or `.claude/agents/*.md` whose leading `---` block is YAML with a string `name`                                                                                                 | `<file>#prompt:<name>`                    |
 
 Direct calls to `openai`, `@anthropic-ai/sdk`, `@google/genai` and `ollama` get
 the same classes ([below](#direct-sdk-calls)). `<n>` counts that callee in the
-file. **Provider and locality** come from the call site only: `anthropic`,
-`google` and `openai` models (or their `createX` factories) from `@ai-sdk/*` are
-`cloud`; `createOpenAI({ baseURL })` is `openai-compatible`, `local` when the
-URL is a `localhost`/`127.0.0.1` literal or
+file. **Provider and locality** come from the factory that the call names, there
+or in a `const`, also one that another file exports: `anthropic`, `google` and
+`openai` models (or their `createX` factories) from `@ai-sdk/*` are `cloud`;
+`createOpenAI({ baseURL })` is `openai-compatible`, `local` when the URL is a
+`localhost`/`127.0.0.1` literal or
 `process.env.LOCAL_MODEL_ENDPOINT`/`OLLAMA_URL`, otherwise `unknown`. The
-embeddings `fetch` is `ollama`/`local`. Agent CLIs map `codex`, `claude`,
-`gemini`/`agy` to `cloud` and `ollama` to `local`; the MCP surface is
-`mcp-client`/`dynamic`; a prompt is `agent-host`/`dynamic` with candidates from
-its frontmatter `targets`. A model passed in from elsewhere is `dynamic`, with
-every provider that has a factory call in the tree as a candidate. `modelId` is
-the string literal in the call's `model` property, or the one given to a
-recognised provider factory there; otherwise `null`.
+community packages for Ollama (`ollama-ai-provider`, `ollama-ai-provider-v2`,
+`ai-sdk-ollama`) are `ollama`/`local`, or `unknown` with another `baseURL` or a
+`client` of their own. In any other package that a `package.json` lists and that
+is no package of the repository (`groq('…')` from `@ai-sdk/groq`), the provider
+and its locality are `unknown`, `local` with such a `baseURL`. The embeddings
+`fetch` is `ollama`/`local`. Agent CLIs map `codex`, `claude`, `gemini`/`agy` to
+`cloud` and `ollama` to `local`; the MCP surface is `mcp-client`/`dynamic`; a
+prompt is `agent-host`/`dynamic` with candidates from its frontmatter `targets`.
+A client built behind a condition (`key ? createAnthropic() : null`) is read
+when only one branch gives a client. A model passed in from elsewhere is
+`dynamic`, with every provider that has a factory call in the tree as a
+candidate. `modelId` is the string literal in the call's `model` property, or
+the one given to one of these factories there; otherwise `null`. A string that a
+function of the project gets (`pick('gpt-4o-mini')`) may be a key and is never
+shown as the model id. When it looks like a small model, `smallModelIn` names
+the file to open: the one the function comes from, or else the place of the
+call.
 
 ### Languages
 
@@ -170,8 +181,31 @@ recognised provider factory there; otherwise `null`.
   prompts they may check and, in Python, the files they import. In TypeScript
   and JavaScript the same names hide provider hosts only. Markdown and config
   files are never read as code.
-- A file over 1 MB, a binary file, and files past 50 MB in one run are not read;
-  each is named under "What I could not see".
+- In other languages a file over 1 MB, a binary file, and files past 50 MB in
+  one run are not read. In TypeScript and JavaScript a file whose code is nested
+  more than 1,500 levels deep (generated code, as a rule) is not read. A `.sh`
+  file that a script names is read only when it is a plain file inside the
+  repository, not a folder or a link to another place. A folder or file at the
+  root whose name starts with `~` or a drive (`c:`), and a name with a
+  backslash, is not read either, since a path like that points to another place.
+  Each is named under "What I could not see", and the rest of the report is
+  made.
+- A package script that runs a program which is not in the repository
+  (`"lint:prompts": "node scripts/lint.mjs"` with no such file) counts as if it
+  were not there: it checks nothing. It is named under "What I could not see". A
+  program in a folder that a build writes (`dist`, `build`, `out` and the like),
+  or beside a TypeScript file of the same name, need not be there.
+
+### Output schemas
+
+An AI SDK call earns `CL-TYPE` by its output only when that output is given a
+shape: `Output.object({ schema })`, `Output.array({ element })`,
+`Output.choice({ options })`, or `generateObject` with a `schema` or fixed
+`enum` values. `Output.json()` and `output: 'no-schema'` ask for JSON of any
+shape, so the answer still needs a check of its own, before its `output` or
+`object` is read. When the output cannot be read (passed in, imported or made by
+another function), `CL-TYPE` and the LR7 checks that were not met are unknown
+(`?`).
 
 ### Direct SDK calls
 
@@ -220,28 +254,175 @@ repository has no `package.json`, where its checks and evals are read, or when
 code or a test in a language read by SDK rules may check it: a string there
 names the prompt's file or folder, the code lists files (`glob`, `os.walk`,
 `Dir[`, `filepath.Walk`, a `//go:embed` of a folder, `git ls-files`, …), or such
-a file was not read. A name in a comment is no evidence, and no evidence ever
-gives ✓. The matrix prints `?`, the score counts them as met, and the priority
-is a lower bound, so an unknown never raises a priority and never makes a ranked
-gap. Each touchpoint in `graph.json` lists them in `unknown`, also when its
-priority is exact. In another language the call facts (`usesTools`, `hasRetry`,
-…) are `false` because they were not read.
+a file was not read. When a CI file or a pull-request step is not read (another
+CI, a workflow that does not parse, an action outside the known ones, a test or
+a check in a folder or a package that a variable names), a missing `CL-GATE` is
+unknown for every parsed file and prompt. It is also unknown for a file whose
+test a step may run but need not: the step, its job or the command has a
+condition (`if:`, `if …; then`, a loop) or its failure is lost (`|| true`,
+`| tee`, `continue-on-error`); the runner names other paths, has a flag that may
+choose some tests (`-t`, `--project`, `--shard=1/4`) or a config that is not
+there; or something named after tests is run by a program outside the fixed list
+(`make test`, `nx test`, `doppler run -- jest`, `pnpm run /^test:/`,
+`node test/run.js`). The filters of the `pull_request` trigger (`paths`,
+`paths-ignore`, `branches`, `types`) are read too: a workflow that a change of
+the file never starts is no gate, and one that may not start leaves it unknown.
+A command in a comment or in a text (`echo "npm test"`), and one that only
+installs or lists (`npm install jest`, `jest --listTests`), runs nothing. A
+`validate*`, `lint*` or `check*` script may also run a TypeScript or JavaScript
+program, directly or through `.sh` files that may call each other. Such a file
+counts when a command runs it, by its name or with a shell (`bash`, `sh`, `zsh`,
+`source`), also behind a setting (`A=b`), `timeout 60`, `npx`, `dotenv --`,
+`xargs` and the like, and in the commands of `concurrently` and `bash -c`; one
+that is only named or read (`echo "bash x.sh"`, `shellcheck x.sh`,
+`bash -n x.sh`) does not, nor does the word after `--ignore`, `--exclude` and
+the like. Behind a program that may not run it (`docker run img ./x.sh`), a
+missing rung is unknown. When that program names the prompt or its folder, a
+missing `CL-TYPE` is unknown, and so is a missing `CL-GATE` when a pull request
+runs the script: naming a folder does not prove a check. A pull-request step
+that runs such a program (`node`, `tsx`, `ts-node`, `bun` or `deno`, also after
+`npx` or `pnpm exec`) or a `.sh` file, itself or through a package script with
+another name, makes both unknown in the same way: nothing says whether it is a
+check. A test that names the prompt or its folder in one path does the same. A
+test that imports `child_process` may start the code it names: when a pull
+request runs that test, a missing `CL-GATE` is unknown for the file at the path
+it names, or else for every file with the name of the program (`dist/server.mjs`
+may be built from `src/server/index.ts`), and for the files these import. An
+import that is not a relative path to a scanned file does the same, in the test
+or in a file on the way (`@/llm`, `@app/llm`, `src/llm`, `../dist/llm.js`): the
+settings of aliases are not read, so it may be every file with that last name.
+The name of a package of the repository may be every file in its folder when
+none there has that name. A module of Node and a package that a `package.json`
+lists are no such import. The same holds for a test file without one test that
+surely runs: all are skipped (`it.skip`, `xit`, `describe.skip`, `it.todo`,
+`{ skip: true }`), depend on a condition (`it.skipIf`, `if (key) it(…)`,
+`const live = key ? describe : describe.skip`) or have another name than `it`,
+`test`, `specify` or `Deno.test`. A file that a test mocks is no way from that
+test to the code behind it. When the whole file is replaced
+(`jest.mock('./llm')`, `vi.mock('./llm', () => ({ … }))` at the top) and nothing
+else leads there, the gate is absent. It is unknown when the real code may still
+run: the mock asks for it (`requireActual`, `importOriginal`, `{ spy: true }`),
+is set or taken away later (`doMock`, `unmock`), names the file by an alias,
+only replaces a function (`spyOn(llm, 'ask')`), or is in a helper or in a file
+for all tests (`jest.setup.ts`). A test that names a code file by a relative
+path in any other call may load it, so that is unknown too. So is the gate of
+every code file when a pull request runs a test that hides what it runs, itself
+or in a helper for tests: it asks the running app by an address, loads what a
+variable or a pattern names, or starts a program that is not written there, as
+for an eval below. The code that a test imports is not looked at for this. The
+settings of the runner are read as well: `jest.config.*` (from the runner's
+folder up to the nearest `package.json`) or `jest` in that `package.json`,
+`vitest.config.*` or `vite.config.*`, `playwright.config.*`, and the file after
+`--config`. A test is run only when the runner takes its name and each key that
+chooses files (`testMatch`, `testRegex`, `testPathIgnorePatterns`, `roots`,
+`rootDir`, `include`, `exclude`, `dir`, `testDir`, `testIgnore`) is plain text
+and takes it. In settings with another form (`projects`, a list that depends on
+a condition, settings from a package), or when a key leaves the test out, the
+gate is unknown. For `mocha`, `ava`, `bun test` and `deno test` a key that
+chooses files makes it unknown. `CL-EVAL` is unknown where something looks like
+an eval and is not followed. That holds for every touchpoint when a script or a
+workflow with a name for evals (`evals`, `evaluate`) runs a program that is not
+on the list of the ladder table below (`evalite`, `promptfoo eval`,
+`braintrust eval`, `make eval`), a file that was not scanned (`dist/eval.js`),
+or a test runner with a config of its own; and when any other script or step
+runs a program with `eval` in its name or arguments. The same holds when an eval
+is in a file that is not parsed: a program in another language or a notebook
+with the name of an eval (`evals/run.py`, `evals/chat.ipynb`), the settings of
+promptfoo (`promptfooconfig.yaml`), or a `Makefile`, `justfile`, `Taskfile.yml`,
+`deno.json` or `project.json` whose text runs one (`eval:`). A shell file for
+evals is read, whatever starts it. For the touchpoints that a file leads to it
+holds when such a script only may run that file or gets it as an argument, when
+the file has the name of an eval (`evals/run.ts`, `src/chat.eval.ts`) and
+nothing is known to run it, and when an alias is on the way. An eval is also not
+followed when it, or a file that it imports, hides what it runs: it starts a
+program that is not written there as a file of the repository
+(`spawn(bin, args)`, `node dist/a.js`), sends a request to an address on this
+machine or to one that is not written (`fetch('http://localhost:3000/…')`, a
+base address from the settings with no default, `axios`, `supertest`,
+`playwright` and the like), or loads a module that a variable names
+(`import(file)`, `import.meta.glob`). Then every touchpoint is unknown. When it
+starts or names a file of the repository, those that this file leads to are. An
+agent that it starts (`claude -p`, the kits of the agents) may read any prompt,
+so prompts are unknown. What an eval mocks counts as for a test: code that it
+replaces as a whole is not covered, and code whose real form may still run is
+unknown. A script for evals that runs nothing (`"eval": "echo todo"`) says that
+there is none yet. An MCP server's `CL-TYPE` is unknown when a function that
+takes the tool arguments was not found, or when it reads them after a check
+whose failure may not stop it: the answer is only logged, is given to another
+function, or is tested by an `if` that goes on. One that reads them with no
+check before is always a gap. The `CL-TYPE` of an agent command in an array is
+unknown when no `spawnSync`, `execFileSync` or `execSync` in the same function
+runs it, and that of one after `$` always; a call that gets the command's name
+runs it itself. That of a `text-generation` or `tool-use` call, and of an agent
+command that such a call runs, is unknown when the function neither checks the
+answer nor reads it as data (the text with `JSON.parse`, the input of a tool):
+it may never be used as data. With a check, it is a gap when the data is used
+before the check, in a branch without it, or after a failure that does not stop
+the code. It is unknown when that is not sure: a field was only looked at, its
+type was asked for by hand, the `parse` is not surely one of a schema, a
+function that may check it got the data, only a part of it was checked, a
+function of the project made the value that the check gets, or the raw text is
+saved, returned or given away as well. A name in a comment is no evidence, and
+no evidence ever gives ✓. The matrix prints `?`, the score counts them as met,
+and the priority is a lower bound, so an unknown never raises a priority and
+never makes a ranked gap. Each touchpoint in `graph.json` lists them in
+`unknown`, also when its priority is exact, and `notes` there gives the files
+behind them, when a detector named any. In another language the call facts
+(`usesTools`, `hasRetry`, …) are `false` because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
 wraps the call in its own `try` or parses the call's own result, or a
-`pRetry`/`retry`/`withRetry`/`backoff` callback; `hasContextBudget` is
-`providerOptions.ollama.num_ctx` (`options.num_ctx` for `ollama`), or a `const`
-from `countTokens`, `estimateTokens`, `truncate`, `truncateToTokens`,
-`trimToBudget`, `fitToContext` or `capJson` used in what the call sends
-(`prompt`, `messages`, `system`, `input`, `contents`, …). `maxOutputTokens` caps
-output, not context, so it never counts.
+`pRetry`/`retry`/`withRetry`/`backoff` callback; the function around the call
+may also be given to one by its name (`pRetry(ask)`) or be called in its
+callback. The retry must surely run the call again, else it is unknown (`?`):
+the `try` waits for the answer (`await`), it may run more than once (not
+`retries: 0`), a success ends the loop (`return`, `break`) and a failure does
+not, which is not so for a loop over data; and a streamed answer (`streamText`,
+`streamObject`, `stream: true`) is waited for inside (`await result.object`,
+`.text` or `.output`, `for await` over the stream), since it fails while it is
+read. It is unknown too when something else may run the call again: the function
+around it calls itself, is called again in a `catch` or a loop, or is given to a
+function that is not known to run it once, or a name, an option or a decorator
+around it says `retry`, `backoff` or `attempts`. The callers are followed
+through three functions, also in the files that import this one. When the model
+comes from `ai-sdk-ollama`, the retry is unknown as well: that package asks
+again by itself unless it is told not to. `hasContextBudget` is
+`providerOptions.ollama.num_ctx` or `providerOptions.ollama.options.num_ctx`
+(`options.num_ctx` for `ollama`), `options.num_ctx` or `numCtx` in the settings
+of the model (`ollama('gemma4:12b', { numCtx: 8192 })`), or `truncate`,
+`truncateToTokens`, `trimToBudget`, `fitToContext` or `capJson` in what the call
+sends (`prompt`, `messages`, `input`, `contents`, …) or spread into the call
+(`...input`, also as in `...fitToContext({ input, modelId })`), when no later
+property sets that input again. The function may be called right there or in a
+`const`, which may belong to a function around the call, so a call in a
+`withRetry` callback counts too. Texts written in the code may stand beside the
+cut one. With any other value beside it (a template, `+`, the other branch of a
+condition, one more message), the budget is unknown (`?`). A limit on the system
+text says nothing about the rest, and `countTokens` and `estimateTokens` count
+only in a condition that chooses the input, or in an `if` before the call that
+leaves the function when there are too many
+(`if (countTokens(doc) > MAX) throw …`). A limit in a callback
+(`messages.map((m) => truncate(m))`) cuts each part, not the whole, and does not
+count. The budget is unknown too when the code may put more into the cut value
+(`messages.push(…)`, a function that gets the list), when the system text is not
+written in the code (a parameter, a text with a date), when the options are
+changed after they are written (`options.prompt = doc`), when a spread beside it
+cannot be read, and when the cut is made in a function of the project that the
+input goes through. It is unknown as well when something else may keep the input
+small: a cut by hand (`slice`, `substring`, `splice`, `Math.min`), a condition
+on a length, a function of a package that gets the text, or a helper that does
+one of these or cannot be read. It is a gap only when the input is surely sent
+as it is: a parameter, a file or a request, also joined, trimmed or put in a
+template. When a file that imports the call directly uses one of these
+functions, the budget is unknown too: it may limit this input or another.
+`maxOutputTokens` caps output, not context, so it never counts.
 
-**Blast radius**, from the touchpoint's own file (for the MCP surface, also the
-files it imports): `0` none, `1` file writes from `fs`, `2` `child_process`,
-`http(s)`, `net` or a `fetch`, `3` a Prisma write or an `auth`, `payments`,
-`billing` or `migrations` path segment. For a prompt it is `2` with `mcp` in its
-`modes`, `1` with `write`.
+**Blast radius**, from the touchpoint's own file and the files that import it,
+tests left out (for the MCP surface, also the files it imports): `0` none, `1`
+file writes from `fs`, `2` `child_process`, `http(s)`, `net` or a `fetch`, `3` a
+Prisma write or an `auth`, `payments`, `billing` or `migrations` path segment.
+For a prompt it is `2` with `mcp` in its `modes`, `1` with `write`.
 
 In Python: `1` is an `open` in a write mode, `write_text`, `write_bytes`,
 `shutil`, `os.remove`, `os.rename` and the like; `2` is `subprocess`,
@@ -251,25 +432,30 @@ imports it; `3` is the path rule.
 **Detector limits.** Every report prints this table; each row is pinned by a
 test.
 
-| Detector                    | Known misses                                                                                                                                                                                                                                                                                                                         | Known false positives                                                                                                                                           |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SDK calls                   | a wrapper that re-exports `generateText` under another name; a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); SDKs outside the fixed list; tools and an output cap in options the script cannot read | a tool list passed in from elsewhere counts as given, even when it is empty at run time                                                                         |
-| Provider                    | factories created in another file and passed in (reported `dynamic`)                                                                                                                                                                                                                                                                 | a `baseURL` env name outside the fixed list (reported `unknown`, never `local`)                                                                                 |
-| Raw HTTP                    | in a parsed file that also builds a model client: a host held in a `const` and called elsewhere                                                                                                                                                                                                                                      | a non-model service on the same path                                                                                                                            |
-| Agent CLI                   | commands built by string concatenation; in a shell script, more than 200 characters between the command and its prompt flag                                                                                                                                                                                                          | an array that is printed, not spawned                                                                                                                           |
-| Prompts                     | prompt files outside the fixed globs                                                                                                                                                                                                                                                                                                 | a markdown file with `name` frontmatter that is not a prompt                                                                                                    |
-| Safeguards                  | retries, budgets or shape checks implemented under other names                                                                                                                                                                                                                                                                       | a listed name that does not actually bound the input; a `.parse` of the result by an object other than `JSON`, `Date`, `YAML` and the like that checks no shape |
-| Small-model class           | small models outside the fixed patterns, and any model chosen at run time                                                                                                                                                                                                                                                            | a large model whose id contains a listed word                                                                                                                   |
-| Stack discovery             | extensions outside the fixed lists (for example `.ipynb`), and scripts with no extension: neither read nor named                                                                                                                                                                                                                     | a file sharing a listed extension with another language (for example a `.fs` shader)                                                                            |
-| Provider hosts              | other providers' hosts; a host built from parts or read from settings at run time; in a file with SDK calls, a raw call to a bare address that is local, of the same provider or held in a base-URL name (taken as the client's address)                                                                                             | a host in a setting or a message that no code calls                                                                                                             |
-| SDK rules                   | SDKs outside the fixed rules; an SDK imported only in another file (a client passed in, a C# global `using`); a Ruby call without parentheses                                                                                                                                                                                        | another object's method with the same name in a file that imports the SDK                                                                                       |
-| Comment and string skipping | code inside an interpolated string; code between a `/*` in a string that spans lines and the next `*/`                                                                                                                                                                                                                               | a call or host written inside a heredoc, or a string that spans lines without a multi-line delimiter                                                            |
-| Tests in other languages    | application code under a `test`, `tests` or `spec` folder                                                                                                                                                                                                                                                                            | tests inside a source file (Rust `#[cfg(test)]`) or named another way                                                                                           |
-| Keys and model ids          | code that names a provider key or model id and reaches the model some other way                                                                                                                                                                                                                                                      | none: neither is a touchpoint by itself                                                                                                                         |
-| Prompt checks elsewhere     | a check in another language that names neither the prompt's file nor its folder, and lists files in a way outside the fixed list (a shell `find`, a library)                                                                                                                                                                         | none: a string that names the folder for another reason, or code that lists other files, gives `?`                                                              |
-| CI gate                     | runners outside the fixed list; CI other than GitHub Actions (named, not read)                                                                                                                                                                                                                                                       | the runner in a pull_request step need not be the one that runs the touchpoint's test                                                                           |
-| Python tests and CI         | a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step outside the fixed list, an import by name or a module found in two places gives `?`                                                                       | the step need not run that test (`pytest other/`, a `paths` filter); a `conftest.py` that is loaded but not used; an import only for types                      |
-| Python blast radius         | network or file libraries outside the fixed list (for example an SDK that writes); an `open` whose mode is held in a variable; effects in another file                                                                                                                                                                               | an import that is never used; an `open("a")` of another object in a file that imports `pathlib`                                                                 |
+| Detector                    | Known misses                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Known false positives                                                                                                                                                                                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| SDK calls                   | a wrapper that re-exports `generateText` under another name, or a package with its own (`ai-sdk-ollama`); a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); SDKs outside the fixed list; tools and an output cap in options the script cannot read                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | a tool list passed in from elsewhere counts as given, even when it is empty at run time; an output written at the call counts, even when a spread after it replaces it                                                                                                                                 |
+| Provider                    | factories created in another file and passed in, or built in an `if` block or by a helper (reported `dynamic`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | a `baseURL` env name outside the fixed list (reported `unknown`, never `local`)                                                                                                                                                                                                                        |
+| Raw HTTP                    | in a parsed file that also builds a model client: a host held in a `const` and called elsewhere                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | a non-model service on the same path                                                                                                                                                                                                                                                                   |
+| Agent CLI                   | a command in one string (`exec("claude -p …")`), or with its name or arguments in a parameter; in a shell script, more than 200 characters between the command and its prompt flag; no miss, but slow: 8,000 command lists in one file take about 9 s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | output read through events, in another function or not at all gives `?`; a list or call with such words that runs nothing                                                                                                                                                                              |
+| MCP tools                   | a handler built at run time, a default export, and a map that is not written out in the same file give `?`, and so do arguments read after a check whose answer goes to a function (`assert(ok)`) or a loop condition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | another method or export with the same name may be read                                                                                                                                                                                                                                                |
+| Prompts                     | prompt files outside the fixed globs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | a markdown file with `name` frontmatter that is not a prompt                                                                                                                                                                                                                                           |
+| Safeguards                  | a limit around all options at once, in a callback, or two or more files away; a cut by hand in the caller (`ask(doc.slice(0, MAX))`); a retry more than three functions away from the call; `?` for retries or budgets under other names; for a call that something else may run again: the function around it calls itself, is given to a function that is not known to run it once, or is called again in a `catch` or a loop, or a name, an option or a decorator says `retry`, `backoff` or `attempts`; for a retry that runs once (`retries: 0`, `i < 1`); for a cut by hand (`slice`, `substring`, `splice`, `Math.min`, a condition on the length), also of a small part beside the text (`id.slice(0, 8)`), for a function of a package that gets the text, for a listed count after the call, for a caller that limits other data, for a limit beside a raw value or a system text that is not written in the code, for a limited list that is changed or given to a function, for a limit in a function of the project, and for a loop that need not run the call again (over data, or left at the first failure) or an answer or a stream that the retry does not wait for | a listed name that does not actually bound the input, or run its callback again                                                                                                                                                                                                                        |
+| Answer checks               | a check inside a function of a package whose name says that it saves, sends or shows (`db.save(data)`); `?` for a `.parse` whose schema is not traced to zod or valibot (ajv, yup and joi, a schema from `require`, a parameter without a type), for a schema that takes anything (`z.any()`), for a check by hand (`Array.isArray`, `instanceof`, `isValid(data)`, `vector.length !== 1536`), for an answer given to another function of a package, for a function of the project between the answer and its check, for a raw answer that is also saved, returned or given to a function, for a failed check that is only logged, for a raw answer used after a check that runs only when there is one (`if (data) S.parse(data)`), and for an answer kept in a property                                                                                                                                                                                                                                                                                                                                                                                                             | a field that the schema does not name, read from the raw answer after the check; a schema that says little (`z.object({})`, `z.array(z.any())`)                                                                                                                                                        |
+| Context size                | prompts, agent commands and MCP tools are not checked: their call options are not read; an embedding made with `fetch` gives `?`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | none: the check is not required there                                                                                                                                                                                                                                                                  |
+| Small-model class           | small models outside the fixed patterns, a model that is imported, passed in or held in a `let`, a setting without a default in the code, and a key of the project (`pick("fast")`): the checks for small models are then not asked for; `?` where the name of a small model is written but is not known to be the id that is used: given to a function of the project or to a package that no `package.json` lists, in a condition, or behind a setting (`MODEL ?? "gpt-4o-mini"`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | a large model whose id contains a listed word; a key that a package of another repository takes, read as the id                                                                                                                                                                                        |
+| Stack discovery             | extensions outside the fixed lists (for example `.ipynb`), and scripts with no extension: neither read nor named                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | a file sharing a listed extension with another language (for example a `.fs` shader)                                                                                                                                                                                                                   |
+| Provider hosts              | other providers' hosts; a host built from parts or read from settings at run time; in a file with SDK calls, a raw call to a bare address that is local, of the same provider or held in a base-URL name (taken as the client's address)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | a host in a setting or a message that no code calls                                                                                                                                                                                                                                                    |
+| SDK rules                   | SDKs outside the fixed rules; an SDK imported only in another file (a client passed in, a C# global `using`); a Ruby call without parentheses                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | another object's method with the same name in a file that imports the SDK                                                                                                                                                                                                                              |
+| Comment and string skipping | code inside an interpolated string; code between a `/*` in a string that spans lines and the next `*/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | a call or host written inside a heredoc, or a string that spans lines without a multi-line delimiter                                                                                                                                                                                                   |
+| Tests in other languages    | application code under a `test`, `tests` or `spec` folder                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | tests inside a source file (Rust `#[cfg(test)]`) or named another way                                                                                                                                                                                                                                  |
+| Keys and model ids          | code that names a provider key or model id and reaches the model some other way                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | none: neither is a touchpoint by itself                                                                                                                                                                                                                                                                |
+| Prompt checks elsewhere     | a check in another language that names neither the prompt's file nor its folder, and lists files outside the fixed ways (a shell `find`, a library); a folder built from parts in a variable; shell code in a workflow step; a script whose program is built or downloaded into a folder other than `dist`, `build`, `out` and the like (the script counts as not there); `?` for an eval that names only the folder, and for a `.sh` file behind a program that may not run it (`docker`, `ssh`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | a string, program or test that names the folder for another reason gives `?`; a common file name used elsewhere, or a script that runs in a package, can tick                                                                                                                                          |
+| Judges                      | a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record; a judge in a file that the app imports too, or that has the name of a file the app imports by a path alias                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | a `chosenAtRun` record whose judge now runs on another model: the script cannot see which one ran                                                                                                                                                                                                      |
+| CI gate                     | CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a step that may run the test but need not (a condition, a lost failure, another path or flag, `make test`, `nx test`) gives `?` for that file; a runner outside the fixed list whose command and script say nothing of tests (`npm run ci` with `uvu`), and a test that starts the code through a package script, a bundle with another name (`dist/index.js`) or an alias import outside the test show as absent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | the config of a runner is not read: it may leave the test out; `**` without quotes, which many shells read as one folder; a `branches` filter with `main`, `master`, `develop`, `dev` or `trunk` counts for every pull request; another file with the name of a bundle or of an alias import gives `?` |
+| Python tests and CI         | a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step outside the fixed list, an import by name or a module found in two places gives `?`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | the step need not run that test (`pytest other/`); a `conftest.py` that is loaded but not used; an import only for types                                                                                                                                                                               |
+| Blast radius                | one level of importers, so an `index.ts` that re-exports hides the real caller; Python reads the call's own file only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | an importer that acts, but not on the answer; a type imported without the word `type`                                                                                                                                                                                                                  |
+| Python blast radius         | network or file libraries outside the fixed list (for example an SDK that writes); an `open` whose mode is held in a variable; effects in another file                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | an import that is never used; an `open("a")` of another object in a file that imports `pathlib`                                                                                                                                                                                                        |
 
 ## Controls
 
@@ -277,14 +463,14 @@ A control counts for a touchpoint only through a path or symbol join, never by
 being somewhere in the repository. A control that joins nothing (for example a
 CodeQL workflow) is listed with no touchpoint and never counts as coverage.
 
-| Rung       | Present for a code touchpoint when                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | For a prompt                                                                                                                    |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `CL-TYPE`  | structured output or an embedding with a schema key, or a `.parse`/`.safeParse` of the call's own result in the same function (the whole file for a top-level call); `JSON.parse` and other format parsers check no shape and do not count                                                                                                                                                                                                                                                                                                                                                                                                                                                             | a `validate*`, `lint*` or `check*` script whose text (one alias level, plus the `.sh` files it calls) names the prompt's folder |
-| `CL-TEST`  | a test file reaches the touchpoint's file through relative imports (in Python, any import of a module here, or a `conftest.py`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | —                                                                                                                               |
-| `CL-GATE`  | a `.ai/hooks/*.json` hook whose `diffContains` glob matches the file and whose `action` is not `require-human-approve`; or the touchpoint has `CL-TEST` and a `pull_request` workflow step runs a test runner (`jest`, `vitest`, `node --test`, `playwright test`, `pnpm -r test`, `npm test`, `pnpm test`) after one level of script aliases; for Python, `pytest` or `python -m unittest` instead (the latter only when every test is a `TestCase` in a `test*.py` file, every test folder has an `__init__.py` and there is no `conftest.py`), in a step that always runs, can fail the workflow and runs at the root or in a folder above the file; neither language's runner counts for the other | a `pull_request` workflow step runs that `CL-TYPE` script                                                                       |
-| `CL-EVAL`  | the entry file of a script whose key matches `eval` (for example `eval:local`) reaches the file by import; a touchpoint inside the entry file itself gets none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | an eval entry file names the prompt's folder in a string literal                                                                |
-| `CL-JUDGE` | the judge rule below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | —                                                                                                                               |
-| `CL-HUMAN` | a hook with `require-human-approve` whose `diffContains` glob matches the file                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | —                                                                                                                               |
+| Rung       | Present for a code touchpoint when                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | For a prompt                                                                                                                                                                                                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CL-TYPE`  | structured output or an embedding with a schema key, or a `.parse`/`.safeParse` of a schema built with zod (in the project, or the type of a parameter) or valibot that gets the call's whole result in the same function or a callback written in it (the whole file for a top-level call), always runs and comes before every other use of the result but a log, an error or a test for emptiness; an MCP server when every function that takes the tool arguments gives them whole to such a check before it reads them (followed through the files it imports); the check may also be `.parseAsync`/`.safeParseAsync`, and it counts only where bad data cannot pass it: a promise needs `await`, a `catch` must not go on, and one that does not throw needs a test of its answer; `JSON.parse` checks no shape, and any other `parse` is no proof                                                                                                                                                                                                                                                      | a `validate*`, `lint*` or `check*` script whose text (one alias level, plus the `.sh` files it calls) names the prompt's folder                                                                                                                                                                                           |
+| `CL-TEST`  | a test file with a test that surely runs reaches the touchpoint's file through relative imports, `import` or `require` with a written path, and mocks no file on the way (in Python, any import of a module here, or a `conftest.py`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | —                                                                                                                                                                                                                                                                                                                         |
+| `CL-GATE`  | a `.ai/hooks/*.json` hook whose `diffContains` glob matches the file and whose `action` is not `require-human-approve`; or the touchpoint has `CL-TEST` and a `pull_request` workflow step surely runs one of its tests: with a test runner (`jest`, `vitest`, `mocha`, `ava`, `node --test`, `playwright test`, `react-scripts test`, `bun test`, `deno test`) in a folder above the test that names no other tests and has no settings that may leave this one out, itself or through `.sh` files and the scripts of the package it runs in: the nearest `package.json`, the one it selects (`--filter`, `-w`, `-C`, `cd`) or each one with that script (`-r`, `--workspaces`, `turbo run`); a script that the package does not have runs nothing; for Python, `pytest` or `python -m unittest` instead (the latter only when every test is a `TestCase` in a `test*.py` file, every test folder has an `__init__.py` and there is no `conftest.py`), in a step that always runs, can fail the workflow and runs at the root or in a folder above the file; neither language's runner counts for the other | a `pull_request` workflow step runs that `CL-TYPE` script                                                                                                                                                                                                                                                                 |
+| `CL-EVAL`  | a file that a script for evals runs reaches the touchpoint's file by import; the script's key has the word `eval` or `evals` (`eval:local`, `test:eval`, `eval-summary`), and it runs the file with `node`, `tsx`, `ts-node`, `vite-node`, `bun`, `deno` or the like, or as a test that it names (`jest evals`), itself or through other scripts and `.sh` files; a way through a file that the eval mocks does not count, and a touchpoint inside such a file itself gets none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | the strings of an eval entry file (its own, joined when they follow each other in one call, or of a `const` it imports by name from a file here) name the prompt's folder and, as a whole part of a path, its file name with or without `.md`; one that names only the folder gives `?`, a path to another prompt nothing |
+| `CL-JUDGE` | the judge rule below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | —                                                                                                                                                                                                                                                                                                                         |
+| `CL-HUMAN` | a hook with `require-human-approve` whose `diffContains` glob matches the file                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | —                                                                                                                                                                                                                                                                                                                         |
 
 ### Python tests and gates
 
@@ -325,16 +511,19 @@ and tier ceilings are prose. The report lists it under "what I could not see".
 
 ### The judge rule
 
-A code touchpoint in the entry file of a script whose key matches `eval` or
-`audit` is a **judge**. A judge counts as `CL-JUDGE` for a touchpoint only when
-all of these hold:
+A code touchpoint in a file that a script with the word `eval`, `evals` or
+`audit` in its key runs is a **judge**, and so is a model's address in a helper
+file that only those entry files import. A judge counts as `CL-JUDGE` for a
+touchpoint only when all of these hold:
 
 1. `<root>/.ai/judge-calibration.json` parses and has a record whose `judgeFile`
    is the judge's file and whose `guards` list the touchpoint's file:
    `{ "version": 1, "records": [{ "judgeFile", "modelId", "labelsFile", "measuredAt", "guards": [...] }] }`.
-2. That record's `modelId` equals the model id written in the judge's code. A
-   judge whose model is chosen at run time (a flag, an env value, a resolver) is
-   "model id not pinned in code" and earns no control; there is no override.
+2. That record's `modelId` equals the model id written in the judge's code. When
+   the model is chosen at run time (a flag, an env value, a local model), the
+   code names none: then the newest record with `"chosenAtRun": true` counts,
+   and its `modelId` is the model that was measured. Without such a record the
+   judge is "model id not pinned in code" and earns no control.
 3. The script computes TPR and TNR from `labelsFile`, a JSONL file of
    `{ "id": string, "human": boolean, "judge": boolean }` rows with at least one
    human-positive and one human-negative row. The record holds no rates, so they
@@ -346,7 +535,13 @@ judge: its computed TPR and TNR, or why there are none
 `uncalibrated for <model id> (records exist for: …)`, or a labels file that is
 unreadable or lacks one of the two human classes). A touchpoint missing from the
 record's `guards` simply gets no control. P21 flags a judge that uses the same
-literal model id as a touchpoint it judges. A judge never counts as `CL-GATE`.
+literal model id as a touchpoint it judges. A judge never counts as `CL-GATE`. A
+touchpoint in a file that looks like an eval (`evals/judge.ts`, a file that a
+script for evals only may run), or in a helper in the folder of one that only
+such files import, may be a judge as well, unless the app imports the file: its
+`CL-JUDGE` and `CL-GATE` are unknown. The `CL-JUDGE` of a touchpoint is also
+unknown when a record guards its file and the `judgeFile` is there, but no
+script surely runs it or no call to a model was found in it.
 
 ### Sources
 
@@ -380,15 +575,27 @@ is listed next to the touchpoint as unvetted and never counts against it (so
 | any class with blast 1 or more              | adds `CL-TYPE`, `CL-GATE`, `CL-CAPABILITY` |
 | LR7 applies                                 | adds `CL-TYPE`                             |
 
+A [judge](#the-judge-rule) (a call inside an eval or audit script) is the check
+itself, so it needs no `CL-EVAL`, no `CL-JUDGE` and no `CL-GATE` of its own,
+also when it writes its labels to a file.
+
 **LR7** applies to a touchpoint on a `local` model, a `dynamic` one with a local
 candidate, or a literal `modelId` that looks small: it contains `haiku`, `nano`
 or `flash-lite`, has `mini` as a whole dash-separated part, or has a size tag of
-14b or less (`llama3.1:8b`, `gemma3:4b`). Its checks are `LR7-context-budget`
-(met by `hasContextBudget`), `LR7-retry` (structured or tool output only; met by
+14b or less (`llama3.1:8b`, `gemma3:4b`). When such a name is written in the
+`model` option but is not known to be the id that is used (given to a function
+of the project or to a package that no `package.json` lists, in a condition, or
+behind a setting: `process.env.MODEL ?? 'gpt-4o-mini'`), the LR7 checks that are
+not met are unknown (`?`), and so is `CL-TYPE` when only LR7 asks for it; the
+notes name the file to open. The LR7 checks are `LR7-context-budget` (met by
+`hasContextBudget`), `LR7-retry` (structured or tool output only; met by
 `hasRetry`) and `LR7-schema-tools` (met unless one call has both a schema and
-tools).
+tools). Only the four classes whose call options are read (`text-generation`,
+`structured-output`, `tool-use`, `embedding`) get these checks; a prompt, an
+agent command and an MCP tool surface still need `CL-TYPE`.
 
-Each unmet requirement is a **gap** with a fixed `failureMode`,
+Each unmet requirement is a **gap** with a fixed `failureMode` (what was looked
+for and not found, and what may happen; the script sees no harm),
 `cheapestControl` and effort (`S`, `M`, `L`) from `gap-text.ts`; a gap on a
 non-deterministic rung (`CL-JUDGE`) also carries a one-line
 `whyNotDeterministic`. A rung is met only by a control of the same id: a test
@@ -398,17 +605,19 @@ does not stand in for a type.
   high 3, medium 2, low 1, info 0.
 - `recurrence` = the number of joined retro entries.
 - `coverage` = met requirements ÷ requirements (1 with none).
-- `priority = blast × (1 + exposure) × (1 + recurrence) × (1 − coverage)`.
+- `priority = (1 + blast) × (1 + exposure) × (1 + recurrence) × (1 − coverage)`.
+  The 1 keeps a call with no blast radius above zero; a prompt counts as blast 0
+  here, because its blast is only the modes it lists.
 
 When a findings source is `invalid` or `not-run`, or the retro ledger is
 `partial`, that input is counted as 0; a requirement the script cannot see is
 counted as met (`control:<rung>`, `lr7:<check>`), and an unseen blast radius as
 what the path gives (`blast`). If it could raise the priority, the priority is a
 **lower bound**, printed `≥ n (unknown: exposure:<source>, …)`, never as a bare
-number; a priority with a known blast of 0, or coverage 1 with nothing unknown,
-cannot rise, so it is exact. Gaps are ranked by priority, then touchpoint id,
-then the rung's ladder order (LR7 checks last). The weights and tables are a
-proposal, changed only by a reviewed code change.
+number; a priority with coverage 1 and nothing unknown cannot rise, so it is
+exact. Gaps are ranked by priority, then touchpoint id, then the rung's ladder
+order (LR7 checks last). The weights and tables are a proposal, changed only by
+a reviewed code change.
 
 ## The report and the caps
 
@@ -418,18 +627,21 @@ it is read, then "Not parsed: <languages> (<n> files). Touchpoints there are
 found by fixed rules, and the controls marked ? are unknown, not absent." when
 any are. Then (1) a coverage matrix, one row per touchpoint with its rungs
 grouped by ladder kind (✓ present, ✗ missing, ? unknown), its LR7 checks,
-unvetted rungs and priority; (2) the ranked gaps; (3) the judge checks (P15,
-P21); (4) what the script could not see: detector gaps, each language not parsed
-again (from `couldNotSee`), known CI files other than GitHub Actions (named, not
-read), sources with their status and command or file, the ai-impact line and the
-detector-limits table. P16–P18 are listed there as not computed in v1.
+unvetted rungs and priority; (2) the ranked gaps, each with the file and line of
+its touchpoint (its `evidence` in `graph.json` also lists what a detector found
+missing, such as the MCP handlers that read their arguments unchecked); (3) the
+judge checks (P15, P21); (4) what the script could not see: detector gaps, each
+language not parsed again (from `couldNotSee`), known CI files other than GitHub
+Actions (named, not read), sources with their status and command or file, the
+ai-impact line and the detector-limits table. P16–P18 are listed there as not
+computed in v1.
 
 `summary` and `show` are byte-capped for a model's context: N bytes is at most N
 tokens on any tokenizer. When the JSON is too big, whole lists are cut from the
 end in a fixed order and each cut is recorded in `truncated`. `summary` cuts
 `couldNotSee`, then `checks`, then the lowest-priority gaps; `sources` and
 `gapCount` always stay. `show` cuts `retroEntries`, `findings`, `controls`,
-`checks`, then `gaps`.
+`checks`, `notes`, then `gaps`.
 
 ## Model passes (full mode)
 
@@ -468,7 +680,7 @@ the template text.
 | LR3  | The mode comes from `--model-class`, else `LOCAL_MODEL_CLASS` from the environment, the stack's `.env`, then `~/.tech-lead-stack/.env`: `small` is `script-only`; `mid`, `large`, blank or unset is `full`; any other value exits 2. Script-only runs no model pass and refuses `pass-prompt`, `pass-wrap` and `merge`. |
 | LR4  | `summary` and `show` are byte-capped JSON; a pass prompt is fixed text plus one touchpoint's data, capped at 8000 bytes; at most five passes run.                                                                                                                                                                       |
 | LR5  | The script writes each prompt, binds the answer to it by SHA-256, validates it with a strict schema and allows one retry.                                                                                                                                                                                               |
-| LR6  | A judge counts only with a calibration record for its literal model id that guards the touchpoint's file, and labels with both human classes from which TPR and TNR are computed; a same-model judge is reported.                                                                                                       |
+| LR6  | A judge counts only with a calibration record for its model id (literal, or `chosenAtRun`) that guards the touchpoint's file, and labels with both human classes from which TPR and TNR are computed; a same-model judge is reported.                                                                                   |
 | LR7  | Touchpoints on local, possibly local or small models need `CL-TYPE` and the LR7 checks above.                                                                                                                                                                                                                           |
 | LR8  | On a local model, no repository content leaves the machine: the scripts make no network call, and the passes go to the model you run.                                                                                                                                                                                   |
 

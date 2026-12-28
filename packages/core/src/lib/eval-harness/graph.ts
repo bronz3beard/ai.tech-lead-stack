@@ -14,7 +14,13 @@ import {
   graphFileSchema,
 } from './graph-schema';
 import type { InventoryFile, Touchpoint } from './inventory-schema';
-import { type LadderRungs, requiredFor, unknownFor } from './required-controls';
+import { type Note, unknownNote } from './note';
+import {
+  askedIfSmall,
+  type LadderRungs,
+  requiredFor,
+  unknownFor,
+} from './required-controls';
 import type { RetroEntry } from './retro-entries';
 import { gapsFor, scoreTouchpoint, sortGaps } from './scoring';
 import type { SourceStatus } from './sources';
@@ -31,6 +37,7 @@ export function scoreTouchpoints({
   unseenPrompts,
   unreadOptions,
   seenGates,
+  notes = [],
 }: {
   touchpoints: readonly Touchpoint[];
   controls: readonly Control[];
@@ -42,10 +49,19 @@ export function scoreTouchpoints({
   unseenPrompts: ReadonlySet<string>;
   unreadOptions?: ReadonlySet<string>;
   seenGates?: ReadonlySet<string>;
+  notes?: readonly Note[];
 }) {
   return touchpoints.map((touchpoint) => {
     const optionsSeen = !unreadOptions?.has(touchpoint.id);
-    const requirements = requiredFor({ touchpoint, ladder, optionsSeen });
+    const maybe = notes
+      .filter((n) => n.touchpointId === touchpoint.id && n.state === 'unknown')
+      .map((n) => n.rung);
+    const requirements = requiredFor({
+      touchpoint,
+      ladder,
+      optionsSeen,
+      maybe,
+    });
     const present = [
       ...new Set(
         controls
@@ -63,9 +79,11 @@ export function scoreTouchpoints({
       promptChecksSeen: !unseenPrompts.has(touchpoint.file),
       optionsSeen,
       gateSeen: seenGates?.has(touchpoint.file),
+      maybe,
     });
     const score = scoreTouchpoint({
-      blast: touchpoint.blast,
+      // A prompt's blast is only the modes it lists, not something it does.
+      blast: touchpoint.class === 'prompt' ? 0 : touchpoint.blast,
       requirements,
       present,
       severities: findings.filter((f) => from.has(f.id)).map((f) => f.severity),
@@ -81,6 +99,44 @@ export function scoreTouchpoints({
       score,
     };
   });
+}
+
+/** The checks of a small model, where the call names one that may not be the
+ * model it asks. */
+const smallModelNotes = (touchpoints: readonly Touchpoint[]): Note[] =>
+  touchpoints.flatMap((t) =>
+    askedIfSmall(t).flatMap((rung) =>
+      unknownNote({
+        touchpointId: t.id,
+        rung,
+        evidence: t.smallModelIn ? [t.smallModelIn] : [],
+      })
+    )
+  );
+
+/** The notes behind the unknown checks, sorted. A gap has the evidence of what
+ * is absent, and a note about a check that is present or not required says
+ * nothing. */
+function unknownNotes({
+  touchpoints,
+  notes,
+}: {
+  touchpoints: readonly Pick<
+    GraphFile['touchpoints'][number],
+    'id' | 'unknown'
+  >[];
+  notes: readonly Note[];
+}): Note[] {
+  const unknown = new Map(touchpoints.map((t) => [t.id, t.unknown]));
+  const key = (n: Note) => [n.touchpointId, n.rung, ...n.evidence].join('\n');
+  return notes
+    .filter((n) => {
+      const id = n.rung.startsWith('LR7-')
+        ? n.rung.replace('LR7-', 'lr7:')
+        : `control:${n.rung}`;
+      return n.state === 'unknown' && unknown.get(n.touchpointId)?.includes(id);
+    })
+    .sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
 
 export function buildGraph(input: {
@@ -104,17 +160,21 @@ export function buildGraph(input: {
   unreadOptions?: ReadonlySet<string>;
   /** Python files whose missing CI gate is known to be missing. */
   seenGates?: ReadonlySet<string>;
+  /** What the detectors could not prove, by touchpoint and rung. */
+  notes?: readonly Note[];
 }): GraphFile {
   const { ladder, sources } = input;
   const { findings, edges } = joinByFile(input);
+  const notes = [...(input.notes ?? []), ...smallModelNotes(input.touchpoints)];
   const touchpoints = scoreTouchpoints({
     ...input,
+    notes,
     findings,
     edges,
     unknown: unknownInputs(sources),
   });
   const gaps = touchpoints.flatMap((t) =>
-    gapsFor({ ...t, touchpoint: t, ladder })
+    gapsFor({ ...t, touchpoint: t, ladder, notes })
   );
   const rungIds = (status: string) =>
     ladder.rungs.filter((r) => r.status === status).map((r) => r.id);
@@ -140,6 +200,7 @@ export function buildGraph(input: {
     })),
     edges,
     gaps: sortGaps({ gaps, ladder }),
+    notes: unknownNotes({ touchpoints, notes }),
     checks: input.checks,
     couldNotSee: couldNotSee({
       ...input.inventory,

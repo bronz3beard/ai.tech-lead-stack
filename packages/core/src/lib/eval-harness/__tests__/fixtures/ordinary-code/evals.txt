@@ -1,0 +1,320 @@
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- scripts/eval.ts
+import { summarise } from '../src/a';
+const cases = ['a'];
+for (const c of cases) console.log(await summarise(c));
+--- scripts/env.ts
+export {};
+--- package.json
+{"scripts":{"build":"tsc","eval":"@@"}}
+>>> met: tsx
+tsx scripts/eval.ts
+>>> met: tsx, without the ending
+tsx scripts/eval
+>>> met: tsx, again at each change
+tsx watch scripts/eval.ts
+>>> met: tsx, with a file before it
+tsx -r ./scripts/env.ts scripts/eval.ts
+>>> met: node with a loader
+node --env-file=.env --import tsx scripts/eval.ts
+>>> met: node with a file before it
+node --import ./scripts/env.ts scripts/eval.ts
+>>> met: ts-node
+ts-node scripts/eval.ts
+>>> met: ts-node with flags after the file
+ts-node --esm scripts/eval.ts --cases 3
+>>> met: ts-node with a project
+ts-node -P tsconfig.scripts.json scripts/eval.ts
+>>> met: vite-node
+vite-node scripts/eval.ts
+>>> met: bun
+bun scripts/eval.ts
+>>> met: bun run
+bun run scripts/eval.ts
+>>> met: deno
+deno run -A scripts/eval.ts
+>>> met: behind dotenv
+dotenv -e .env.local -- tsx scripts/eval.ts
+>>> met: behind cross-env
+cross-env NODE_ENV=test tsx scripts/eval.ts
+>>> met: behind another program that gives the settings
+doppler run -- tsx scripts/eval.ts
+>>> met: after a build
+tsc && tsx scripts/eval.ts
+>>> met: after another script
+npm run build && tsx scripts/eval.ts
+>>> met: the second of two files
+tsx scripts/env.ts && tsx scripts/eval.ts
+>>> met: its answer goes to a file and the screen
+tsx scripts/eval.ts | tee eval.log
+>>> met: in its folder
+cd scripts && tsx eval.ts
+>>> met: with a shell file
+bash scripts/eval.sh
+--- scripts/eval.sh
+#!/bin/sh
+npx tsx scripts/eval.ts "$@"
+>>> met: with another script
+npm run bench
+--- package.json
+{"scripts":{"eval":"npm run bench","bench":"tsx scripts/eval.ts"}}
+>>> met: the key evals
+--- package.json
+{"scripts":{"evals":"tsx scripts/eval.ts"}}
+>>> met: the key eval-summary
+--- package.json
+{"scripts":{"eval-summary":"tsx scripts/eval.ts"}}
+>>> met: the key eval:summary
+--- package.json
+{"scripts":{"eval:summary":"tsx scripts/eval.ts"}}
+>>> met: the key test:eval
+--- package.json
+{"scripts":{"test:eval":"tsx scripts/eval.ts"}}
+>>> gap: a script that only says so
+echo \"TODO evals\"
+>>> gap: a check of the code, with that key
+eslint .
+>>> gap: a script that names the file, but does not run it
+eslint scripts/eval.ts
+>>> gap: another file
+tsx scripts/env.ts
+--- scripts/eval.ts
+export {};
+>>> gap: only its types
+tsx scripts/eval.ts
+--- scripts/eval.ts
+import type { summarise } from '../src/a';
+console.log(1);
+>>> gap: only a comment
+tsx scripts/eval.ts
+--- scripts/eval.ts
+console.log('todo: import ../src/a');
+
+>>> unknown: a shell file that is not there
+bash scripts/run-all.sh
+>>> met|unknown: the built file
+tsc && node dist/eval.js
+>>> met|unknown: a program that need not run it
+watcher tsx scripts/eval.ts
+>>> met|unknown: a file that a variable names
+tsx $EVAL
+>>> unknown: evalite
+evalite
+>>> unknown: evalite, again at each change
+evalite watch
+>>> unknown: promptfoo
+npx promptfoo@latest eval -c promptfooconfig.yaml
+>>> unknown: braintrust
+braintrust eval evals/
+>>> unknown: make
+make eval
+>>> unknown: a script in a package that a variable names
+npm --prefix $APP run eval
+>>> met|unknown: a test runner with a config of its own
+vitest run -c vitest.eval.config.ts
+--- vitest.eval.config.ts
+export default { test: { include: ['evals/**/*.eval.ts'] } };
+--- evals/a.eval.ts
+import { it } from 'vitest';
+import { summarise } from '../src/a';
+it('s', async () => { await summarise('x'); });
+>>> met|unknown: a test runner for all tests
+vitest run
+--- src/a.test.ts
+import { summarise } from './a';
+it('s', async () => { await summarise('x'); });
+>>> met|unknown: a file that gets the code as an argument
+tsx scripts/env.ts src/a.ts
+--- scripts/eval.ts
+export {};
+>>> met|unknown: an alias in the eval
+tsx scripts/eval.ts
+--- scripts/eval.ts
+import { summarise } from '@/a';
+await summarise('x');
+--- tsconfig.json
+{"compilerOptions":{"paths":{"@/*":["src/*"]}}}
+>>> met|unknown: a key that is no word for evals
+--- package.json
+{"scripts":{"bench":"tsx scripts/eval.ts"}}
+>>> unknown: a program for evals in a script with another key
+--- package.json
+{"scripts":{"quality":"evalite"}}
+>>> unknown: promptfoo in a script with another key
+--- package.json
+{"scripts":{"quality":"promptfoo eval"}}
+>>> met|unknown: a workflow that runs the file
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- .github/workflows/nightly.yml
+on: workflow_dispatch
+jobs:
+  e:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx tsx scripts/eval.ts
+>>> unknown: a workflow that runs a program for evals
+--- scripts/eval.ts
+export {};
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- .github/workflows/nightly.yml
+on: workflow_dispatch
+jobs:
+  e:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx promptfoo eval
+>>> met|unknown: a workflow for evals that runs a file with another name
+--- scripts/eval.ts
+export {};
+--- scripts/bench.ts
+import { summarise } from '../src/a';
+await summarise('x');
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- .github/workflows/evals.yml
+on: workflow_dispatch
+jobs:
+  e:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx tsx scripts/bench.ts
+>>> met|unknown: a file that nothing runs
+--- package.json
+{"scripts":{"build":"tsc"}}
+>>> gap: the shell's own eval in a workflow
+--- scripts/eval.ts
+export {};
+--- package.json
+{"scripts":{"build":"webpack --devtool eval"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  e:
+    runs-on: ubuntu-latest
+    steps:
+      - run: eval "$(ssh-agent -s)"
+
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- evals/a.test.ts
+import { summarise } from '../src/a';
+it('s', async () => { await summarise('x'); });
+--- package.json
+{"scripts":{"eval":"@@"}}
+>>> met: jest on the folder of the evals
+jest evals
+>>> met: vitest on that folder
+vitest run evals
+>>> met: the test runner of node
+node --import tsx --test evals/*.test.ts
+>>> gap|unknown: jest on another folder
+jest e2e
+>>> unknown: an eval that is skipped
+jest evals
+--- evals/a.test.ts
+import { summarise } from '../src/a';
+it.skip('s', async () => { await summarise('x'); });
+>>> met|unknown: a file for a program that finds it by its name
+evalite
+--- evals/a.eval.ts
+import { evalite } from 'evalite';
+import { summarise } from '../src/a';
+evalite('s', { data: () => [], task: (i) => summarise(i), scorers: [] });
+
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+>>> gap: no eval
+--- package.json
+{"scripts":{"test":"jest"}}
+>>> gap|unknown: a test
+--- src/a.test.ts
+import { summarise } from './a';
+it('x', () => summarise('q'));
+--- package.json
+{"scripts":{"test":"jest"}}
+>>> met|unknown: another form of the word
+--- scripts/run.ts
+import { summarise } from '../src/a';
+await summarise('x');
+--- package.json
+{"scripts":{"evaluate":"tsx scripts/run.ts"}}
+>>> gap: words that only hold it
+--- src/medieval.ts
+export { summarise } from './a';
+--- package.json
+{"scripts":{"retrieval":"tsx src/medieval.ts"}}
+>>> met|unknown: a target of a Makefile
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- scripts/bench.ts
+import { summarise } from '../src/a';
+await summarise('x');
+--- Makefile
+build:
+	npx tsc
+eval:
+	npx tsx scripts/bench.ts
+>>> met|unknown: a program for evals in a Makefile
+--- Makefile
+quality:
+	npx promptfoo eval
+>>> gap: a Makefile with the eval of make and of the shell
+--- Makefile
+# eval: comes later
+$(eval NAME := shop)
+login:
+	eval "$$(ssh-agent -s)"
+>>> met|unknown: a task of deno
+--- deno.json
+{ "tasks": { "eval": "deno run -A scripts/bench.ts" } }
+>>> unknown: the settings of promptfoo
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- promptfooconfig.yaml
+providers:
+  - file://src/provider.ts
+--- src/provider.ts
+import { summarise } from './a';
+export default async (p: string) => (await summarise(p)).text;
+>>> unknown: an eval in Python that asks the running app
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- evals/run.py
+import requests
+print(requests.post('http://localhost:3000/api/summarise', json={'q': 'x'}).json())
+>>> unknown: a notebook for evals
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- evals/chat.ipynb
+{"cells":[]}
+>>> met|unknown: a shell file for evals that no script runs
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- evals/run.sh
+npx tsx scripts/bench.ts
+>>> gap: a shell file for evals of something else
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- scripts/eval-shop.sh
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+exec "$ROOT/node_modules/.bin/tsx" "$ROOT/scripts/shop.ts" "$@"
+--- scripts/shop.ts
+export {};
+>>> gap: an eval in Python, and a script that says there is none
+--- package.json
+{"scripts":{"eval":"echo todo"}}
+--- evals/run.py
+print('todo')

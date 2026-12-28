@@ -16,19 +16,19 @@ const base = {
 };
 
 describe('scoreTouchpoint', () => {
-  it('computes the §6.4 worked example: blast 2, one high finding, coverage ½ ⇒ 4', () => {
+  it('computes the §6.4 worked example: blast 2, one high finding, coverage ½ ⇒ 6', () => {
     expect(scoreTouchpoint(base)).toEqual({
       coverage: 0.5,
       exposure: 3,
       recurrence: 0,
-      priority: 4,
+      priority: 6,
       lowerBound: false,
       unknownInputs: [],
     });
   });
 
   it('multiplies by 1 + recurrence: two retro entries ⇒ × 3', () => {
-    expect(scoreTouchpoint({ ...base, recurrence: 2 }).priority).toBe(12);
+    expect(scoreTouchpoint({ ...base, recurrence: 2 }).priority).toBe(18);
   });
 
   it('marks a lower bound when a findings source or the retro ledger is unknown', () => {
@@ -36,28 +36,33 @@ describe('scoreTouchpoint', () => {
       expect(
         scoreTouchpoint({ ...base, unknownInputs: [unknown] })
       ).toMatchObject({
-        priority: 4,
+        priority: 6,
         lowerBound: true,
         unknownInputs: [unknown],
       });
     }
   });
 
-  it('is exactly 0, not a lower bound, at blast 0 or full coverage', () => {
-    const unknownInputs = ['exposure:clean-code'];
-    for (const s of [
-      scoreTouchpoint({ ...base, blast: 0, unknownInputs }),
+  it('ranks an unmet requirement at blast 0 above zero: coverage ½ ⇒ 0.5', () => {
+    const at0 = { ...base, blast: 0, severities: [] };
+    expect(scoreTouchpoint(at0)).toMatchObject({
+      priority: 0.5,
+      lowerBound: false,
+    });
+    // A finding that is not known yet could raise it.
+    expect(
+      scoreTouchpoint({ ...at0, unknownInputs: ['exposure:x'] }).lowerBound
+    ).toBe(true);
+  });
+
+  it('is exactly 0, not a lower bound, at full coverage', () => {
+    expect(
       scoreTouchpoint({
         ...base,
         present: ['CL-TYPE', 'CL-GATE'],
-        unknownInputs,
-      }),
-    ])
-      expect(s).toMatchObject({
-        priority: 0,
-        lowerBound: false,
-        unknownInputs: [],
-      });
+        unknownInputs: ['exposure:clean-code'],
+      })
+    ).toMatchObject({ priority: 0, lowerBound: false, unknownInputs: [] });
   });
 
   it('counts what it cannot see as met, and says the result is a lower bound', () => {
@@ -70,12 +75,9 @@ describe('scoreTouchpoint', () => {
       lowerBound: true,
       unknownInputs: ['exposure:x', ...unknown],
     });
-    // Blast 0 is exact only when the blast itself is known.
-    const at0 = { ...base, blast: 0 };
-    expect(scoreTouchpoint({ ...at0, unknown }).lowerBound).toBe(true);
-    expect(
-      scoreTouchpoint({ ...at0, unknown: ['control:CL-GATE'] }).lowerBound
-    ).toBe(false);
+    // An unmet requirement can raise the priority at any blast.
+    const at0 = { ...base, blast: 0, unknown: ['control:CL-GATE'] };
+    expect(scoreTouchpoint(at0).lowerBound).toBe(true);
   });
 
   it('counts LR7 checks as requirements, and no requirements as full coverage', () => {
@@ -122,6 +124,7 @@ const gap = {
   priority: 2,
   lowerBound: false,
   unknownInputs: [],
+  evidence: ['src/a.ts:1'],
 };
 
 describe('gaps', () => {
@@ -135,11 +138,18 @@ describe('gaps', () => {
     ).toBe(true);
   });
 
+  it('rejects a gap without evidence', () => {
+    const ok = { ...gap, whyNotDeterministic: 'w' };
+    expect(gapSchema.safeParse({ ...ok, evidence: [] }).success).toBe(false);
+  });
+
   it('lists each unmet requirement with its text and the touchpoint score', () => {
     const touchpoint = {
       id: 'src/a.ts#generateText:1',
+      file: 'src/a.ts',
+      line: 7,
       class: 'text-generation',
-    } as Pick<Touchpoint, 'id' | 'class'>;
+    } as Pick<Touchpoint, 'id' | 'class' | 'file' | 'line'>;
     const requirements = {
       required: ['CL-EVAL', 'CL-JUDGE'],
       unvetted: [],
@@ -165,9 +175,10 @@ describe('gaps', () => {
       requirement: 'CL-JUDGE',
       deterministic: false,
       effort: 'L',
-      priority: 1,
+      priority: 1.5,
       whyNotDeterministic: expect.stringMatching(/^Open-ended text/),
-      failureMode: expect.stringMatching(/never scored/),
+      failureMode: expect.stringMatching(/^No calibrated judge/),
+      evidence: ['src/a.ts:7'],
     });
   });
 

@@ -5,18 +5,34 @@
  * literal model id. P15 (TPR/TNR, computed from labels) and P21 (same-model
  * judge) are reported per judge. Pure: the caller reads the files.
  */
+import path from 'node:path';
+
 import type ts from 'typescript';
 
 import {
   type Control,
   evalControls,
-  judgeFiles,
+  evalNotes,
   promptTypeControls,
   testControls,
   typeControls,
+  typeNotes,
 } from './detect-controls';
-import { ciGateControls, hookControls } from './detect-gates';
-import { importGraph, reaches } from './import-graph';
+import {
+  checkProgramNotes,
+  ciGateControls,
+  ciGateNotes,
+  hookControls,
+} from './detect-gates';
+import { evalDoubts, evalRuns, JUDGE_KEY, type OtherEval } from './eval-runs';
+import {
+  importersOf,
+  importGraph,
+  mayImport,
+  reaches,
+  usersOf,
+} from './import-graph';
+import { limitsInput } from './input-limits';
 import type { Touchpoint } from './inventory-schema';
 import {
   type CalibrationRecord,
@@ -24,9 +40,16 @@ import {
   computeRates,
   judgeControl,
 } from './judge-calibration';
-import type { Manifest } from './package-scripts';
+import { mcpArguments } from './mcp-arguments';
+import { type Note, unknownNote } from './note';
+import { CODE_FILE, type Manifest } from './package-scripts';
 import type { PythonTests } from './python-tests';
 import type { RepoMeta } from './repo-meta';
+import { isParsed } from './required-controls';
+import { mocksOf } from './test-mocks';
+import { testNameNotes } from './test-names';
+import { settingsOf, type SettingsOf } from './test-settings';
+import { isEvalFile } from './walk';
 
 export interface Check {
   id: 'P15' | 'P21';
@@ -35,18 +58,123 @@ export interface Check {
   detail: string;
 }
 
-/** Code touchpoints in the entry file of an eval or audit script are judges. */
+interface Repository {
+  manifests: readonly Manifest[];
+  graph?: ReadonlyMap<string, readonly string[]>;
+  sources?: ReadonlyMap<string, ts.SourceFile>;
+  shellTexts?: ReadonlyMap<string, string>;
+  tests?: readonly string[];
+  settings?: SettingsOf;
+}
+type Place = Pick<Touchpoint, 'class' | 'file' | 'callee'>;
+
+/** The folders above a file, the nearest first; the root is `.`. */
+const foldersOf = (file: string): string[] => {
+  const dir = path.posix.dirname(file);
+  return dir === '.' ? [dir] : [dir, ...foldersOf(dir)];
+};
+
+/** Which files hold judges: the entry files of eval and audit scripts, and for
+ * a model's address a helper that only those files import. `mayJudge` has the
+ * files that look like evals too, and the helpers in their folders that no other
+ * file imports. A file that the app imports is a part of the app. */
+function judgesIn({
+  manifests,
+  graph = new Map(),
+  sources = new Map(),
+  ...repository
+}: Repository) {
+  const runs = evalRuns({ key: JUDGE_KEY, manifests, sources, ...repository });
+  const importers = importersOf(graph);
+  const others = importersOf(mayImport({ sources, manifests }));
+  const isUsedOnlyBy = (files: ReadonlySet<string>, file: string) =>
+    [importers, others].every((by) =>
+      (by.get(file) ?? []).every((f) => files.has(f))
+    );
+  const withoutApp = (all: Iterable<string>) => {
+    const files = new Set(all);
+    // A file that falls out may be the only one here that imports another.
+    for (let left = -1; left !== files.size;) {
+      left = files.size;
+      for (const f of files) if (!isUsedOnlyBy(files, f)) files.delete(f);
+    }
+    return files;
+  };
+  const judges = withoutApp(runs.flatMap((run) => run.entries));
+  const mayJudge = withoutApp([
+    ...runs.flatMap((run) => [...run.entries, ...run.maybe]),
+    ...[...sources.keys()].filter(isEvalFile),
+  ]);
+  const folders = new Set([...mayJudge].map((f) => path.posix.dirname(f)));
+  const isBeside = (file: string) => {
+    const [own, ...above] = foldersOf(file);
+    return folders.has(own) || above.some((f) => f !== '.' && folders.has(f));
+  };
+  // Their helpers, and the helpers of those: the set grows while it is read.
+  for (const user of mayJudge)
+    for (const file of graph.get(user) ?? [])
+      if (isBeside(file) && isUsedOnlyBy(mayJudge, file)) mayJudge.add(file);
+  return {
+    isJudge: (t: Place) =>
+      t.class !== 'prompt' &&
+      (judges.has(t.file) ||
+        (t.callee === 'endpoint' &&
+          importers.has(t.file) &&
+          isUsedOnlyBy(judges, t.file))),
+    mayJudge,
+  };
+}
+
+/** The touchpoints, with the judges among them marked. */
 export function markJudges({
   touchpoints,
-  manifests,
+  judges,
+  ...repository
+}: Repository & {
+  touchpoints: readonly Touchpoint[];
+  judges?: Pick<ReturnType<typeof judgesIn>, 'isJudge'>;
+}): Touchpoint[] {
+  const { isJudge } = judges ?? judgesIn(repository);
+  return touchpoints.map((t): Touchpoint =>
+    isJudge(t) ? { ...t, role: 'judge' } : t
+  );
+}
+
+/** A touchpoint in a file that looks like an eval may be a judge, which needs no
+ * judge and no gate of its own. A record of a measured judge counts for nothing
+ * when no script surely runs that judge, but it may run some other way. */
+function judgeNotes({
+  touchpoints,
+  mayJudge,
+  records,
+  sources,
 }: {
   touchpoints: readonly Touchpoint[];
-  manifests: readonly Manifest[];
-}): Touchpoint[] {
-  const judges = new Set(judgeFiles({ manifests }));
-  return touchpoints.map((t): Touchpoint =>
-    t.class !== 'prompt' && judges.has(t.file) ? { ...t, role: 'judge' } : t
+  mayJudge: ReadonlySet<string>;
+  records: readonly CalibrationRecord[];
+  sources: ReadonlyMap<string, ts.SourceFile>;
+}): Note[] {
+  const judges = new Set(
+    touchpoints.flatMap((t) => (t.role === 'judge' ? [t.file] : []))
   );
+  const unsure = records.filter(
+    ({ judgeFile: file }) =>
+      !judges.has(file) && (sources.has(file) || !CODE_FILE.test(file))
+  );
+  return touchpoints
+    .filter((t) => t.role === 'subject' && t.class !== 'prompt')
+    .flatMap((t) => {
+      const own = mayJudge.has(t.file) ? [t.file] : [];
+      const measured = unsure.filter((r) => r.guards.includes(t.file));
+      return [
+        ...unknownNote({
+          touchpointId: t.id,
+          rung: 'CL-JUDGE',
+          evidence: [...own, ...measured.map((r) => r.judgeFile)],
+        }),
+        ...unknownNote({ touchpointId: t.id, rung: 'CL-GATE', evidence: own }),
+      ];
+    });
 }
 
 /** P15 for a calibrated judge: TPR and TNR from its labels, only when both
@@ -121,12 +249,72 @@ function judgeResults({
   return { controls, checks };
 }
 
+/** A CI file or step that is not read may gate every parsed file and prompt. */
+function unreadCiNotes({
+  touchpoints,
+  meta,
+}: {
+  touchpoints: readonly Touchpoint[];
+  meta: RepoMeta;
+}): Note[] {
+  const evidence = [
+    ...meta.otherCi,
+    ...meta.workflows.flatMap((wf) =>
+      'error' in wf || wf.unread.length > 0 ? [wf.file] : []
+    ),
+  ];
+  return touchpoints
+    .filter((t) => t.class === 'prompt' || isParsed(t.file))
+    .flatMap((t) =>
+      unknownNote({ touchpointId: t.id, rung: 'CL-GATE', evidence })
+    );
+}
+
+/** A limit on a part of the input may be enough. A file that imports the call
+ * and limits an input may limit this one. What a `fetch` sends is not read, so
+ * it may be limited too. A retry that need not run may do so. */
+function safeguardNotes({
+  touchpoints,
+  graph,
+  sources,
+}: {
+  touchpoints: readonly Touchpoint[];
+  graph: ReadonlyMap<string, readonly string[]>;
+  sources: ReadonlyMap<string, ts.SourceFile>;
+}): Note[] {
+  const importers = importersOf(graph);
+  return touchpoints.flatMap((t) => {
+    const hasPart = (safeguard: string) =>
+      t.safeguardEvidence.some((e) => e.isPart && e.safeguard === safeguard);
+    const here = [`${t.file}:${t.line}`];
+    return [
+      ...unknownNote({
+        touchpointId: t.id,
+        rung: 'LR7-context-budget',
+        evidence: [
+          ...(t.callee === 'fetch' || hasPart('context-budget') ? here : []),
+          ...(importers.get(t.file) ?? []).filter(
+            (f) => sources.has(f) && limitsInput(sources.get(f)!)
+          ),
+        ],
+      }),
+      ...unknownNote({
+        touchpointId: t.id,
+        rung: 'LR7-retry',
+        evidence: hasPart('retry') ? here : [],
+      }),
+    ];
+  });
+}
+
 export function collectControls({
   touchpoints: found,
   sources,
   tests,
   python,
   meta,
+  testSettings = [],
+  evalFiles,
 }: {
   touchpoints: readonly Touchpoint[];
   /** Parsed code and test files by repo-relative path. */
@@ -135,38 +323,91 @@ export function collectControls({
   /** Python's own import graph and tests. */
   python?: Pick<PythonTests, 'graph' | 'tests' | 'unittestFits'>;
   meta: RepoMeta;
-}): { touchpoints: Touchpoint[]; controls: Control[]; checks: Check[] } {
+  /** Settings of test runners in files that are not code. */
+  testSettings?: readonly { file: string; text: string }[];
+  evalFiles?: readonly OtherEval[];
+}): {
+  touchpoints: Touchpoint[];
+  controls: Control[];
+  checks: Check[];
+  notes: Note[];
+} {
   const { manifests, hooks, workflows, shellTexts } = meta;
-  const touchpoints = markJudges({ touchpoints: found, manifests });
   const graph = new Map([
     ...importGraph([...sources.values()]),
     ...(python?.graph ?? []),
   ]);
+  const settings = settingsOf({ sources, manifests, texts: testSettings });
+  const repository = { manifests, sources, shellTexts, tests, settings };
+  const judges = judgesIn({ graph, ...repository });
+  const touchpoints = markJudges({ touchpoints: found, judges, manifests });
+  const evals = evalRuns(repository);
+  const mocks = mocksOf({ ...repository, graph });
   const testsFound = testControls({
     touchpoints,
     graph,
     tests: [...tests, ...(python?.tests ?? [])],
+    sources,
+    mocks,
   });
   const tested = new Set(testsFound.flatMap((c) => c.attachedTo));
   const judged = judgeResults({ touchpoints, meta, graph });
+  const mcp = mcpArguments({ touchpoints, sources, graph });
+  const testsOf = new Map<string, string[]>();
+  for (const { file, attachedTo } of testsFound)
+    for (const id of attachedTo)
+      testsOf.set(id, [...(testsOf.get(id) ?? []), file ?? '']);
+  const gates = {
+    touchpoints,
+    workflows,
+    manifests,
+    tested,
+    testsOf,
+    shellTexts,
+    settings,
+    unittestFits: python?.unittestFits,
+  };
   const controls = [
     ...testsFound,
-    ...evalControls({ touchpoints, graph, manifests, sources }),
+    ...evalControls({ touchpoints, graph, evals, sources, mocks }),
     ...typeControls({
       touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
       sources,
     }),
+    ...mcp.controls,
     ...promptTypeControls({ touchpoints, manifests, shellTexts }),
     ...hookControls({ touchpoints, hooks }),
-    ...ciGateControls({
-      touchpoints,
-      workflows,
-      manifests,
-      tested,
-      shellTexts,
-      unittestFits: python?.unittestFits,
-    }),
+    ...ciGateControls(gates),
     ...judged.controls,
   ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  return { touchpoints, controls, checks: judged.checks };
+  const notes = [
+    ...unreadCiNotes({ touchpoints, meta }),
+    ...ciGateNotes(gates),
+    ...evalNotes({
+      touchpoints,
+      evals,
+      doubts: evalDoubts({
+        evals,
+        workflows,
+        evalFiles,
+        mocks,
+        ...repository,
+      }),
+      sources,
+      mocks,
+      users: usersOf(mayImport(repository)),
+    }),
+    ...judgeNotes({
+      touchpoints,
+      mayJudge: judges.mayJudge,
+      records: meta.calibration,
+      sources,
+    }),
+    ...typeNotes({ touchpoints, sources }),
+    ...mcp.notes,
+    ...safeguardNotes({ touchpoints, graph, sources }),
+    ...checkProgramNotes({ touchpoints, ...meta, sources }),
+    ...testNameNotes({ touchpoints, mocks, ...meta, ...repository }),
+  ];
+  return { touchpoints, controls, checks: judged.checks, notes };
 }

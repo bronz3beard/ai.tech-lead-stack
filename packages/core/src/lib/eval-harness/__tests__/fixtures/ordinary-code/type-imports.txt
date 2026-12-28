@@ -1,0 +1,39 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+export type Q = string;
+--- package.json
+{"scripts":{"test":"jest"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+>>> gap: inline type import
+@@
+--- src/a.test.ts
+import { type Q } from './a';
+it('x', () => { const q: Q = 'a'; });
+>>> gap: export type only
+@@
+--- src/types.ts
+export type { Q } from './a';
+--- src/a.test.ts
+import { X } from './types';
+it('x', () => {});
+>>> gap: import type from in chain
+@@
+--- src/b.ts
+import type { Q } from './a';
+export const b = (q: Q) => q;
+--- src/a.test.ts
+import { b } from './b';
+it('x', () => b('a'));
+>>> gap: typeof import
+@@
+--- src/a.test.ts
+let m: typeof import('./a');
+it('x', () => {});

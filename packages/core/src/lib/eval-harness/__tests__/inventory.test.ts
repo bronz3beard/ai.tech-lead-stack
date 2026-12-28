@@ -14,15 +14,27 @@ export async function chat(model, tools) {
   await writeFile('log.txt', '');
   for (let i = 0; i < 2; i++) try { return await generateText({ model, tools }); } catch {}
 }`,
+  // A type says nothing about what a file does: neither import counts.
+  'src/reply.ts': "import type { ask } from './pure';\nfetch(u);",
   'src/server.ts': `import { run } from './handlers/run.js';
+import { type Saved } from './save';
 server.setRequestHandler(CallToolRequestSchema, run);`,
   'src/handlers/run.ts': 'export const run = () => fetch(u);',
+  // No effect of its own; what its importer does with the answer counts.
+  'src/pure.ts': `import { generateText } from 'ai';
+export const ask = (model) => generateText({ model });`,
+  'src/save.ts': `import { writeFile } from 'node:fs/promises';
+import { ask } from './pure';
+export const save = async (m) => writeFile('a.txt', (await ask(m)).text);`,
+  'src/far.ts': "import './save';\nfetch(u);",
+  'src/pure.test.ts': "import './pure';\nfetch(u);",
   '.ai/skills/s.md': '---\nname: s\ntargets: [local]\n---',
 };
 
 const EXPECTED = [
   '.ai/skills/s.md#prompt:s dynamic local retry=false blast=0 ',
   'src/chat.ts#generateText:1 dynamic local retry=true blast=1 src/chat.ts',
+  'src/pure.ts#generateText:1 dynamic local retry=false blast=1 src/save.ts',
   'src/server.ts#mcp-tools:1 dynamic - retry=false blast=2 src/handlers/run.ts',
 ];
 

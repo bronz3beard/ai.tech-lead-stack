@@ -1,6 +1,8 @@
 /**
  * Touchpoint priority (plan §6.4; weights are a proposal, E-D4):
- * `priority = blast × (1 + exposure) × (1 + recurrence) × (1 − coverage)`.
+ * `priority = (1 + blast) × (1 + exposure) × (1 + recurrence) × (1 − coverage)`.
+ * The 1 keeps a call that can do nothing else above zero: its answer still
+ * matters, so its gaps are ranked too.
  * An unknown input (a findings source invalid or not run, the retro ledger
  * partial) is counted as 0, a requirement the script cannot see as met, and
  * the result marked as a lower bound. A rung is
@@ -11,6 +13,7 @@ import { z } from 'zod';
 import type { AuditFinding } from '../findings/audit-finding-schema';
 import { gapText } from './gap-text';
 import type { Touchpoint } from './inventory-schema';
+import type { Note } from './note';
 import {
   type LadderRungs,
   type Requirements,
@@ -74,11 +77,12 @@ export function scoreTouchpoint(input: {
     0
   );
   const priority =
-    input.blast * (1 + exposure) * (1 + input.recurrence) * (1 - coverage);
+    (1 + input.blast) *
+    (1 + exposure) *
+    (1 + input.recurrence) *
+    (1 - coverage);
   const own = input.unknown ?? [];
-  const exact =
-    (input.blast === 0 && !own.includes('blast')) ||
-    (coverage === 1 && own.length === 0);
+  const exact = coverage === 1 && own.length === 0;
   const unknownInputs = exact ? [] : [...input.unknownInputs, ...own];
   return {
     coverage,
@@ -106,6 +110,9 @@ export const gapSchema = z
     priority: z.number().min(0),
     lowerBound: z.boolean(),
     unknownInputs: z.array(z.string().min(1)),
+    /** The touchpoint's `<file>:<line>`, then what a detector looked at and
+     * found missing (`<name> <file>:<line>`). */
+    evidence: z.array(z.string().min(1)).min(1),
   })
   .refine((g) => g.deterministic || g.whyNotDeterministic !== undefined, {
     path: ['whyNotDeterministic'],
@@ -122,13 +129,15 @@ export function gapsFor({
   unknown,
   score,
   ladder,
+  notes = [],
 }: {
-  touchpoint: Pick<Touchpoint, 'id' | 'class'>;
+  touchpoint: Pick<Touchpoint, 'id' | 'class' | 'file' | 'line'>;
   requirements: Requirements;
   present: readonly string[];
   unknown?: readonly string[];
   score: Score;
   ladder: LadderRungs;
+  notes?: readonly Note[];
 }): Gap[] {
   return unmetRequirements({ requirements, present, unknown }).map(
     (requirement) => {
@@ -145,6 +154,17 @@ export function gapsFor({
         priority: score.priority,
         lowerBound: score.lowerBound,
         unknownInputs: score.unknownInputs,
+        evidence: [
+          `${touchpoint.file}:${touchpoint.line}`,
+          ...notes
+            .filter(
+              (n) =>
+                n.state === 'absent' &&
+                n.touchpointId === touchpoint.id &&
+                n.rung === requirement
+            )
+            .flatMap((n) => n.evidence),
+        ],
       });
     }
   );

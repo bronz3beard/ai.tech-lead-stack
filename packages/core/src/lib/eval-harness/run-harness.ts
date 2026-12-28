@@ -4,16 +4,17 @@
  * `<root>/.tls/output/eval-harness/<date>/graph.json` through the safe `.tls`
  * writer. Async reads and writes only; no model, network or child process.
  */
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { z } from 'zod';
 
 import { assertTlsFolder, readTlsFile, writeTlsFile } from '../tls-files';
 import { TLS_OUTPUT } from '../tls-output';
-import { parseSource } from './ast';
 import { collectControls } from './collect-controls';
 import { unreadOptions } from './detect-direct-calls';
+import { unreadOutputs } from './detect-sdk-calls';
+import { runsEval } from './eval-runs';
 import { buildGraph } from './graph';
 import { RETRO_SOURCE } from './graph-joins';
 import {
@@ -27,6 +28,7 @@ import { pythonCi } from './detect-gates';
 import { mayCheckPrompt } from './prompt-evidence';
 import { pythonTests } from './python-tests';
 import { readCapped, readUnparsed } from './read-capped';
+import { readSources } from './read-sources';
 import { readRepoMeta } from './repo-meta';
 import { assertTableIdsInLadder, type LadderRungs } from './required-controls';
 import { ENTRIES_DIR, readRetroEntries } from './retro-entries';
@@ -61,22 +63,17 @@ export async function runHarness({
   const walked = await walk(root);
   const { code, tests, manifests } = walked;
   const others = await readUnparsed({ root, ...walked });
-  const inventory = await buildInventory({ root, mode, walked, others });
-  const unread: string[] = [];
-  const parsed = await Promise.all(
-    [...code, ...tests].map(async (f) => {
-      try {
-        const text = await readFile(path.join(root, f), 'utf8');
-        return [[f, parseSource({ path: f, text })] as const];
-      } catch (error) {
-        unread.push(
-          `${f}: not read (${(error as NodeJS.ErrnoException).code})`
-        );
-        return [];
-      }
-    })
-  );
+  const parsed = await readSources({ root, files: code });
+  const parsedTests = await readSources({ root, files: tests });
   const meta = await readRepoMeta({ root, manifestFiles: manifests });
+  const inventory = await buildInventory({
+    root,
+    mode,
+    walked,
+    others,
+    parsed,
+    manifests: meta.manifests,
+  });
   const texts = [...others.code, ...others.tests];
   const python = pythonTests({
     texts,
@@ -84,13 +81,29 @@ export async function runHarness({
     configs: await readCapped({ root, files: walked.pythonConfigs }),
     projects: pythonProjects(inventory.stack),
   });
-  const sources = new Map(parsed.flat());
+  const sources = new Map(
+    [...parsed.sources, ...parsedTests.sources].map((sf) => [sf.fileName, sf])
+  );
+  const tasks = await readCapped({ root, files: walked.taskFiles });
+  const testSettings = await readCapped({ root, files: walked.testSettings });
   const found = collectControls({
     touchpoints: inventory.touchpoints,
     sources,
     tests,
     python,
     meta,
+    testSettings: testSettings.texts,
+    evalFiles: [
+      ...walked.evalFiles.map((file) => ({
+        file,
+        run: /\.(?:ba|z)?sh$/.test(file)
+          ? texts.find((t) => t.file === file)?.text
+          : undefined,
+      })),
+      ...tasks.texts
+        .filter((t) => runsEval(t.text))
+        .map(({ file }) => ({ file })),
+    ],
   });
   const findings = await readFindingsSources(root);
   const aiImpact = await readAiImpact(root);
@@ -130,6 +143,7 @@ export async function runHarness({
           !python.mayReach(f)
       )
   );
+  const calls = { touchpoints: inventory.touchpoints, sources };
   return buildGraph({
     generatedAt: now.toISOString(),
     inventory,
@@ -139,15 +153,17 @@ export async function runHarness({
     findings: findings.findings,
     aiImpact: aiImpact.summary,
     retroEntries: retro.entries,
-    unreadOptions: unreadOptions({
-      touchpoints: inventory.touchpoints,
-      sources,
-    }),
+    unreadOptions: new Set([...unreadOptions(calls), ...unreadOutputs(calls)]),
     unseenPrompts: new Set(
       walked.prompts.filter((p) => meta.manifests.length === 0 || mayCheck(p))
     ),
     seenGates,
-    problems: [...unread.sort(), ...inventory.limits, ...meta.problems],
+    problems: [
+      ...parsedTests.skipped.sort(),
+      ...inventory.limits,
+      ...meta.problems,
+      ...tasks.skipped,
+    ],
   });
 }
 

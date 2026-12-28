@@ -1,4 +1,4 @@
-import { callsOf, importsOf, parseSource } from '../ast';
+import { callsOf, importsOf, parseSource, pathsIn } from '../ast';
 
 const sf = parseSource({
   path: 'src/a.ts',
@@ -63,5 +63,24 @@ describe('callsOf', () => {
       { callee: 'gt', receiver: null, line: 6, keys: ['model', 'prompt'] },
       { callee: 'streamText', receiver: 'sdk', line: 11, keys: ['tools'] },
     ]);
+  });
+});
+
+describe('pathsIn', () => {
+  it.each([
+    ["read('.ai/skills')", ['.ai/skills']],
+    ["join(root, '.ai', 'skills')", ['.ai/skills']],
+    ["join('.ai', x, 'skills')", ['.ai', 'skills']],
+    ["join('a', join('b', 'c'), 'd', `e`)", ['d/e', 'a', 'b/c']],
+    ["run('a', 'b')", ['a/b', 'a', 'b']],
+    ["import { s } from './s'; export * from './t';", []],
+    ["require('./s'); import('./t');", []],
+    ["import text from './s.md?raw';", ['./s.md?raw']],
+    ['read(`.ai/skills/${name}.md`)', ['.ai/skills/$.md']],
+    ["read(`${root}/a/${b ?? 'c'}`)", ['$/a/$', 'c']],
+    ["read('a', 'b.md', 'utf8')", ['a/b.md', 'a', 'b.md', 'utf8']],
+    ['go(1, x)', []],
+  ])('%s', (text, expected) => {
+    expect(pathsIn(parseSource({ path: 'a.ts', text }))).toEqual(expected);
   });
 });

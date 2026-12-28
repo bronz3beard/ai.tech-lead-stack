@@ -1,0 +1,97 @@
+=== CL-JUDGE evals/judge.ts
+--- evals/judge.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { summarise } from '../src/a';
+export const grade = async (q: string) =>
+  generateText({ model: openai('gpt-4o'), prompt: `Is this good? ${await summarise(q)}` });
+if (process.argv[2]) console.log(await grade(process.argv[2]));
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q });
+--- src/main.ts
+import { summarise } from './a';
+console.log(await summarise('x'));
+--- package.json
+@@
+>>> not-applicable: a script runs it, so it is a judge
+{"scripts":{"eval":"tsx evals/judge.ts"}}
+>>> unknown: a Makefile may run it
+{"scripts":{"build":"tsc"}}
+--- Makefile
+eval:
+	npx tsx evals/judge.ts x
+>>> unknown: nothing is known to run it
+{"scripts":{"build":"tsc"}}
+>>> unknown: the script asks for it by a variable
+{"scripts":{"eval":"tsx $FILE"}}
+>>> unknown: the eval that runs imports it
+{"scripts":{"eval":"tsx evals/run.ts"}}
+--- evals/run.ts
+import { grade } from './judge';
+console.log(await grade('x'));
+>>> gap: the app uses it too
+{"scripts":{"build":"tsc"}}
+--- src/main.ts
+import { grade } from '../evals/judge';
+console.log(await grade('x'));
+
+=== CL-GATE evals/judge.ts
+--- evals/judge.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { summarise } from '../src/a';
+export const grade = async (q: string) =>
+  generateText({ model: openai('gpt-4o'), prompt: `Is this good? ${await summarise(q)}`, tools: {} });
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q });
+--- package.json
+@@
+>>> unknown: nothing is known to run it
+{"scripts":{"build":"tsc"}}
+>>> gap: the app uses it too
+{"scripts":{"build":"tsc"}}
+--- src/main.ts
+import { grade } from '../evals/judge';
+console.log(await grade('x'));
+
+=== CL-JUDGE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q });
+--- evals/judge.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { summarise } from '../src/a';
+const { text } = await generateText({ model: openai('gpt-4o'), prompt: `Is this good? ${await summarise('x')}` });
+console.log(text);
+--- evals/labels.jsonl
+{"id":"1","human":true,"judge":true}
+{"id":"2","human":false,"judge":false}
+--- package.json
+{"scripts":{"build":"tsc"}}
+--- .ai/judge-calibration.json
+{"version":1,"records":[@@]}
+>>> unknown: the judge is measured, but nothing is known to run it
+{"judgeFile":"evals/judge.ts","modelId":"gpt-4o","labelsFile":"evals/labels.jsonl","measuredAt":"2026-12-20","guards":["src/a.ts"]}
+>>> met: a script runs it
+{"judgeFile":"evals/judge.ts","modelId":"gpt-4o","labelsFile":"evals/labels.jsonl","measuredAt":"2026-12-20","guards":["src/a.ts"]}
+--- package.json
+{"scripts":{"eval":"tsx evals/judge.ts"}}
+>>> unknown: the judge is in another language
+{"judgeFile":"evals/judge.py","modelId":"gpt-4o","labelsFile":"evals/labels.jsonl","measuredAt":"2026-12-20","guards":["src/a.ts"]}
+--- evals/judge.py
+from openai import OpenAI
+print(OpenAI().chat.completions.create(model='gpt-4o', messages=[]))
+>>> gap: the record is for another file
+{"judgeFile":"evals/judge.ts","modelId":"gpt-4o","labelsFile":"evals/labels.jsonl","measuredAt":"2026-12-20","guards":["src/b.ts"]}
+>>> gap: the record is for another model
+{"judgeFile":"evals/judge.ts","modelId":"gpt-4.1","labelsFile":"evals/labels.jsonl","measuredAt":"2026-12-20","guards":["src/a.ts"]}
+--- package.json
+{"scripts":{"eval":"tsx evals/judge.ts"}}
+>>> gap: the judge is not there any more
+{"judgeFile":"evals/old.ts","modelId":"gpt-4o","labelsFile":"evals/labels.jsonl","measuredAt":"2026-12-20","guards":["src/a.ts"]}

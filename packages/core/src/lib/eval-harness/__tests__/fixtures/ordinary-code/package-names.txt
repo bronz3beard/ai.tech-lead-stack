@@ -1,0 +1,52 @@
+=== CL-GATE packages/ai/src/a.ts
+--- packages/ai/src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- packages/ai/src/index.ts
+export * from './a';
+--- packages/ai/package.json
+{"name":"@acme/llm","main":"dist/index.js"}
+--- packages/web/package.json
+{"name":"web","dependencies":{"@acme/llm":"workspace:*","other":"1"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx jest
+--- packages/web/a.test.ts
+@@
+it('x', () => { ask('x'); });
+>>> unknown: a package here in a folder with another name
+import { ask } from '@acme/llm';
+>>> unknown: a part of that package
+import { ask } from '@acme/llm/dist/index.js';
+>>> unknown: a part with a name that its settings give
+import { ask } from '@acme/llm/server';
+>>> unknown: its folder
+import { ask } from '../ai';
+>>> gap: a package from elsewhere
+import { ask } from 'other';
+>>> gap: another package here
+import { ask } from '@acme/shop';
+--- packages/shop/package.json
+{"name":"@acme/shop"}
+--- packages/shop/src/index.ts
+export const ask = (q: string) => q;
+
+=== CL-EVAL packages/ai/src/a.ts
+--- packages/ai/src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- packages/ai/package.json
+{"name":"@acme/llm","main":"dist/a.js"}
+--- package.json
+{"scripts":{"eval":"tsx evals/run.ts"}}
+--- evals/run.ts
+@@
+>>> unknown: a package here in a folder with another name
+import { ask } from '@acme/llm';
+console.log(await ask('x'));

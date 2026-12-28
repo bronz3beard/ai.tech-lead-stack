@@ -1,6 +1,7 @@
 import type { AuditFinding } from '../../findings/audit-finding-schema';
 import { buildGraph, scoreTouchpoints } from '../graph';
 import { graphFileSchema } from '../graph-schema';
+import type { Note } from '../note';
 import type { SourceStatus } from '../sources';
 import { ladderV1 as ladder, touchpoint } from './fixtures/inputs';
 
@@ -29,12 +30,23 @@ describe('scoreTouchpoints', () => {
       ...over,
     })[0];
 
-  it('scores from same-rung controls and joined findings (2 × 4 × ¾ = 6)', () => {
+  it('scores from same-rung controls and joined findings (3 × 4 × ¾ = 9)', () => {
     expect(score({})).toMatchObject({
       present: ['CL-EVAL'],
       requirements: { required: ['CL-TYPE', 'CL-GATE', 'CL-EVAL', 'CL-JUDGE'] },
-      score: { exposure: 3, coverage: 0.25, priority: 6, lowerBound: false },
+      score: { exposure: 3, coverage: 0.25, priority: 9, lowerBound: false },
     });
+  });
+
+  it('takes no blast from the modes a prompt lists', () => {
+    const at = (blast: number) =>
+      score({
+        touchpoints: [{ ...chat, class: 'prompt', blast }],
+        controls: [],
+        edges: [],
+      }).score.priority;
+    expect(at(0)).toBeGreaterThan(0);
+    expect(at(3)).toBe(at(0));
   });
 
   it('multiplies by joined retro entries and carries unknown inputs', () => {
@@ -44,7 +56,7 @@ describe('scoreTouchpoints', () => {
       score({ edges, retroEntries, unknown: ['recurrence:retro'] }).score
     ).toMatchObject({
       recurrence: 2,
-      priority: 18,
+      priority: 27,
       lowerBound: true,
       unknownInputs: ['recurrence:retro'],
     });
@@ -97,7 +109,7 @@ describe('buildGraph', () => {
       { from: 'security-audit:f1', to: chat.id, kind: 'finding' },
     ]);
     expect(graph.touchpoints[0].score).toMatchObject({
-      priority: 6,
+      priority: 9,
       unknownInputs: ['exposure:clean-code'],
     });
     expect(graph.gaps.map((g) => g.requirement)).toEqual([
@@ -110,6 +122,49 @@ describe('buildGraph', () => {
       'clean-code: not run (run: /tls:clean-code)'
     );
     expect(JSON.stringify(graph)).not.toContain('never copied');
+  });
+
+  it('gives each gap its place, then what a detector found missing', () => {
+    const note = { touchpointId: chat.id, evidence: ['save h.ts:4'] };
+    const { gaps } = buildGraph({
+      ...input,
+      notes: [
+        { ...note, rung: 'CL-TYPE', state: 'absent' },
+        { ...note, rung: 'CL-GATE', state: 'unknown' },
+        { ...note, rung: 'CL-JUDGE', state: 'absent', touchpointId: 'x' },
+      ],
+    });
+    const place = `${chat.file}:${chat.line}`;
+    expect(gaps.map((g) => [g.requirement, g.evidence])).toEqual([
+      ['CL-TYPE', [place, 'save h.ts:4']],
+      ['CL-JUDGE', [place]],
+    ]);
+  });
+
+  it('keeps the notes of what is unknown, sorted, and no others', () => {
+    const note = (rung: string, over: Partial<Note> = {}): Note => ({
+      touchpointId: chat.id,
+      rung,
+      state: 'unknown',
+      evidence: ['b.ts'],
+      ...over,
+    });
+    const { notes } = buildGraph({
+      ...input,
+      notes: [
+        note('CL-TYPE'),
+        note('CL-GATE'),
+        note('CL-GATE', { evidence: ['a.ts'] }),
+        note('CL-JUDGE', { state: 'absent' }),
+        note('CL-EVAL'), // a control is present
+        note('LR7-context-budget'), // not required for a cloud call
+      ],
+    });
+    expect(notes).toEqual([
+      note('CL-GATE', { evidence: ['a.ts'] }),
+      note('CL-GATE'),
+      note('CL-TYPE'),
+    ]);
   });
 
   it('keeps ai-impact repo-level: no edge, no priority change', () => {

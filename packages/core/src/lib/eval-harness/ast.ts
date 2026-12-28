@@ -2,6 +2,8 @@
  * Syntax-only reading of JS/TS sources for eval-harness: no type checker, no
  * program, no file access (the caller passes the text).
  */
+import { posix } from 'node:path';
+
 import ts from 'typescript';
 
 export interface ImportRef {
@@ -95,6 +97,24 @@ export const importsOf = oncePer((sf: ts.SourceFile) => {
   return out;
 });
 
+/** The targets of `require('<literal>')`, in source order. */
+export const requiresOf = (sf: ts.SourceFile): string[] =>
+  callsOf(sf).flatMap(({ callee, receiver, node }) => {
+    const [target] = node.arguments;
+    return callee === 'require' &&
+      receiver === null &&
+      target &&
+      ts.isStringLiteralLike(target)
+      ? [target.text]
+      : [];
+  });
+
+export const enclosingFunction = (n: ts.Node) => {
+  let f = n.parent;
+  while (f && !ts.isFunctionLike(f)) f = f.parent;
+  return f;
+};
+
 /** `x` without `await`, parentheses, `as …`, `satisfies …` and `!`. */
 export function unwrap(e: ts.Expression): ts.Expression {
   return ts.isAwaitExpression(e) ||
@@ -114,6 +134,72 @@ export function objectKeys(node: ts.Node | undefined): string[] {
       : []
   );
 }
+
+/** `f` for `f(…)`, `g` for `obj.g(…)`, else nothing. */
+const calleeName = (e: ts.Expression) => {
+  if (ts.isIdentifier(e)) return e.text;
+  return ts.isPropertyAccessExpression(e) ? e.name.text : '';
+};
+const JOINS = new Set(['join', 'resolve']);
+
+/** The module in an import or an export, `import('x')` (also as a type) or
+ * `require('x')`. */
+const isSpecifier = (node: ts.Node) => {
+  const p = node.parent;
+  if (ts.isCallExpression(p))
+    return (
+      p.expression.kind === ts.SyntaxKind.ImportKeyword ||
+      calleeName(p.expression) === 'require'
+    );
+  return (
+    ts.isImportDeclaration(p) ||
+    ts.isExportDeclaration(p) ||
+    (ts.isLiteralTypeNode(p) && ts.isImportTypeNode(p.parent))
+  );
+};
+
+/** The paths a file or a part of it names, in source order: each string literal,
+ * and the literals that follow each other in one call, joined with `/`. In a
+ * `join` or a `resolve` those literals are parts and not paths of their own.
+ * In a template string `$` stands for each value (`skills/$.md`). The path of
+ * an import names code, unless it is a `.md` file. */
+export const pathsIn = oncePer((root: ts.Node) => {
+  const out: string[] = [];
+  const inner = new Set<ts.Node>();
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isStringLiteralLike(node) &&
+      !inner.has(node) &&
+      (!isSpecifier(node) || node.text.includes('.md'))
+    )
+      out.push(node.text);
+    if (ts.isTemplateExpression(node))
+      out.push(
+        [node.head, ...node.templateSpans.map((s) => s.literal)]
+          .map((part) => part.text)
+          .join('$')
+      );
+    if (ts.isCallExpression(node)) {
+      const isJoin = JOINS.has(calleeName(node.expression));
+      let parts: ts.StringLiteralLike[] = [];
+      const flush = () => {
+        if (parts.length > 1) out.push(parts.map((p) => p.text).join('/'));
+        if (parts.length > 1 && isJoin) parts.forEach((p) => inner.add(p));
+        parts = [];
+      };
+      for (const a of node.arguments) {
+        const isText = ts.isStringLiteralLike(a);
+        if (isText) parts.push(a);
+        // Nothing comes after a file name (`'a.md', 'utf8'`).
+        if (!isText || posix.extname(a.text)) flush();
+      }
+      flush();
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(root);
+  return out;
+});
 
 /** Calls whose callee is a name or `name.member`, in source order. */
 export const callsOf = oncePer((sf: ts.SourceFile) => {

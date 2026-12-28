@@ -1,6 +1,7 @@
 import { parseSource } from '../ast';
 import { classifyProvider, factoriesIn, modelIdOf } from '../classify-provider';
 import { detectSdkCalls } from '../detect-sdk-calls';
+import { graphOf } from './fixtures/graph-of';
 
 const candidates = [{ name: 'anthropic' as const, locality: 'cloud' as const }];
 
@@ -84,6 +85,33 @@ describe('classifyProvider', () => {
   });
 });
 
+describe('classifyProvider, a client behind a condition', () => {
+  const imports = [
+    "import { createAnthropic } from '@ai-sdk/anthropic';",
+    "import { createOpenAI } from '@ai-sdk/openai';",
+  ];
+  const cloud = ['anthropic', 'cloud', null];
+  const dynamic = ['unknown', 'dynamic', candidates];
+  it.each([
+    ['key ? createAnthropic({ apiKey: key }) : null', cloud],
+    ['key ? createAnthropic({ apiKey: key }) : undefined', cloud],
+    ['(!key ? null : (createAnthropic()))', cloud],
+    ['a ? createAnthropic() : b ? createAnthropic() : null', dynamic],
+    ['a ? null : b ? createAnthropic() : null', cloud],
+    ['big ? createAnthropic() : createOpenAI()', dynamic],
+    ['key ? createAnthropic() : made()', dynamic],
+    ['key ? null : null', dynamic],
+  ])('const c = %s', (client, expected) => {
+    expect(
+      classify(
+        ...imports,
+        `const c = ${client};`,
+        'generateText({ model: c(id) });'
+      )
+    ).toEqual(expected);
+  });
+});
+
 describe('factoriesIn', () => {
   it('lists every factory call in a file, sorted and unique', () => {
     const sf = parseSource({
@@ -125,6 +153,97 @@ describe('modelIdOf', () => {
         "import { google } from '@ai-sdk/google';",
         "import { createOpenAI } from '@ai-sdk/openai';",
         `generateText({ model: ${model} });`,
+      ].join('\n'),
+    });
+    const [{ call }] = detectSdkCalls(sf);
+    expect(modelIdOf({ sf, call })).toBe(expected);
+  });
+
+  it.each([
+    [
+      'a const with a call',
+      "const model = openai('a'); generateText({ model });",
+      'a',
+    ],
+    [
+      'a const with a string',
+      "const ID = 'a'; generateText({ model: ID });",
+      'a',
+    ],
+    [
+      'a const as the id',
+      "const ID = 'a' as const; generateText({ model: openai(ID) });",
+      'a',
+    ],
+    [
+      'a const with a call that takes a const',
+      "const ID = 'a'; const m = openai.chat(ID); generateText({ model: m });",
+      'a',
+    ],
+    [
+      'a const with a call of a const factory',
+      "const own = createOpenAI({}); const m = own('a'); generateText({ model: m });",
+      'a',
+    ],
+    [
+      'the nearest const of the name',
+      "const model = openai('b'); { const model = openai('a'); generateText({ model }); }",
+      'a',
+    ],
+    ['a let', "let model = openai('a'); generateText({ model });", null],
+    ['a var', "var ID = 'a'; generateText({ model: openai(ID) });", null],
+    [
+      'an import',
+      "import { model } from './m'; generateText({ model });",
+      null,
+    ],
+    [
+      'a parameter of the name of a const',
+      "const model = openai('a'); const go = (model) => generateText({ model });",
+      null,
+    ],
+    [
+      'a condition',
+      "const model = fast ? openai('a') : openai('b'); generateText({ model });",
+      null,
+    ],
+    [
+      'a condition of ids',
+      "const ID = fast ? 'a' : 'b'; generateText({ model: openai(ID) });",
+      null,
+    ],
+    [
+      'a setting with a default',
+      "const ID = process.env.ID ?? 'a'; generateText({ model: openai(ID) });",
+      null,
+    ],
+    [
+      'another function',
+      "const model = pick('a'); generateText({ model });",
+      null,
+    ],
+    [
+      'a wrapped model',
+      "const model = wrap({ model: openai('a') }); generateText({ model });",
+      null,
+    ],
+    [
+      'a part of an object',
+      "const { ID } = { ID: 'a' }; generateText({ model: openai(ID) });",
+      null,
+    ],
+    [
+      'a const of another const',
+      "const A = 'a'; const ID = A; generateText({ model: openai(ID) });",
+      null,
+    ],
+  ])('reads the model id from %s', (_label, code, expected) => {
+    const sf = parseSource({
+      path: 'src/a.ts',
+      text: [
+        "import { generateText } from 'ai';",
+        "import { createOpenAI, openai } from '@ai-sdk/openai';",
+        code,
       ].join('\n'),
     });
     const [{ call }] = detectSdkCalls(sf);
@@ -197,5 +316,86 @@ describe('classifyProvider, cases a reviewer found (E1c.4)', () => {
     const close = head.some((l) => l.endsWith('{')) ? '}' : '';
     const call = `generateText({ model: ${lines.at(-1)} });`;
     expect(classify(...head, call, close)).toEqual(expected);
+  });
+});
+
+describe('the model of a package', () => {
+  const place = async (model: string) => {
+    const { touchpoints, notes } = await graphOf({
+      'package.json':
+        '{"dependencies":{"ai":"7","@ai-sdk/groq":"4","ollama-ai-provider":"1"}}',
+      'src/a.ts': [
+        "import { generateText } from 'ai';",
+        "import { createGroq, groq } from '@ai-sdk/groq';",
+        "import { createOllama, ollama } from 'ollama-ai-provider';",
+        "import { pick } from './models';",
+        `export const go = (q, id) => generateText({ model: ${model}, prompt: q });`,
+      ].join('\n'),
+      'src/models.ts': 'export const pick = (key) => all[key];',
+    });
+    const [{ provider, modelId }] = touchpoints;
+    return {
+      provider: `${provider.name} ${provider.locality}`,
+      evidence: provider.evidence,
+      modelId,
+      open: notes
+        .filter((n) => n.rung === 'LR7-context-budget')
+        .flatMap((n) => n.evidence),
+    };
+  };
+
+  it.each([
+    ["ollama('gemma4:12b')", 'ollama local', 'gemma4:12b'],
+    [
+      "ollama.embedding('nomic-embed-text')",
+      'ollama local',
+      'nomic-embed-text',
+    ],
+    ['ollama(id)', 'ollama local', null],
+    [
+      "createOllama({ baseURL: 'http://localhost:1/api' })('a')",
+      'ollama local',
+      'a',
+    ],
+    [
+      "createOllama({ baseURL: process.env.OLLAMA_URL })('a')",
+      'ollama local',
+      'a',
+    ],
+    ["createOllama({ baseURL: process.env.LLM })('a')", 'ollama unknown', 'a'],
+    ["createOllama({ ...options })('a')", 'ollama unknown', 'a'],
+    ["groq('llama-3.1-8b-instant')", 'unknown unknown', 'llama-3.1-8b-instant'],
+    ["createGroq()('a')", 'unknown unknown', 'a'],
+    [
+      "createGroq({ baseURL: 'http://127.0.0.1:1' })('a')",
+      'unknown local',
+      'a',
+    ],
+  ])('%s', async (model, provider, modelId) => {
+    expect(await place(model)).toEqual({
+      provider,
+      evidence: model,
+      modelId,
+      open: [],
+    });
+  });
+
+  it('names the file to open for a key that looks like a small model', async () => {
+    expect(await place("pick('gpt-4o-mini')")).toEqual({
+      provider: 'unknown dynamic',
+      evidence: "model built elsewhere: pick('gpt-4o-mini')",
+      modelId: null,
+      open: ['src/models.ts'],
+    });
+  });
+
+  it('names the call when no file is found for the function', async () => {
+    const { modelId, open } = await place("gone('gpt-4o-mini')");
+    expect([modelId, open]).toEqual([null, ['src/a.ts:5']]);
+  });
+
+  it('says nothing of a key that names no small model', async () => {
+    const { modelId, open } = await place("pick('fast')");
+    expect([modelId, open]).toEqual([null, []]);
   });
 });

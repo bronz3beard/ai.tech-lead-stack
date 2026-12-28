@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { runHarness } from '../run-harness';
-import { ladderV1 } from './fixtures/inputs';
+import { ladderV1, SCHEMAS } from './fixtures/inputs';
 
 const OPENAI = "import OpenAI from 'openai';\nconst client = new OpenAI();\n";
 
@@ -13,7 +13,7 @@ async function graphOf(files: Record<string, string>) {
   try {
     for (const [file, text] of Object.entries(files)) {
       await mkdir(path.dirname(path.join(root, file)), { recursive: true });
-      await writeFile(path.join(root, file), text);
+      await writeFile(path.join(root, file), `${text}${SCHEMAS}`);
     }
     const now = new Date('2026-12-24T00:00:00Z');
     return await runHarness({
@@ -141,6 +141,7 @@ export async function f(input) {
   ])('reads `qs.parse` by where `qs` comes from: %s', async (from, present) => {
     const graph = await graphOf({
       'a.ts': `import { qs } from '${from}';\n${OPENAI}const r = await client.responses.create({});\nqs.parse(r.output_text);`,
+      'schemas.ts': "import { z } from 'zod';\nexport const qs = z.object({});",
     });
     expect(graph.touchpoints[0].present).toEqual(present);
   });
@@ -156,7 +157,7 @@ export const f = (fmt?: any) => completions.create({ response_format: fmt });`,
   it('ends on code that names itself, or repeats itself many times', async () => {
     const chain = (first: string, next: (i: number) => string) =>
       [first, ...Array.from({ length: 40 }, (_, i) => next(i))].join('\n');
-    const started = Date.now();
+    const { user } = process.cpuUsage();
     const graph = await graphOf({
       'a.ts': `${OPENAI}const p = { ...p, model: 'm' };
 const x = { ...y }; const y = { ...x };
@@ -175,8 +176,9 @@ const big = ${Array(1200).fill('x').join(' ?? ')};
 ${'Schema.parse(c5); Schema.parse(big);'.repeat(4000)}`,
     });
     expect(graph.touchpoints).toHaveLength(5);
-    expect(Date.now() - started).toBeLessThan(5_000);
-  });
+    // The time of this process, so that a busy machine does not count.
+    expect(process.cpuUsage().user - user).toBeLessThan(5_000_000);
+  }, 30_000);
 
   it('asks for a schema when the output is only JSON', async () => {
     const graph = await graphOf({

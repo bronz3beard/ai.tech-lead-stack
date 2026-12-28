@@ -1,12 +1,13 @@
 import { parseSource } from '../ast';
 import { detectSdkCalls } from '../detect-sdk-calls';
 import { detectSafeguards } from '../detect-safeguards';
+import { SCHEMAS } from './fixtures/inputs';
 
 /** Safeguards of the file's first `generateText` call. */
 const safeguards = (...lines: string[]) => {
   const sf = parseSource({
     path: 'src/a.ts',
-    text: ["import { generateText } from 'ai';", ...lines].join('\n'),
+    text: ["import { generateText } from 'ai';", ...lines, SCHEMAS].join('\n'),
   });
   return detectSafeguards({ sf, call: detectSdkCalls(sf)[0].call });
 };
@@ -78,7 +79,7 @@ describe('detectSafeguards: retry by loop', () => {
       [
         'while (true) {',
         '  const r = await generateText({});',
-        '  const ok = schema.safeParse(r.output);',
+        '  const ok = Schema.safeParse(r.output); if (ok.success) break;',
         '}',
       ],
       'loop-parse@4',
@@ -88,13 +89,25 @@ describe('detectSafeguards: retry by loop', () => {
       [
         'do {',
         '  const { output } = await generateText({});',
-        '  schema.parse(output);',
+        '  if (Schema.safeParse(output).success) return output;',
         '} while (again);',
       ],
       'loop-parse@4',
     ],
   ])('finds %s', (_label, lines, form) => {
     expect(retry(...lines)).toEqual([true, [form]]);
+  });
+
+  it('marks a loop that a failure ends, or a success does not', () => {
+    const parse = 'const { output } = await generateText({});';
+    for (const loop of [
+      `do { ${parse} Schema.parse(output); } while (again);`,
+      `for (const f of files) { ${parse} out.push(Schema.safeParse(output)); }`,
+    ])
+      expect(safeguards(loop)).toMatchObject({
+        hasRetry: false,
+        safeguardEvidence: [{ form: 'loop-parse', isPart: true }],
+      });
   });
 
   it.each([
@@ -133,7 +146,7 @@ describe('detectSafeguards: retry by loop', () => {
       [
         'while (more) {',
         '  const r = await generateText({});',
-        '  later(() => schema.parse(r));',
+        '  later(() => Schema.parse(r));',
         '}',
       ],
     ],
@@ -143,11 +156,11 @@ describe('detectSafeguards: retry by loop', () => {
 });
 
 describe('detectSafeguards: context budget', () => {
-  const budget = (...lines: string[]) => {
+  const budget = (...lines: string[]): [boolean, string[]] => {
     const { hasContextBudget, safeguardEvidence } = safeguards(...lines);
     const forms = safeguardEvidence
       .filter((e) => e.safeguard === 'context-budget')
-      .map((e) => `${e.form}@${e.line}`);
+      .map((e) => `${e.form}@${e.line}${e.isPart ? ', a part' : ''}`);
     return [hasContextBudget, forms];
   };
 
@@ -168,17 +181,175 @@ describe('detectSafeguards: context budget', () => {
       'truncateToTokens@3',
     ],
     [
+      'a budget const outside any function',
+      ['const p = capJson(x);', 'generateText({ prompt: p });'],
+      'capJson@2',
+    ],
+    [
+      'a budget const outside the function of the call',
+      ['const p = capJson(x);', 'const f = () => generateText({ prompt: p });'],
+      'capJson@2',
+    ],
+    [
       'an awaited budget const inside the messages',
       [
         'async () => {',
         '  const m = await trimToBudget(history);',
-        '  generateText({ messages: [...m, last] });',
+        "  generateText({ messages: [...m, { role: 'user', content: 'Go on.' }] });",
         '};',
       ],
       'trimToBudget@3',
     ],
+    [
+      'a budget const spread into the call',
+      [
+        'function f(x) {',
+        '  const o = fitToContext({ prompt: x });',
+        '  return generateText({ model, ...o });',
+        '}',
+      ],
+      'fitToContext@3',
+    ],
+    [
+      'a budget const made outside the retry callback of the call',
+      [
+        'function f(x) {',
+        '  const o = fitToContext({ prompt: x });',
+        '  return withRetry(async () => generateText({ model, ...o }));',
+        '}',
+      ],
+      'fitToContext@3',
+    ],
+    [
+      'a spread after the raw prompt',
+      [
+        'function f(x) {',
+        '  const o = fitToContext({ prompt: x });',
+        '  return generateText({ prompt: x, ...o, model });',
+        '}',
+      ],
+      'fitToContext@3',
+    ],
+    [
+      'a spread before a short system text',
+      [
+        'function f(x) {',
+        '  const o = fitToContext({ prompt: x });',
+        "  return generateText({ ...o, system: 'Be short.' });",
+        '}',
+      ],
+      'fitToContext@3',
+    ],
+    [
+      'a spread of the limited messages, given again',
+      [
+        'function f(x) {',
+        '  const o = fitToContext({ messages: x });',
+        '  return generateText({ ...o, messages: o.messages });',
+        '}',
+      ],
+      'fitToContext@3',
+    ],
+    [
+      'a limit written in the call, outside any function',
+      ['generateText({ model, prompt: truncateToTokens(q, 9) });'],
+      'truncateToTokens@2',
+    ],
+    [
+      'an awaited limit of a helper object inside the messages',
+      [
+        'const f = async (q) => generateText({',
+        "  messages: [{ role: 'user', content: await tokens.truncate(q, 9) }],",
+        '});',
+      ],
+      'truncate@3',
+    ],
+    [
+      'a limit spread into the call after the raw prompt',
+      ['generateText({ prompt: q, ...truncate({ prompt: q }) });'],
+      'truncate@2',
+    ],
+    [
+      'a limit in the options a function around the call made',
+      [
+        'function f(q) {',
+        '  const options = { model, prompt: capJson(q) };',
+        '  return withRetry(() => generateText(options));',
+        '}',
+      ],
+      'capJson@3',
+    ],
   ])('finds %s', (_label, lines, form) => {
     expect(budget(...lines)).toEqual([true, [form]]);
+  });
+
+  it.each([
+    ['another value in the template', 'prompt: `${capJson(x)} ${y}`'],
+    ['another value after a plus', "prompt: capJson(x) + '\\n' + y"],
+    ['another message', 'messages: [...capJson(x), y]'],
+    ['the raw value in the other branch', 'prompt: z ? capJson(x) : x'],
+    ['the raw value as a fallback', 'prompt: capJson(x) ?? x'],
+    ['another argument', 'prompt: build(capJson(x), y)'],
+    ['a text it is added to', 'messages: y.concat(capJson(x))'],
+    ['a second input', 'prompt: capJson(x), messages: y'],
+    ['a class', 'prompt: new Prompt(capJson(x))'],
+    [
+      'a spread in one branch',
+      '...(z ? capJson({ prompt: x }) : { prompt: x })',
+    ],
+    ['a cut by a count', 'prompt: x.slice(0, room(countTokens(x)))'],
+  ])('cannot tell a limit beside %s', (_label, input) => {
+    const [has, [form]] = budget(`generateText({ model, ${input} });`);
+    expect([has, form]).toEqual([
+      false,
+      expect.stringMatching(/^(?:capJson|countTokens)@2, a part$/),
+    ]);
+  });
+
+  it('reads a long chain of variables in little time', () => {
+    const chain = Array.from(
+      { length: 4000 },
+      (_, i) => `const a${i + 1} = [...a${i}, 'x'];`
+    );
+    const { user } = process.cpuUsage();
+    const found = budget(
+      `const a0 = [capJson(x)]; ${chain.join(' ')} generateText({ messages: a4000 });`
+    );
+    // The calls before are read too, so this is more than the search itself.
+    expect(process.cpuUsage().user - user).toBeLessThan(2_000_000);
+    expect(found).toEqual([true, ['capJson@2']]);
+  });
+
+  it.each([
+    ['a literal const', "const T = 'Sum up:';", 'prompt: `${T} ${capJson(x)}`'],
+    [
+      'a call that takes nothing else',
+      '',
+      'prompt: JSON.stringify(capJson(x))',
+    ],
+    [
+      'a method of the limited text',
+      '',
+      "prompt: capJson(x).replace('a', 'b')",
+    ],
+    ['a function of a package', '', 'messages: convert(capJson(x))'],
+    ['each branch limited', '', "prompt: z ? capJson(x) : capJson(y, 'z')"],
+    ['a limit that is skipped', '', 'prompt: z && capJson(x)'],
+    ['the name of its argument', '', '...capJson({ input: read(x), modelId })'],
+    [
+      'the name of its argument, written out',
+      '',
+      '...capJson({ input: { system: y, prompt: x }, modelId })',
+    ],
+    ['a written system text', '', "system: 'Be brief.', prompt: capJson(x)"],
+    [
+      'a written system message',
+      '',
+      "messages: [{ role: 'system', content: 'Be brief.' }, { role: m.role, content: capJson(x) }]",
+    ],
+  ])('finds a limit beside %s', (_label, head, input) => {
+    const [has, forms] = budget(`${head} generateText({ model, ${input} });`);
+    expect([has, forms]).toEqual([true, ['capJson@2']]);
   });
 
   it.each([
@@ -206,17 +377,71 @@ describe('detectSafeguards: context budget', () => {
         '}',
       ],
     ],
+    ...['prompt: x', 'prompt', "'prompt': x", 'messages: [x]'].map(
+      (later): [string, string[]] => [
+        `a spread before the raw input (${later})`,
+        [
+          'function f(x) {',
+          '  const o = fitToContext({ prompt: x });',
+          `  return generateText({ model, ...o, ${later} });`,
+          '}',
+        ],
+      ]
+    ),
     [
-      'a budget const outside any function',
-      ['const p = capJson(x);', 'generateText({ prompt: p });'],
+      'a spread of a limited system text before the raw one',
+      [
+        'function f(x) {',
+        '  const o = fitToContext({ system: x });',
+        '  return generateText({ prompt, ...o, system: x });',
+        '}',
+      ],
     ],
     [
-      'a module-level budget const read inside a function',
+      'a spread of options that no budget function made',
       [
-        'const p = capJson(x);',
-        'function f() {',
-        '  generateText({ prompt: p });',
+        'function f(o) {',
+        '  const p = capJson(o);',
+        '  return generateText({ ...o });',
         '}',
+      ],
+    ],
+    [
+      'a named argument that holds only a system text',
+      [
+        'generateText({ prompt, ...capJson({ input: { system: x }, modelId }) });',
+      ],
+    ],
+    [
+      'a limit in the call that a later property replaces',
+      ['generateText({ ...truncate({ prompt: q }), prompt: q });'],
+    ],
+    [
+      'a limit on the system message',
+      [
+        "generateText({ messages: [{ role: 'system', content: capJson(y) }, x] });",
+      ],
+    ],
+    [
+      'a count written into the text',
+      [
+        'generateText({ prompt: `${x} ${countTokens(x)} ${estimateTokens(x)}` });',
+      ],
+    ],
+    [
+      'a limit in the call that no input option gets',
+      ['generateText({ prompt: q, headers: { size: countTokens(q) } });'],
+    ],
+    [
+      'a limit on each message, not on their number',
+      ['generateText({ messages: all.map((m) => truncate(m, 9)) });'],
+    ],
+    [
+      'such a limit held in a const of the callback',
+      [
+        'generateText({',
+        '  messages: all.map((m) => { const t = truncate(m, 9); return t; }),',
+        '});',
       ],
     ],
   ])('does not count %s', (_label, lines) => {

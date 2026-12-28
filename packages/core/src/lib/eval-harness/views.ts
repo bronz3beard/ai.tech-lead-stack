@@ -8,10 +8,11 @@ export const TOUCHPOINT_DROP_ORDER = [
   'findings',
   'controls',
   'checks',
+  'notes',
   'gaps',
 ] as const;
 
-/** One touchpoint with its gaps, controls, checks and linked nodes, or
+/** One touchpoint with its gaps, controls, checks, notes and linked nodes, or
  * `undefined` when the graph has no such touchpoint. */
 export function touchpointView(graph: GraphFile, id: string) {
   const touchpoint = graph.touchpoints.find((t) => t.id === id);
@@ -26,6 +27,7 @@ export function touchpointView(graph: GraphFile, id: string) {
     gaps: graph.gaps.filter((g) => g.touchpointId === id),
     controls: graph.controls.filter((c) => c.attachedTo.includes(id)),
     checks: graph.checks.filter((c) => c.subject === id),
+    notes: graph.notes.filter((n) => n.touchpointId === id),
     findings: graph.findings.filter((f) => linked.has(f.id)),
     retroEntries: graph.retroEntries.filter((r) => linked.has(r.id)),
   };

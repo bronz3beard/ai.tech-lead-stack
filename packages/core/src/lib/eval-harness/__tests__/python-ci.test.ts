@@ -87,7 +87,7 @@ describe('pythonStep', () => {
   });
 
   it('stays fast on a hostile 1 MB step', () => {
-    const started = Date.now();
+    const { user } = process.cpuUsage();
     for (const part of [
       'a=b ',
       '${{ ',
@@ -102,6 +102,7 @@ describe('pythonStep', () => {
     ])
       step(part.repeat(1_000_000 / part.length));
     step('npm test;'.repeat(20_000), { test: 'pytest;'.repeat(100_000) });
-    expect(Date.now() - started).toBeLessThan(11 * 2_000);
+    // The time of this process, so that a busy machine does not count.
+    expect(process.cpuUsage().user - user).toBeLessThan(11 * 2_000_000);
   });
 });

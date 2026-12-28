@@ -47,7 +47,8 @@ const changedNames = oncePer((sf: ts.SourceFile) => {
   visit(sf);
   return out;
 });
-function isChanged(e: ts.Expression, steps = 3): boolean {
+/** Whether the object that a name stands for is changed after it is made. */
+export function isChanged(e: ts.Expression, steps = 3): boolean {
   const x = unwrap(e);
   if (!ts.isIdentifier(x) || steps === 0) return false;
   const init = bindingOf(x);

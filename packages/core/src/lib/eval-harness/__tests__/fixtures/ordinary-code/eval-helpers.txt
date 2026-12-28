@@ -1,0 +1,51 @@
+=== CL-JUDGE scripts/grade.ts
+--- scripts/grade.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const grade = (text: string) =>
+  generateText({ model: openai('gpt-4o'), prompt: `Is this good? ${text}` });
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q });
+--- scripts/eval.ts
+import { summarise } from '../src/a';
+import { grade } from './grade';
+console.log(await grade((await summarise('x')).text));
+--- package.json
+{"scripts":{"build":"tsc","eval":"tsx scripts/eval.ts"}}
+@@
+>>> unknown: only the eval beside it uses it
+
+>>> unknown: another helper is on the way
+
+--- scripts/eval.ts
+import { all } from './lib/all';
+console.log(await all('x'));
+--- scripts/lib/all.ts
+import { grade } from '../grade';
+export const all = (q: string) => grade(q);
+>>> gap: the app uses it too
+
+--- src/main.ts
+import { grade } from '../scripts/grade';
+console.log(await grade('x'));
+>>> gap: another script uses it too
+
+--- scripts/build.ts
+import { grade } from './grade';
+console.log(await grade('x'));
+
+=== CL-JUDGE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q });
+--- scripts/eval.ts
+import { summarise } from '../src/a';
+console.log(await summarise('x'));
+--- package.json
+{"scripts":{"build":"tsc","eval":"tsx scripts/eval.ts"}}
+@@
+>>> gap: only the eval imports it, but it is in the folder of the app
+

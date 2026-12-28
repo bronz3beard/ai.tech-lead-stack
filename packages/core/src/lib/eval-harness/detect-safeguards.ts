@@ -5,46 +5,113 @@
  */
 import ts from 'typescript';
 
-import { lineOf, objectKeys, oncePer, unwrap } from './ast';
-import { bindingOf, declarationOf } from './classify-provider';
+import { enclosingFunction, lineOf, objectKeys, oncePer, unwrap } from './ast';
+import { leaves, nameOf } from './checks';
+import { contextBudget, type InputOptions } from './input-limits';
 import type { Touchpoint } from './inventory-schema';
-import { optionAt } from './options';
-import { importOf, isPackage } from './trace-client';
+import { optionAt, valueOf } from './options';
+import { parseOfResult } from './result-uses';
+import { type Again, secondTry, wrapperOf } from './second-tries';
+import { importBehind, originOf, type Sources } from './trace-client';
 
 type Evidence = Touchpoint['safeguardEvidence'][number];
 
 const REPAIR_KEYS = ['experimental_repairText', 'experimental_repairToolCall'];
-const RETRY_WRAPPERS = new Set(['pRetry', 'retry', 'withRetry', 'backoff']);
-const BUDGET_FUNCTIONS = new Set([
-  'countTokens',
-  'estimateTokens',
-  'truncate',
-  'truncateToTokens',
-  'trimToBudget',
-  'fitToContext',
-  'capJson',
-]);
-/** Where an SDK takes its input, and the option that sets the context size. */
-export interface InputOptions {
-  input: readonly string[];
-  contextSize?: string;
-}
 const AI_SDK_INPUT: InputOptions = {
   input: ['prompt', 'messages', 'system'],
   contextSize: 'providerOptions.ollama.num_ctx',
 };
 
-const calleeName = (call: ts.CallExpression) => {
-  const e = call.expression;
-  if (ts.isIdentifier(e)) return e.text;
-  return ts.isPropertyAccessExpression(e) ? e.name.text : null;
-};
+/** Where the packages for Ollama take the context size: at the call, and in the
+ * settings of the model. */
+const CALL_SIZE = 'providerOptions.ollama.options.num_ctx';
+const MODEL_SIZES = ['options.num_ctx', 'numCtx'];
+/** A package that asks up to three times by itself for an object or a tool call
+ * that can be read, unless it is told not to. */
+const ASKS_AGAIN = /^ai-sdk-ollama(?:\/|$)/;
+
+/** Where the code in `root`, without the functions there, waits or leaves. */
+const stepsIn = oncePer((root: ts.Node): ts.Node[] => {
+  const out: ts.Node[] = [];
+  const todo = [root];
+  for (let n = todo.pop(); n; n = todo.pop()) {
+    if (
+      ts.isAwaitExpression(n) ||
+      ts.isForOfStatement(n) ||
+      ts.isReturnStatement(n) ||
+      ts.isBreakStatement(n)
+    )
+      out.push(n);
+    ts.forEachChild(n, (c) => {
+      if (!ts.isFunctionLike(c)) todo.push(c);
+    });
+  }
+  return out;
+});
+
+/** `streamText(…)`, `client.messages.stream(…)`, `create({ stream: true })`. */
+function isStream(call: ts.CallExpression): boolean {
+  const [options] = call.arguments;
+  return (
+    /^stream|Stream$/.test(nameOf(call.expression)) ||
+    (!!options &&
+      ts.isObjectLiteralExpression(options) &&
+      options.properties.some(
+        (p) =>
+          p.name?.getText() === 'stream' &&
+          !(ts.isPropertyAssignment(p) && p.initializer.getText() === 'false')
+      ))
+  );
+}
+
+/** What a stream gives when it is complete; it fails when the stream did. */
+const WHOLE = /^(?:text|object|output|final[A-Z]\w*)$/;
+
+/** Whether `code` waits for the whole answer of a call. A streamed one fails
+ * while it is read, which may be long after the call. */
+function isComplete(call: ts.CallExpression, code: ts.Node): boolean {
+  if (!isStream(call)) return true;
+  let at: ts.Node = call;
+  while (ts.isExpression(at.parent) && unwrap(at.parent) === call)
+    at = at.parent;
+  const name = ts.isVariableDeclaration(at.parent) ? at.parent.name : null;
+  const isAnswer = (e: ts.Expression) =>
+    unwrap(e) === call || (!!name && unwrap(e).getText() === name.getText());
+  const wholes = (name && ts.isObjectBindingPattern(name) ? name.elements : [])
+    .filter((e) => WHOLE.test((e.propertyName ?? e.name).getText()))
+    .map((e) => e.name.getText());
+  const isWhole = (n: ts.Node) => {
+    if (ts.isForOfStatement(n))
+      return !!n.awaitModifier && isAnswer(n.expression);
+    if (!ts.isAwaitExpression(n)) return false;
+    const given = unwrap(n);
+    const e = ts.isCallExpression(given) ? unwrap(given.expression) : given;
+    return ts.isPropertyAccessExpression(e)
+      ? WHOLE.test(e.name.text) && isAnswer(e.expression)
+      : wholes.includes(e.getText());
+  };
+  return stepsIn(code).some(isWhole);
+}
+
+/** Whether a `try` waits for the answer, so that its `catch` gets a failure. */
+function isWaitedFor(call: ts.CallExpression, code: ts.Block): boolean {
+  if (isStream(call)) return isComplete(call, code);
+  let n: ts.Node = call;
+  for (; !ts.isStatement(n) && !ts.isFunctionLike(n); n = n.parent) {
+    if (ts.isAwaitExpression(n)) return true;
+    const { parent: p } = n;
+    // `const answer = ask(); … await answer`
+    if (ts.isVariableDeclaration(p) && ts.isIdentifier(p.name))
+      return stepsIn(code).some(
+        (s) =>
+          ts.isAwaitExpression(s) && unwrap(s).getText() === p.name.getText()
+      );
+  }
+  return false;
+}
 
 /** (c) The call sits in a callback passed to a retry wrapper. */
-function retryWrapper(
-  sf: ts.SourceFile,
-  call: ts.CallExpression
-): Evidence | null {
+function retryWrapper(call: ts.CallExpression): Again | null {
   for (let n: ts.Node = call; n.parent; n = n.parent) {
     const p = n.parent;
     if (
@@ -52,250 +119,139 @@ function retryWrapper(
       ts.isCallExpression(p) &&
       p.arguments.includes(n as ts.Expression)
     ) {
-      const name = calleeName(p);
-      if (name && RETRY_WRAPPERS.has(name))
-        return { safeguard: 'retry', form: name, line: lineOf(sf, p) };
+      const by = wrapperOf(p);
+      if (by) return { ...by, isSure: by.isSure && isComplete(call, n) };
     }
   }
   return null;
 }
 
-const isLoop = (n: ts.Node): n is ts.IterationStatement =>
-  ts.isForStatement(n) ||
-  ts.isForInStatement(n) ||
-  ts.isForOfStatement(n) ||
-  ts.isWhileStatement(n) ||
-  ts.isDoStatement(n);
-
-/** Their `parse` reads a format; it does not check a shape. */
-const FORMAT_PARSERS = new Set(
-  (
-    'JSON JSON5 json5 JSONC jsonc superjson SuperJSON devalue Date URL url path ' +
-    'qs querystring YAML yaml TOML toml Papa csv marked cheerio acorn'
-  ).split(' ')
-);
-/** By a package's or a global name: a `url` of this repository may be a
- * schema. */
-function isFormatParse({ expression: e }: ts.PropertyAccessExpression) {
-  if (!ts.isIdentifier(e) || !FORMAT_PARSERS.has(e.text)) return false;
-  const d = declarationOf(e);
-  if (d === null) return false;
-  if (!d) {
-    const from = importOf(e.getSourceFile(), e.text)?.ref.specifier;
-    return from === undefined || isPackage(from);
+/** The nearest `try` with a `catch` around `n`, inside `loop`. */
+function tryAround(n: ts.Node, loop: ts.Node): ts.TryStatement | null {
+  for (let x = n; x.parent && x.parent !== loop; x = x.parent) {
+    const p = x.parent;
+    if (ts.isTryStatement(p) && p.tryBlock === x && p.catchClause) return p;
   }
-  const text = d.initializer?.getText().slice(0, 100) ?? '';
-  const from = /^[(\s]*(?:await\s+)?(?:require|import)\(\s*['"]([^'"]*)/.exec(
-    text
-  );
-  return !!from && isPackage(from[1]);
+  return null;
 }
 
-/** How many `const` declarations are followed back to the call. */
-const MAX_STEPS = 5;
-
-const isBinary = (
-  e: ts.Expression,
-  ...kinds: ts.SyntaxKind[]
-): e is ts.BinaryExpression =>
-  ts.isBinaryExpression(e) && kinds.includes(e.operatorToken.kind);
-const isFallback = (e: ts.Expression): e is ts.BinaryExpression =>
-  isBinary(e, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.BarBarToken);
-
-/** What `callsBehind` found for a `const`, by the steps that were left. */
-const behindConst = oncePer(
-  (_: ts.VariableDeclaration) => new Map<number, readonly ts.CallExpression[]>()
-);
-
-/** The calls whose own result `e` is read from: through the variable one
- * initialises (resolved by scope, so a shadowing local does not count), a
- * property, an element or a method, `JSON.parse`, a fallback (`?? '{}'`, `||`,
- * a condition), or a `const` holding one. */
-function callsBehind(
-  e: ts.Expression,
-  steps = MAX_STEPS
-): readonly ts.CallExpression[] {
-  const x = unwrap(e);
-  if (ts.isPropertyAccessExpression(x) || ts.isElementAccessExpression(x))
-    return callsBehind(x.expression, steps);
-  if (ts.isConditionalExpression(x))
-    return [x.whenTrue, x.whenFalse].flatMap((b) => callsBehind(b, steps));
-  // `a && b` gives `b`, or an `a` that holds nothing.
-  if (isBinary(x, ts.SyntaxKind.AmpersandAmpersandToken))
-    return callsBehind(x.right, steps);
-  if (isFallback(x)) {
-    // `a ?? b ?? c` nests to the left: a loop, so that a long one is no crash.
-    const parts: ts.Expression[] = [];
-    let left: ts.Expression = x;
-    for (; isFallback(left); left = unwrap(left.left)) parts.push(left.right);
-    return [left, ...parts.reverse()].flatMap((b) => callsBehind(b, steps));
-  }
-  if (ts.isCallExpression(x)) {
-    if (!ts.isPropertyAccessExpression(x.expression)) return [x];
-    const [first] = x.arguments;
-    const from =
-      isFormatParse(x.expression) && first ? first : x.expression.expression;
-    return [x, ...callsBehind(from, steps)];
-  }
-  if (!ts.isIdentifier(x) || steps === 0) return [];
-  const d = declarationOf(x);
-  if (!d?.initializer) return [];
-  if ((d.parent.flags & ts.NodeFlags.Const) !== 0) {
-    const known = behindConst(d);
-    const calls = known.get(steps) ?? [
-      ...new Set(callsBehind(d.initializer, steps - 1)),
-    ];
-    known.set(steps, calls);
-    return calls;
-  }
-  const init = unwrap(d.initializer);
-  return ts.isCallExpression(init) ? [init] : [];
+/** After a failure in it, the loop begins again. */
+function goesOn({ catchClause }: ts.TryStatement): boolean {
+  const last = catchClause!.block.statements.at(-1);
+  return !last || ts.isContinueStatement(last) || !leaves(last);
 }
-
-/** Each call → the first shape check of its result inside a scope. */
-const parsesIn = oncePer((scope: ts.Node) => {
-  const out = new Map<ts.CallExpression, ts.CallExpression>();
-  const done = new Set<readonly ts.CallExpression[]>();
-  const visit = (node: ts.Node): void => {
-    if (ts.isFunctionLike(node)) return; // a callback is another scope
-    if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      ['parse', 'safeParse'].includes(node.expression.name.text) &&
-      !isFormatParse(node.expression) &&
-      node.arguments[0]
-    ) {
-      const calls = callsBehind(node.arguments[0]);
-      // A `const` gives the same list each time.
-      if (!done.has(calls))
-        for (const call of calls) if (!out.has(call)) out.set(call, node);
-      done.add(calls);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(scope);
-  return out;
-});
-
-/**
- * The first `.parse(x)` / `.safeParse(x)` inside `scope` (not inside a nested
- * function) whose `x` comes from the call's own result. `JSON.parse` and the
- * like check no shape, so they never count.
- */
-export const parseOfResult = ({
-  scope,
-  call,
-}: {
-  scope: ts.Node;
-  call: ts.CallExpression;
-}): ts.CallExpression | null => parsesIn(scope).get(call) ?? null;
 
 /**
  * (b) The nearest loop around the call, inside the same function, either has a
- * `try … catch` around the call or parses the call's own result.
+ * `try … catch` around the call or parses the call's own result. It is surely a
+ * retry only when a success ends it and a failure does not: a loop over data
+ * goes on after both.
  */
-function loopRetry(
-  sf: ts.SourceFile,
-  call: ts.CallExpression
-): Evidence | null {
-  let tryAround: ts.TryStatement | null = null;
-  let loop: ts.IterationStatement | null = null;
-  for (let n: ts.Node = call; n.parent && !ts.isFunctionLike(n); n = n.parent) {
-    const p = n.parent;
-    if (ts.isTryStatement(p) && p.tryBlock === n && p.catchClause)
-      tryAround ??= p;
-    if (isLoop(p)) {
-      loop = p;
-      break;
-    }
+function loopRetry(call: ts.CallExpression, sources: Sources): Again | null {
+  let loop: ts.Node = call;
+  while (!ts.isIterationStatement(loop, false)) {
+    if (!loop.parent || ts.isFunctionLike(loop)) return null;
+    loop = loop.parent;
   }
-  if (!loop) return null;
-  if (tryAround)
-    return {
-      safeguard: 'retry',
-      form: 'loop-try',
-      line: lineOf(sf, tryAround),
-    };
-  const parse = parseOfResult({ scope: loop.statement, call });
-  return parse
-    ? { safeguard: 'retry', form: 'loop-parse', line: lineOf(sf, parse) }
+  const own = tryAround(call, loop);
+  const parse = own
+    ? null
+    : parseOfResult({ scope: loop.statement, call, sources });
+  const at = own ?? parse;
+  if (!at) return null;
+  const around = own ?? tryAround(at, loop);
+  const isEnd = (n: ts.Node) =>
+    (ts.isReturnStatement(n) || ts.isBreakStatement(n)) &&
+    n.end >= call.end &&
+    !(around && n.pos >= around.catchClause!.pos && n.end <= around.end);
+  const isSure =
+    (around
+      ? goesOn(around)
+      : parse !== null && nameOf(parse.expression).startsWith('safe')) &&
+    stepsIn(loop.statement).some(isEnd) &&
+    (own === null || isWaitedFor(call, own.tryBlock)) &&
+    // One turn is no second try.
+    !(
+      ts.isForStatement(loop) && /<\s*1$/.test(loop.condition?.getText() ?? '')
+    );
+  return { form: own ? 'loop-try' : 'loop-parse', at, isSure };
+}
+
+/** (d) The function around the call is given to a retry wrapper by its name, or
+ * something else may run it again. */
+function namedRetry(call: ts.CallExpression, sources: Sources): Again | null {
+  const by = secondTry(call, sources);
+  const home = enclosingFunction(call);
+  return by && { ...by, isSure: by.isSure && !!home && isComplete(call, home) };
+}
+
+/** The call that makes the model, `ollama('gemma4:12b')`. */
+function modelCall(call: ts.CallExpression): ts.CallExpression | null {
+  const model = optionAt(call.arguments[0], 'model');
+  const made = model && valueOf(model);
+  return made && ts.isCallExpression(made) ? made : null;
+}
+
+/** (e) The package of the model may ask again. */
+function packageRetry(call: ts.CallExpression, sources: Sources): Again | null {
+  const made = modelCall(call);
+  if (!made) return null;
+  const f = unwrap(made.expression);
+  const node = ts.isPropertyAccessExpression(f) ? f.expression : f;
+  const sf = call.getSourceFile();
+  const from = originOf({ node, sf, sources, hops: 3, isWide: true });
+  const specifier =
+    from && 'node' in from
+      ? importBehind(from.sf, from.node)?.ref.specifier
+      : from?.specifier;
+  return specifier && ASKS_AGAIN.test(specifier)
+    ? { form: specifier, at: call, isSure: false }
     : null;
 }
 
-/** Identifier references inside `node`; property names are not references. */
-function referencesIn(node: ts.Node | undefined, out: ts.Identifier[] = []) {
-  if (!node) return out;
-  const p = node.parent;
-  const isName =
-    (ts.isPropertyAccessExpression(p) || ts.isPropertyAssignment(p)) &&
-    p.name === node;
-  if (ts.isIdentifier(node) && !isName) out.push(node);
-  ts.forEachChild(node, (c) => void referencesIn(c, out));
-  return out;
-}
-
-export const enclosingFunction = (n: ts.Node) => {
-  let f = n.parent;
-  while (f && !ts.isFunctionLike(f)) f = f.parent;
-  return f;
-};
-
-/**
- * The SDK's context-size option on the call, or a `const` of the enclosing
- * function (resolved by scope), initialised by a listed budget function and
- * read by one of the call's input options. An output cap is no input budget;
- * a call outside any function has no such `const`.
- */
-function contextBudget(
-  sf: ts.SourceFile,
-  call: ts.CallExpression,
-  { input, contextSize }: InputOptions
-): Evidence | null {
-  const arg = call.arguments[0];
-  if (contextSize && optionAt(arg, contextSize))
-    return {
-      safeguard: 'context-budget',
-      form: 'num_ctx',
-      line: lineOf(sf, call),
-    };
-  const fn = enclosingFunction(call);
-  if (!fn) return null;
-  for (const ref of input.flatMap((k) => referencesIn(optionAt(arg, k)))) {
-    let init = bindingOf(ref);
-    if (!init || enclosingFunction(init) !== fn) continue;
-    const declaration = init.parent;
-    while (ts.isAwaitExpression(init)) init = init.expression;
-    const name = ts.isCallExpression(init) ? calleeName(init) : null;
-    if (name && BUDGET_FUNCTIONS.has(name))
-      return {
-        safeguard: 'context-budget',
-        form: name,
-        line: lineOf(sf, declaration),
-      };
-  }
-  return null;
-}
+const isSized = (call: ts.CallExpression): boolean =>
+  !!optionAt(call.arguments[0], CALL_SIZE) ||
+  MODEL_SIZES.some((key) => optionAt(modelCall(call)?.arguments[1], key));
 
 export function detectSafeguards({
   sf,
   call,
   options = AI_SDK_INPUT,
+  sources = new Map(),
 }: {
   sf: ts.SourceFile;
   call: ts.CallExpression;
   options?: InputOptions;
+  sources?: Sources;
 }): Pick<Touchpoint, 'hasRetry' | 'hasContextBudget' | 'safeguardEvidence'> {
   const keys = objectKeys(call.arguments[0]);
   const repair = REPAIR_KEYS.find((k) => keys.includes(k));
-  const retry: Evidence | null = repair
-    ? { safeguard: 'retry', form: repair, line: lineOf(sf, call) }
-    : (retryWrapper(sf, call) ?? loopRetry(sf, call));
-  const evidence = [retry, contextBudget(sf, call, options)].filter(
-    (e): e is Evidence => e !== null
-  );
+  const retry = repair
+    ? { form: repair, at: call, isSure: true }
+    : (retryWrapper(call) ??
+      loopRetry(call, sources) ??
+      namedRetry(call, sources) ??
+      packageRetry(call, sources));
+  const evidence = [
+    retry && {
+      safeguard: 'retry' as const,
+      form: retry.form,
+      line: lineOf(sf, retry.at),
+      ...(!retry.isSure && { isPart: true as const }),
+    },
+    isSized(call)
+      ? {
+          safeguard: 'context-budget' as const,
+          form: 'num_ctx',
+          line: lineOf(sf, call),
+        }
+      : contextBudget({ call, sources, ...options }),
+  ].filter((e): e is Evidence => e !== null);
   return {
-    hasRetry: evidence.some((e) => e.safeguard === 'retry'),
-    hasContextBudget: evidence.some((e) => e.safeguard === 'context-budget'),
+    hasRetry: retry?.isSure ?? false,
+    hasContextBudget: evidence.some(
+      (e) => e.safeguard === 'context-budget' && !e.isPart
+    ),
     safeguardEvidence: evidence,
   };
 }

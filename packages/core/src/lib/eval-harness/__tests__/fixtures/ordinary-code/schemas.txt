@@ -1,0 +1,189 @@
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import * as z from 'zod/v4';
+import type { ZodSchema } from 'zod';
+import { Ticket } from './schemas';
+import { Ticket as Aliased } from '@/lib/schemas';
+import * as all from './schemas';
+import { Missing } from './missing';
+import { createInsertSchema } from 'drizzle-zod';
+import { tickets } from './tables';
+import ini from 'ini';
+import YAML from 'yaml';
+const S = z.object({ id: z.string() });
+const BY_KIND = { a: S, b: z.array(S) };
+const MIXED = { a: S, b: ini };
+const TOOLS = { rm: { schema: S }, ls: { schema: S.partial() } };
+const Row = createInsertSchema(tickets);
+export async function go(q: string, db: any, kind: string, any: any) {
+const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+const data = JSON.parse(text);
+@@
+}
+--- src/lib/schemas.ts
+import { z } from 'zod';
+export const Ticket = z.object({ title: z.string() });
+--- src/ticket.ts
+import { z } from 'zod';
+const Ticket = z.object({ title: z.string() });
+export { Ticket };
+export default Ticket;
+--- src/schemas.ts
+export * from './ticket';
+export { default as Second } from './ticket';
+export const reader = { parse: (x: any) => x };
+>>> met: a schema of this file
+return S.parse(data);
+>>> met: a schema of the function
+const Own = S.extend({ at: z.number() });
+return Own.parse(data);
+>>> met: a schema written at the check
+return z.object({ id: z.string() }).strict().parse(data);
+>>> met: a part of a schema
+return S.shape.id.parse(data);
+>>> met: a schema that another file passes on
+return Ticket.parse(data);
+>>> met: a schema by the name of its file
+return all.Ticket.parse(data);
+>>> met: a default that another file passes on by a name
+return all.Second.parse(data);
+>>> met: a schema behind an alias
+return Aliased.parse(data);
+>>> met: a schema made from a table
+return Row.parse(data);
+>>> met: one of a map of schemas
+return BY_KIND[kind].parse(data);
+>>> met: the schema of a tool in a map
+return TOOLS[kind].schema.parse(data);
+>>> met: one of two schemas
+const Which = kind === 'a' ? S : Ticket;
+return Which.parse(data);
+>>> met: a check of the library
+return z.parse(S, data);
+>>> met: YAML that a schema checks
+return S.parse(YAML.parse(text));
+>>> met: a text that is repaired first
+const repair = (raw: string) => raw.replace(/,}/g, '}');
+return S.parse(JSON.parse(repair(text)));
+>>> unknown: a map with something else in it
+return MIXED[kind].parse(data);
+>>> unknown: a reader with a parse of its own
+return all.reader.parse(data);
+>>> unknown: a name of a file that is not there
+return Missing.parse(data);
+>>> unknown: a parameter without a type
+return any.parse(data);
+>>> unknown: a schema that takes everything
+return z.any().parse(data);
+>>> unknown: a schema that takes everything or nothing
+return z.unknown().nullable().parse(data);
+>>> met: a text with a form
+return z.string().uuid().parse(text);
+>>> gap: a function that only passes on
+function keep(ticket: any) { return db.tickets.insert(ticket); }
+await keep(data);
+>>> unknown: a function that asks about the data
+function keep(ticket: any) { if (!ticket.title) throw new Error('no title'); return db.tickets.insert(ticket); }
+await keep(data);
+>>> unknown: a function that asks about a part of the data
+const keep = (ticket: any) => { const { title } = ticket; return typeof title === 'string' ? db.tickets.insert(ticket) : null; };
+await keep(data);
+>>> gap: a function that asks about something else
+async function keep(ticket: any) { const r = await fetch('https://x.test', { method: 'POST', body: JSON.stringify(ticket) }); if (!r.ok) throw new Error('no answer'); }
+await keep(data);
+>>> unknown: a function that gives the data to one that asks
+function look(t: any) { return Array.isArray(t.tags) ? t : null; }
+function keep(ticket: any) { return db.tickets.insert(look(ticket)); }
+await keep(data);
+>>> unknown: a function of a file that is not there
+const { keep } = await import('./missing');
+await keep(data);
+>>> unknown: a field that must be there
+if (!data.title) throw new Error('no title');
+await db.save(data);
+>>> gap: only whether there is an answer
+if (!data) throw new Error('nothing');
+await db.save(data);
+=== CL-TYPE src/ask.ts
+--- src/ask.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z, type ZodSchema } from 'zod';
+import type { Reader } from './reader';
+@@
+--- src/reader.ts
+export interface Reader { parse(x: unknown): any }
+>>> met: a schema that is a typed parameter
+export async function ask(q: string, schema: z.ZodType<any>) {
+  const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+  return schema.parse(JSON.parse(text));
+}
+>>> met: a schema by the type of a parameter
+export async function ask<S extends z.ZodTypeAny>(q: string, schema: S): Promise<z.infer<S>> {
+  const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+  return schema.parse(JSON.parse(text));
+}
+>>> met: a schema in a typed object
+export async function ask<T>({ q, schema }: { q: string; schema: ZodSchema<T> }) {
+  const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+  return schema.parse(JSON.parse(text));
+}
+>>> unknown: a reader that is a typed parameter
+export async function ask(q: string, schema: Reader) {
+  const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+  return schema.parse(JSON.parse(text));
+}
+>>> met: a schema in a field of a class
+export class Asker {
+  private schema = z.object({ id: z.string() });
+  async ask(q: string) {
+    const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+    return this.schema.parse(JSON.parse(text));
+  }
+}
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateObject, generateText, Output } from 'ai';
+import { z } from 'zod';
+const Any = z.any();
+const S = z.object({ id: z.string() });
+export async function go(q: string, model: any) {
+@@
+}
+>>> met: a schema at the call
+return (await generateObject({ model, prompt: q, schema: S })).object;
+>>> unknown: a schema at the call that takes everything
+return (await generateObject({ model, prompt: q, schema: Any })).object;
+>>> unknown: an output that takes everything
+return (await generateText({ model, prompt: q, output: Output.object({ schema: z.unknown() }) })).output;
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import ini from 'ini';
+import { z } from 'zod';
+export async function go(q: string) {
+const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+@@
+}
+>>> unknown: a format of a package
+return ini.parse(text);
+>>> unknown: a text that is only checked to be a text
+return z.string().parse(text);
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import * as v from 'valibot';
+const S = v.object({ id: v.string() });
+const Any = v.unknown();
+export async function go(q: string) {
+const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+@@
+}
+>>> met: a schema of valibot
+return v.parse(S, JSON.parse(text));
+>>> unknown: a schema of valibot that takes everything
+return v.parse(Any, JSON.parse(text));
