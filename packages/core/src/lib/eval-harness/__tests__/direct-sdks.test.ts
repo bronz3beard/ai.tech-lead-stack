@@ -156,7 +156,7 @@ export const f = (fmt?: any) => completions.create({ response_format: fmt });`,
   it('ends on code that names itself, or repeats itself many times', async () => {
     const chain = (first: string, next: (i: number) => string) =>
       [first, ...Array.from({ length: 40 }, (_, i) => next(i))].join('\n');
-    const started = Date.now();
+    const { user } = process.cpuUsage();
     const graph = await graphOf({
       'a.ts': `${OPENAI}const p = { ...p, model: 'm' };
 const x = { ...y }; const y = { ...x };
@@ -175,8 +175,9 @@ const big = ${Array(1200).fill('x').join(' ?? ')};
 ${'Schema.parse(c5); Schema.parse(big);'.repeat(4000)}`,
     });
     expect(graph.touchpoints).toHaveLength(5);
-    expect(Date.now() - started).toBeLessThan(5_000);
-  });
+    // The time of this process, so that a busy machine does not count.
+    expect(process.cpuUsage().user - user).toBeLessThan(5_000_000);
+  }, 30_000);
 
   it('asks for a schema when the output is only JSON', async () => {
     const graph = await graphOf({

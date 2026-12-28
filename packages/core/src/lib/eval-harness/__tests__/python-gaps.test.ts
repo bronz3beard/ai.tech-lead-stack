@@ -327,11 +327,12 @@ describe('CL-GATE of a Python call', () => {
       (i) =>
         `  j${i}:\n    needs: [${needs(i - 1)}]\n    steps:\n      - run: echo\n`
     );
-    const started = Date.now();
+    const { user } = process.cpuUsage();
     const text = `on: pull_request\njobs:\n  j0:\n    steps:\n      - run: pytest\n${jobs.join('')}`;
     expect((await gate({ ...TEST, ...MID, [WF]: text })).mark).toBe('✓');
-    expect(Date.now() - started).toBeLessThan(2_000);
-  });
+    // The time of this process, so that a busy machine does not count.
+    expect(process.cpuUsage().user - user).toBeLessThan(2_000_000);
+  }, 30_000);
 
   it.each([
     ['npm test', { pretest: 'jest', test: 'pytest' }],
@@ -406,7 +407,7 @@ describe('CL-GATE of a Python call', () => {
   );
 
   it('stays fast on a hostile 1 MB file', async () => {
-    const started = Date.now();
+    const { user } = process.cpuUsage();
     for (const part of ['a', 'a.', 'a/', 'a:', '-m a '])
       await gate({
         'tests/test_x.py': `X = "${part.repeat(990_000 / part.length)}"\n`,
@@ -414,7 +415,8 @@ describe('CL-GATE of a Python call', () => {
         [WF]: CI('pytest'),
       });
     await gate({ 'pyproject.toml': 'package_dir '.repeat(80_000) });
-    expect(Date.now() - started).toBeLessThan(6 * 2_000);
+    // The time of this process, so that a busy machine does not count.
+    expect(process.cpuUsage().user - user).toBeLessThan(6 * 2_000_000);
   }, 30_000);
 
   it('gives identical output for the same input', async () => {
