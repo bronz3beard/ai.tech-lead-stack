@@ -1,0 +1,270 @@
+=== src/summarize.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "test": "vitest run" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" }
+}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm ci
+      - run: npm test
+--- src/server.ts
+import http from 'node:http';
+import { summarize } from './summarize';
+
+http.createServer(async (_req, res) => res.end(await summarize('news'))).listen(3000);
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+>>> no tick: only empty texts
+--- test/summarize.test.ts
+import { describe, expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('gives nothing for nothing', async () => {
+  expect(await summarize('')).toBe('');
+  expect(await summarize('   ')).toBe('');
+});
+>>> tick: an empty text and a real one
+--- test/summarize.test.ts
+import { describe, expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('gives nothing for nothing', async () => {
+  expect(await summarize('')).toBe('');
+});
+it('gives the answer', async () => {
+  expect(await summarize('The launch date is 4 May.')).toBe('ok');
+});
+>>> tick: an empty text, and no way out for it
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { describe, expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('gives the answer', async () => {
+  expect(await summarize('')).toBe('ok');
+});
+>>> tick: a value that is not written out
+--- test/summarize.test.ts
+import { describe, expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+import { sampleText } from './sample';
+
+it('gives the answer', async () => {
+  expect(await summarize(sampleText())).toBe('ok');
+});
+--- test/sample.ts
+import { readFileSync } from 'node:fs';
+
+export const sampleText = () => readFileSync('test/sample.txt', 'utf8');
+>>> no tick: a text that is too short, or none
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+const MIN = 3;
+export async function summarize(text?: string) {
+  if (!text || text.length < MIN) throw new Error('too short');
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { describe, expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('needs a text', async () => {
+  await expect(summarize()).rejects.toThrow('too short');
+  await expect(summarize('ab')).rejects.toThrow('too short');
+});
+>>> no tick: a text that is too long
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (text.length > 8000) {
+    throw new Error('too long');
+  }
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { describe, expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('needs a short text', async () => {
+  await expect(summarize('a'.repeat(9000))).rejects.toThrow('too long');
+});
+>>> tick: a guard that the text passes
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (typeof text !== 'string' || text.length > 8000) throw new Error('no text');
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { describe, expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('gives the answer', async () => {
+  expect(await summarize('a')).toBe('ok');
+});
+>>> no tick: the call is in a branch that no text comes to
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  let out = '';
+  if (text.trim().length > 0) {
+    const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+    out = res.choices[0].message.content ?? '';
+  }
+  return out;
+}
+--- test/summarize.test.ts
+import { describe, expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('gives nothing for nothing', async () => {
+  expect(await summarize(' ')).toBe('');
+});
+>>> no tick: empty texts through another function of the app
+--- src/digest.ts
+import { summarize } from './summarize';
+
+export async function digest(text: string) {
+  const answer = await summarize(text);
+  return `Digest: ${answer}`;
+}
+--- test/summarize.test.ts
+import { describe, expect, it, vi } from 'vitest';
+import { digest } from '../src/digest';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('gives nothing for nothing', async () => {
+  expect(await digest('')).toBe('Digest: ');
+});
+>>> tick: an empty text that another function of the app changes
+--- src/digest.ts
+import { summarize } from './summarize';
+
+export async function digest(text: string) {
+  const answer = await summarize(text || 'nothing new');
+  return `Digest: ${answer}`;
+}
+--- test/summarize.test.ts
+import { describe, expect, it, vi } from 'vitest';
+import { digest } from '../src/digest';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('gives an answer for nothing', async () => {
+  expect(await digest('')).toBe('Digest: ok');
+});

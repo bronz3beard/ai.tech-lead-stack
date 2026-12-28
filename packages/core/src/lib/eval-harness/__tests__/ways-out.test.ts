@@ -33,6 +33,19 @@ describe('what a test gives comes to the call', () => {
     ['if (text) { if (isLong) return model(text); }', "ask('a', true);", true],
     ['if (cache.has(text)) return model(text);', "ask('');", true],
     ['return model(text);', "ask('');", true],
+    ["if (!text.trim()) return ''; return model(text);", "ask(' ');", false],
+    ["if (!text.trim()) return ''; return model(text);", "ask('a');", true],
+    [
+      "if (!text) { throw new Error('x'); } return model(text);",
+      'ask();',
+      false,
+    ],
+    ["if (!text) log('none'); return model(text);", "ask('');", true],
+    [
+      'for (const c of text) if (!c) break; return model(text);',
+      "ask('');",
+      true,
+    ],
   ])('%s for %s', (body, test, wanted) => {
     expect(isReached(body, test)).toBe(wanted);
   });

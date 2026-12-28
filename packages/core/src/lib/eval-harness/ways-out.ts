@@ -1,14 +1,14 @@
 /**
  * Whether what a test gives comes as far as a call. The code of the app may
- * leave it out: `if (text.trim()) await ask(text)`. For each place that asks for
+ * leave before it: `if (!text.trim()) return ''`. For each place that asks for
  * a function on the way, the values there are followed, and a test is no proof
- * of the call when every one of them surely leaves it out. What is not known
+ * of the call when every one of them surely leaves first. What is not known
  * goes on. TypeScript AST only, pure.
  */
 import ts from 'typescript';
 
-import { isFunction } from './callees';
-import { usesOf } from './callers';
+import { functionBehind, isFunction } from './callees';
+import { namedAs, placesIn, usesOf } from './callers';
 import { outerOf } from './checks';
 import {
   holds,
@@ -18,12 +18,22 @@ import {
   valuesGiven,
 } from './given-values';
 import type { Sources } from './trace-client';
+import { writtenAt } from './variables';
 
 /** So many ways to one place are told apart, through so many functions, and so
  * many steps are taken for one call: beyond that it is not known. */
 const MAX_WAYS = 100;
 const MAX_DEPTH = 50;
 const MAX_STEPS = 5_000;
+
+/** `export default ask`, `module.exports = { ask }`: it is only given on. */
+function isGivenOn(e: ts.Node): boolean {
+  let n = e;
+  while (!ts.isStatement(n) && !ts.isFunctionLike(n)) n = n.parent;
+  return (
+    ts.isExportAssignment(n) || /^(?:module\.)?exports\b/.test(n.getText())
+  );
+}
 
 export function waysOut(sources: Sources) {
   type Fn = ts.FunctionLikeDeclaration;
@@ -49,6 +59,37 @@ export function waysOut(sources: Sources) {
     const known = new Map<Fn, Scope[]>();
     const isCut = () => ++steps > MAX_STEPS;
 
+    /** Whether a statement surely ends the code around it, and how. */
+    function endOf(s: ts.Statement, scope: Scope): 'throw' | 'leave' | null {
+      if (isCut()) return null;
+      if (ts.isThrowStatement(s)) return 'throw';
+      if (
+        ts.isReturnStatement(s) ||
+        ts.isContinueStatement(s) ||
+        ts.isBreakStatement(s)
+      )
+        return 'leave';
+      if (ts.isBlock(s)) return endIn(s.statements, scope);
+      if (ts.isIfStatement(s)) {
+        const is = holds(valueOf(s.expression, scope));
+        const then = is === false ? null : endOf(s.thenStatement, scope);
+        const other =
+          is === true || !s.elseStatement
+            ? null
+            : endOf(s.elseStatement, scope);
+        if (is === undefined) return then && other;
+        return is ? then : other;
+      }
+      return null;
+    }
+    const endIn = (all: readonly ts.Statement[], scope: Scope) => {
+      for (const s of all) {
+        const end = endOf(s, scope);
+        if (end) return end;
+      }
+      return null;
+    };
+
     /** The values around the body of a function, for each way to it. */
     function waysInto(fn: Fn): Scope[] {
       const before = known.get(fn);
@@ -57,17 +98,43 @@ export function waysOut(sources: Sources) {
       known.set(fn, [NOTHING]);
       if (depth === MAX_DEPTH) return [NOTHING];
       depth += 1;
-      const ways = waysByUse(fn);
+      const outer = outerOf(fn);
+      const by = outer.parent;
+      // `it('…', async () => { … })`
+      const isGiven = ts.isCallExpression(by) && by.expression !== outer;
+      const ways = isGiven ? waysTo(by) : waysByUse(fn);
       depth -= 1;
       const some = ways.length > MAX_WAYS ? [NOTHING] : ways;
       known.set(fn, some);
       return some;
     }
+    /** Where the files that the check loads ask for a function: `ask`,
+     * `llm.ask`, and `ask` of `const { ask } = await import('./llm')`. */
+    function usesHere(fn: Fn): ts.Expression[] {
+      const name = namedAs(fn)?.getText();
+      if (!name) return [];
+      const isOwn = (e: ts.Expression) => {
+        const at = ts.isIdentifier(e) && writtenAt(e);
+        const isPart = !!at && ts.isObjectBindingPattern(at);
+        return isPart || functionBehind(e, sources) === fn;
+      };
+      const all = [
+        ...usesOf(fn, sources).filter((e) =>
+          files.has(e.getSourceFile().fileName)
+        ),
+        ...[...files].flatMap((f) => {
+          const places = placesIn(sources.get(f)!);
+          const asked = places.get(`.${name}`) ?? [];
+          return [...asked, ...(places.get(name) ?? []).filter(isOwn)];
+        }),
+      ];
+      return [...new Set(all)].filter(
+        (e) =>
+          !isGivenOn(e) && (e.getSourceFile().fileName !== check || isRun(e))
+      );
+    }
     function waysByUse(fn: Fn): Scope[] {
-      const own = usesOf(fn, sources).filter((e) => {
-        const { fileName } = e.getSourceFile();
-        return files.has(fileName) && (fileName !== check || isRun(e));
-      });
+      const own = usesHere(fn);
       if (own.length === 0) return isUsed(fn) ? [NOTHING] : [];
       return own.flatMap((use) => {
         const e = outerOf(use);
@@ -90,11 +157,17 @@ export function waysOut(sources: Sources) {
       const { parent: p } = n;
       const only = (condition: ts.Expression, wanted: boolean) =>
         holds(valueOf(condition, scope)) === !wanted ? [] : [scope];
+      if (ts.isBlock(p) || ts.isCaseOrDefaultClause(p)) {
+        const all: readonly ts.Statement[] = p.statements;
+        const before = all.slice(0, all.indexOf(n as ts.Statement));
+        return endIn(before, scope) ? [] : [scope];
+      }
       if (ts.isIfStatement(p) && n !== p.expression)
         return only(p.expression, n === p.thenStatement);
       return [scope];
     }
-    /** The values around a place, for each way that comes to it. */
+    /** The values around a place, for each way to it that does not leave
+     * before. */
     function waysTo(n: ts.Node): Scope[] {
       const { parent: p } = n;
       if (ts.isSourceFile(p)) return [NOTHING];

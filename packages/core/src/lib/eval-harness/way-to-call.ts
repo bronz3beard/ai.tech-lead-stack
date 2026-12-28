@@ -9,6 +9,7 @@ import ts from 'typescript';
 
 import { callsByLine, lineOf, oncePer, unwrap } from './ast';
 import { declaredAs } from './classify-provider';
+import { callAt } from './detect-direct-calls';
 import { reaches, resolveImport } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import {
@@ -33,10 +34,11 @@ import {
 } from './sure-uses';
 import { ANY_REQUEST, type Mocks } from './test-mocks';
 import { sdkOf } from './trace-client';
+import { waysOut } from './ways-out';
 
-/** A call, with its line when that is known. */
+/** A call, with its line and its name when they are known. */
 export type Place = Pick<Touchpoint, 'file'> &
-  Partial<Pick<Touchpoint, 'line'>>;
+  Partial<Pick<Touchpoint, 'line' | 'callee'>>;
 
 /** A name of another module, or the whole module without a name. */
 type Imported = Pick<Use, 'specifier'> & Partial<Pick<Use, 'name'>>;
@@ -252,8 +254,10 @@ interface Ways {
 /** No real part of an app is below more paths. */
 const MAX_BASES = 10;
 /** Follows files, and parts of files, to all that they use. */
-function followIn(sources: Sources, isIdle: (n: ts.Node) => boolean) {
-  const ofCheck = checkReader(isIdle);
+function followIn(
+  sources: Sources,
+  ofCheck: Pick<typeof ofCode, 'sureUses' | 'membersAsked' | 'requests'>
+) {
   // Many tests go the same ways, so each is looked up once.
   const known = new WeakMap<Use, Target | null>();
   const targetOf = (from: string, wanted: Use): Target | null => {
@@ -403,7 +407,9 @@ export function surelyRuns({
   /** Whether a loop or a call goes over a list with nothing in it. */
   isIdle?: (n: ts.Node) => boolean;
 }) {
-  const follow = followIn(sources, isIdle);
+  const ofCheck = checkReader(isIdle);
+  const follow = followIn(sources, ofCheck);
+  const comesAsFar = waysOut(sources);
   /** Whether the model behind the call may be another one: a mock replaces all
    * requests, a package that makes them, or something that the call names. */
   const isFaked = (call: ts.Node, mocks: Mocks): boolean => {
@@ -439,13 +445,28 @@ export function surelyRuns({
       if (before) before.push(part);
       else parts.set(fileName, [part]);
     }
-    return ({ file, line }) => {
+    const isUsed = (n: ts.Node): boolean => {
+      let part = n;
+      while (part.parent && !seen.has(part)) part = part.parent;
+      return seen.has(part) && isAsked(n, part);
+    };
+    const files = new Set(
+      [...seen.keys()].filter((n) => typeof n === 'string')
+    );
+    const isPassed = comesAsFar({
+      check: from,
+      files,
+      isRun: ofCheck.isRun,
+      isUsed,
+    });
+    return ({ file, line, callee }) => {
       // The file itself is what checks, not what is checked.
       if (file === from) return false;
       const sf = sources.get(file);
       if (!isRead || !sf || line === undefined)
         return reaches({ graph, from, to: file, without });
       const calls = (callsByLine(sf).get(line) ?? []).map((c) => c.node);
+      const own = callee && callAt(sf, { line, callee });
       const lineAt = (position: number) =>
         sf.getLineAndCharacterOfPosition(position).line + 1;
       const isRunIn = (part: ts.Node) =>
@@ -464,6 +485,7 @@ export function surelyRuns({
         );
       return (
         isReached &&
+        (calls.length === 0 || (own ? [own] : calls).some(isPassed)) &&
         !(isMeasured && mocks && calls.some((c) => isFaked(c, mocks)))
       );
     };

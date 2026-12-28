@@ -20,12 +20,9 @@ export async function ask(q: string) {
   const gaps = graph.gaps.filter((g) => g.touchpointId === id);
   return { present, gaps: gaps.map((g) => g.requirement) };
 }
-const [, , wrong] = DETECTOR_LIMITS.find(
-  ([name]) => name === 'Tests and evals'
-) ?? ['', '', ''];
 
 describe('the limits of the checks for tests and evals', () => {
-  it('a test that ends in the code of the app before the call', async () => {
+  it('a test that ends in the code of the app before the call is no proof', async () => {
     const { present } = await checksOf({
       'package.json': '{ "scripts": { "test": "vitest run" } }',
       'src/ask.test.ts': `import { expect, it } from 'vitest';
@@ -33,8 +30,7 @@ import { ask } from './ask';
 it('gives nothing for nothing', async () => expect(await ask(' ')).toBe(''));
 `,
     });
-    expect(present).toContain('CL-TEST');
-    expect(wrong).toContain('before the call');
+    expect(present).not.toContain('CL-TEST');
   });
 
   it('an eval that only prints is unknown', async () => {

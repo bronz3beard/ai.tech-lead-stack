@@ -32,7 +32,7 @@ export function namedAs(fn: ts.Node): ts.Node | undefined {
 const MAX_USES = 200;
 
 /** Every place of a file that names something: `run`, and `.run` for a part. */
-const placesIn = oncePer((sf: ts.SourceFile) => {
+export const placesIn = oncePer((sf: ts.SourceFile) => {
   const out = new Map<string, ts.Expression[]>();
   const add = (key: string, e: ts.Expression) => {
     const known = out.get(key);
