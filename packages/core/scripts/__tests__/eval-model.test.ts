@@ -80,6 +80,14 @@ it.each([
   choose({ run: fake({ loaded: ['big:95b'] }).run });
   expect(process.env.LOCAL_MODEL_ENDPOINT).toBe(endpoint);
 });
+it('drops an old context size when Ollama does not show one', () => {
+  process.env.LOCAL_MODEL_CONTEXT_TOKENS = '200000';
+  const { run } = fake({ loaded: ['big:95b'] });
+  const noContext: Ollama = (args) =>
+    run(args)?.replace('CONTEXT    ', '').replace('32768    ', '') ?? null;
+  expect(choose({ run: noContext }).chosen?.id).toBe('big:95b');
+  expect(process.env.LOCAL_MODEL_CONTEXT_TOKENS).toBeUndefined();
+});
 it('without a key and without Ollama it warns and does not fail', () => {
   const { chosen, said } = choose({ run: () => null });
   expect(chosen).toBeNull();

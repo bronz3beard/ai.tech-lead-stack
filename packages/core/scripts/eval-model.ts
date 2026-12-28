@@ -110,6 +110,8 @@ export function evalModel({
       .find(([n]) => n === name)
       ?.find((c) => /^\d{4,}$/.test(c));
     if (context) process.env.LOCAL_MODEL_CONTEXT_TOKENS = context;
+    // A value from the settings may be for another model.
+    else delete process.env.LOCAL_MODEL_CONTEXT_TOKENS;
     return { id: name, isLocal: true };
   }
   say(
