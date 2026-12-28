@@ -29,7 +29,7 @@ export async function evalPrompts(
     options: { prompt: { type: 'string' }, model: { type: 'string' } },
   });
   const files = PROMPTS.filter(
-    (file) => !values.prompt || nameOf(file) === values.prompt
+    (file) => values.prompt === undefined || nameOf(file) === values.prompt
   );
   // Without this a typing error would end as "nothing failed".
   if (!files.length)

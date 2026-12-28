@@ -44,6 +44,23 @@ it.each([
   60_000
 );
 
+it('stops at an empty case name, which would run and pay for every case', () => {
+  // An empty key counts as none, and wins over the one in a .env file.
+  const keys = {
+    ANTHROPIC_API_KEY: '',
+    GEMINI_API_KEY: '',
+    GOOGLE_GENERATIVE_AI_API_KEY: '',
+    OPENAI_API_KEY: '',
+  };
+  const { status, stderr } = spawnSync(
+    process.execPath,
+    [TSX, path.join(FOLDER, 'eval.ts'), '--case', ''],
+    { encoding: 'utf8', env: { PATH: process.env.PATH, ...keys } }
+  );
+  expect(stderr).toContain('No eval case with id "".');
+  expect(status).toBe(1);
+}, 60_000);
+
 it('does not run when another script imports it', () => {
   const { status, stdout, stderr } = start(importer);
   expect({ status, stdout, stderr }).toEqual({

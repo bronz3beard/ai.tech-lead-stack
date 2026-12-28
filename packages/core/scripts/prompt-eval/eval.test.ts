@@ -91,10 +91,13 @@ it('counts the cases that fail and shows the answer', async () => {
   expect(said).toContain('15+ years of React required.');
 });
 
-it('stops at a prompt that has no cases: nothing measured is not a pass', async () => {
+it.each([
+  ['a prompt that has no cases: nothing measured is not a pass', 'hr-jd'],
+  ['an empty name, which would run and pay for every case', ''],
+])('stops at %s', async (_label, prompt) => {
   answerWith((c) => c.good[0]);
   await expect(
-    evalPrompts(['--prompt', 'hr-jd', '--model', 'small:4b'], run)
+    evalPrompts(['--prompt', prompt, '--model', 'small:4b'], run)
   ).rejects.toThrow('hr-jd-drafter');
   expect(calls).toEqual([]);
 });

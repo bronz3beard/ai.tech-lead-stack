@@ -195,9 +195,9 @@ async function main(): Promise<number> {
     if (!options.json) console.log(line);
   };
 
-  const cases = options.caseId
-    ? EVAL_CASES.filter((evalCase) => evalCase.id === options.caseId)
-    : EVAL_CASES;
+  const cases = EVAL_CASES.filter(
+    ({ id }) => options.caseId === undefined || id === options.caseId
+  );
   if (cases.length === 0) {
     console.error(`No eval case with id "${options.caseId}".`);
     return 1;
