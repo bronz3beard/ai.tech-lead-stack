@@ -562,3 +562,44 @@ from app.api import app
 if __name__ == "__main__":
     res = TestClient(app).post("/summary", params={"text": "The invoice is due Monday."})
     print(res.text)
+>>> no eval tick: Python, only the status of an address
+--- evals/smoke.py
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+res = TestClient(app).post("/summary", params={"text": "The invoice is due Monday."})
+if res.status_code != 200:
+    raise SystemExit(1)
+print(res.text)
+>>> no eval tick: Python, a test that wants only the status
+--- evals/test_answers.py
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+def test_answers():
+    res = TestClient(app).post("/summary", params={"text": "The invoice is due Monday."})
+    assert res.status_code == 200, res.text
+>>> eval tick: Python, the status and a word in the answer
+--- evals/test_answers.py
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+def test_answers():
+    res = TestClient(app).post("/summary", params={"text": "The invoice is due Monday."})
+    assert res.status_code == 200 and "Monday" in res.text
+>>> eval tick: Python, a TestCase that asks an address
+--- evals/test_answers.py
+import unittest
+
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+class TestAnswers(unittest.TestCase):
+    def test_answers(self):
+        res = TestClient(app).post("/summary", params={"text": "The invoice is due Monday."})
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("Monday", res.text)

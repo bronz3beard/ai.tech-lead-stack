@@ -34,6 +34,17 @@ const onlyCall = (text: string, open: number): string | undefined => {
   return nextSign(name, 0, ' =,') === name.length ? name : undefined;
 };
 
+/** `res.status_code == 200` says nothing about the answer. */
+const STATUS =
+  /\.\s{0,9}(?:status(?:_code)?\s{0,9}(?:[=!<>]=|[<>]|in\b)|ok\b|is_success\b)/g;
+/** Whether a line compares something other than the status of a request. */
+const comparesText = (text: string): boolean => {
+  const claim = text.slice(0, nextSign(text, 0, ','));
+  const rest = claim.replace(STATUS, ' ');
+  if (/\.\s*assert[A-Z]/.test(rest)) return !/\.\s*status/.test(rest);
+  return compares(rest === claim ? rest : rest.replace(/^\s*assert\b/, ' '));
+};
+
 /** More names in one line, or more values for one name, no person wrote. */
 const MAX_NAMES = 50;
 const MAX_DEPTH = 5;
@@ -172,10 +183,10 @@ export function pythonAnswers({
     // It asks for the answer in another way, such as an address of the app.
     return all.some((part) =>
       statementsOf(part).some(
-        ({ line, word }) =>
-          !/^\s*if\s+__name__\b/.test(line.text) &&
+        ({ line: { text }, word }) =>
+          !/^\s*(?:if\s+__name__|raise)\b/.test(text) &&
           word !== 'for' &&
-          compares(line.text)
+          comparesText(text)
       )
     );
   };
