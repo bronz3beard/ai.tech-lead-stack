@@ -84,6 +84,28 @@ describe.each(Object.entries(CASES))('an eval: %s', (_, c) => {
   });
 });
 
+it('is no eval when an evaluation page of the product uses it', () => {
+  const c = CASES.Ruby;
+  const files = {
+    [c.file]: c.code,
+    'lib/eval.rb':
+      'require_relative "ask"\nclass Checker\n  def go = Asker.new.ask(c, "q")\nend\nChecker.new.go\n',
+    'app/evaluation_page.rb':
+      'require_relative "../lib/eval"\nChecker.new.go\n',
+  };
+  expect(verdictsOf({ files, file: c.file })['CL-EVAL']).toBe(
+    'unknown app/evaluation_page.rb lib/eval.rb'
+  );
+});
+it('may be a script that reads its arguments', () => {
+  const c = CASES.PHP;
+  const text = `${c.eval[1]}$name = $_SERVER["argv"][1];\n`;
+  const files = { ...c.project, [c.file]: c.code, [c.eval[0]]: text };
+  expect(verdictsOf({ files, file: c.file })['CL-EVAL']).toBe(
+    `present ${c.eval[0]}`
+  );
+});
+
 it('says only what it knows of a prompt or a language it has no rules for', () => {
   const place = { id: 'x', line: 1 } as const;
   const verdicts = languageVerdicts({
@@ -140,6 +162,15 @@ describe('known limits', () => {
           'package main\nimport "example.com/x/ask"\nfunc main() { ask.Total(1) }\n',
       },
       'present evals/main.go',
+    ],
+    [
+      'a worker of the product named eval',
+      'CL-EVAL',
+      {
+        'cmd/eval-worker/main.go':
+          'package main\nimport "example.com/x/ask"\nfunc main() { for range jobs { ask.Ask(c, "q") } }\n',
+      },
+      'present cmd/eval-worker/main.go',
     ],
     [
       'a target of make',

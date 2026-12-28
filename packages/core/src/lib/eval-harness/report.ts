@@ -117,8 +117,8 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Evals in other languages',
-    'an eval without an eval word or a known eval tool in its path, code or settings (the missing eval shows as absent)',
-    'an eval that uses the file of the call, but not the call; a product with an eval word in the names of its own files gives `?`',
+    'an eval without an eval word or a known eval tool in its path, code or settings (the missing eval shows as absent); one that only `evaluation`, `evaluate` or `evaluator` in its path, or the name of a tool in its code, shows to be one gives `?`',
+    'an eval that uses the file of the call, but not the call; a program of the product with `eval` or `evals` in its path that waits for no requests',
   ],
   [
     'Keys and model ids',

@@ -19,6 +19,11 @@ it.each([
     `${USE}def main():\n    ask("q")\n\nif __name__ == "__main__":\n    main()\n`,
   ],
   ['a test', 'evals/test_answers.py', `${USE}def test_a():\n    ask("q")\n`],
+  [
+    'a script with a long signature before its call',
+    'evals/run.py',
+    `${USE}def total(\n    a: int,\n) -> int:\n    return a\n\nask("q")\n`,
+  ],
 ])('confirms %s that runs the call', async (_, file, text) => {
   expect(await evalState({ [file]: text })).toBe('present');
 });
@@ -34,6 +39,27 @@ it.each([
     `${USE}def check():\n    return ask("q")\n`,
   ],
   ['data', 'evals/ask.json', '[]'],
+  [
+    'a task with a signature over many lines',
+    'evals/tasks.py',
+    `${USE}@shared_task\ndef score(\n    employee_id: int,\n) -> str:\n    return ask(f"{employee_id}")\n`,
+  ],
+  [
+    'a task with a text over many lines',
+    'evals/tasks.py',
+    `${USE}def score(employee_id):\n    prompt = f"""\nRate {employee_id}.\n"""\n    return ask(prompt)\n`,
+  ],
+  [
+    'a task of a product that has evaluations',
+    'evaluation/tasks.py',
+    `${USE}ask("q")\n`,
+  ],
+  ['a script named evaluate', 'scripts/evaluate.py', `${USE}ask("q")\n`],
+  [
+    'a server',
+    'evals/app.py',
+    `${USE}app = FastAPI()\n\n@app.post("/v1")\ndef score(q):\n    return ask(q)\n\nif __name__ == "__main__":\n    uvicorn.run(app)\n`,
+  ],
 ])('does not take %s for one', async (_, file, text) => {
   expect(await evalState({ [file]: text })).toBe(`unknown ${file}`);
 });

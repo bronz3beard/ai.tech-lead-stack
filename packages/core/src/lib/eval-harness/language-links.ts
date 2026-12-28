@@ -334,8 +334,16 @@ function readDotnet({ file, lexed: { code } }: { file: string; lexed: Lexed }) {
   };
 }
 
+/** How a text block starts, with the word that ends it. */
+export const TEXT_BLOCKS = {
+  php: /<<<[ \t]*["']?(\w+)/,
+  ruby: /<<[~-]?["']?([A-Z]\w*)/,
+} as const;
 /** Code without its text blocks (`<<<EOT`), which the lexer does not know. */
-function withoutTextBlocks({ code, uncommented }: Lexed, opening: RegExp) {
+export function withoutTextBlocks(
+  { code, uncommented }: Lexed,
+  opening: RegExp
+) {
   const raw = uncommented.split('\n');
   let end = '';
   const lines = code.split('\n').map((line, i) => {
@@ -376,7 +384,7 @@ const phpNames = outerNames(
 );
 function readPhp({ file, lexed }: { file: string; lexed: Lexed }) {
   // One sign for `A\B`, `A::b` and `$a->b`.
-  const code = phpOnly(withoutTextBlocks(lexed, /<<<[ \t]*["']?(\w+)/))
+  const code = phpOnly(withoutTextBlocks(lexed, TEXT_BLOCKS.php))
     // `\A\B` is the full name. `\B` alone belongs to no namespace.
     .replace(/(?<![\w\\])\\(?=\w+\\)/g, ' ')
     .replace(/\\|::|\??->/g, '.');
@@ -417,7 +425,7 @@ function nestedNames(code: string, declaration: RegExp) {
 
 const RUBY_ENDS = /^__END__\r?$/m;
 function readRuby({ file, lexed }: { file: string; lexed: Lexed }) {
-  const blocks = withoutTextBlocks(lexed, /<<[~-]?["']?([A-Z]\w*)/);
+  const blocks = withoutTextBlocks(lexed, TEXT_BLOCKS.ruby);
   const strings = withoutLiterals(blocks, '%[wWiIqQr]?');
   // A `/` after a sign or one of these words starts a pattern, no division.
   const code = strings

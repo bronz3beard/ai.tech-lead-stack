@@ -459,6 +459,11 @@ describe('files that look like an eval', () => {
       file,
     })['CL-EVAL'];
   const ASK = 'import "example.com/x/ask"\n';
+  const SERVER = `package main\n${ASK}func main() {\n\thttp.HandleFunc("/v1", func(w http.ResponseWriter, r *http.Request) { ask.Ask(c, "q") })\n\thttp.ListenAndServe(":80", nil)\n}\n`;
+  const form = (name: string) =>
+    `<?php\n\nnamespace App;\n\nuse Shop\\Ask;\n\nclass ${name} extends Component\n{\n    public function save()\n    {\n        $asker = new Ask();\n        $asker->ask($c, "q");\n    }\n}\n`;
+  const job = (more: string) =>
+    `class EvalsJob\n  def perform(id)\n    Asker.new.ask(c, id)\n  end\n${more}end\n`;
   it.each<[string, string, Files, string]>([
     [
       'code of the product that evaluates expressions',
@@ -528,6 +533,104 @@ describe('files that look like an eval', () => {
           'pub fn x() {}\n#[test]\nfn a() { crate::ask::ask(real); }\n',
       },
       'present src/evals.rs',
+    ],
+    // Only `eval` and `evals` prove an eval: products have evaluations too.
+    [
+      'a server with evaluation in its name',
+      'Go',
+      { 'cmd/evaluation-api/main.go': SERVER },
+      'unknown cmd/evaluation-api/main.go',
+    ],
+    [
+      'a program with evaluation in its name',
+      'Go',
+      {
+        'services/evaluation/main.go': `package main\n${ASK}func main() { run(ask.Ask) }\n`,
+      },
+      'unknown services/evaluation/main.go',
+    ],
+    [
+      'a program with evaluate in its name',
+      'Go',
+      {
+        'cmd/evaluate/main.go': `package main\n${ASK}func main() { ask.Ask(c, "q") }\n`,
+      },
+      'unknown cmd/evaluate/main.go',
+    ],
+    [
+      'a server in a folder named eval',
+      'Go',
+      { 'services/eval/main.go': SERVER },
+      'unknown services/eval/main.go',
+    ],
+    [
+      'cases next to a server of the product',
+      'Go',
+      {
+        'cmd/evaluation-api/main.go':
+          'package main\nfunc main() { http.ListenAndServe(":80", nil) }\n',
+        'evals/cases.json': '[]',
+      },
+      'unknown evals/cases.json',
+    ],
+    // A line in the first column that starts no statement ends no body.
+    [
+      'a form of the product',
+      'PHP',
+      { 'app/Livewire/EvaluationForm.php': form('EvaluationForm') },
+      'unknown app/Livewire/EvaluationForm.php',
+    ],
+    [
+      'a class with its brace on the next line',
+      'PHP',
+      { 'app/Evals/Form.php': form('Form') },
+      'unknown app/Evals/Form.php',
+    ],
+    [
+      'a readonly class',
+      'PHP',
+      { 'app/Evals/Form.php': form('Form').replace('class', 'readonly class') },
+      'unknown app/Evals/Form.php',
+    ],
+    [
+      'a class with a text block',
+      'PHP',
+      {
+        'app/Evals/Form.php': form('Form').replace(
+          '$asker',
+          '$text = <<<EOT\nRate this.\nEOT;\n        $asker'
+        ),
+      },
+      'unknown app/Evals/Form.php',
+    ],
+    [
+      'a script with a function before its call',
+      'PHP',
+      {
+        'evals/run.php':
+          '<?php\nuse Shop\\Ask;\nfunction total($n)\n{\n    return $n;\n}\n(new Ask())->ask($c, "q");\n',
+      },
+      'present evals/run.php',
+    ],
+    [
+      'a job with private in the first column',
+      'Ruby',
+      {
+        'app/jobs/evals_job.rb': job(
+          'private\n  def client\n    Asker\n  end\n'
+        ),
+      },
+      'unknown app/jobs/evals_job.rb',
+    ],
+    [
+      'a job with a text block',
+      'Ruby',
+      {
+        'app/jobs/evals_job.rb': job(
+          '  def text\n    <<~TEXT\nRate this.\nTEXT\n    Asker\n  end\n'
+        ),
+      },
+      'unknown app/jobs/evals_job.rb',
     ],
   ])('%s', (_, name, files, want) => {
     expect(judge(name, files)).toBe(want);

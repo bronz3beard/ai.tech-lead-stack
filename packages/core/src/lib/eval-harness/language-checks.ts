@@ -27,13 +27,22 @@ export const MAX_NAMED = 3;
 /** Tools that run evals, by the names they have in code, settings and files. */
 export const EVAL_TOOLS =
   /\b(?:promptfoo|deepeval|ragas\b|braintrust|langsmith|inspect_ai|autoevals|trulens|evalite|giskard|phoenix\.evals|Extensions\.AI\.Evaluation)/i;
-const EVAL_WORDS = new Set(['eval', 'evals', 'evaluation', 'evaluations']);
+const EVAL_WORDS = new Set(['eval', 'evals']);
+/** Words that products use too: an evaluation of an employee, a rule. */
+const MAYBE_EVAL_WORDS = new Set(
+  'evaluation evaluations evaluate evaluator evaluators'.split(' ')
+);
+const hasWord = (file: string, words: ReadonlySet<string>) =>
+  (file.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+/g) ?? []).some((word) =>
+    words.has(word.toLowerCase())
+  );
 /** `evals/a.json`, `eval_ask.py`, `AnswerEval.java`, `run-evals.sh`. */
+export const isSurelyNamedEval = (file: string) => hasWord(file, EVAL_WORDS);
+/** The same, or a name that may mean an eval: `evaluate.py`. */
 export const isNamedEval = (file: string) =>
   EVAL_TOOLS.test(file) ||
-  (file.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+/g) ?? []).some((word) =>
-    EVAL_WORDS.has(word.toLowerCase())
-  );
+  isSurelyNamedEval(file) ||
+  hasWord(file, MAYBE_EVAL_WORDS);
 /** Text for an agent, such as `.claude/commands/eval-harness.md`. */
 const isAgentText = (file: string) => /^\.[^/]+\/.*\.mdc?$/.test(file);
 

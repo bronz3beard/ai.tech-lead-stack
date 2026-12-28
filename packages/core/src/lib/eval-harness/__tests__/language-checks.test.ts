@@ -380,13 +380,13 @@ describe('evalEvidence', () => {
     'run-evals.sh',
     'ask.eval.ts',
     'evaluation/run.py',
+    'scripts/evaluate.py',
+    'src/Evaluator.java',
     'promptfooconfig.yaml',
   ])('takes %s for a possible eval', (file) => {
     expect(inFiles(file)).toEqual([file]);
   });
   it.each([
-    'expr/evaluate.go',
-    'src/Evaluator.java',
     'app/retrieval.py',
     'src/medieval.rs',
     // What the toolbox itself puts into a project: text for an agent.

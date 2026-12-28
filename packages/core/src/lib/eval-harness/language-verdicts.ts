@@ -14,6 +14,7 @@ import {
   ciFor,
   EVAL_TOOLS,
   isNamedEval,
+  isSurelyNamedEval,
   MAX_NAMED,
   TEST_MARKS,
 } from './language-checks';
@@ -22,11 +23,13 @@ import {
   languageOf,
   linksOf,
   mentions,
+  TEXT_BLOCKS,
   type Unit,
   unitsOf,
+  withoutTextBlocks,
 } from './language-links';
 import { isProjectFile, runsTest } from './language-runs';
-import { lex } from './lex';
+import { lex, type Lexed } from './lex';
 import type { Note } from './note';
 import { isParsed } from './required-controls';
 import { isTestPath } from './walk';
@@ -247,16 +250,20 @@ const PROGRAMS: Readonly<Record<string, RegExp>> = {
   swift: /@main\b/,
   dart: /^[\w<>? \t]{0,60}\bmain\(/m,
 };
+/** Something that waits for requests: a part of the product, not an eval. */
+const SERVES =
+  /\b(?:listen\w*|serve\w*|HandleFunc|NewServer|embeddedServer|FastAPI|Flask|Starlette|run_app|MapGet|MapPost)[ \t]{0,9}\(|\b(?:SpringApplication|SpringBootApplication|Javalin|WebApplication|HttpServer|HttpListener|TcpListener|axum|actix_web|rocket|uvicorn|gunicorn|streamlit|gradio|Sinatra|WEBrick|Rack|Bandit|Cowboy|Plug|Vapor)\b|\b(?:gin|fiber|chi|mux)\.\w|\$_(?:GET|POST|REQUEST)\b/i;
 /** A line that only declares something, or loads other code. */
 const DECLARES =
-  /^(?:@|(?:(?:async[ \t]+)?def|class|module|defmodule|function|final|abstract|interface|trait|enum|import|from|require\w*|include\w*|use|using|alias|namespace)\b)/;
+  /^(?:@|(?:(?:async[ \t]+)?def|class|module|defmodule|function|readonly|private|protected|public|final|abstract|interface|trait|enum|import|from|require\w*|include\w*|use|using|alias|namespace)\b)/;
 const NAMED = /^(?:async[ \t]+)?(?:def|function|class)[ \t]+(\w+)/gm;
 /** The names in the code that runs when a script is started. */
 function namesAtTop(code: string) {
   const names = new Set<string>();
   let isBody = false;
   for (const line of code.split('\n')) {
-    if (/^\S/.test(line)) isBody = DECLARES.test(line);
+    // These signs start no statement: the line goes on with what is above it.
+    if (/^[^\s{})\]"']/.test(line)) isBody = DECLARES.test(line);
     if (!isBody) for (const name of line.match(/\w+/g) ?? []) names.add(name);
   }
   return names;
@@ -271,6 +278,8 @@ interface EvalFile {
   unit?: Unit;
   isTest: boolean;
   isProgram: boolean;
+  /** Its name alone does not say it, or it waits for requests. */
+  isDoubtful: boolean;
   /** The names a script uses when it is started. */
   top: ReadonlySet<string>;
   /** Code that is no eval and no test uses it. */
@@ -279,21 +288,27 @@ interface EvalFile {
 function evalFile({
   id,
   language,
-  code,
+  lexed,
   unit,
 }: Pick<EvalFile, 'id' | 'language' | 'unit'> & {
-  code: string;
+  lexed: Lexed;
 }): Omit<EvalFile, 'isProduct'> {
   const program = PROGRAMS[language];
+  const code =
+    language === 'php' || language === 'ruby'
+      ? withoutTextBlocks(lexed, TEXT_BLOCKS[language])
+      : lexed.code;
+  const file = fileOf({ file: id });
   return {
     id,
-    file: fileOf({ file: id }),
+    file,
     language,
     unit,
     isTest:
       (TEST_MARKS[language]?.test(code) ?? false) ||
       (unit !== undefined && holdsTests(unit)),
     isProgram: (program?.test(code) ?? false) || id.endsWith('/main.swift'),
+    isDoubtful: !isSurelyNamedEval(file) || SERVES.test(code),
     top: program ? new Set() : namesAtTop(code),
   };
 }
@@ -324,11 +339,14 @@ function evalVerdict({
   const others = code.filter((e) => e.file !== t.file);
   // Where the product itself evaluates something, a test with that word in its
   // name is an ordinary test.
-  const isWordOfProduct = code.some((e) => e.isProduct);
+  const isWordOfProduct = code.some(
+    (e) => e.isProduct && isSurelyNamedEval(e.file)
+  );
   const proof = others.filter(
     (e) =>
       users.has(e.id) &&
       !e.isProduct &&
+      !e.isDoubtful &&
       (e.isTest ? !isWordOfProduct : e.isProgram || startsUse(e))
   );
   if (proof.length)
@@ -353,9 +371,10 @@ function evalVerdict({
   );
   const hasEval = others.some(
     (e) =>
-      e.isTest ||
-      e.isProgram ||
-      (e.top.size > 0 && isNamedEval(path.posix.dirname(e.file)))
+      !e.isDoubtful &&
+      (e.isTest ||
+        e.isProgram ||
+        (e.top.size > 0 && isSurelyNamedEval(path.posix.dirname(e.file))))
   );
   const maybe = evals.filter((f) =>
     files.has(f) ? mayUse.has(f) : f === t.file || !hasEval || mayBelong(f)
@@ -468,7 +487,7 @@ export function languageVerdicts({
                 isSwitch,
                 isSure:
                   holds &&
-                  !isNamedEval(file) &&
+                  !isSurelyNamedEval(file) &&
                   !mayNotRun(unit, textOf.get(file) ?? ''),
                 isOutside: mayReach,
               },
@@ -533,18 +552,14 @@ export function languageVerdicts({
   const evalFiles = [
     ...units
       .filter((u) => isEval.has(fileOf(u)))
-      .map((unit) =>
-        evalFile({ ...unit, id: unit.file, code: unit.lexed.code, unit })
-      ),
+      .map((unit) => evalFile({ ...unit, id: unit.file, unit })),
     ...texts
       .filter((t) => t.file.endsWith('.py') && isEval.has(t.file))
-      .map((t) =>
-        evalFile({ id: t.file, language: 'python', code: lex(t).code })
-      ),
+      .map((t) => evalFile({ id: t.file, language: 'python', lexed: lex(t) })),
   ].map((e): EvalFile => ({
     ...e,
     isProduct: [...usersOf(e.id)].some(
-      (f) => f !== e.id && !isTestPath(f) && !isEval.has(f)
+      (f) => f !== e.id && !isTestPath(f) && !isSurelyNamedEval(f)
     ),
   }));
   return touchpoints
