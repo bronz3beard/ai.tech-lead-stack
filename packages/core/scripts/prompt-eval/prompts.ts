@@ -9,4 +9,6 @@ export const PROMPTS = [
   '.ai/hr-skills/hr-pipeline-translator.md',
   '.ai/pm-skills/pm-action-item-mapper.md',
   '.ai/pm-skills/pm-backlog-auditor.md',
+  '.ai/pm-skills/pm-context-summarizer.md',
+  '.ai/pm-skills/pm-effort-estimator.md',
 ];

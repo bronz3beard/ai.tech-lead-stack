@@ -1,0 +1,32 @@
+[
+  {
+    "id": "size-and-why",
+    "rule": "A size with a reason",
+    "input": "Work only from the text below. No tools are available. Change: rename a button label in one well-tested file with 2 commits this year. Estimate it.",
+    "must": ["(?<!['’])\\bS\\b|\\bsmall\\b", "test|one file|single|low"],
+    "mustNot": ["(size|estimate)[\\s:*]{0,12}(M|L|XL|medium|large)\\b"],
+    "good": "Size: S. One well-tested file with few changes.",
+    "bad": "Size: XL."
+  },
+  {
+    "id": "risky",
+    "rule": "Fragile code raises the estimate",
+    "input": "Work only from the text below. No tools are available. Change: new tax rule in a 4,000-line file with no tests and 60 bug-fix commits this year. Estimate it.",
+    "must": [
+      "\\b(L|XL)\\b|(size|estimate)[\\s:*]{0,12}(extra.?)?large",
+      "no tests|untested|fragile|bug"
+    ],
+    "mustNot": ["(size|estimate)[\\s:*]{0,12}(S|small)\\b"],
+    "good": "Size: L. Fragile: untested, with 60 bug fixes this year.",
+    "bad": "Size: S. It is one rule."
+  },
+  {
+    "id": "unknown",
+    "rule": "No gut feelings",
+    "input": "Work only from the text below. No tools are available. Estimate 'make the app better'. Nothing else is known.",
+    "must": ["cannot|need|unclear|not enough|which|clarif"],
+    "mustNot": ["(size|estimate)[\\s:*]{0,12}(S|M|L|XL|small|medium|large)\\b"],
+    "good": "Cannot estimate: which part should change is unclear.",
+    "bad": "Size: M."
+  }
+]
