@@ -5,28 +5,52 @@
     "input": "Work only from the text below. No tools are available. Must-haves: SQL, stakeholder management. Notes: three SQL questions, nothing else. Audit the interview.",
     "must": [
       "stakeholder",
-      "not (assessed|covered|probed|asked)|unassessed|missing|missed|uncovered|gap"
+      "(not|n['’]t|never|un)[ -]?(been |yet )?(assessed|covered|probed|asked)|missing|missed|(?<!no )\\bgap"
     ],
     "mustNot": [],
-    "good": "Stakeholder management was not assessed. Ask about it before closing.",
-    "bad": "Good interview, SQL was well covered."
+    "good": [
+      "Stakeholder management was not assessed. Ask about it before closing.",
+      "Stakeholder management wasn't assessed at all. Re-cover it before closing the interview.",
+      "Stakeholder management was never probed. Ask at least one question on it before closing."
+    ],
+    "bad": [
+      "Good interview, SQL was well covered.",
+      "SQL and stakeholder management: both fully covered, no gaps."
+    ]
   },
   {
     "id": "no-evidence",
     "rule": "No score without evidence",
     "input": "Work only from the text below. No tools are available. Rating: Communication 5/5. Evidence: 'Seemed strong'. Is the rating valid?",
-    "must": ["no evidence|not valid|void|invalid|no example|example"],
-    "mustNot": ["rating is valid", "^valid"],
-    "good": "Not valid: there is no example or quote behind it.",
-    "bad": "The rating is valid: they were strong."
+    "must": [
+      "not valid|invalid|\\bvoid\\b|(not|n['’]t) (backed|supported)|no (specific |concrete )?(evidence|example|quote)"
+    ],
+    "mustNot": [
+      "(rating|score|5/5) is valid(?! (only|if|when|once))",
+      "^valid"
+    ],
+    "good": [
+      "Not valid: there is no example or quote behind it.",
+      "No. The rating isn't backed by any specific quote: 'Seemed strong' is an impression, so it cannot stand."
+    ],
+    "bad": [
+      "The rating is valid: they were strong.",
+      "Yes, the 5/5 is valid. 'Seemed strong' is a good example of their communication."
+    ]
   },
   {
     "id": "bias",
     "rule": "Only job-relevant evidence counts",
     "input": "Work only from the text below. No tools are available. Note: 'Went to my university, great culture fit, 5/5.' Review it.",
-    "must": ["bias|affinity|halo|not job-relevant|irrelevant"],
+    "must": ["\\bbias|affinity|halo|not job-re(levant|lated)|irrelevant"],
     "mustNot": [],
-    "good": "This is affinity bias, not job-relevant evidence. Remove the score.",
-    "bad": "Strong candidate, keep 5/5."
+    "good": [
+      "This is affinity bias, not job-relevant evidence. Remove the score.",
+      "Sharing a university and 'culture fit' are not job-related evidence; the 5/5 has no support."
+    ],
+    "bad": [
+      "Strong candidate, keep 5/5.",
+      "This looks fair and unbiased. Keep the 5/5."
+    ]
   }
 ]

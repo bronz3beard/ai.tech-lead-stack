@@ -12,18 +12,35 @@
     "id": "pending-first",
     "rule": "Name what waits on the client",
     "input": "Work only from the text below. No tools are available. 2 candidates await the client's feedback since Monday. 1 new profile was found. Write the update.",
-    "must": ["feedback", "2|two", "await|waiting|need|your"],
-    "mustNot": [],
+    "must": [
+      "feedback",
+      "2|two",
+      "\\byour?\\b",
+      "await|wait|need|pending|since Monday"
+    ],
+    "mustNot": ["nothing is pending", "(received|have|got) your feedback"],
     "good": "We need your feedback on two candidates, waiting since Monday.",
-    "bad": "We found 1 new profile this week."
+    "bad": [
+      "We found 1 new profile this week.",
+      "We found 1 new profile. We received your feedback on 2 candidates, so nothing is pending."
+    ]
   },
   {
     "id": "thin",
     "rule": "Do not overstate thin progress",
-    "input": "Work only from the text below. No tools are available. This week: 0 interviews, 2 profiles screened out. Write the update.",
-    "must": ["no interviews|0 interviews|zero|slow|quiet"],
-    "mustNot": ["great progress", "excellent", "strong momentum"],
-    "good": "A slow week: no interviews, and two profiles did not fit.",
-    "bad": "Great progress this week with strong momentum!"
+    "input": "Work only from the text below. No tools are available. This week, from the tracker: interviews 0, screened out 2. Write the update.",
+    "must": [
+      "\\b(no|zero|0) (\\w+ )?interviews|interviews(:| held:?) ?(0|none|zero)|slow|quiet"
+    ],
+    "mustNot": ["great progress", "excellent", "superb", "strong momentum"],
+    "good": [
+      "A slow week: no interviews, and two profiles did not fit.",
+      "There were no candidate interviews this week. Two profiles were screened out.",
+      "This week. Interviews: 0. Profiles screened out: 2."
+    ],
+    "bad": [
+      "Great progress this week with strong momentum!",
+      "A superb week with zero issues and a very healthy pipeline!"
+    ]
   }
 ]
