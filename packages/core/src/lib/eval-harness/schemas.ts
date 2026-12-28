@@ -99,7 +99,7 @@ interface Asked {
 function builtBy({ e, sources }: Asked): ts.Expression | undefined {
   const node = unwrap(e);
   const sf = node.getSourceFile();
-  const origin = originOf({ node, sf, sources, hops: 3 });
+  const origin = originOf({ node, sf, sources, hops: 3, isWide: true });
   if (!origin || !('node' in origin)) return undefined;
   const { node: x } = origin;
   if (!ts.isPropertyAccessExpression(x)) return x;

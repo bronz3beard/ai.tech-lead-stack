@@ -204,9 +204,22 @@ export function importedAs(from: Imported): Exported | undefined {
 }
 const valueIn = (x: Exported | undefined) =>
   x && ts.isFunctionDeclaration(x) ? undefined : x;
-/** The same for a value only. */
-export const importedValue = (from: Imported): ts.Expression | undefined =>
-  valueIn(importedAs(from));
+/** The value that an imported name stands for, when the file that a relative
+ * import names exports it itself: no other file is looked at. */
+export function importedValue({ id, sources }: Imported) {
+  const sf = id.getSourceFile();
+  const from = importOf(sf, id.text);
+  const file =
+    from &&
+    resolveImport({
+      from: sf.fileName,
+      specifier: from.ref.specifier,
+      files: sources,
+    });
+  return file
+    ? valueIn(exportsOf(sources.get(file)!).get(from.name))
+    : undefined;
+}
 /** The value of `all.name` after `import * as all from './x'`. */
 export function namespaceValue(
   id: ts.Identifier,
@@ -227,17 +240,20 @@ export function originOf({
   sources,
   hops,
   steps = 8,
+  isWide = false,
 }: {
   node: ts.Expression;
   sf: ts.SourceFile;
   sources: Sources;
   hops: number;
   steps?: number;
+  /** Through an alias (`@/lib`) and `export … from` too. */
+  isWide?: boolean;
 }): Origin | null {
   if (steps === 0) return null;
   const x = unwrap(node);
   const follow = (next: ts.Expression) =>
-    originOf({ node: next, sf, sources, hops, steps: steps - 1 });
+    originOf({ node: next, sf, sources, hops, steps: steps - 1, isWide });
   if (
     ts.isPropertyAccessExpression(x) &&
     x.expression.kind === ts.SyntaxKind.ThisKeyword
@@ -252,7 +268,8 @@ export function originOf({
   if (!from) return null;
   const { specifier } = from.ref;
   if (isPackage(specifier)) return { specifier, name: from.name };
-  const value = hops > 0 ? importedValue({ id: x, sources }) : undefined;
+  const find = isWide ? (i: Imported) => valueIn(importedAs(i)) : importedValue;
+  const value = hops > 0 ? find({ id: x, sources }) : undefined;
   return value
     ? originOf({
         node: value,
@@ -260,6 +277,7 @@ export function originOf({
         sources,
         hops: hops - 1,
         steps: steps - 1,
+        isWide,
       })
     : null;
 }
