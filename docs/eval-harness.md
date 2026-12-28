@@ -117,8 +117,9 @@ table: `node_modules`, `.git`, `dist`, `build`, `.next`, `coverage`, `out`,
 the code). It discovers the stack from extensions and manifest names, then reads
 code (`.ts .tsx .mts .cts .js .mjs .cjs`) and prompt files. Test files
 (`__tests__/`, `*.test.*`, `*.spec.*`) and `package.json` files are kept apart
-for the control joins. TypeScript and JavaScript are read from their syntax
-tree; there is no type checker. Other languages are read as [below](#languages).
+for the control joins; a file with tests and another name joins them when a pull
+request may run it. TypeScript and JavaScript are read from their syntax tree;
+there is no type checker. Other languages are read as [below](#languages).
 
 | Class               | Found when                                                                                                                                                                                                                                                             | Id                                        |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
@@ -486,10 +487,15 @@ run only when the runner takes its name and each key that chooses files
 it. In settings with another form (`projects`, a list that depends on a
 condition, settings from a package), or when a key leaves the test out, the gate
 is unknown. For `mocha`, `ava`, `bun test` and `deno test` a key that chooses
-files makes it unknown. `CL-EVAL` is unknown where something looks like an eval
-and is not followed. That holds for every touchpoint when a script or a workflow
-with a name for evals (`evals`, `evaluate`) runs a program that is not on the
-list of the ladder table below (`evalite`, `promptfoo eval`, `braintrust eval`,
+files makes it unknown. A file with tests and another name (`checks/a.check.ts`)
+counts as a test when the settings take that name, or when `node --test` or
+`mocha` gets its path or a pattern for it. The gate is unknown when the runner
+gets only its folder, when it is in the folder `test` or the like that `mocha`,
+`ava` and Node take by themselves, or when it has no test and Node runs it as
+one. `CL-EVAL` is unknown where something looks like an eval and is not
+followed. That holds for every touchpoint when a script or a workflow with a
+name for evals (`evals`, `evaluate`) runs a program that is not on the list of
+the ladder table below (`evalite`, `promptfoo eval`, `braintrust eval`,
 `make eval`), a file that was not scanned (`dist/eval.js`), or a test runner
 with a config of its own; and when any other script or step runs a program with
 `eval` in its name or arguments. The same holds when an eval is in a file that

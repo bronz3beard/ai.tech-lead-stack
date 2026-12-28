@@ -23,6 +23,7 @@ import {
   ciGateControls,
   ciGateNotes,
   hookControls,
+  otherTests,
 } from './detect-gates';
 import {
   EVAL_KEY,
@@ -322,7 +323,7 @@ function safeguardNotes({
 export function collectControls({
   touchpoints: found,
   sources,
-  tests,
+  tests: named,
   python,
   meta,
   testSettings = [],
@@ -350,12 +351,13 @@ export function collectControls({
     ...(python?.graph ?? []),
   ]);
   const settings = settingsOf({ sources, manifests, texts: testSettings });
-  const repository = { manifests, sources, shellTexts, tests, settings };
+  const repository = { manifests, sources, shellTexts, tests: named, settings };
+  const tests = [...named, ...otherTests({ ...repository, workflows })];
   const records = meta.calibration;
   const judges = judgesIn({ graph, records, ...repository });
   const touchpoints = markJudges({ touchpoints: found, judges, manifests });
   const evals = evalRuns(repository);
-  const mocks = mocksOf({ ...repository, graph });
+  const mocks = mocksOf({ ...repository, tests, graph });
   // A file that a person still has to write proves nothing, so for the tests, evals
   // and judges it is not there. With a written test beside the open line it may prove
   // something: surely when that line is in another test, which alone is left out.
@@ -456,6 +458,7 @@ export function collectControls({
       mocks,
       ...meta,
       ...repository,
+      tests,
       sources: written,
     }),
   ];

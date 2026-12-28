@@ -21,7 +21,8 @@ import { languageOf } from './language-links';
 import { hasRules } from './prompt-evidence';
 import { SETTINGS_FILE } from './test-settings';
 
-const isTest = (rel: string) =>
+/** A test by the names that most runners take by themselves. */
+export const isTest = (rel: string) =>
   rel.split('/').includes('__tests__') || /\.(test|spec)\.[^/]+$/.test(rel);
 
 const UNPARSED = new Set([

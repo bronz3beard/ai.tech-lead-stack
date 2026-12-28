@@ -29,8 +29,17 @@ import { namedIn, namesIn } from './prompt-names';
 import { parseProblem } from './parse-problem';
 import { pythonStep } from './python-ci';
 import type { PythonTests } from './python-tests';
-import { runnersOf, runsOf, type Step, stepRuns } from './test-runs';
+import { hasTest, isProgram } from './test-files';
+import {
+  isGiven,
+  mayTakeOther,
+  runnersOf,
+  runsOf,
+  type Step,
+  stepRuns,
+} from './test-runs';
 import type { SettingsOf } from './test-settings';
+import { isTest } from './walk';
 
 export type Workflow =
   | {
@@ -543,6 +552,32 @@ export function runsTest({
   );
 }
 const NO_SHELLS: ReadonlyMap<string, string> = new Map();
+
+/** The files with tests that have no usual name for one, and that a pull request
+ * may run. Of a file without a test Node makes one test. */
+export function otherTests({
+  sources,
+  workflows,
+  ...repo
+}: {
+  sources: ReadonlyMap<string, ts.SourceFile>;
+  workflows: readonly Workflow[];
+  manifests: readonly Manifest[];
+  shellTexts: ReadonlyMap<string, string>;
+  settings: SettingsOf;
+}): string[] {
+  const runners = workflows
+    .flatMap(stepsOf)
+    .flatMap((step) => runsOf(step, repo).runners);
+  return [...sources].flatMap(([file, sf]) => {
+    if (isTest(file)) return [];
+    const isTaken = hasTest(sf)
+      ? runners.some((r) => mayTakeOther(r, file))
+      : isProgram(sf) &&
+        runners.some((r) => r.name === 'node --test' && isGiven(r, file));
+    return isTaken ? [file] : [];
+  });
+}
 
 interface GateInput {
   touchpoints: readonly (Pick<Touchpoint, 'id' | 'file' | 'class'> &

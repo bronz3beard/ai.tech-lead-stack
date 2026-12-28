@@ -26,6 +26,7 @@ import {
   RUNS_NO_OTHER,
 } from './shell-commands';
 import type { SettingsOf } from './test-settings';
+import { isTest, isTestPath } from './walk';
 
 /** A step of a workflow. */
 export interface Step {
@@ -386,6 +387,34 @@ export function namesTest({
   return all.includes(true) || (all.includes(null) ? null : false);
 }
 
+/** They run each file that they are given, whatever it is called. The others
+ * take only names that their settings know. */
+const TAKES_ANY_NAME = /^(?:node|mocha)/;
+/** A path to files, not to a folder. */
+const NAMES_FILES = /[*{?]|\.\w+$/;
+/** Whether a runner gets the file by a path or a pattern, and surely takes it
+ * whatever it is called. */
+export function isGiven(runner: Runner, file: string): boolean {
+  if (!TAKES_ANY_NAME.test(runner.name)) return false;
+  const paths = runner.tests.paths.filter((p) => NAMES_FILES.test(p));
+  return paths.length > 0 && namesTest({ runner, file, paths }) === true;
+}
+/** Their settings say which names they take. */
+const KNOWS_NAMES = /^(?:jest|vitest|playwright test)$/;
+/** Whether a runner may take a file with tests that has no usual name for one: by
+ * a path, by its settings, or in the folder `test`. */
+export function mayTakeOther(runner: Runner, file: string): boolean {
+  if (takes(runner, file) === 'no') return false;
+  const isNamed =
+    runner.tests.paths.length > 0 && namesTest({ runner, file }) !== false;
+  return (
+    isNamed ||
+    (KNOWS_NAMES.test(runner.name)
+      ? runner.takes?.(file) === true
+      : isTestPath(file))
+  );
+}
+
 /** Whether a runner takes the test `file`. */
 export function takes(runner: Runner, file: string): Answer {
   const { name, tests, at, isSure } = runner;
@@ -406,6 +435,7 @@ export function takes(runner: Runner, file: string): Answer {
     tests.isUnclear ||
     isOther ||
     (tests.paths.length > 0 && !isHit) ||
+    (!isTest(file) && !KNOWS_NAMES.test(name) && !isGiven(runner, file)) ||
     namesTest({ runner, file, paths: tests.leavesOut }) !== false ||
     tests.leavesOut.some((p) => !PLAIN.test(p)) ||
     !(runner.takes?.(file) ?? tests.configs.every(isUsual));
