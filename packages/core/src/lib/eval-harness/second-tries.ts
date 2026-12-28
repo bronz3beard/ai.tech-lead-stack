@@ -6,14 +6,13 @@
  */
 import ts from 'typescript';
 
-import { importsOf, objectKeys, oncePer } from './ast';
+import { objectKeys, oncePer } from './ast';
 import { functionBehind, isFunction } from './callees';
+import { namedAs, RUNS_ONCE, usesOf } from './callers';
 import { nameOf } from './checks';
 import { isSureRetry, reachesRetry } from './sure-retries';
-import { importersOf, importGraph } from './import-graph';
 import { RETRY_WRAPPERS } from './result-uses';
 import type { Sources } from './trace-client';
-import { isName } from './variables';
 
 export interface Again {
   form: string;
@@ -23,10 +22,6 @@ export interface Again {
 }
 
 const AGAIN = /retr(?:y|ies)|back_?off|attempt/i;
-/** They run a function once, or once for each item or event. */
-const ONCE =
-  /^(?:map|flatMap|forEach|filter|reduce|some|every|find|sort|from|then|finally|all|allSettled|race|get|post|put|patch|delete|head|options|use|route|on|once|addEventListener|addListener|subscribe|tool|dynamicTool|registerTool|registerPrompt|registerResource|setRequestHandler|action|command|describe|it|test|before(?:Each|All)?|after(?:Each|All)?|setTimeout|setImmediate|queueMicrotask|useCallback|useMemo|useEffect|startTransition|createServer|serve|listen|mutation|query|define[A-Z]\w*|create(?:Tool|Route|Handler|Action)\w*|waitUntil|limit|pMap|startActiveSpan|Promise)$/;
-
 const textOf = (n: ts.Node) => n.getText().slice(0, 200);
 
 /** Whether a known retry gets `given`, and surely runs it again when it
@@ -99,72 +94,14 @@ function mayRepeat({
   return isCaught || exits.asked > call.end || AGAIN.test(head);
 }
 
-/** The name of a function: its own, or that of what holds it. */
-function namedAs(fn: ts.Node): ts.Node | undefined {
-  if ((ts.isFunctionDeclaration(fn) || ts.isMethodDeclaration(fn)) && fn.name)
-    return fn.name;
-  const p = fn.parent;
-  const isHeld =
-    ts.isVariableDeclaration(p) ||
-    ts.isPropertyDeclaration(p) ||
-    ts.isPropertyAssignment(p);
-  return isHeld && p.initializer === fn ? p.name : undefined;
-}
-
 /** `@Retry({ attempts: 3 })`, `class RetryingClient`. */
 const saysAgain = (n: ts.Node) =>
   (ts.canHaveDecorators(n) &&
     ts.getDecorators(n)?.some((d) => AGAIN.test(textOf(d)))) ||
   (ts.isClassLike(n) && AGAIN.test(n.name?.text ?? ''));
 
-/** Every place of a file that names something: `run`, and `.run` for a part. */
-const placesIn = oncePer((sf: ts.SourceFile) => {
-  const out = new Map<string, ts.Expression[]>();
-  const add = (key: string, e: ts.Expression) => {
-    const known = out.get(key);
-    if (known) known.push(e);
-    else out.set(key, [e]);
-  };
-  const todo: ts.Node[] = [sf];
-  for (let n = todo.pop(); n; n = todo.pop()) {
-    if (ts.isPropertyAccessExpression(n)) add(`.${n.name.text}`, n);
-    else if (ts.isIdentifier(n) && !isName(n)) add(n.text, n);
-    ts.forEachChild(n, (c) => void todo.push(c));
-  }
-  return out;
-});
-
-const importers = oncePer((sources: Sources) =>
-  importersOf(importGraph([...sources.values()]))
-);
-
-/** Where the code names a function, here and in the files that import it. */
-function usesOf(fn: ts.FunctionLikeDeclaration, sources: Sources) {
-  const name = namedAs(fn);
-  const sf = fn.getSourceFile();
-  if (!name || !ts.isIdentifier(name)) return [];
-  const others = importers(sources).get(sf.fileName) ?? [];
-  const all = [sf, ...others.flatMap((f) => sources.get(f) ?? [])];
-  const isPart =
-    !ts.isFunctionDeclaration(fn) && !ts.isVariableDeclaration(name.parent);
-  if (isPart) return all.flatMap((f) => placesIn(f).get(`.${name.text}`) ?? []);
-  return all.flatMap((f) => {
-    const local = importsOf(f).flatMap((r) => [
-      r.defaultName,
-      ...r.named.filter((n) => n.imported === name.text).map((n) => n.local),
-    ]);
-    const names = new Set(f === sf ? [name.text] : local);
-    return [...names]
-      .flatMap((x) => (x && placesIn(f).get(x)) || [])
-      .filter((x) => functionBehind(x, sources) === fn);
-  });
-}
-
 /** How far a function is followed to the ones that call it. */
 const MAX_LEVELS = 3;
-/** How many places are read for one function. */
-const MAX_USES = 200;
-
 const isInside = (n: ts.Node, fn: ts.Node) =>
   n.getSourceFile() === fn.getSourceFile() &&
   n.pos >= fn.pos &&
@@ -199,7 +136,7 @@ function givenTo(e: ts.Node, place: Place): Again | null {
   const says =
     AGAIN.test(form) ||
     p.arguments?.some((a) => objectKeys(a).some((k) => AGAIN.test(k)));
-  if (says || !ONCE.test(form)) return { form, at: p, isSure: false };
+  if (says || !RUNS_ONCE.test(form)) return { form, at: p, isSure: false };
   return around(p, place);
 }
 
@@ -234,7 +171,7 @@ function readFunction(
   if (given || !name || place.levels === 0) return given;
   const uses = usesOf(fn, place.sources);
   const next = { ...place, levels: place.levels - 1 };
-  const all = uses.slice(0, MAX_USES).map((use): Again | null => {
+  const all = uses.map((use): Again | null => {
     let e: ts.Node = use;
     // `this.run.bind(this)`
     if (

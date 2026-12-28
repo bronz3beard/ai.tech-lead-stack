@@ -192,6 +192,121 @@ export function callMayCut(call: ts.CallExpression, sources: Sources): boolean {
   return own ? mayCut(own, sources) : !isKnown(call);
 }
 
+/** The statement that asks for what a call gives, or that is only the call. */
+function askedIn(call: ts.Node, steps = 3): ts.Statement | null {
+  let e = outerOf(call);
+  if (ts.isAwaitExpression(e.parent)) e = outerOf(e.parent);
+  if (ts.isExpressionStatement(e.parent)) return e.parent;
+  while (
+    ts.isPrefixUnaryExpression(e.parent) ||
+    (ts.isBinaryExpression(e.parent) && !isAssignment(e.parent)) ||
+    (ts.isPropertyAccessExpression(e.parent) && e.parent.expression === e)
+  )
+    e = outerOf(e.parent);
+  const p = e.parent;
+  if (ts.isVariableDeclaration(p) && steps > 0) {
+    const names = ts.isIdentifier(p.name)
+      ? [p.name]
+      : p.name.elements.flatMap((x) =>
+          ts.isBindingElement(x) && ts.isIdentifier(x.name) ? [x.name] : []
+        );
+    const reads = names.flatMap((name) => historyOf(name).read);
+    for (const read of reads) {
+      const by = askedIn(read, steps - 1);
+      if (by) return by;
+    }
+    return null;
+  }
+  // `invariant(isShort(doc), 'too long')`
+  if (ts.isCallExpression(p) && GUARD.test(nameOf(p.expression)))
+    return askedIn(p, 0);
+  const isAsked =
+    ts.isExpressionStatement(p) ||
+    ((ts.isIfStatement(p) || ts.isWhileStatement(p)) && p.expression === e);
+  return isAsked ? p : null;
+}
+
+const has = (n: ts.Node, is: (n: ts.Node) => boolean): boolean =>
+  is(n) || (ts.forEachChild(n, (c) => has(c, is)) ?? false);
+
+/** By call: many model calls may send one value. */
+const refusals = oncePer(
+  (_: Sources) => new Map<ts.CallExpression, ts.Statement | null>()
+);
+/** The statement that may stop the code, or keep the value back, by what `call`
+ * says: `if (!isShort(doc)) return`, `assertShort(doc)`. */
+function refusalBy(
+  call: ts.CallExpression,
+  sources: Sources
+): ts.Statement | null {
+  const all = refusals(sources);
+  const found = all.get(call);
+  if (found !== undefined) return found;
+  const by = callMayCut(call, sources) ? askedIn(call) : null;
+  const names = new Set(
+    call.arguments.map(rootOf).filter((name) => name !== undefined)
+  );
+  // `if (isGerman(doc)) system = 'Sei kurz.'` says nothing of the value.
+  const isAbout = (n: ts.Node) =>
+    ts.isReturnStatement(n) ||
+    ts.isThrowStatement(n) ||
+    ts.isBreakOrContinueStatement(n) ||
+    (ts.isCallExpression(n) && !isLog(n)) ||
+    (ts.isIdentifier(n) && names.has(n.text));
+  const { statement, thenStatement, elseStatement } = (by ?? {}) as Partial<
+    ts.IfStatement & ts.WhileStatement
+  >;
+  const refuses =
+    !!by &&
+    (ts.isExpressionStatement(by)
+      ? !isSent(call)
+      : !isIdle(by) &&
+        [statement, thenStatement, elseStatement].some(
+          (s) => s && has(s, isAbout)
+        ));
+  all.set(call, refuses ? by : null);
+  return refuses ? by : null;
+}
+
+/** Whether a value may not come to the model call `sent` because of what `call`,
+ * which gets it, says. */
+export function mayRefuse({
+  call,
+  isSize,
+  sent,
+  sources,
+}: {
+  call: ts.CallExpression;
+  /** It gets the length only. */
+  isSize: boolean;
+  sent: ts.CallExpression;
+  sources: Sources;
+}): boolean {
+  const by = call === sent ? null : refusalBy(call, sources);
+  if (!by || (isSize && ts.isExpressionStatement(by))) return false;
+  return by.getSourceFile() !== sent.getSourceFile() || by.pos < sent.pos;
+}
+
+/** Whether a function chooses the value or something else: `isShort(doc) ? doc :
+ * ''`. */
+export function mayChoose(
+  e: ts.ConditionalExpression,
+  sources: Sources
+): boolean {
+  const named = (n: ts.Node, name: string) =>
+    has(n, (x) => ts.isIdentifier(x) && x.text === name);
+  return has(
+    e.condition,
+    (n) =>
+      ts.isCallExpression(n) &&
+      callMayCut(n, sources) &&
+      n.arguments.some((a) => {
+        const name = rootOf(a);
+        return !!name && (named(e.whenTrue, name) || named(e.whenFalse, name));
+      })
+  );
+}
+
 /** The variable that `a`, `a.b` and `a[0].b` begin with. */
 function rootOf(e: ts.Node): string | undefined {
   let x = e;

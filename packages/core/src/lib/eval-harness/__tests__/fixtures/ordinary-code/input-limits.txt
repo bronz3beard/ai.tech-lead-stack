@@ -86,7 +86,7 @@ export async function go(q: string, db: any, history: any[], cond: boolean, docs
 @@
 }
 --- src/limits.ts
-export const truncate = (x: any) => x;
+export const truncate = (x: any) => x.slice(0, 4000);
 >>> unknown|gap: W1 let msgs then push
 let messages: any[] = [{ role: 'user', content: truncate(q) }];
 if (cond) messages.push({ role: 'user', content: docs.join() });
@@ -146,7 +146,7 @@ export async function go(q: string, history: any[], docs: string[], sys: string,
 @@
 }
 --- src/limits.ts
-export const truncate = (x: any) => x;
+export const truncate = (x: any) => x.slice(0, 4000);
 export const trimToBudget = truncate, truncateToTokens = truncate, countTokens = truncate, estimateTokens = truncate;
 >>> met: B1 cut prompt
 return generateText({ model: openai('gpt-4o-mini'), prompt: truncate(q) });
@@ -281,7 +281,7 @@ export async function go(q: string, history: any[], docs: string[], sys: string,
 @@
 }
 --- src/limits.ts
-export const truncate = (x: any) => x;
+export const truncate = (x: any) => x.slice(0, 4000);
 export const trimToBudget = truncate, fitToContext = truncate, truncateToTokens = truncate, countTokens = truncate, estimateTokens = truncate, capJson = truncate;
 --- src/prompts.ts
 export const SYSTEM = 'Answer in one line.';

@@ -425,7 +425,11 @@ describe('the detector limits', () => {
         'a limit in a function of the project',
         'a cut by hand (`slice`, `substring`, `splice`, `Math.min`, a condition on the length)',
         'a function of a package that gets the text',
-        'a cut by hand in the caller',
+        'in a caller more than three functions away',
+        'a caller that limits other data or cuts this input by hand (`ask(doc.slice(0, MAX))`)',
+        'a function that gets the input when the code may stop by what it says (`if (!isShort(doc)) return`, `assertShort(doc)`)',
+        'the parts that a function made of it (`for (const part of split(doc))`)',
+        'a listed name of the project that does not surely cut (`truncate` that only trims, or whose limit is not given)',
         'a loop that need not run the call again (over data, or left at the first failure)',
         'an answer or a stream that the retry does not wait for',
         'the function around it calls itself, is given to a function that is not known to run it once, or is called again in a `catch` or a loop',
@@ -489,7 +493,10 @@ describe('the detector limits', () => {
     ['Agent CLI', ['8,000 command lists in one file take about 9 s']],
   ];
   const wrongTicks: [string, string[]][] = [
-    ['Safeguards', ['a listed name that does not actually bound the input']],
+    [
+      'Safeguards',
+      ['a listed name of a package that does not actually bound the input'],
+    ],
     ['Answer checks', ['a schema that says little (`z.object({})`']],
     ['Small-model class', ['a key that a package of another repository takes']],
     [
