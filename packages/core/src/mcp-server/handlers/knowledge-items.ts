@@ -11,6 +11,23 @@ import { z } from 'zod';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { agentRepoRoot } from '../git-context.js';
 
+const slugArg = z.string().min(1);
+const readArgs = z.object({ slug: slugArg });
+const approveArgs = z.object({
+  slug: slugArg,
+  status: z.enum(['draft', 'human-approved', 'rejected']),
+  by: z.string().optional(),
+});
+const createArgs = z.object({
+  slug: slugArg,
+  summary: z.string().min(1),
+  artifacts: z.array(
+    z.object({ name: z.string().min(1), content: z.string() })
+  ),
+  references: z.array(z.string()).optional(),
+  tags: z.array(z.string()).optional(),
+  projectName: z.string().optional(),
+});
 const listArgs = z.object({
   projectName: z.string().optional(),
   limit: z.number().int().min(1).max(MAX_LIST_LIMIT).optional(),
@@ -31,6 +48,12 @@ function failed(what: string, error: unknown): CallToolResult {
   const text = `Failed to ${what}: ${message.split(os.homedir()).join('~')}`;
   return { content: [{ type: 'text', text }], isError: true };
 }
+
+/** Arguments of the wrong shape: which one, and why. Nothing was read or saved. */
+const refused = (error: z.ZodError): CallToolResult => ({
+  content: [{ type: 'text', text: z.prettifyError(error) }],
+  isError: true,
+});
 
 export class KnowledgeHandlers {
   private kiService: KiService;
@@ -69,11 +92,7 @@ export class KnowledgeHandlers {
     args: Record<string, unknown>
   ): Promise<CallToolResult> {
     const parsed = listArgs.safeParse(args);
-    if (!parsed.success)
-      return {
-        content: [{ type: 'text', text: z.prettifyError(parsed.error) }],
-        isError: true,
-      };
+    if (!parsed.success) return refused(parsed.error);
     try {
       const { items, total, nextOffset } =
         await this.kiService.listKnowledgeItemsReport(parsed.data);
@@ -97,11 +116,10 @@ export class KnowledgeHandlers {
   async handleApproveKnowledgeItem(
     args: Record<string, unknown>
   ): Promise<CallToolResult> {
+    const parsed = approveArgs.safeParse(args);
+    if (!parsed.success) return refused(parsed.error);
+    const { slug, status, by } = parsed.data;
     try {
-      const slug = args.slug as string;
-      const status = args.status as 'draft' | 'human-approved' | 'rejected';
-      const by = typeof args.by === 'string' ? args.by : undefined;
-
       await this.kiService.setApproval(slug, status, by);
 
       return {
@@ -115,7 +133,6 @@ export class KnowledgeHandlers {
     } catch (error) {
       // The package refuses an item whose files do not match its contentHash.
       // Its last sentence names its own command line, which tls users lack.
-      const slug = String(args.slug);
       const item = await this.kiService
         .readKnowledgeItem(slug)
         .catch(() => null);
@@ -136,7 +153,9 @@ export class KnowledgeHandlers {
   async handleReadKnowledgeItem(
     args: Record<string, unknown>
   ): Promise<CallToolResult> {
-    const slug = args.slug as string;
+    const parsed = readArgs.safeParse(args);
+    if (!parsed.success) return refused(parsed.error);
+    const { slug } = parsed.data;
     let item: KnowledgeItem | null;
     try {
       item = await this.kiService.readKnowledgeItem(slug);
@@ -182,14 +201,11 @@ export class KnowledgeHandlers {
   async handleCreateKnowledgeItem(
     args: Record<string, unknown>
   ): Promise<CallToolResult> {
-    const slug = args.slug as string;
-    const summary = args.summary as string;
-    const artifacts = args.artifacts as { name: string; content: string }[];
-    const references = args.references as string[] | undefined;
-    const tags = args.tags as string[] | undefined;
+    const parsed = createArgs.safeParse(args);
+    if (!parsed.success) return refused(parsed.error);
+    const { slug, summary, artifacts, references, tags } = parsed.data;
     const projectName =
-      (args.projectName as string | undefined) ||
-      (await this.defaultProjectName());
+      parsed.data.projectName || (await this.defaultProjectName());
 
     let item: KnowledgeItem;
     try {

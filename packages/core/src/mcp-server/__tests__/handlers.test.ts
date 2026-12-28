@@ -624,6 +624,67 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
   });
 });
 
+describe('knowledge item tools check their arguments', () => {
+  const store = () => {
+    const kiService = new KiService() as jest.Mocked<KiService>;
+    const handlers = new Handlers(
+      new FileSystemService('root') as jest.Mocked<FileSystemService>,
+      new Telemetry() as jest.Mocked<Telemetry>,
+      new AlignmentService('root') as jest.Mocked<AlignmentService>,
+      kiService
+    );
+    return { handlers, kiService };
+  };
+  const item = {
+    slug: 'a-note',
+    summary: 'A note',
+    artifacts: [{ name: 'note.md', content: '' }],
+  };
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it.each([
+    ['artifacts', { ...item, artifacts: 'x' }],
+    ['artifacts[0].content', { ...item, artifacts: [{ name: 'note.md' }] }],
+    ['tags', { ...item, tags: 'auth' }],
+    ['slug', { ...item, slug: undefined }],
+  ])(
+    'create_knowledge_item names a bad %s and saves nothing',
+    async (field, args) => {
+      const { handlers, kiService } = store();
+      const res = await handlers.handleCreateKnowledgeItem(args);
+      expect(kiService.upsertKnowledgeItem).not.toHaveBeenCalled();
+      expect(res.isError).toBe(true);
+      expect(res.content[0]).toMatchObject({
+        text: expect.stringContaining(`→ at ${field}`),
+      });
+    }
+  );
+
+  it('approve_knowledge_item names a bad status and changes nothing', async () => {
+    const { handlers, kiService } = store();
+    const res = await handlers.handleApproveKnowledgeItem({
+      slug: 'a-note',
+      status: 'yes',
+    });
+    expect(kiService.setApproval).not.toHaveBeenCalled();
+    expect(res.isError).toBe(true);
+    expect(res.content[0]).toMatchObject({
+      text: expect.stringContaining('→ at status'),
+    });
+  });
+
+  it('read_knowledge_item names a bad slug and reads nothing', async () => {
+    const { handlers, kiService } = store();
+    const res = await handlers.handleReadKnowledgeItem({ slug: ['a-note'] });
+    expect(kiService.readKnowledgeItem).not.toHaveBeenCalled();
+    expect(res.isError).toBe(true);
+    expect(res.content[0]).toMatchObject({
+      text: expect.stringContaining('→ at slug'),
+    });
+  });
+});
+
 describe('Handlers.evaluateHooks', () => {
   const originalCwd = process.cwd;
   let tmpDir = '';
