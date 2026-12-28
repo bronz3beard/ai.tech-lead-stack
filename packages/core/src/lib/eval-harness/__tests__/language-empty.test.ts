@@ -19,6 +19,7 @@ const CHECKS: Record<
       'if strings.TrimSpace(q) == "" {\n  return answer, ErrEmpty\n}',
       'if len(q) == 0 {\n  return answer, ErrEmpty\n}',
       'if c == nil || q == "" {\n  return answer, ErrEmpty\n}',
+      'switch q {\n case "":\n  return answer, nil\n}',
       'if !isQuestion(q) {\n  return answer, ErrEmpty\n}',
     ],
     goesOn: [
@@ -70,6 +71,7 @@ const CHECKS: Record<
       'if (q == "") throw new ArgumentException(nameof(q));',
       'if (q is null or "")\n {\n  return "";\n}',
       'if (q.Length == 0) return "";',
+      'ArgumentException.ThrowIfNullOrEmpty(q);',
     ],
     goesOn: [
       'if (q.Length > 4000) throw new TooLong();',

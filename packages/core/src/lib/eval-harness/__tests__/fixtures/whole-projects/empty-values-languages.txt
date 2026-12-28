@@ -25,6 +25,18 @@ public class Summarizer {
         return client.responses().create(params).output().toString();
     }
 }
+>>> no test tick: Java, a check in the function above the call
+--- src/test/java/shop/SummarizerTest.java
+package shop;
+
+class SummarizerTest {
+    private final OpenAIClient client = mock(OpenAIClient.class);
+
+    @Test
+    void givesNothingForNoText() {
+        assertEquals("", new Summarizer(client).summarize(""));
+    }
+}
 >>> test tick: Java, another test gives a text
 --- src/test/java/shop/SummarizerTest.java
 package shop;
@@ -40,6 +52,19 @@ class SummarizerTest {
     @Test
     void summarizes() {
         assertEquals("Short", new Summarizer(client).summarize("A long text"));
+    }
+}
+>>> no test tick: Java, nothing and an empty text in one test
+--- src/test/java/shop/SummarizerTest.java
+package shop;
+
+class SummarizerTest {
+    private final Summarizer summarizer = new Summarizer(mock(OpenAIClient.class));
+
+    @Test
+    void givesNothingForNoText() {
+        assertThat(summarizer.summarize(null)).isEmpty();
+        assertThat(summarizer.summarize("   ")).isEmpty();
     }
 }
 >>> test tick: Java, a list with a text
@@ -107,6 +132,18 @@ func validate(ticket string) error {
 		return ErrEmpty
 	}
 	return nil
+}
+>>> no test tick: Go, a function that checks the text
+--- triage/triage_test.go
+package triage
+
+import "testing"
+
+func TestEmpty(t *testing.T) {
+	_, err := New(fake).Triage(ctx, "", []string{"a"})
+	if err == nil {
+		t.Fatal("no error")
+	}
 }
 >>> test tick: Go, no tags
 --- triage/triage_test.go
@@ -180,6 +217,19 @@ class Titles(private val client: OpenAIClient) {
 
     private fun ask(body: String): String =
         client.responses().create(paramsOf(body)).outputText()
+}
+>>> no test tick: Kotlin, no text and an empty one
+--- src/test/kotlin/shop/TitlesTest.kt
+package shop
+
+class TitlesTest {
+    private val titles = Titles(mockk())
+
+    @Test
+    fun `gives a name to no text`() {
+        assertEquals("Untitled", titles.titleOf(null))
+        assertEquals("Untitled", titles.titleOf(text = ""))
+    }
 }
 >>> test tick: Kotlin, a text
 --- src/test/kotlin/shop/TitlesTest.kt

@@ -3,7 +3,7 @@
  * before it comes to the AI call, as in `if (text.isEmpty()) return "";`. For
  * the languages that are not parsed. Read with text patterns. Pure.
  */
-import { around, conditionOf, NOT } from './language-expressions';
+import { around, assignmentIn, conditionOf, NOT } from './language-expressions';
 import { statementAt } from './language-shown';
 import { type Code, closing, split } from './language-statements';
 import { LEAVES } from './language-ways';
@@ -47,6 +47,8 @@ const THROWS =
 /** `text`, `text.trim()`, `text == null ? "" : text.strip()` */
 const SAME =
   /^(?:[\s\S]*(?:\?|:|\belse)\s)?[&*$@]*(\w+)(?:\s*[?!]?\.\s*\w+[?!]?(?:\(\s*\))?)*;?$/;
+const LOGS =
+  /^(?:[\w$]+\.)*(?:\w*[lL]og\w*|\w*[pP]rint\w*|puts|pp?|echo|warn\w*|dump|dd|debug\w*|info)!?\b/;
 const IS_ELSE = /^(?:else|elsif)\b/;
 /** `let a = if text.is_empty() {`, `else if (…) {`, `elsif …` */
 const TEST =
@@ -123,8 +125,13 @@ function mayEnd({
   const i = statementAt(code, at);
   if (at - statements[fn].at > MAX_SIZE) return true;
   const outer = [i, ...around(statements, i)];
-  const isAbout = (text: string) =>
-    [...text.matchAll(/(?<![\w.@])[\p{L}_]\w*/gu)].some((m) => m[0] === name);
+  /** The parameter, and what holds the same value. */
+  const same = new Set([name]);
+  /** What other functions make of it. */
+  const made = new Set<string>();
+  const has = (text: string, names: ReadonlySet<string>) =>
+    [...text.matchAll(/(?<![\w.@])[\p{L}_]\w*/gu)].some((m) => names.has(m[0]));
+  const isAbout = (text: string) => has(text, same) || has(text, made);
   // An empty text is true there.
   const isTrue = /^(?:ruby|elixir)$/.test(syntax);
   const words = syntax === 'csharp' ? /&&|\|\|/g : /&&|\|\||\b(?:and|or)\b/g;
@@ -135,7 +142,12 @@ function mayEnd({
     const parts = (isWhole ? own.slice(1, -1) : own).replace(words, ',');
     return split(parts)
       .filter(isAbout)
-      .some((part) => holdsFor(part, kind, isTrue) !== !wanted);
+      .some((part) => {
+        const says = holdsFor(part, kind, isTrue);
+        return has(part, made)
+          ? says !== false || !/[<>]/.test(part)
+          : says !== !wanted;
+      });
   };
   for (let n = fn + 1; n < i; n++) {
     const { text, at: from, end, parent } = statements[n];
@@ -146,6 +158,9 @@ function mayEnd({
     if (c || other) {
       const isIf = c?.isIf ?? other?.[1] === 'if';
       const test = c?.test ?? other?.[2] ?? '';
+      // Go: `if err := check(text); err != nil {`
+      if (c?.first && isAbout(c.first))
+        for (const x of assignmentIn(c.first)?.names ?? []) made.add(x);
       if (isAround) {
         if (maySay(test, !isIf)) return true;
         continue;
@@ -166,6 +181,28 @@ function mayEnd({
     // before that of the call: `text.isEmpty() -> ""`.
     const isArm = /->|=>/.test(text) && CHOOSES.test(statements[parent].text);
     if (isAround || isArm) return true;
+    if (/^(?:switch|case|match|when)\b/.test(text)) {
+      if (LEAVES.test(code.text.slice(from, end))) return true;
+      continue;
+    }
+    const set = assignmentIn(text);
+    const own = set?.right.trim() ?? text.replace(/^(?:await|try!?)\s+/, '');
+    // `text ?: return ""`, `check(text)?;`, `try check(text)`
+    if (LEAVES.test(own) || THROWS.test(own) || /\?;?$|^try\s/.test(own))
+      return true;
+    if (set) {
+      const isSame = same.has(SAME.exec(own)?.[1] ?? '');
+      for (const x of set.names) (isSame ? same : made).add(x);
+      continue;
+    }
+    // `validate(text)`, `Objects.requireNonNull(text)`, but no `list.add(text)`
+    const isCheck =
+      /^(?:(?:\$?this|self|static|[A-Z]\w*)\s*\.\s*)*\w+[?!]?(?:\s*\(|\s+[\w$@"':])/.test(
+        own
+      );
+    const isOther =
+      kind === 'blank' && OF_NONE.test(own) && !OF_BLANK.test(own);
+    if (isCheck && !LOGS.test(own) && !isOther) return true;
   }
   // A condition in the statement itself: `text.isEmpty() ? "" : ask(text)`.
   const { at: from, end } = statements[i];
@@ -184,7 +221,7 @@ function mayEnd({
     /\s(if|unless)\s([\s\S]+)$/.exec(code.text.slice(at, end));
   if (behind && maySay(behind[2], behind[1] !== 'if')) return true;
   // It hands the empty value on to a function that may end with it.
-  const isSame = (value: string) => SAME.exec(value)?.[1] === name;
+  const isSame = (value: string) => same.has(SAME.exec(value)?.[1] ?? '');
   return (
     !!next &&
     getsNothing({ ...next, code, at }, (value) =>

@@ -65,6 +65,14 @@ func TestReply(t *testing.T) {
 	}
 	return strings.Join(all, "")
 }`,
+      'a switch': `func Reply(c openai.Client, text string) string {
+	switch text {
+	case "":
+		return ""
+	}
+	answer, _ := Ask(c, text)
+	return answer
+}`,
     },
     goesOn: {
       'a default': `func Reply(c openai.Client, text string) string {
@@ -124,6 +132,11 @@ class AskerTest {
         }
         return "";
     }`,
+      'a value of the class that may be missing': `    public String reply(String text) {
+        Objects.requireNonNull(text);
+        checkNotEmpty(text);
+        return ask(text);
+    }`,
     },
     goesOn: {
       'only a check that it is there': `    public String reply(String text) {
@@ -175,6 +188,10 @@ class AskerTest {
       'a when': `    fun reply(text: String): String = when {
         text.isEmpty() -> ""
         else -> ask(text)
+    }`,
+      'a takeIf': `    fun reply(text: String): String {
+        val own = text.takeIf { it.isNotBlank() } ?: return ""
+        return ask(own)
     }`,
     },
     goesOn: {
@@ -349,6 +366,11 @@ class AskerTest extends TestCase
     {
         return $text !== '' ? $this->ask($text) : '';
     }`,
+      'an own check': `    public function reply(string $text): string
+    {
+        $this->validate($text);
+        return $this->ask($text);
+    }`,
     },
     goesOn: {
       'a log': `    public function reply(string $text): string
@@ -407,6 +429,10 @@ async fn replies() {
         _ => ask(client, text).await,
     }
 }`,
+      'a check with a question mark': `pub async fn reply(client: &Client, text: &str) -> Result<String, Error> {
+    let text = checked(text)?;
+    ask(client, text).await
+}`,
     },
     goesOn: {
       'a value made of it': `pub async fn reply(client: &Client, text: &str) -> Result<String, Error> {
@@ -452,6 +478,10 @@ final class AskerTests: XCTestCase {
       'a choice on one line': `    func reply(to text: String) async throws -> String {
         return text.isEmpty ? "" : try await ask(text)
     }`,
+      'a check that throws': `    func reply(to text: String) async throws -> String {
+        try validate(text)
+        return try await ask(text)
+    }`,
     },
     goesOn: {
       'a print': `    func reply(to text: String) async throws -> String {
@@ -492,6 +522,11 @@ void main() {
     return ask(text);
   }`,
       'a choice on one line': `  Future<String> reply(String text) async => text.isEmpty ? '' : await ask(text);`,
+      'a check in a variable': `  Future<String> reply(String text) async {
+    final own = text.trim();
+    if (own.isEmpty) return '';
+    return ask(own);
+  }`,
     },
     goesOn: {
       'a check of the length': `  Future<String> reply(String text) async {
