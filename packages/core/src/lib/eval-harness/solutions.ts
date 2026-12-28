@@ -10,6 +10,7 @@ import ts from 'typescript';
 
 import { MODELS } from '../ai/constants';
 import type { Touchpoint } from './inventory-schema';
+import { languageFiles } from './language-solutions';
 import { NOT_WRITTEN } from './not-written';
 import { placeOf } from './prompt-names';
 import { expandAlias, type Manifest } from './package-scripts';
@@ -1040,14 +1041,8 @@ export function solutionFor({
             ? { ...file, code: NOT_A_PAGE + file.code }
             : file
         )
-    : [
-        {
-          path: at,
-          code:
-            requirement === 'CL-JUDGE'
-              ? JUDGE_IN_WORDS
-              : 'There is no code for this language yet.',
-        },
-      ];
+    : requirement === 'CL-JUDGE'
+      ? [{ path: at, code: JUDGE_IN_WORDS }]
+      : languageFiles({ place, requirement });
   return { ...recipe, files };
 }

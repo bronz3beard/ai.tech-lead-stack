@@ -2354,9 +2354,9 @@ it('gives no TypeScript code for another language', () => {
     file: 'main.go',
     line: 3,
   } as const;
-  expect(solutionFor({ place, requirement: 'CL-TYPE' }).files).toEqual([
-    { path: 'main.go:3', code: 'There is no code for this language yet.' },
-  ]);
+  const { files } = solutionFor({ place, requirement: 'CL-TYPE' });
+  expect(files.map((f) => f.path)).toEqual(['main.go:3']);
+  expect(files[0].code).not.toContain('zod');
 });
 
 it('throws for a pair without a recipe', () => {

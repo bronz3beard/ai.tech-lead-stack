@@ -88,6 +88,10 @@ const BY_EXTENSION = new Map(
     extensions.split(' ').map((e) => [e, syntax] as const)
   )
 );
+const syntaxOf = (file: string) =>
+  BY_EXTENSION.get(path.posix.extname(file).toLowerCase()) ?? C;
+/** What starts a comment line in the language of `file`. */
+export const commentMark = (file: string) => syntaxOf(file).line[0];
 
 export interface Lexed {
   /** The source with comments and string contents blanked; same length. */
@@ -128,7 +132,7 @@ function stringEnd({
 }
 
 export function lex({ file, text }: { file: string; text: string }): Lexed {
-  const syntax = BY_EXTENSION.get(path.posix.extname(file).toLowerCase()) ?? C;
+  const syntax = syntaxOf(file);
   const charLiterals = !syntax.strings.some((s) => s.open === "'");
   const strings: Lexed['strings'] = [];
   let code = '';
