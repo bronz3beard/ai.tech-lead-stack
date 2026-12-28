@@ -1,0 +1,115 @@
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import OpenAI from 'openai';
+import Anthropic from '@anthropic-ai/sdk';
+import { zodResponseFormat, zodTextFormat } from 'openai/helpers/zod';
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
+import { z } from 'zod';
+const S = z.object({ a: z.string() });
+const client = new OpenAI();
+const claude = new Anthropic();
+const messages = [{ role: 'user', content: 'x' }];
+export async function go(db: any, format: any) {
+@@
+}
+>>> met: chat parse with a schema
+const c = await client.chat.completions.parse({ model: 'gpt-5', messages, response_format: zodResponseFormat(S, 's') });
+return db.save(c.choices[0].message.parsed);
+>>> met: chat parse with a schema in a const
+const options = { model: 'gpt-5', messages, response_format: zodResponseFormat(S, 's') };
+const c = await client.chat.completions.parse(options);
+return db.save(c.choices[0].message.parsed);
+>>> gap: chat parse with any JSON
+const c = await client.chat.completions.parse({ model: 'gpt-5', messages, response_format: { type: 'json_object' } });
+return db.save(JSON.parse(c.choices[0].message.content!));
+>>> gap: chat parse with no format, read as data
+const c = await client.chat.completions.parse({ model: 'gpt-4o-mini', messages });
+return db.save(JSON.parse(c.choices[0].message.content!));
+>>> unknown: chat parse with a format that is passed in
+const c = await client.chat.completions.parse({ model: 'gpt-5', messages, response_format: format });
+return db.save(c.choices[0].message.parsed);
+>>> unknown: chat parse with options that are passed in
+const c = await client.chat.completions.parse({ ...format, model: 'gpt-4o-mini', messages });
+return db.save(c.choices[0].message.parsed);
+>>> met: responses parse with a schema
+const r = await client.responses.parse({ model: 'gpt-5', input: 'x', text: { format: zodTextFormat(S, 's') } });
+return db.save(r.output_parsed);
+>>> gap: responses parse with any JSON
+const r = await client.responses.parse({ model: 'gpt-5', input: 'x', text: { format: { type: 'json_object' } } });
+return db.save(JSON.parse(r.output_text));
+>>> gap: responses parse with no format, read as data
+const r = await client.responses.parse({ model: 'gpt-4o-mini', input: 'x' });
+return db.save(JSON.parse(r.output_text));
+>>> met: messages parse with a schema
+const m = await claude.messages.parse({ model: 'claude-opus-4-6', max_tokens: 9, messages, output_config: { format: zodOutputFormat(S) } });
+return db.save(m.parsed_output);
+>>> gap: messages parse with no format, read as data
+const m = await claude.messages.parse({ model: 'claude-haiku-4-5', max_tokens: 9, messages });
+return db.save(JSON.parse(m.content[0].text));
+>>> met: any JSON of chat parse, checked by hand
+const c = await client.chat.completions.parse({ model: 'gpt-5', messages, response_format: { type: 'json_object' } });
+return db.save(S.parse(JSON.parse(c.choices[0].message.content!)));
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import OpenAI from 'openai';
+const client = new OpenAI();
+@@
+>>> gap: chat parse with no format gives a text
+export const go = (q: string) => client.chat.completions.parse({ model: 'gpt-5', messages: [{ role: 'user', content: q }] });
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateObject, generateText, streamObject, jsonSchema, Output } from 'ai';
+import * as ai from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+import { Loose, Checked } from './shapes';
+const S = z.object({ a: z.string() });
+const model = openai('gpt-5');
+const check = (value: any) => (value.a ? { success: true, value } : { success: false, error: new Error('a') });
+export async function go(q: string, db: any, options: any) {
+@@
+}
+--- src/shapes.ts
+import { jsonSchema } from 'ai';
+export const Loose = jsonSchema<{ a: string }>({ type: 'object' });
+export const Checked = jsonSchema<{ a: string }>({ type: 'object' }, { validate: (v: any) => (v.a ? { success: true, value: v } : { success: false, error: new Error('a') }) });
+>>> unknown: a JSON schema alone
+const { object } = await generateObject({ model, schema: jsonSchema<any>({ type: 'object' }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema of the namespace
+const { object } = await ai.generateObject({ model, schema: ai.jsonSchema({ type: 'object' }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema in a const
+const shape = jsonSchema({ type: 'object' });
+const { object } = await generateObject({ model, schema: shape, prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema of another file
+const { object } = await generateObject({ model, schema: Loose, prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema for the output of a text
+const { output } = await generateText({ model, output: Output.object({ schema: jsonSchema({ type: 'object' }) }), prompt: q });
+return db.save(output);
+>>> unknown: a JSON schema for each part of a list
+const { output } = await generateText({ model, output: Output.array({ element: jsonSchema({ type: 'object' }) }), prompt: q });
+return db.save(output);
+>>> unknown: a JSON schema for one of two cases
+const { object } = await generateObject({ model, schema: q ? S : jsonSchema({ type: 'object' }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check is not given
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: undefined }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose options are passed in
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, options), prompt: q });
+return db.save(object);
+>>> met: a JSON schema with its own check
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: check }), prompt: q });
+return db.save(object);
+>>> met: a JSON schema of another file with its own check
+const { object } = await generateObject({ model, schema: Checked, prompt: q });
+return db.save(object);
+>>> met: a JSON schema alone, and the answer is checked
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }), prompt: q });
+return db.save(S.parse(object));
+>>> met: a schema for each part of a list
+const { output } = await generateText({ model, output: Output.array({ element: S }), prompt: q });
+return db.save(output);

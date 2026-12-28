@@ -9,7 +9,7 @@ import { oncePer, unwrap } from './ast';
 import { valuesOf } from './callees';
 import { nameOf } from './checks';
 import { declarationOf, namesIn } from './classify-provider';
-import { findOption } from './options';
+import { findOption, optionAt } from './options';
 import {
   importOf,
   isPackage,
@@ -168,8 +168,23 @@ function kindOnce(asked: Asked): Kind {
   return kind;
 }
 
-/** A schema that takes every value: it checks nothing. */
-export const takesAll = (asked: Asked) => kindOnce(asked) === 'any';
+/** Whether a schema of the AI SDK may take every value, so that it checks
+ * nothing. `jsonSchema(…)` only tells the model the shape: the answer is checked
+ * by the `validate` in its options, when there is one. */
+export function mayTakeAll(asked: Asked, steps = 8): boolean {
+  if (kindOnce(asked) === 'any') return true;
+  const made = steps > 0 ? builtBy(asked) : undefined;
+  if (made && ts.isConditionalExpression(made))
+    return [made.whenTrue, made.whenFalse].some((e) =>
+      mayTakeAll({ ...asked, e }, steps - 1)
+    );
+  return (
+    !!made &&
+    ts.isCallExpression(made) &&
+    nameOf(made.expression) === 'jsonSchema' &&
+    !optionAt(made.arguments[1], 'validate')
+  );
+}
 
 /** What a schema check gets: `S.parse(x)`, `v.parse(S, x)` of valibot or
  * `z.parse(S, x)`; undefined where no schema surely checks it. `isText`: the

@@ -257,7 +257,8 @@ function factsOf({
   const usesTools =
     /\.(?:runTools|toolRunner)$/.test(callee) ||
     (options.tools !== undefined && has(options.tools));
-  const usesSchema = callee.endsWith('.parse') || output === 'schema';
+  // `….parse` checks an answer only against a format that it is given.
+  const usesSchema = output === 'schema';
   return {
     class: options.embedding
       ? 'embedding'

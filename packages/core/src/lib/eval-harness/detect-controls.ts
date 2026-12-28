@@ -15,7 +15,7 @@ import { type Manifest, scriptParts, wordsOf } from './package-scripts';
 import { namedIn, namesIn, placeOf } from './prompt-names';
 import { optionAt, valueOf } from './options';
 import { useOfResult } from './result-uses';
-import { takesAll } from './schemas';
+import { mayTakeAll } from './schemas';
 import { hasTest } from './test-files';
 import { Mocks } from './test-mocks';
 import { Sources } from './trace-client';
@@ -235,31 +235,29 @@ function resultCalls(sf: ts.SourceFile, t: Call): ts.CallExpression[] {
   return call ? [call] : [];
 }
 
-/** What is done with each result of a touchpoint. */
-const usesOf = (sf: ts.SourceFile, t: Call, sources: Sources) =>
-  resultCalls(sf, t).map((call) => {
-    const isData =
-      t.class === 'structured-output' &&
-      !t.usesSchema &&
-      /^(?:generate|stream)(?:Object|Text)$/.test(t.callee);
-    return useOfResult({ call, sources, isData });
-  });
-
-/** Whether the schema at the call takes every value: `schema: z.any()`. */
-function takesAny(
-  sf: ts.SourceFile,
-  t: Call,
-  sources: ReadonlyMap<string, ts.SourceFile>
-): boolean {
+/** Whether the schema at the call may take every value: `schema: z.any()`. */
+function takesAny(sf: ts.SourceFile, t: Call, sources: Sources): boolean {
+  if (!t.usesSchema) return false;
   const options = callAt(sf, t)?.arguments[0];
   const output =
     optionAt(options, 'output') ?? optionAt(options, 'experimental_output');
   // `Output.object({ schema })`
   const made = output && valueOf(output);
   const at = made && ts.isCallExpression(made) ? made.arguments[0] : options;
-  const e = optionAt(at, 'schema');
-  return !!e && takesAll({ e, sources });
+  // `Output.array({ element })`
+  const e = optionAt(at, 'schema') ?? optionAt(at, 'element');
+  return !!e && mayTakeAll({ e, sources });
 }
+
+/** What is done with each result of a touchpoint. */
+const usesOf = (sf: ts.SourceFile, t: Call, sources: Sources) =>
+  resultCalls(sf, t).map((call) => {
+    const isData =
+      t.class === 'structured-output' &&
+      (!t.usesSchema || takesAny(sf, t, sources)) &&
+      /^(?:generate|stream)(?:Object|Text)$/.test(t.callee);
+    return useOfResult({ call, sources, isData });
+  });
 
 /** `CL-TYPE` is unknown for data that is used where a check may not have passed;
  * for an agent command that no call here runs (its output is read somewhere
@@ -279,11 +277,11 @@ export function typeNotes({
     const isAgent = t.class === 'agent-cli';
     const isText = isAgent || /^(?:text-generation|tool-use)$/.test(t.class);
     const isUnknown =
-      (t.usesSchema && takesAny(sf, t, sources)) ||
       uses.includes('unsure') ||
       (isText && uses.includes('open')) ||
       (isAgent && uses.length === 0);
-    if (!isUnknown || uses.includes('read')) return [];
+    const isRead = uses.includes('read');
+    if (!takesAny(sf, t, sources) && (!isUnknown || isRead)) return [];
     const evidence = [`${t.file}:${t.line}`];
     return unknownNote({ touchpointId: t.id, rung: 'CL-TYPE', evidence });
   });
@@ -311,10 +309,10 @@ export function typeControls({
       },
     ];
     const sf = sources.get(t.file);
-    if (['structured-output', 'embedding'].includes(t.class) && t.usesSchema)
-      return sf && takesAny(sf, t, sources)
-        ? []
-        : own('schema key at the call');
+    const isShaped =
+      ['structured-output', 'embedding'].includes(t.class) && t.usesSchema;
+    if (isShaped && !(sf && takesAny(sf, t, sources)))
+      return own('schema key at the call');
     if (!sf) return [];
     const uses = usesOf(sf, t, sources);
     const parse = uses[0]?.check;

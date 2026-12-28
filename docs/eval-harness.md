@@ -232,7 +232,9 @@ shape: `Output.object({ schema })`, `Output.array({ element })`,
 `Output.choice({ options })`, or `generateObject` with a `schema` or fixed
 `enum` values. `Output.json()` and `output: 'no-schema'` ask for JSON of any
 shape, so the answer still needs a check of its own, before its `output` or
-`object` is read. When the output cannot be read (passed in, imported or made by
+`object` is read. A `jsonSchema(…)` without `validate` only tells the model the
+shape: the SDK checks nothing, so `CL-TYPE` is `?` unless the code checks the
+answer itself. When the output cannot be read (passed in, imported or made by
 another function), `CL-TYPE` and the LR7 checks that were not met are unknown
 (`?`).
 
@@ -386,8 +388,9 @@ its whole member chain (`client.chat.completions.create(…)`), from the same
   not met are unknown (`?`). A plain-text format (`{ type: 'text' }`) is no
   output shape. JSON of any shape (`json_object`, Ollama's `'json'`) makes the
   call `structured-output` but does not earn `CL-TYPE`: nothing says what the
-  JSON holds. A chat message uses its chat's model, and the chat's `config`
-  unless it has its own.
+  JSON holds. The same goes for `….parse`: without a schema format it is a plain
+  call. A chat message uses its chat's model, and the chat's `config` unless it
+  has its own.
 - **Provider**: `ollama` is `local`, the others `cloud`, unless the client is
   given an address (`baseURL`, `endpoint`, `httpOptions.baseUrl`, `host`). A
   local one gives `local`, a known provider's host that provider, and one that

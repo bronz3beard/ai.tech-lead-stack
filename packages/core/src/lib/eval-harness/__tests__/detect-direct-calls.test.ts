@@ -104,11 +104,10 @@ describe('detectDirectCalls: every call form', () => {
         c.modelId,
       ])
     ).toEqual([[call, lines.length + 1, client, 'm-1']]);
+    // `….parse` without a format asks for no shape.
     const byName = /runTools|toolRunner/.test(call)
       ? 'tool-use'
-      : call.endsWith('.parse')
-        ? 'structured-output'
-        : 'text-generation';
+      : 'text-generation';
     expect(calls[0].class).toBe(embedding ? 'embedding' : byName);
   });
 });

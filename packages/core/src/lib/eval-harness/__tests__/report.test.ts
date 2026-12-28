@@ -438,7 +438,7 @@ describe('the detector limits', () => {
       'Answer checks',
       [
         'a `.parse` whose schema is not traced to zod or valibot (ajv, yup and joi',
-        'a schema that takes anything (`z.any()`)',
+        'a schema that may take anything (`z.any()`, `jsonSchema(…)` without `validate`)',
         'a check by hand (`Array.isArray`, `instanceof`',
         'an answer given to another function of a package',
         'a function of the project between the answer and its check',
