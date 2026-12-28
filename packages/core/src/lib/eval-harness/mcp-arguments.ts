@@ -6,13 +6,19 @@ import ts from 'typescript';
 
 import { lineOf, unwrap } from './ast';
 import { type Callee, calleesIn, isFunction } from './callees';
+import {
+  calledAs,
+  type Cover,
+  coverOf,
+  isLog,
+  isName,
+  type Region,
+  regionsOf,
+  SCHEMA_CHECKS,
+} from './checks';
 import type { Control } from './detect-controls';
 import { callAt } from './detect-direct-calls';
-import {
-  isFormatParse,
-  SCHEMA_CHECKS,
-  stopsBadData,
-} from './detect-safeguards';
+import { isFormatParse } from './detect-safeguards';
 import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
@@ -61,48 +67,10 @@ const isOr = (n: ts.Node): n is ts.BinaryExpression =>
     n.operatorToken.kind
   );
 
-/** `a.name`, `{ name: … }`, `{ name: x } = …`: a name, not a use of a value. */
-const isName = (n: ts.Node) => {
-  const p = n.parent as { name?: ts.Node; propertyName?: ts.Node };
-  return (
-    !ts.isShorthandPropertyAssignment(n.parent) &&
-    (p.name === n || p.propertyName === n)
-  );
-};
-
 /** `save` for `save` and for `handlers.save`. */
 function calleeName(e: ts.Expression): string | null {
   if (ts.isIdentifier(e)) return e.text;
   return ts.isPropertyAccessExpression(e) ? e.name.text : null;
-}
-
-/** `f` for `f(…)`, `console.log` for `console.log(…)`, else nothing. */
-function calledAs({ expression: e }: ts.CallExpression): string {
-  if (ts.isIdentifier(e)) return e.text;
-  return ts.isPropertyAccessExpression(e) && ts.isIdentifier(e.expression)
-    ? `${e.expression.text}.${e.name.text}`
-    : '';
-}
-
-/** `n` may be skipped while the code around it runs. */
-const isBranch = (n: ts.Node, p: ts.Node) =>
-  ((ts.isIfStatement(p) || ts.isIterationStatement(p, false)) &&
-    ts.isStatement(n)) ||
-  (ts.isConditionalExpression(p) && p.condition !== n) ||
-  (ts.isBinaryExpression(p) &&
-    p.right === n &&
-    /^(?:&&|\|\||\?\?)$/.test(p.operatorToken.getText()));
-
-/** The part of a function that runs with `n`: a block, a case, or one side of a
- * condition. A check there says nothing about the other parts. */
-function partOf(n: ts.Node): ts.Node {
-  let x = n;
-  for (; x.parent; x = x.parent) {
-    if (isBranch(x, x.parent)) break;
-    if (ts.isBlock(x) || ts.isCaseOrDefaultClause(x) || ts.isFunctionLike(x))
-      break;
-  }
-  return x;
 }
 
 /** A value that is only tested is not used. */
@@ -120,16 +88,19 @@ function isTested(e: ts.Node): boolean {
   );
 }
 
-const isLog = (n: ts.Node): n is ts.CallExpression =>
-  ts.isCallExpression(n) && /^console\./.test(calledAs(n));
 /** Only turns a value into text. */
 const isText = (n: ts.CallExpression) =>
   /^(?:String|JSON\.stringify)$/.test(calledAs(n));
 
+/** `new Error(…)`: what goes in is shown, not used. */
+const isError = (n: ts.Node): n is ts.NewExpression =>
+  ts.isNewExpression(n) && n.expression.getText().endsWith('Error');
+
 /** What one function does with the arguments it gets. */
 export function readArguments({ fn, at, rest }: Handler): Reading {
   const names = new Map<string, Rest>();
-  const checks: ts.Node[] = [];
+  const checks: Region[] = [];
+  let checked = false;
   const reads: ts.Node[] = [];
   const lost: ts.Node[] = [];
   const passed: (Reading['passed'][number] & { node: ts.Node })[] = [];
@@ -161,7 +132,9 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
       SCHEMA_CHECKS.has(e.name.text) &&
       !isFormatParse(e);
     if (isCheck && i === 0 && left.length === 0) {
-      if (stopsBadData(call)) checks.push(call);
+      const regions = regionsOf(call);
+      if (regions) checks.push(...regions);
+      checked ||= regions !== null;
     } else
       passed.push({
         callee: calleeName(e),
@@ -198,7 +171,7 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
       const left = restOf(n.initializer);
       if (left) return bind(n.name, left);
     }
-    if (isLog(n)) return n.arguments.forEach(visitLogged);
+    if (isLog(n) || isError(n)) return n.arguments?.forEach(visitLogged);
     if (ts.isCallExpression(n)) {
       visit(n.expression);
       n.arguments.forEach((a, i) => {
@@ -218,25 +191,16 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
   if (parameter) bind(parameter.name, rest);
   if (fn.body) visit(fn.body);
 
-  /** Each part of the function with a check → where the first one ends. */
-  const checkedFrom = new Map<ts.Node, number>();
-  for (const c of checks) {
-    const part = partOf(c);
-    if (!checkedFrom.has(part)) checkedFrom.set(part, c.end);
-  }
-  /** Whether no check runs before the arguments are used at `at`. */
-  const isOpen = (n: ts.Node, from = n.end): boolean => {
-    for (let x = n; ; x = x.parent) {
-      if ((checkedFrom.get(x) ?? Infinity) <= from) return false;
-      if (x === fn) return true;
-    }
-  };
+  const cover = coverOf(checks);
+  const has = (nodes: readonly ts.Node[], state: Cover) =>
+    nodes.some((n) => cover(n) === state);
+  const calls = passed.map((p) => p.node);
   return {
-    checked: checks.length > 0,
-    read: reads.some((n) => isOpen(n)),
-    lost: lost.some((n) => isOpen(n)),
+    checked,
+    read: has(reads, 'open'),
+    lost: has(lost, 'open') || has([...reads, ...lost, ...calls], 'maybe'),
     passed: passed
-      .filter((p) => isOpen(p.node))
+      .filter((p) => cover(p.node) === 'open')
       .map(({ node: _call, ...p }) => p),
   };
 }

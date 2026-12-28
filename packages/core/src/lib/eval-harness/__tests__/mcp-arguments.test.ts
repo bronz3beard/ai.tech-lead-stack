@@ -132,6 +132,101 @@ it.each<[string, string, string]>([
     `async (r) => { ${TAKE} await S.parseAsync(args); return args.id; }`,
     'checked',
   ],
+  [
+    'checked, and the failure caught where it is awaited',
+    `async (r) => { ${TAKE} await S.parseAsync(args).catch(() => {}); return args.id; }`,
+    'read',
+  ],
+  [
+    'checked in a promise that is awaited later',
+    `async (r) => { ${TAKE} const p = S.parseAsync(args); await p; return args.id; }`,
+    'checked',
+  ],
+  [
+    'checked, and the caught answer looked at',
+    `async (r) => { ${TAKE} const a = await S.parseAsync(args).catch(() => null); if (!a) return; return a.id; }`,
+    'checked',
+  ],
+  [
+    'checked, and a callback used',
+    `async (r) => { ${TAKE} return S.parseAsync(args).then((a) => a.id); }`,
+    'checked',
+  ],
+  [
+    'checked, with the good path inside',
+    `async (r) => { ${TAKE} const v = S.safeParse(args); if (v.success) { return args.id; } return; }`,
+    'checked',
+  ],
+  [
+    'checked, with a throw in the else',
+    `async (r) => { ${TAKE} const v = S.safeParse(args); if (v.success) log(); else throw v.error; return args.id; }`,
+    'checked',
+  ],
+  [
+    'checked by its error',
+    `async (r) => { ${TAKE} const { error } = S.safeParse(args); if (error) throw error; return args.id; }`,
+    'checked',
+  ],
+  [
+    'checked by a comparison',
+    `async (r) => { ${TAKE} if (S.safeParse(args).success === false) throw E; return args.id; }`,
+    'checked',
+  ],
+  [
+    'checked before a condition',
+    `async (r) => { ${TAKE} return S.safeParse(args).success ? args.id : null; }`,
+    'checked',
+  ],
+  [
+    'checked before an and',
+    `async (r) => { ${TAKE} return S.safeParse(args).success && args.id; }`,
+    'checked',
+  ],
+  [
+    'checked under a boolean name',
+    `async (r) => { ${TAKE} const ok = S.safeParse(args).success; if (!ok) return; return args.id; }`,
+    'checked',
+  ],
+  [
+    'checked in a variable that is set later',
+    `async (r) => { ${TAKE} let v; v = S.safeParse(args); if (!v.success) return; return args.id; }`,
+    'checked',
+  ],
+  [
+    'checked by a function that gets the answer',
+    `async (r) => { ${TAKE} const v = S.safeParse(args); assertOk(v); return args.id; }`,
+    'checked, lost',
+  ],
+  [
+    'checked, and the bad path goes on',
+    `async (r) => { ${TAKE} const v = S.safeParse(args); if (!v.success) fail(); return args.id; }`,
+    'checked, lost',
+  ],
+  [
+    'used on the bad path',
+    `async (r) => { ${TAKE} const v = S.safeParse(args); if (!v.success) return remove(args); return v.data; }`,
+    'checked, lost',
+  ],
+  [
+    'shown in the error of the bad path',
+    `async (r) => { ${TAKE} if (!S.safeParse(args).success) throw new Error(\`bad: \${JSON.stringify(args)}\`); return args.id; }`,
+    'checked',
+  ],
+  [
+    'checked only when another value is set',
+    `async (r) => { ${TAKE} if (name && !S.safeParse(args).success) return; return args.id; }`,
+    'checked, read',
+  ],
+  [
+    'used in the catch of the check',
+    `async (r) => { ${TAKE} try { return S.parse(args); } catch { return args.id; } }`,
+    'checked, read',
+  ],
+  [
+    'used after a finally',
+    `async (r) => { ${TAKE} try { S.parse(args); } finally { done(); } return args.id; }`,
+    'checked',
+  ],
   ['checked later', '(r) => S.parseAsync(r.params.arguments)', 'checked'],
   [
     'checked later, without a throw',
@@ -164,11 +259,19 @@ it.each<[string, string, string]>([
   expect(reading(callback)).toBe(expected);
 });
 
-it('stays fast on very many checks and uses', () => {
-  const body = '{S.parse(args)}f(args);'.repeat(43_000);
-  const started = Date.now();
-  expect(reading(`(r) => { ${TAKE} ${body} }`)).toMatch(/^checked, f 0/);
-  expect(Date.now() - started).toBeLessThan(2_000);
+it.each([
+  ['checks and uses', '{S.parse(args)}f(args);', 43_000, /^checked, f 0/],
+  [
+    'answers of one name',
+    '{const v=S.safeParse(args);if(!v.success)return}f(args);',
+    17_000,
+    /^checked, f 0/,
+  ],
+])('stays fast on very many %s', (_label, part, times, expected) => {
+  const { user } = process.cpuUsage();
+  expect(reading(`(r) => { ${TAKE} ${part.repeat(times)} }`)).toMatch(expected);
+  // The time of this process, so that a busy machine does not count.
+  expect(process.cpuUsage().user - user).toBeLessThan(2_000_000);
 });
 
 describe('the handlers in other files', () => {

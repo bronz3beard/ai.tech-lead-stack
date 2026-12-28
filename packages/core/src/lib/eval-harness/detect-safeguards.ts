@@ -5,8 +5,9 @@
  */
 import ts from 'typescript';
 
-import { enclosingFunction, lineOf, objectKeys, oncePer, unwrap } from './ast';
-import { declarationOf, namesIn } from './classify-provider';
+import { lineOf, objectKeys, oncePer, unwrap } from './ast';
+import { regionsOf, SCHEMA_CHECKS } from './checks';
+import { declarationOf } from './classify-provider';
 import { contextBudget, type InputOptions } from './input-limits';
 import type { Touchpoint } from './inventory-schema';
 import { importOf, isPackage } from './trace-client';
@@ -143,44 +144,6 @@ function callsBehind(
   return ts.isCallExpression(init) ? [init] : [];
 }
 
-/** The methods of a schema that check a value. */
-export const SCHEMA_CHECKS = new Set([
-  'parse',
-  'safeParse',
-  'parseAsync',
-  'safeParseAsync',
-]);
-
-const nameText = (n: ts.PropertyName) =>
-  ts.isIdentifier(n) || ts.isStringLiteral(n) ? n.text : undefined;
-
-/** How often each name is written in a part of a file. */
-const nameCounts = oncePer((scope: ts.Node) => {
-  const out = new Map<string, number>();
-  const visit = (n: ts.Node): void => {
-    if (ts.isIdentifier(n)) out.set(n.text, (out.get(n.text) ?? 0) + 1);
-    ts.forEachChild(n, visit);
-  };
-  visit(scope);
-  return out;
-});
-
-/** Whether a check can stop bad data: it throws in time, or its answer is
- * used. `S.safeParse(x);` alone changes nothing. */
-export function stopsBadData(check: ts.CallExpression): boolean {
-  const method = calleeName(check);
-  let outer: ts.Node = check;
-  while (ts.isExpression(outer.parent) && unwrap(outer.parent) === check)
-    outer = outer.parent;
-  const p = outer.parent;
-  const isInTime = method === 'parseAsync' && ts.isAwaitExpression(outer);
-  if (method === 'parse' || isInTime) return true;
-  if (ts.isExpressionStatement(p)) return false;
-  if (!ts.isVariableDeclaration(p)) return true;
-  const counts = nameCounts(enclosingFunction(check) ?? check.getSourceFile());
-  return namesIn(p.name).some((name) => (counts.get(name) ?? 0) > 1);
-}
-
 /** Each call → the first shape check of its result inside a scope, and the
  * first `JSON.parse` or the like of it. */
 const parsesIn = oncePer((scope: ts.Node) => {
@@ -197,7 +160,7 @@ const parsesIn = oncePer((scope: ts.Node) => {
       ts.isPropertyAccessExpression(node.expression) &&
       SCHEMA_CHECKS.has(node.expression.name.text) &&
       node.arguments[0] &&
-      stopsBadData(node)
+      regionsOf(node)
     ) {
       const { out, done } = isFormatParse(node.expression) ? format : shape;
       const calls = callsBehind(node.arguments[0]);

@@ -41,7 +41,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'MCP tools',
-    'a handler built at run time, a default export, and a map that is not written out in the same file give `?`',
+    'a handler built at run time, a default export, and a map that is not written out in the same file give `?`, and so do arguments read after a check whose answer goes to a function (`assert(ok)`) or a loop condition',
     'another method or export with the same name may be read',
   ],
   [
