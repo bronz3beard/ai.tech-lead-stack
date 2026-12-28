@@ -38,6 +38,24 @@ describe('resolveImport', () => {
   });
 
   it.each([
+    ['src/handlers/run.ts', '.', 'src/handlers/index.ts'],
+    ['src/handlers/run.ts', './', 'src/handlers/index.ts'],
+    ['src/handlers/old/run.ts', '..', 'src/handlers/index.ts'],
+    ['src/handlers/old/run.ts', '../', 'src/handlers/index.ts'],
+    ['src/handlers/old/more/run.ts', '../..', 'src/handlers/index.ts'],
+    ['main.ts', '.', 'index.ts'],
+    ['src/a.ts', '.', null],
+    ['main.ts', '..', null],
+  ])(
+    'resolves the folder that %s names with %s',
+    (from, specifier, expected) => {
+      // A file with the name of the folder is not what these mean.
+      const all = new Set([...files, 'index.ts', 'src.ts', 'src/handlers.ts']);
+      expect(resolveImport({ from, specifier, files: all })).toBe(expected);
+    }
+  );
+
+  it.each([
     ['a bare specifier', 'zod'],
     ['a missing file', './nope'],
     ['a path above the root', '../../x'],

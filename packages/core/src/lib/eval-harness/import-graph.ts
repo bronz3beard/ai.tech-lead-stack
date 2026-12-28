@@ -36,15 +36,22 @@ export function resolveImport({
   specifier: string;
   files: Pick<ReadonlySet<string>, 'has'>;
 }): string | null {
-  if (!specifier.startsWith('./') && !specifier.startsWith('../')) return null;
+  if (!/^\.\.?(?:\/|$)/.test(specifier)) return null;
   const base = path.posix.join(path.posix.dirname(from), specifier);
   if (base.startsWith('../')) return null;
   const ext = path.posix.extname(base);
+  // `.`, `..` and `../` name a folder, never a file with its name.
+  const asFile = /(?:^|\/)\.{0,2}$/.test(specifier)
+    ? []
+    : [
+        base,
+        ...(TS_FOR[ext] ?? []).map((e) => base.slice(0, -ext.length) + e),
+        ...EXTENSIONS.map((e) => base + e),
+      ];
+  const folder = base === '.' ? '' : base.replace(/\/?$/, '/');
   const candidates = [
-    base,
-    ...(TS_FOR[ext] ?? []).map((e) => base.slice(0, -ext.length) + e),
-    ...EXTENSIONS.map((e) => base + e),
-    ...EXTENSIONS.map((e) => `${base}/index${e}`),
+    ...asFile,
+    ...EXTENSIONS.map((e) => `${folder}index${e}`),
   ];
   return candidates.find((c) => files.has(c)) ?? null;
 }
