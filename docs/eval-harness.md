@@ -276,6 +276,7 @@ test.
 | Tests in other languages    | application code under a `test`, `tests` or `spec` folder                                                                                                                                                                                                                                                                            | tests inside a source file (Rust `#[cfg(test)]`) or named another way                                                                                           |
 | Keys and model ids          | code that names a provider key or model id and reaches the model some other way                                                                                                                                                                                                                                                      | none: neither is a touchpoint by itself                                                                                                                         |
 | Prompt checks elsewhere     | a check in another language that names neither the prompt's file nor its folder, and lists files in a way outside the fixed list (a shell `find`, a library); an eval that names only the folder gives `?`                                                                                                                           | a string that names the folder for another reason, or code that lists other files, gives `?`; a common file name used for something else can tick               |
+| Judges                      | a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record                                                                                                                                                                                                                   | a `chosenAtRun` record whose judge now runs on another model: the script cannot see which one ran                                                               |
 | CI gate                     | runners outside the fixed list; CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt                                                                                                                                                                       | the runner in a pull_request step need not be the one that runs the touchpoint's test                                                                           |
 | Python tests and CI         | a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step outside the fixed list, an import by name or a module found in two places gives `?`                                                                       | the step need not run that test (`pytest other/`, a `paths` filter); a `conftest.py` that is loaded but not used; an import only for types                      |
 | Python blast radius         | network or file libraries outside the fixed list (for example an SDK that writes); an `open` whose mode is held in a variable; effects in another file                                                                                                                                                                               | an import that is never used; an `open("a")` of another object in a file that imports `pathlib`                                                                 |
@@ -335,15 +336,18 @@ and tier ceilings are prose. The report lists it under "what I could not see".
 ### The judge rule
 
 A code touchpoint in the entry file of a script whose key matches `eval` or
-`audit` is a **judge**. A judge counts as `CL-JUDGE` for a touchpoint only when
-all of these hold:
+`audit` is a **judge**, and so is a model's address in a helper file that only
+those entry files import. A judge counts as `CL-JUDGE` for a touchpoint only
+when all of these hold:
 
 1. `<root>/.ai/judge-calibration.json` parses and has a record whose `judgeFile`
    is the judge's file and whose `guards` list the touchpoint's file:
    `{ "version": 1, "records": [{ "judgeFile", "modelId", "labelsFile", "measuredAt", "guards": [...] }] }`.
-2. That record's `modelId` equals the model id written in the judge's code. A
-   judge whose model is chosen at run time (a flag, an env value, a resolver) is
-   "model id not pinned in code" and earns no control; there is no override.
+2. That record's `modelId` equals the model id written in the judge's code. When
+   the model is chosen at run time (a flag, an env value, a local model), the
+   code names none: then the newest record with `"chosenAtRun": true` counts,
+   and its `modelId` is the model that was measured. Without such a record the
+   judge is "model id not pinned in code" and earns no control.
 3. The script computes TPR and TNR from `labelsFile`, a JSONL file of
    `{ "id": string, "human": boolean, "judge": boolean }` rows with at least one
    human-positive and one human-negative row. The record holds no rates, so they
@@ -482,7 +486,7 @@ the template text.
 | LR3  | The mode comes from `--model-class`, else `LOCAL_MODEL_CLASS` from the environment, the stack's `.env`, then `~/.tech-lead-stack/.env`: `small` is `script-only`; `mid`, `large`, blank or unset is `full`; any other value exits 2. Script-only runs no model pass and refuses `pass-prompt`, `pass-wrap` and `merge`. |
 | LR4  | `summary` and `show` are byte-capped JSON; a pass prompt is fixed text plus one touchpoint's data, capped at 8000 bytes; at most five passes run.                                                                                                                                                                       |
 | LR5  | The script writes each prompt, binds the answer to it by SHA-256, validates it with a strict schema and allows one retry.                                                                                                                                                                                               |
-| LR6  | A judge counts only with a calibration record for its literal model id that guards the touchpoint's file, and labels with both human classes from which TPR and TNR are computed; a same-model judge is reported.                                                                                                       |
+| LR6  | A judge counts only with a calibration record for its model id (literal, or `chosenAtRun`) that guards the touchpoint's file, and labels with both human classes from which TPR and TNR are computed; a same-model judge is reported.                                                                                   |
 | LR7  | Touchpoints on local, possibly local or small models need `CL-TYPE` and the LR7 checks above.                                                                                                                                                                                                                           |
 | LR8  | On a local model, no repository content leaves the machine: the scripts make no network call, and the passes go to the model you run.                                                                                                                                                                                   |
 

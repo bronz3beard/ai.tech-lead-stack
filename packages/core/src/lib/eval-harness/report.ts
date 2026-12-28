@@ -95,6 +95,11 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
     'a string that names the folder for another reason, or code that lists other files, gives `?`; a common file name used for something else can tick',
   ],
   [
+    'Judges',
+    'a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record',
+    'a `chosenAtRun` record whose judge now runs on another model: the script cannot see which one ran',
+  ],
+  [
     'CI gate',
     'runners outside the fixed list; CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt',
     'the runner in a pull_request step need not be the one that runs the touchpoint’s test',

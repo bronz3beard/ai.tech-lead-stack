@@ -15,6 +15,8 @@ const recordSchema = z.strictObject({
   labelsFile: repoPath,
   measuredAt: z.iso.date(),
   guards: z.array(repoPath).min(1),
+  /** The model is chosen when the judge runs, so its code names none. */
+  chosenAtRun: z.literal(true).optional(),
 });
 export type CalibrationRecord = z.infer<typeof recordSchema>;
 
@@ -58,7 +60,9 @@ export function computeRates(rows: readonly LabelRow[]) {
 
 type Judge = { id: string; file: string; modelId: string | null };
 
-/** The calibration record for the judge's literal model id, or why none. */
+/** The calibration record for the judge's literal model id, or why none. A
+ * judge with no such id takes the newest record that says its model is chosen
+ * at run time. */
 export function calibrationFor({
   judge,
   records,
@@ -66,8 +70,15 @@ export function calibrationFor({
   judge: Judge;
   records: readonly CalibrationRecord[];
 }): { record: CalibrationRecord } | { reason: string } {
-  if (judge.modelId === null) return { reason: 'model id not pinned in code' };
   const own = records.filter((r) => r.judgeFile === judge.file);
+  if (judge.modelId === null) {
+    const [newest] = own
+      .filter((r) => r.chosenAtRun)
+      .sort((a, b) => (a.measuredAt < b.measuredAt ? 1 : -1));
+    return newest
+      ? { record: newest }
+      : { reason: 'model id not pinned in code' };
+  }
   const record = own.find((r) => r.modelId === judge.modelId);
   if (record) return { record };
   const known =

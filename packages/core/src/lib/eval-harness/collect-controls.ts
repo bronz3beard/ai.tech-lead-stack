@@ -39,17 +39,26 @@ export interface Check {
   detail: string;
 }
 
-/** Code touchpoints in the entry file of an eval or audit script are judges. */
+/** Code touchpoints in the entry file of an eval or audit script are judges,
+ * and so is a model's address in a helper that only those files import. */
 export function markJudges({
   touchpoints,
   manifests,
+  graph = new Map(),
 }: {
   touchpoints: readonly Touchpoint[];
   manifests: readonly Manifest[];
+  graph?: ReadonlyMap<string, readonly string[]>;
 }): Touchpoint[] {
   const judges = new Set(judgeFiles({ manifests }));
+  const importers = importersOf(graph);
+  const isJudgeHelper = (file: string) =>
+    importers.get(file)?.every((f) => judges.has(f)) ?? false;
   return touchpoints.map((t): Touchpoint =>
-    t.class !== 'prompt' && judges.has(t.file) ? { ...t, role: 'judge' } : t
+    t.class !== 'prompt' &&
+    (judges.has(t.file) || (t.callee === 'endpoint' && isJudgeHelper(t.file)))
+      ? { ...t, role: 'judge' }
+      : t
   );
 }
 
@@ -199,11 +208,11 @@ export function collectControls({
   notes: Note[];
 } {
   const { manifests, hooks, workflows, shellTexts } = meta;
-  const touchpoints = markJudges({ touchpoints: found, manifests });
   const graph = new Map([
     ...importGraph([...sources.values()]),
     ...(python?.graph ?? []),
   ]);
+  const touchpoints = markJudges({ touchpoints: found, manifests, graph });
   const testsFound = testControls({
     touchpoints,
     graph,
