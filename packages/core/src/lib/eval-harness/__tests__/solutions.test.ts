@@ -1198,6 +1198,25 @@ it.each(['\n', '\r', '\0', '\u2028', '\u2029', '\u202e', "'", '"', '`', '\\'])(
   }
 );
 
+it.each([' ', '$(', '${', '#{', '?>', ';', '&', '|', '*', ':'])(
+  'gives another language no test and no eval for a path with %j in it',
+  (sign) => {
+    const codeFor = (file: string, requirement: string) => {
+      const place = { class: 'text-generation', file, line: 3 } as const;
+      return solutionFor({ place, requirement }).files[0].code;
+    };
+    for (const file of [`a${sign}b.go`, `a${sign}b/main.py`, '-a.rb']) {
+      for (const requirement of ['CL-GATE', 'CL-EVAL'])
+        expect(codeFor(file, requirement)).toContain('There is no code here');
+      // This one goes to the line of the call and names no file.
+      expect(codeFor(file, 'CL-TYPE')).not.toContain('no code here');
+    }
+    // Such names are common for the routes of a web project.
+    const route = codeFor(`app/(shop)/[...id]/$a${sign}b.ts`, 'CL-GATE');
+    expect(route).toContain(`from './$a${sign}b';`);
+  }
+);
+
 it('gives no TypeScript code for another language', () => {
   const place = {
     class: 'mcp-tool-surface',

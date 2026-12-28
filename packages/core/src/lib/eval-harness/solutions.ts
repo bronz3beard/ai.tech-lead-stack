@@ -720,8 +720,10 @@ export function recipeFor({
 /** Signs in a path that could end the comment, the text or the line of code it
  * is written into, and signs that do not show. */
 const BREAKS_OUT = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}'"`\\]/gu;
-const NO_CODE = `There is no code here: the path of this file has a quote, a backslash, a line break or a
-sign that does not show, and that could turn into code of its own. Rename the file or
+/** What names the file in its code and in its command. */
+const NAMES_FILE: readonly string[] = ['CL-GATE', 'CL-EVAL'];
+const NO_CODE = `There is no code here: the path of this file has a sign in it that code or a command
+could read as something else, such as a quote, a space or a line break. Rename the file or
 folder and ask again, or build it by hand.`;
 
 /** The recipe with the files for `place`, in any language: a path that could
@@ -737,23 +739,27 @@ export function solutionFor({
   manifests?: readonly Manifest[];
 }): Solution {
   const recipe = recipeFor({ cls: place.class, requirement });
+  const isOurs = place.class === 'prompt' || isParsed(place.file);
   const shown = place.file.replace(BREAKS_OUT, '?');
-  if (shown !== place.file)
+  // `$`, `#`, `?>` or a space mean something in one of the other languages, and
+  // their commands name the file.
+  const isRisky =
+    !isOurs && NAMES_FILE.includes(requirement) && !isPlain(shown);
+  if (shown !== place.file || isRisky)
     return {
       ...recipe,
       files: [{ path: `${shown}:${place.line}`, code: NO_CODE }],
     };
-  const files =
-    place.class === 'prompt' || isParsed(place.file)
-      ? recipe.files(place, manifests)
-      : [
-          {
-            path: `${place.file}:${place.line}`,
-            code:
-              requirement === 'CL-JUDGE'
-                ? JUDGE_IN_WORDS
-                : 'There is no code for this language yet.',
-          },
-        ];
+  const files = isOurs
+    ? recipe.files(place, manifests)
+    : [
+        {
+          path: `${place.file}:${place.line}`,
+          code:
+            requirement === 'CL-JUDGE'
+              ? JUDGE_IN_WORDS
+              : 'There is no code for this language yet.',
+        },
+      ];
   return { ...recipe, files };
 }
