@@ -189,11 +189,14 @@ export interface EvalDoubt extends Reach {
 /** Everything that looks like an eval, and is none that a script surely runs. */
 export function evalDoubts({
   evals,
+  unwritten = new Set(),
   workflows = [],
   evalFiles = [],
   ...repository
 }: Repository & {
   evals: readonly EvalRun[];
+  /** The files that a person still has to write: they cover nothing. */
+  unwritten?: ReadonlySet<string>;
   workflows?: readonly Workflow[];
   evalFiles?: readonly OtherEval[];
 }): EvalDoubt[] {
@@ -280,8 +283,10 @@ export function evalDoubts({
     ),
   ];
   const reachOf = reachIn(repository);
-  return doubts.map(({ evidence, files: own }) => ({
-    evidence,
-    ...(own ? reachOf(own) : { files: null }),
-  }));
+  return doubts.flatMap(({ evidence, files: own }) => {
+    if (!own) return [{ evidence, files: null }];
+    const written = own.filter((file) => !unwritten.has(file));
+    const isLeft = written.length > 0 || own.length === 0;
+    return isLeft ? [{ evidence, ...reachOf(written) }] : [];
+  });
 }

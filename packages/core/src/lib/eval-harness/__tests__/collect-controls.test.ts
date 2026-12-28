@@ -271,6 +271,46 @@ describe('collectControls', () => {
   });
 });
 
+describe('a file that still says that it is not written', () => {
+  const TEST = 'src/chat.test.ts';
+  const JUDGE = 'scripts/judge.ts';
+  const ALL = 'scripts/all.ts';
+  const OPEN = "throw new Error('Not written yet');\n";
+  /** The checks of the chat with these words added to `file`. One eval script runs
+   * the judge, and one a file that only imports it. */
+  const rungs = (file?: string) => {
+    const texts = { ...files, [ALL]: "import './judge';\n" };
+    const parsed = Object.entries(texts).map(([path, text]) =>
+      parseSource({ path, text: path === file ? text + OPEN : text })
+    );
+    const scripts = {
+      'judge:eval': `tsx ${JUDGE}`,
+      'all:eval': `tsx ${ALL}`,
+      test: 'jest',
+    };
+    const { controls } = collectControls({
+      touchpoints: [tp(JUDGE, 'm1'), tp('src/chat.ts', 'm1')],
+      sources: new Map(parsed.map((sf) => [sf.fileName, sf])),
+      tests: [TEST],
+      meta: { ...meta('m1'), hooks: [], manifests: [{ dir: '', scripts }] },
+    });
+    const own = controls.filter((c) =>
+      c.attachedTo.includes('src/chat.ts#generateText:1')
+    );
+    return [...new Set(own.map((c) => c.rung))].join(' ');
+  };
+
+  it.each<[string | undefined, string]>([
+    [undefined, 'CL-EVAL CL-GATE CL-JUDGE CL-TEST'],
+    [TEST, 'CL-EVAL CL-JUDGE'],
+    [JUDGE, 'CL-GATE CL-TEST'],
+    // The model call itself may have a part of a recipe that is not written.
+    ['src/chat.ts', 'CL-EVAL CL-GATE CL-JUDGE CL-TEST'],
+  ])('proves nothing: %s', (file, expected) => {
+    expect(rungs(file)).toBe(expected);
+  });
+});
+
 describe('a CI that is not read', () => {
   const chat = 'src/chat.ts#generateText:1';
   const prompt = {

@@ -1,10 +1,17 @@
+import path from 'node:path';
+
+import { readLadderFile } from '../../control-ladder/ladder-file';
 import type { Touchpoint } from '../inventory-schema';
 import { touchpointClassSchema } from '../inventory-schema';
 import { gapText } from '../gap-text';
-import { requiredFor } from '../required-controls';
+import { type LadderRungs, requiredFor } from '../required-controls';
+import { solutionFor } from '../solutions';
 import { touchpoint } from './fixtures/inputs';
 
-const ladder = {
+// prettier-ignore
+const LADDER = path.resolve(__dirname, '../../../../../../.ai/control-ladder.json');
+/** Every rung active, also the proposed one. */
+const allActive = {
   rungs: [
     'CL-CAPABILITY',
     'CL-TYPE',
@@ -24,7 +31,7 @@ const tp = (over: Partial<Touchpoint>) =>
   touchpoint({ modelId: null, ...over });
 
 /** Every (class, requirement) pair the rules can produce. */
-function producedPairs() {
+function producedPairs(ladder: LadderRungs = allActive) {
   const pairs = new Set<string>();
   const localities = ['cloud', 'local'] as const;
   for (const cls of touchpointClassSchema.options)
@@ -100,11 +107,42 @@ describe('gapText', () => {
     );
   });
 
+  it('gives the title of the solution as the fix, for every kind of file', async () => {
+    const pairs = producedPairs(await readLadderFile(LADDER));
+    expect(pairs).toHaveLength(29);
+    for (const pair of pairs) {
+      const [name, requirement] = pair.split(' ');
+      const cls = touchpointClassSchema.parse(name);
+      const files =
+        cls === 'prompt' ? ['.ai/skills/a.md'] : ['src/f.ts', 'src/f.js'];
+      for (const file of files) {
+        const place = { class: cls, file, line: 1 };
+        const solution = solutionFor({ place, requirement });
+        expect(solution.files.map((f) => f.code).join()).not.toMatch(
+          /^$|no code for this language/
+        );
+        expect(gapText({ cls, requirement }).cheapestControl).toBe(
+          solution.title
+        );
+      }
+    }
+  });
+
+  it('keeps a fix of its own for the proposed rung, which has no solution', () => {
+    const cls = 'mcp-tool-surface';
+    const { cheapestControl, effort } = gapText({
+      cls,
+      requirement: 'CL-CAPABILITY',
+    });
+    expect(cheapestControl).toMatch(/allowlist/);
+    expect(effort).toBe('M');
+  });
+
   it('covers the other code classes', () => {
     expect(
       gapText({ cls: 'text-generation', requirement: 'CL-JUDGE' })
         .cheapestControl
-    ).toMatch(/calibrate/);
+    ).toMatch(/a person has marked/);
     expect(
       gapText({ cls: 'mcp-tool-surface', requirement: 'CL-CAPABILITY' })
         .failureMode
@@ -148,13 +186,13 @@ describe('gapText', () => {
     );
     // Its folder alone would only give "could not tell".
     expect(text('CL-EVAL').cheapestControl).toBe(
-      'Add an eval script whose entry file names this prompt file and checks reference cases.'
+      'Add an eval script whose entry file names this prompt file and checks reference cases'
     );
   });
 
   it('gives prompt-specific controls', () => {
     expect(
       gapText({ cls: 'prompt', requirement: 'CL-TYPE' }).cheapestControl
-    ).toMatch(/frontmatter/);
+    ).toMatch(/prompt files/);
   });
 });

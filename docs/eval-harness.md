@@ -70,9 +70,9 @@ flowchart LR
     W --> U["other languages<br/>read-capped, lex, detect-rules, python-blast,<br/>detect-signals, stack/ai-rules"]
     U --> I
     U --> P["prompt-evidence.ts<br/>code and tests that may check a prompt"] --> G
-    I --> C["controls<br/>repo-meta, package-scripts, import-graph,<br/>python-imports, python-tests, python-ci,<br/>detect-controls, detect-gates, judge-calibration,<br/>collect-controls"]
+    I --> C["controls<br/>repo-meta, package-scripts, import-graph,<br/>python-imports, python-tests, python-ci,<br/>detect-controls, detect-gates, judge-calibration,<br/>not-written, collect-controls"]
     I --> G
-    C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts"]
+    C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts,<br/>solutions.ts + test-paths.ts"]
     S["sources.ts + retro-entries.ts<br/>audit findings, ai-impact, retro ledger"] --> G
     G --> J[("graph.json")]
     J --> R["report.ts<br/>report.md"]
@@ -371,28 +371,29 @@ behind them, when a detector named any. In another language the call facts
 (`usesTools`, `hasRetry`, …) are `false` because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
-is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
-wraps the call in its own `try` or parses the call's own result, or a
-`pRetry`/`retry`/`withRetry`/`backoff` callback; the function around the call
-may also be given to one by its name (`pRetry(ask)`) or be called in its
-callback. The retry must surely run the call again, else it is unknown (`?`):
-the `try` waits for the answer (`await`), it may run more than once (not
-`retries: 0`), a success ends the loop (`return`, `break`) and a failure does
-not, which is not so for a loop over data; and a streamed answer (`streamText`,
-`streamObject`, `stream: true`) is waited for inside (`await result.object`,
-`.text` or `.output`, `for await` over the stream), since it fails while it is
-read. It is unknown too when something else may run the call again: the function
-around it calls itself, is called again in a `catch` or a loop, or is given to a
-function that is not known to run it once, or a name, an option or a decorator
-around it says `retry`, `backoff` or `attempts`. The callers are followed
-through three functions, also in the files that import this one. When the model
-comes from `ai-sdk-ollama`, the retry is unknown as well: that package asks
-again by itself unless it is told not to. `hasContextBudget` is
-`providerOptions.ollama.num_ctx` or `providerOptions.ollama.options.num_ctx`
-(`options.num_ctx` for `ollama`), `options.num_ctx` or `numCtx` in the settings
-of the model (`ollama('gemma4:12b', { numCtx: 8192 })`), or `truncate`,
-`truncateToTokens`, `trimToBudget`, `fitToContext` or `capJson` in what the call
-sends (`prompt`, `messages`, `input`, `contents`, …) or spread into the call
+is a `repairText` or `repairToolCall` key (or their older names, with
+`experimental_` in front), a loop that wraps the call in its own `try` or parses
+the call's own result, or a `pRetry`/`retry`/`withRetry`/`backoff` callback; the
+function around the call may also be given to one by its name (`pRetry(ask)`) or
+be called in its callback. The retry must surely run the call again, else it is
+unknown (`?`): the `try` waits for the answer (`await`), it may run more than
+once (not `retries: 0`), a success ends the loop (`return`, `break`) and a
+failure does not, which is not so for a loop over data; and a streamed answer
+(`streamText`, `streamObject`, `stream: true`) is waited for inside
+(`await result.object`, `.text` or `.output`, `for await` over the stream),
+since it fails while it is read. It is unknown too when something else may run
+the call again: the function around it calls itself, is called again in a
+`catch` or a loop, or is given to a function that is not known to run it once,
+or a name, an option or a decorator around it says `retry`, `backoff` or
+`attempts`. The callers are followed through three functions, also in the files
+that import this one. When the model comes from `ai-sdk-ollama`, the retry is
+unknown as well: that package asks again by itself unless it is told not to.
+`hasContextBudget` is `providerOptions.ollama.num_ctx` or
+`providerOptions.ollama.options.num_ctx` (`options.num_ctx` for `ollama`),
+`options.num_ctx` or `numCtx` in the settings of the model
+(`ollama('gemma4:12b', { numCtx: 8192 })`), or `truncate`, `truncateToTokens`,
+`trimToBudget`, `fitToContext` or `capJson` in what the call sends (`prompt`,
+`messages`, `value`, `values`, `input`, `contents`, …) or spread into the call
 (`...input`, also as in `...fitToContext({ input, modelId })`), when no later
 property sets that input again. The function may be called right there or in a
 `const`, which may belong to a function around the call, so a call in a
@@ -461,7 +462,11 @@ test.
 
 A control counts for a touchpoint only through a path or symbol join, never by
 being somewhere in the repository. A control that joins nothing (for example a
-CodeQL workflow) is listed with no touchpoint and never counts as coverage.
+CodeQL workflow) is listed with no touchpoint and never counts as coverage. A
+TypeScript or JavaScript test, eval or judge file that has the words
+`Not written yet` counts as not there: a recipe of "What to build" puts them
+where a person still has to write something, and the program stops at that line
+(`not-written.ts`).
 
 | Rung       | Present for a code touchpoint when                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | For a prompt                                                                                                                                                                                                                                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -596,10 +601,10 @@ agent command and an MCP tool surface still need `CL-TYPE`.
 
 Each unmet requirement is a **gap** with a fixed `failureMode` (what was looked
 for and not found, and what may happen; the script sees no harm),
-`cheapestControl` and effort (`S`, `M`, `L`) from `gap-text.ts`; a gap on a
-non-deterministic rung (`CL-JUDGE`) also carries a one-line
-`whyNotDeterministic`. A rung is met only by a control of the same id: a test
-does not stand in for a type.
+`cheapestControl` (the title of its [solution](#what-to-build)) and effort (`S`,
+`M`, `L`) from `gap-text.ts`; a gap on a non-deterministic rung (`CL-JUDGE`)
+also carries a one-line `whyNotDeterministic`. A rung is met only by a control
+of the same id: a test does not stand in for a type.
 
 - `exposure` = the sum of the joined findings' severity weights: critical 4,
   high 3, medium 2, low 1, info 0.
@@ -618,6 +623,83 @@ number; a priority with coverage 1 and nothing unknown cannot rise, so it is
 exact. Gaps are ranked by priority, then touchpoint id, then the rung's ladder
 order (LR7 checks last). The weights and tables are a proposal, changed only by
 a reviewed code change.
+
+## What to build
+
+`solutions.ts` has a recipe for a missing check: the files to add or change with
+their code, the file and line of the place itself, and when it is done.
+`solutions.test.ts` puts each recipe into a small repository with that gap and
+scans it again: the check has to be found then, and "could not tell" is not
+enough. Where the developer has to write a part, such as the fields of a schema,
+the check in a new test, the cases of an eval or a run of the judge, the pasted
+files alone leave the gap open. A new test or eval closes it only when its line
+`Not written yet` is gone. A recipe never replaces a model call: it gives a
+function and says which part of the developer's own call to change. The tests
+also check the types of the TypeScript that goes to the place itself, with its
+helper, and load the JavaScript with Node. The code is for TypeScript and
+JavaScript. A `.js` file may use `import` or `require`, so there a helper is a
+`.cjs` file, which both can load, and the recipe gives both forms of an import.
+In TypeScript the recipe says when an import needs the ending `.js`. A starting
+test for a `.js` or `.cjs` file ends in `.test.js`, which every runner finds, or
+in `.test.mjs` when the recipe also gives the runner. For a place in another
+language the recipe says that there is no code yet, and for a judge what to do.
+A path with a quote, a backslash, a line break, the start of a workflow
+expression or a sign that does not show gets no code in any language, because it
+could turn into code of its own. A command names a folder only when its name has
+nothing but letters and digits of any language and `_ . / @ -`; for any other
+the recipe says what to add by hand. In another language a file whose path has
+any other sign gets no test and no eval, and in ours one with a `#`, a `?` or a
+`%`, which no import can name, gets no eval, and no test either when that sign
+is in its own name.
+
+`solutionFor` can get the `package.json` files of the project. With them the
+pull request job runs in the folder of the package that holds the file, whose
+name is written in quotes, and a package without a `test` script gets one. When
+that script runs only other tests, as in `node --test tests/`, or `mocha`, which
+looks only in `./test/` when nothing names a folder, the new test says in its
+first line to put it there. What a script runs is read by `test-runs.ts`, as for
+the gate. In a project that uses Next.js, a new file for a place under `pages/`
+says that it has to stand outside that folder, where every file becomes a page.
+Without them the job says what to look up.
+
+It also takes the name of the call. The check of a stream waits for its whole
+answer, and says what to do in a function that gives the stream on. The report
+does not see a check there, so it goes on saying the same: that it is missing,
+or that it could not tell. The retry waits for the whole answer too, for a
+stream that nobody reads while it comes: what a reader has seen cannot be asked
+again. The check of a call that is asked again stands inside the callback of the
+retry, and both recipes say so. For a tool call in `streamText` the recipe
+repairs that one call with a second one, which has its own limit and retry, and
+for a tool call in a stream of another SDK it says in words what to do.
+
+The limit of an input names the system text of the call too: one that is not
+written in the code may be of any length, so with a limit on the input alone the
+report says that it could not tell.
+
+An eval has the name of the whole path of its file, with `--` between the parts:
+`src/chat/index.ts` gives `src--chat--index`. When a sign of the path has to go,
+such as the first dot of `.claude/` or the brackets of `[id]`, a short hash of
+the path follows, so two files never share an eval. Only files that differ in
+nothing but their ending, such as `chat.ts` and `chat.tsx`, do. On a disk that
+ignores letter case, as on most Macs and on Windows, `Chat.tsx` and `chat.ts` in
+one folder share them too. The pull request job is in `ai-checks.yml`. Each new
+file, and each list a person fills in, starts by saying to keep the file when it
+exists and to add to it.
+
+| Missing              | Place          | What to build                                                                         |
+| -------------------- | -------------- | ------------------------------------------------------------------------------------- |
+| `CL-TYPE`            | Tool arguments | Check the tool arguments with a schema                                                |
+| `CL-TYPE`            | Model call     | Check the answer, the tool call or the vector with a schema before using it           |
+| `CL-TYPE`            | Agent command  | Check what the command printed                                                        |
+| `CL-TYPE`            | Prompt file    | Check the prompt files with a script                                                  |
+| `CL-GATE`            | Prompt file    | Run the prompt check on every pull request                                            |
+| `CL-GATE`            | Code           | Test this file on every pull request                                                  |
+| `CL-EVAL`            | Prompt file    | Add an eval script whose entry file names this prompt file and checks reference cases |
+| `CL-EVAL`            | Model call     | Add an eval for this call                                                             |
+| `CL-JUDGE`           | Model call     | Measure a judge against answers a person has marked                                   |
+| `LR7-context-budget` | Model call     | Refuse an input the model cannot read whole                                           |
+| `LR7-retry`          | Model call     | Ask again once when the answer does not fit                                           |
+| `LR7-schema-tools`   | Model call     | Use tools in one call and ask for the shape in a second                               |
 
 ## The report and the caps
 

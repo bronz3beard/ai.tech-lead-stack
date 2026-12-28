@@ -3,11 +3,15 @@ import { detectSdkCalls } from '../detect-sdk-calls';
 import { detectSafeguards } from '../detect-safeguards';
 import { SCHEMAS } from './fixtures/inputs';
 
-/** Safeguards of the file's first `generateText` call. */
+/** Safeguards of the file's first model call. */
 const safeguards = (...lines: string[]) => {
   const sf = parseSource({
     path: 'src/a.ts',
-    text: ["import { generateText } from 'ai';", ...lines, SCHEMAS].join('\n'),
+    text: [
+      "import { generateObject, generateText, streamText } from 'ai';",
+      ...lines,
+      SCHEMAS,
+    ].join('\n'),
   });
   return detectSafeguards({ sf, call: detectSdkCalls(sf)[0].call });
 };
@@ -32,6 +36,10 @@ describe('detectSafeguards: retry by repair key or wrapper', () => {
       'generateText({ experimental_repairToolCall });',
       2,
     ],
+    // The current names of the same two options.
+    ['repairToolCall', 'generateText({ tools, repairToolCall: fix });', 2],
+    ['repairToolCall', 'streamText({ tools, repairToolCall: fix });', 2],
+    ['repairText', 'generateObject({ schema, repairText: fix });', 2],
     ['pRetry', 'await pRetry(', '  () => generateText({}),', ');', 2],
     [
       'withRetry',
@@ -279,6 +287,22 @@ describe('detectSafeguards: context budget', () => {
       ],
       'capJson@3',
     ],
+    [
+      'a limit on the text of an embedding',
+      [
+        "import { embed } from 'ai';",
+        'embed({ model, value: fitToContext(q, 9) });',
+      ],
+      'fitToContext@3',
+    ],
+    [
+      'a limit on the list of texts of many embeddings',
+      [
+        "import { embedMany } from 'ai';",
+        'embedMany({ model, values: fitToContext(all, 9) });',
+      ],
+      'fitToContext@3',
+    ],
   ])('finds %s', (_label, lines, form) => {
     expect(budget(...lines)).toEqual([true, [form]]);
   });
@@ -353,6 +377,10 @@ describe('detectSafeguards: context budget', () => {
   });
 
   it.each([
+    [
+      'a limit in a callback, which is one on each part of the prompt',
+      ['generateText({ prompt: all.map((p) => capJson(p)).join() });'],
+    ],
     [
       'maxOutputTokens alone',
       ['generateText({ maxOutputTokens: 500, prompt });'],
@@ -446,5 +474,14 @@ describe('detectSafeguards: context budget', () => {
     ],
   ])('does not count %s', (_label, lines) => {
     expect(budget(...lines)).toEqual([false, []]);
+  });
+
+  it('doubts a cut that may be one of the texts, not of their length', () => {
+    expect(
+      budget(
+        "import { embedMany } from 'ai';",
+        'embedMany({ model, values: all.slice(0, 10) });'
+      )
+    ).toEqual([false, ['slice@3, a part']]);
   });
 });

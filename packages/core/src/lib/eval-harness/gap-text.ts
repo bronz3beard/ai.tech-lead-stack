@@ -1,11 +1,13 @@
 /**
  * The fixed gap text (plan §6.4, E2fb): what an unmet requirement lets go
- * wrong for a touchpoint class, the cheapest control that closes it, and its
- * effort, worded for any stack (no library or CI vendor names). A full-mode
- * pass may reword `failureMode` for the top 5 gaps, never remove it. Every (class, requirement) pair `requiredFor` can produce has
- * text; a missing pair throws, so a script-only report is never incomplete.
+ * wrong for a touchpoint class, the cheapest control that closes it (the title
+ * of its solution), and its effort, worded for any stack (no library or CI
+ * vendor names). A full-mode pass may reword `failureMode` for the top 5 gaps,
+ * never remove it. Every (class, requirement) pair `requiredFor` can produce
+ * has text; a missing pair throws, so a script-only report is never incomplete.
  */
 import type { TouchpointClass } from './inventory-schema';
+import { recipeFor } from './solutions';
 
 export interface GapText {
   failureMode: string;
@@ -13,58 +15,21 @@ export interface GapText {
   effort: 'S' | 'M' | 'L';
 }
 
-type Fix = Omit<GapText, 'failureMode'>;
-const fix = (cheapestControl: string, effort: Fix['effort']): Fix => ({
-  cheapestControl,
-  effort,
-});
-
-const CODE_FIX: Record<string, Fix> = {
-  'CL-TYPE': fix(
-    'Validate the result against a runtime schema before it is used.',
-    'S'
-  ),
-  'CL-GATE': fix(
-    'Run the test that reaches this file in CI on every pull request, or add a .ai/hooks rule for its path.',
-    'S'
-  ),
-  'CL-CAPABILITY': fix(
-    'Check an allowlist of tools, commands or paths in code before acting.',
-    'M'
-  ),
-  'CL-EVAL': fix(
-    'Add an eval script whose entry file imports this file and checks reference cases.',
-    'M'
-  ),
-  'CL-JUDGE': fix(
-    'Pin the judge model id in code and calibrate it with labelled rows in .ai/judge-calibration.json.',
-    'L'
-  ),
-  'LR7-context-budget': fix(
-    "Bound the input with a token or byte budget, or set the local model's context size.",
-    'S'
-  ),
-  'LR7-retry': fix('Validate the output and retry once when it fails.', 'S'),
-  'LR7-schema-tools': fix(
-    'Split the call: tools in one call, the structured output in a second.',
-    'M'
-  ),
+const EFFORT: Readonly<Record<string, GapText['effort']>> = {
+  'CL-TYPE': 'S',
+  'CL-GATE': 'S',
+  'CL-CAPABILITY': 'M',
+  'CL-EVAL': 'M',
+  'CL-JUDGE': 'L',
+  'LR7-context-budget': 'S',
+  'LR7-retry': 'S',
+  'LR7-schema-tools': 'M',
 };
 
-const PROMPT_FIX: Record<string, Fix> = {
-  'CL-TYPE': fix(
-    "Validate the prompt's frontmatter in a validate, lint or check script that names its folder.",
-    'S'
-  ),
-  'CL-GATE': fix(
-    "Run the folder's validate, lint or check script in CI on every pull request.",
-    'S'
-  ),
-  'CL-EVAL': fix(
-    'Add an eval script whose entry file names this prompt file and checks reference cases.',
-    'M'
-  ),
-};
+/** The ladder only proposes this rung, so no gap needs it and it has no
+ * solution yet. */
+const CAPABILITY_FIX =
+  'Check an allowlist of tools, commands or paths in code before acting.';
 
 // The script reads code: it sees what is not there, not the harm. So each
 // sentence below says what was looked for and what may happen.
@@ -150,10 +115,12 @@ export function gapText({
 }): GapText {
   const failureMode =
     RUNG_FAILURE[cls]?.[requirement] ?? LR7_FAILURE[requirement];
-  const fixFor =
-    (cls === 'prompt' ? PROMPT_FIX[requirement] : undefined) ??
-    CODE_FIX[requirement];
-  if (failureMode === undefined || fixFor === undefined)
+  const effort = EFFORT[requirement];
+  if (failureMode === undefined || effort === undefined)
     throw new Error(`no gap text for ${cls} ${requirement}`);
-  return { failureMode, ...fixFor };
+  const cheapestControl =
+    requirement === 'CL-CAPABILITY'
+      ? CAPABILITY_FIX
+      : recipeFor({ cls, requirement }).title;
+  return { failureMode, cheapestControl, effort };
 }
