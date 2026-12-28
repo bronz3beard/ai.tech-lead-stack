@@ -17,6 +17,7 @@ import {
 import { csharp } from './kits/csharp';
 import { go } from './kits/go';
 import { java, kotlin } from './kits/jvm';
+import { php } from './kits/php';
 import { python } from './kits/python';
 import { ruby } from './kits/ruby';
 import { commentMark } from './lex';
@@ -28,6 +29,7 @@ const KITS: Readonly<Record<string, Kit>> = {
   '.go': go,
   '.java': java,
   '.kt': kotlin,
+  '.php': php,
   '.py': python,
   '.rb': ruby,
 };
