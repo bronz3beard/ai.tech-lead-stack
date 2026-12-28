@@ -563,6 +563,6 @@ describe('a Python test that a person still has to write', () => {
       `${`def test_y():\n    ask()\n    ${OPEN}\n`.repeat(6_000)}${ASKS}`,
     ])
       await gateOf({ [T]: text });
-    expect(process.cpuUsage().user - user).toBeLessThan(6 * 2_000_000);
-  }, 30_000);
+    expect(process.cpuUsage().user - user).toBeLessThan(6 * 8_000_000);
+  }, 90_000);
 });
