@@ -646,9 +646,10 @@ const promptEval = (
 import { readFileSync } from 'node:fs';
 import { generateText } from 'ai';
 
-// First write your own cases in evals/${name}.json. Then name the prompt here: ${file}
+// First write your own cases in evals/${name}.json. Then name the prompt here and delete the
+// line after it: ${file}
 const PROMPT = '';
-if (!PROMPT) throw new Error('Not written yet: write the cases, then fill in PROMPT.');
+throw new Error('Not written yet: write the cases, then name the prompt.');
 
 // "vendor/model" goes through the AI Gateway (AI_GATEWAY_API_KEY). For your own key or a
 // local model, use the provider's function instead, such as anthropic('<model id>').

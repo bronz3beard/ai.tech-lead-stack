@@ -223,10 +223,14 @@ const SKILL = '.claude/skills/review/SKILL.md';
 /** What their evals are called: without the first dot, so with a hash. */
 const P_NAME = 'ai--skills--a-068731ef';
 const SKILL_NAME = 'claude--skills--review--SKILL-23666010';
+const NAME = (prompt: string) => (text: string) =>
+  text.replace("PROMPT = ''", `PROMPT = '${prompt}'`);
+const UNSTOP = (text: string) =>
+  text.replace(/^throw new Error\('Not written yet.*\n/m, '');
 /** Names the prompt in the eval, as its comment asks once the cases are real. */
 const withPrompt = (evalFile: string, prompt: string) => (built: Files) => ({
   ...built,
-  [evalFile]: built[evalFile].replace("PROMPT = ''", `PROMPT = '${prompt}'`),
+  [evalFile]: UNSTOP(NAME(prompt)(built[evalFile])),
 });
 const CI = '.github/workflows/ai-checks.yml';
 const RECORD = '.ai/judge-calibration.json';
@@ -1943,10 +1947,12 @@ describe('the eval of a prompt', () => {
     says,
     cases,
     model = ['stand-in'],
+    isDone = true,
   }: {
     says: string;
     cases?: object[];
     model?: string[];
+    isDone?: boolean;
   }) => {
     const place = { class: 'prompt', file: P, line: 1 } as const;
     const { files } = solutionFor({ place, requirement: 'CL-EVAL' });
@@ -1957,12 +1963,15 @@ describe('the eval of a prompt', () => {
       'node_modules/ai/package.json': '{"type":"module","main":"index.js"}',
       'node_modules/ai/index.js': `export const generateText = async () => ({ text: ${JSON.stringify(says)} });`,
     };
-    const written = withPrompt(`evals/${P_NAME}.mts`, P)(pasted);
+    const program = `evals/${P_NAME}.mts`;
+    const written = isDone
+      ? withPrompt(program, P)(pasted)
+      : { ...pasted, [program]: NAME(P)(pasted[program]) };
     return runNode(
       cases
         ? { ...written, [`evals/${P_NAME}.json`]: JSON.stringify(cases) }
         : pasted,
-      `evals/${P_NAME}.mts`,
+      program,
       ...model
     );
   };
@@ -1976,9 +1985,15 @@ describe('the eval of a prompt', () => {
   };
 
   it('stops until someone has written the cases', () => {
-    const { status, output } = evalWith({ says: 'x' });
-    expect(status).toBe(1);
-    expect(output).toContain('Error: Not written yet');
+    const cases = [one, one, one];
+    for (const { status, output } of [
+      evalWith({ says: 'x' }),
+      // The prompt has its name, and the line that stops is still there.
+      evalWith({ says: one.good, cases, isDone: false }),
+    ]) {
+      expect(status).toBe(1);
+      expect(output).toContain('Error: Not written yet');
+    }
   });
 
   it('asks for the model when the command names none', () => {
