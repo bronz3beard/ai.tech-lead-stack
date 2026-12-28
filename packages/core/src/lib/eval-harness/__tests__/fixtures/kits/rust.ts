@@ -25,7 +25,10 @@ pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
     Ok(text)
 }
 `,
-  project: { 'Cargo.toml': '[package]\nname = "my-crate"\n' },
+  project: {
+    'Cargo.toml': '[package]\nname = "my-crate"\n',
+    'src/lib.rs': 'pub mod ai;\n',
+  },
   written: {
     'CL-GATE': [
       ['tests/ask.rs', '// use my_crate', 'use my_crate'],
@@ -74,7 +77,10 @@ pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
     {
       file: 'src/ai/ask.rs',
       code: 'pub(crate) fn model() {}\npub async fn ask() {}\n',
-      project: { 'Cargo.toml': '[package]\nname = "my-crate"\n' },
+      project: {
+        'Cargo.toml': '[package]\nname = "my-crate"\n',
+        'src/lib.rs': 'pub mod ai;\n',
+      },
       test: 'tests/ask.rs',
       eval: 'examples/ask_eval.rs',
       holds: [
@@ -90,6 +96,7 @@ pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
       project: {
         'Cargo.toml': '[workspace]\nmembers = ["crates/api"]\n',
         'crates/api/Cargo.toml': '[package]\nname = "api"\n',
+        'crates/api/src/lib.rs': 'pub mod ai;\n',
       },
       test: 'crates/api/tests/ai.rs',
       eval: 'crates/api/examples/ai_eval.rs',
@@ -115,6 +122,31 @@ pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
       test: 'src/main.rs:1',
       eval: 'src/main.rs:1',
       holds: ['src/lib.rs', 'same answer', 'prints PASS or FAIL'],
+    },
+    {
+      // Only the program has this module: there is no library to use.
+      file: 'src/ask.rs',
+      code: 'pub fn ask() {}\n',
+      project: {
+        'Cargo.toml': '[package]\nname = "my-crate"\n',
+        'src/main.rs': 'mod ask;\nfn main() {}\n',
+        'crates/other/src/lib.rs': '',
+      },
+      test: 'src/ask.rs:1',
+      eval: 'src/ask.rs:1',
+      holds: ['src/lib.rs', 'same answer', 'prints PASS or FAIL'],
+    },
+    {
+      // Its library has a file of its own.
+      file: 'src/ask.rs',
+      code: 'pub fn ask() {}\n',
+      project: {
+        'Cargo.toml':
+          '[package]\nname = "my-crate"\n\n[lib]\npath = "src/shop.rs"\n',
+      },
+      test: 'tests/ask.rs',
+      eval: 'examples/ask_eval.rs',
+      holds: ['// use my_crate::ask::ask;\n'],
     },
     {
       file: 'src/ask.rs',

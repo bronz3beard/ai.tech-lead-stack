@@ -19,12 +19,18 @@ function useOf(place: KitPlace) {
   return `// use ${name ? `${module}::${name}` : module};`;
 }
 
+const hasLibrary = ({ sources }: KitPlace) =>
+  sources.some(
+    ({ file, text }) =>
+      file === 'src/lib.rs' || (file === 'Cargo.toml' && /^\[lib\]/m.test(text))
+  );
+
 /** A test and an example are programs of their own: they see only a library. */
 const ifLibrary = (place: KitPlace, files: () => Files) =>
-  packageOf(place) && place.file !== 'src/main.rs'
+  packageOf(place) && place.file !== 'src/main.rs' && hasLibrary(place)
     ? files()
     : `A test and an eval can use only the library of a crate. This code is in a program,
-or the Cargo.toml with the name of its crate was not found. First move the function
+or the src/lib.rs or the Cargo.toml of its crate was not found. First move the function
 that makes this call to src/lib.rs, or to a module that is "pub" there.`;
 
 const SERDE = 'serde_json serde --features serde/derive';

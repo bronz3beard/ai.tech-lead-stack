@@ -829,7 +829,7 @@ a comment in that language, and an eval also gets its cases file,
 | C#       | xUnit          | the test and the eval when the `.csproj` is not found or the code is in no class                                             |
 | PHP      | PHPUnit        | -                                                                                                                            |
 | Ruby     | RSpec          | -                                                                                                                            |
-| Rust     | `cargo test`   | the test and the eval of code in a program (`src/main.rs`, `src/bin/`) or without `Cargo.toml`                               |
+| Rust     | `cargo test`   | the test and the eval of code in a program (`src/main.rs`, `src/bin/`), in a crate with no library, or without `Cargo.toml`  |
 
 `solutionFor` can get the `package.json` files of the project. With them the
 pull request job runs in the folder of the package that holds the file, whose
