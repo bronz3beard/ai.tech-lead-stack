@@ -197,6 +197,36 @@ describe('detectSafeguards: context budget', () => {
       ],
       'fitToContext@3',
     ],
+    [
+      'a spread after the raw prompt',
+      [
+        'function f(x) {',
+        '  const o = fitToContext({ prompt: x });',
+        '  return generateText({ prompt: x, ...o, model });',
+        '}',
+      ],
+      'fitToContext@3',
+    ],
+    [
+      'a spread before a short system text',
+      [
+        'function f(x) {',
+        '  const o = fitToContext({ prompt: x });',
+        "  return generateText({ ...o, system: 'Be short.' });",
+        '}',
+      ],
+      'fitToContext@3',
+    ],
+    [
+      'a spread of the limited messages, given again',
+      [
+        'function f(x) {',
+        '  const o = fitToContext({ messages: x });',
+        '  return generateText({ ...o, messages: o.messages });',
+        '}',
+      ],
+      'fitToContext@3',
+    ],
   ])('finds %s', (_label, lines, form) => {
     expect(budget(...lines)).toEqual([true, [form]]);
   });
@@ -223,6 +253,26 @@ describe('detectSafeguards: context budget', () => {
         'function f() {',
         '  const p = capJson(x);',
         '  generateText({ prompt: other.p });',
+        '}',
+      ],
+    ],
+    ...['prompt: x', 'prompt', "'prompt': x", 'messages: [x]'].map(
+      (later): [string, string[]] => [
+        `a spread before the raw input (${later})`,
+        [
+          'function f(x) {',
+          '  const o = fitToContext({ prompt: x });',
+          `  return generateText({ model, ...o, ${later} });`,
+          '}',
+        ],
+      ]
+    ),
+    [
+      'a spread of a limited system text before the raw one',
+      [
+        'function f(x) {',
+        '  const o = fitToContext({ system: x });',
+        '  return generateText({ prompt, ...o, system: x });',
         '}',
       ],
     ],

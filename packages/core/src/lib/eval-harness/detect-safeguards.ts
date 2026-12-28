@@ -164,6 +164,9 @@ export const SCHEMA_CHECKS = new Set([
   'safeParseAsync',
 ]);
 
+const nameText = (n: ts.PropertyName) =>
+  ts.isIdentifier(n) || ts.isStringLiteral(n) ? n.text : undefined;
+
 /** How often each name is written in a part of a file. */
 const nameCounts = oncePer((scope: ts.Node) => {
   const out = new Map<string, number>();
@@ -319,18 +322,34 @@ function contextBudget(
   const around = new Set<ts.Node>();
   for (let f = enclosingFunction(call); f; f = enclosingFunction(f))
     around.add(f);
-  const spread =
-    arg && ts.isObjectLiteralExpression(arg)
-      ? arg.properties.filter(ts.isSpreadAssignment).map((p) => p.expression)
-      : [];
-  const given = [...input.map((k) => optionAt(arg, k)), ...spread];
-  for (const ref of given.flatMap((e) => referencesIn(e))) {
+  const options =
+    arg && ts.isObjectLiteralExpression(arg) ? [...arg.properties] : [];
+  const lastAt = new Map(
+    options.map((p, at) => [p.name && nameText(p.name), at] as const)
+  );
+  /** A later property wins over a spread at `at` that limits `limited`. A
+   * system text is short: it takes the place of no other input. */
+  const isReplaced = (at: number, limited: readonly string[]) =>
+    input.some(
+      (k) =>
+        (lastAt.get(k) ?? -1) > at &&
+        (!/^(?:system|instructions)/.test(k) || limited.includes(k))
+    );
+  const given = [
+    ...input.map((k) => ({ e: optionAt(arg, k), at: Infinity })),
+    ...options.flatMap((p, at) =>
+      ts.isSpreadAssignment(p) ? [{ e: p.expression, at }] : []
+    ),
+  ].flatMap(({ e, at }) => referencesIn(e).map((ref) => ({ ref, at })));
+  for (const { ref, at } of given) {
     let init = bindingOf(ref);
     if (!init || !around.has(enclosingFunction(init))) continue;
     const declaration = init.parent;
     while (ts.isAwaitExpression(init)) init = init.expression;
-    const name = ts.isCallExpression(init) ? calleeName(init) : null;
-    if (name && BUDGET_FUNCTIONS.has(name))
+    if (!ts.isCallExpression(init)) continue;
+    const name = calleeName(init);
+    const limited = objectKeys(init.arguments[0]);
+    if (name && BUDGET_FUNCTIONS.has(name) && !isReplaced(at, limited))
       return {
         safeguard: 'context-budget',
         form: name,

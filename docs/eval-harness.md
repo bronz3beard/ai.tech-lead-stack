@@ -258,11 +258,11 @@ wraps the call in its own `try` or parses the call's own result, or a
 from `countTokens`, `estimateTokens`, `truncate`, `truncateToTokens`,
 `trimToBudget`, `fitToContext` or `capJson` used in what the call sends
 (`prompt`, `messages`, `system`, `input`, `contents`, …) or spread into the call
-(`...input`). The `const` may belong to a function around the call, so a call in
-a `withRetry` callback counts too. When a file that imports the call directly
-uses one of these functions, the budget is unknown (`?`): it may limit this
-input or another. `maxOutputTokens` caps output, not context, so it never
-counts.
+(`...input`), when no later property sets that input again. The `const` may
+belong to a function around the call, so a call in a `withRetry` callback counts
+too. When a file that imports the call directly uses one of these functions, the
+budget is unknown (`?`): it may limit this input or another. `maxOutputTokens`
+caps output, not context, so it never counts.
 
 **Blast radius**, from the touchpoint's own file and the files that import it,
 tests left out (for the MCP surface, also the files it imports): `0` none, `1`
