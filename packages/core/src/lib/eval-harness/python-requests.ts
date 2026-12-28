@@ -26,7 +26,7 @@ export function pythonRequests({
   parts: ReturnType<typeof pythonParts>;
   filled: ReturnType<typeof pythonFilled>;
 }) {
-  /** The members of a class with a type, as those of a request. */
+  /** The members of a class with a type, as those of a request or a dataclass. */
   const fieldsOf = oncePer((part: Part) => {
     const { valueOf } = readNothing(() => null);
     const lines = [...names.familyOf(part)]
@@ -47,8 +47,11 @@ export function pythonRequests({
       ])
     );
   });
-  /** What the parameters of a function hold when they are not given. */
+  /** What the parameters of a function hold when they are not given, and the
+   * members of an object that a class makes. */
   const defaultsOf = oncePer((part: Part): Values => {
+    if (part.kind === 'class')
+      return new Map([...fieldsOf(part)].map(([n, { value }]) => [n, value]));
     const head = part.lines.find((l) => DEF.test(l.text));
     const text = head ? filled(part, head) : '()';
     const read = readNothing(() => null);

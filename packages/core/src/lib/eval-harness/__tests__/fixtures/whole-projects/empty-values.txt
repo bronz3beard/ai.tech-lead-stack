@@ -822,3 +822,36 @@ def test_daily():
         client.responses.create.return_value.output_text = "today"
         res = TestClient(app).post("/daily/monday")
     assert res.json() == {"text": "today"}
+>>> no test tick: Python, an object with an empty text
+--- tests/test_api.py
+from app.api import Note, tell
+
+def test_tell():
+    note = Note(text="")
+    assert tell(note) == ""
+>>> no test tick: Python, an object with an empty text in the call
+--- tests/test_api.py
+from app.api import Note, tell
+
+def test_tell():
+    assert tell(Note("", title="A note")) == ""
+>>> test tick: Python, an object with a text
+--- tests/test_api.py
+from unittest.mock import patch
+
+from app.api import Note, tell
+
+def test_tell():
+    with patch("app.api.client") as client:
+        client.responses.create.return_value.output_text = "A story."
+        assert tell(Note(text="A long text.")) == "A story."
+>>> test tick: Python, an object whose empty title gets a text
+--- tests/test_api.py
+from unittest.mock import patch
+
+from app.api import Note, show
+
+def test_show():
+    with patch("app.api.client") as client:
+        client.responses.create.return_value.output_text = "A story."
+        assert show(Note(text="A long text.")) == "A story."

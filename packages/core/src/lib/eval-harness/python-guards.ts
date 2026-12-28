@@ -71,7 +71,7 @@ export function pythonGuards({
   parts: names,
   called: { calledAs },
   filled: { filled, bodyOf },
-  given: { readIn },
+  given: { readIn, codeIn },
   requests: { defaultsOf, requestTo },
   leads,
   isCallAt,
@@ -126,6 +126,15 @@ export function pythonGuards({
         .filter((key) => key.startsWith(`${name}.`))
         .map((key) => [key.slice(name.length + 1), values.get(key)!])
     );
+  /** The members of an object that a test makes: `Question(text="")`. */
+  const madeIn = (part: Part, code: string): Values => {
+    const text = codeIn(part, code) ?? code;
+    const name = /^[\w.]+(?=\()/.exec(text)?.[0];
+    const [made] = name ? calledAs(part, name) : [];
+    return made?.kind === 'class'
+      ? readCall(text, readIn(part).valueOf)(made)
+      : new Map();
+  };
   const doesLead = (part: Part, use: Use): boolean => {
     if (!use.isUsed && !use.isCalled) return false;
     const { parts, chain } = names.partsFor(part, use);
@@ -360,7 +369,8 @@ export function pythonGuards({
       const code = text.slice(use.at);
       const valuesFor = readCall(
         isWaited ? code.replace(/[,)]/, '(') : code,
-        readIn(part).valueOf
+        readIn(part).valueOf,
+        (own) => madeIn(part, own)
       );
       return all.every((p) => endOf(p, valuesFor(p)) !== null);
     },

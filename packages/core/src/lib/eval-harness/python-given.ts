@@ -100,6 +100,11 @@ export function pythonGiven({
     return known.get(name)!;
   };
   const readIn = (part: Part) => readNothing((name) => valueIn(part, name));
+  /** The code that gives a name in a test what it holds. */
+  const codeIn = (part: Part, name: string): string | null => {
+    const codes = givenIn(part).get(name);
+    return codes?.length === 1 ? codes[0].trim() : null;
+  };
   /** Where the statements of a test start that never run: in a loop over
    * nothing, and in a test for each case of none. */
   const idleIn = oncePer((part: Part): ReadonlySet<number> => {
@@ -153,5 +158,5 @@ export function pythonGiven({
     }
     return values;
   };
-  return { readIn, idleIn, requestIn };
+  return { readIn, codeIn, idleIn, requestIn };
 }
