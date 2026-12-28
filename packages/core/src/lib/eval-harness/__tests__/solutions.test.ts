@@ -8,6 +8,8 @@ import ts from 'typescript';
 import { parse as parseYaml } from 'yaml';
 
 import type { TouchpointClass } from '../inventory-schema';
+import { judgeCalibrationSchema } from '../judge-calibration';
+import { commentMark, lex } from '../lex';
 import { CODE_FILE, type Manifest } from '../package-scripts';
 import { type Solution, solutionFor } from '../solutions';
 import { type Files, graphOf } from './fixtures/graph-of';
@@ -2288,6 +2290,53 @@ describe('the judge', () => {
     expect(await gapsIn(built)).toContain(`${F} CL-JUDGE`);
   });
 
+  it('asks for a limit and a second try of its own when its model is a small one', async () => {
+    const row = ROWS.find((r) => r.requirement === 'CL-JUDGE')!;
+    const built = row.written!(
+      paste(row, solutionFor({ place, requirement: 'CL-JUDGE' }))
+    );
+    const file = 'evals/judge-src--f.mts';
+    expect(built[file]).toContain('ANTHROPIC_API_KEY');
+    expect(built[file].replace(/\s*\/\/ /g, ' ')).toContain(
+      'A small model needs a limit on its input and a second try here too: scan again'
+    );
+    const askedOf = async (code: string) =>
+      (await gapsIn({ ...built, [file]: code })).filter((gap) =>
+        gap.startsWith(file)
+      );
+    expect(await askedOf(built[file])).toEqual([]);
+    const small = built[file]
+      .replace(
+        "{ anthropic } from '@ai-sdk/anthropic'",
+        "{ ollama } from 'ollama-ai-provider-v2'"
+      )
+      .replace(/anthropic\('.*?'\)/, "ollama('qwen3.5:9b')");
+    expect((await askedOf(small)).sort()).toEqual([
+      `${file} LR7-context-budget`,
+      `${file} LR7-retry`,
+    ]);
+  });
+
+  it.each(['main.py', 'ask.go', 'Ask.java', 'ask.rb', 'ask.php', 'ask.ex'])(
+    'gives the record of a judge as a comment for %s, whole but for what a run says',
+    (file) => {
+      const [{ code }] = solutionFor({
+        place: { ...place, file },
+        requirement: 'CL-JUDGE',
+      }).files;
+      expect(lex({ file, text: code }).uncommented.trim()).toBe('');
+      const says = code.replaceAll(`${commentMark(file)} `, '');
+      const [record] = /^\{\n[^]*?^\}$/m.exec(says)!;
+      expect(judgeCalibrationSchema.safeParse(JSON.parse(record)).success).toBe(
+        false
+      );
+      const { records } = judgeCalibrationSchema.parse(
+        JSON.parse(record.replace('<YYYY-MM-DD>', '2026-12-24'))
+      );
+      expect(records.map((r) => r.guards)).toEqual([[file]]);
+    }
+  );
+
   it('is told in words for a call in another language', async () => {
     const file = 'main.py';
     const { files } = solutionFor({
@@ -2300,7 +2349,7 @@ describe('the judge', () => {
       expect(code).toContain(part);
     // What it says about the report is what the report does.
     expect(code).toMatch(
-      /For another one\nit names a gap until that file is there, and then says that it could not tell\.$/
+      /For another one\n# it names a gap until that file is there, and then says that it could not tell\.$/
     );
     const repo = {
       [file]:

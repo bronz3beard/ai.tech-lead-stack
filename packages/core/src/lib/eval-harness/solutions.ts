@@ -19,6 +19,7 @@ import {
   workflow,
 } from './kits/kit';
 import { languageFiles } from './language-solutions';
+import { commentMark } from './lex';
 import { NOT_WRITTEN } from './not-written';
 import { placeOf } from './prompt-names';
 import { expandAlias, type Manifest } from './package-scripts';
@@ -659,7 +660,8 @@ process.exitCode = failed > 0 ? 1 : 0;
 `;
 
 const judge = (name: string) => `// Run it with: npm run ${name}:eval
-// Needs the packages "ai", "zod" and "@ai-sdk/anthropic", and Node 22.18 or later.
+// Needs the packages "ai", "zod" and "@ai-sdk/anthropic", Node 22.18 or later, and a key in
+// ANTHROPIC_API_KEY.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { anthropic } from '@ai-sdk/anthropic';
 import { generateText, Output } from 'ai';
@@ -676,7 +678,8 @@ let agreed = 0;
 for (const { id, question, answer, human } of marked) {
   const { output } = await generateText({
     // One model, named here: a measurement holds for that model only. Use another one if
-    // you like, and put the same name in .ai/judge-calibration.json.
+    // you like, and put the same name in .ai/judge-calibration.json. A small model needs a
+    // limit on its input and a second try here too: scan again after the change.
     model: anthropic('${MODELS.CLAUDE}'),
     output: Output.object({ schema: z.object({ why: z.string(), good: z.boolean() }) }),
     prompt: \`Is the answer right and complete?\\n\\nQuestion:\\n\${question}\\n\\nAnswer:\\n\${answer}\`,
@@ -697,33 +700,49 @@ const MARKED_ANSWERS = `[
 
 /** The date is no date and the labels are missing, so the record proves nothing
  * until the judge has run. */
+const recordOf = ({
+  guards,
+  ...judge
+}: {
+  judgeFile: string;
+  modelId: string;
+  labelsFile: string;
+  guards: string[];
+}) =>
+  JSON.stringify(
+    {
+      version: 1,
+      records: [{ ...judge, measuredAt: '<YYYY-MM-DD>', guards }],
+    },
+    null,
+    2
+  );
 const judgeRecord = (file: string, name: string) =>
   `// If this file exists, keep it and add only the record to its "records". Take these
 // two lines out: JSON has no comments.
-${JSON.stringify(
-  {
-    version: 1,
-    records: [
-      {
-        judgeFile: `evals/${name}.mts`,
-        modelId: MODELS.CLAUDE,
-        labelsFile: `evals/${name}-labels.jsonl`,
-        measuredAt: '<YYYY-MM-DD>',
-        guards: [file],
-      },
-    ],
-  },
-  null,
-  2
-)}`;
+${recordOf({
+  judgeFile: `evals/${name}.mts`,
+  modelId: MODELS.CLAUDE,
+  labelsFile: `evals/${name}-labels.jsonl`,
+  guards: [file],
+})}`;
 
 /** For a call in another language: the judge there is a program of that project. */
-const JUDGE_IN_WORDS = `Let a person mark at least 20 real answers of this call as good or bad. Then let a model
+const judgeInWords = (
+  file: string
+) => `Let a person mark at least 20 real answers of this call as good or bad. Then let a model
 judge the same answers with one question: is the answer right and complete? Write a line
 for each, {"id": "1", "human": true, "judge": true}, to a .jsonl file, and count how often
-the two agree: trust the judge no more than that. Note the judge, its model, that file and
-the day in .ai/judge-calibration.json. The report reads only judges in TypeScript or
-JavaScript that a script in package.json runs. For another one
+the two agree: trust the judge no more than that. Then note the judge, its model, that file
+and the day in .ai/judge-calibration.json. When you have it, add only the record:
+${recordOf({
+  judgeFile: '<the program that asks the model>',
+  modelId: '<the name of that model>',
+  labelsFile: '<the .jsonl file>',
+  guards: [file],
+})}
+The report reads only judges in TypeScript or JavaScript that a script in package.json
+runs. For another one
 it names a gap until that file is there, and then says that it could not tell.`;
 
 /** A recipe that is a check with zod at the place itself. */
@@ -1000,7 +1019,15 @@ export function solutionFor({
             : file
         )
     : requirement === 'CL-JUDGE'
-      ? [{ path: at, code: JUDGE_IN_WORDS }]
+      ? [
+          {
+            path: at,
+            code: judgeInWords(place.file).replace(
+              /^/gm,
+              `${commentMark(place.file)} `
+            ),
+          },
+        ]
       : languageFiles({ place, requirement, sources });
   return { ...recipe, files };
 }
