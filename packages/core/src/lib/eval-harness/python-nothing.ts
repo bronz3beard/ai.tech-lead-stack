@@ -129,14 +129,23 @@ export function readNothing(valueOfName: (name: string) => Nothing) {
       if (name) at += step.length;
       const isCall = !name || /^\s*\(/.test(text.slice(at, at + 9));
       if (isCall) at = nextSign(text, at, name ? '(' : '[');
-      if (isCall) at += insideOf(text, at).length + 2;
+      const inside = isCall ? insideOf(text, at) : '';
+      if (isCall) at += inside.length + 2;
       if (name && isCall && !CUTS.test(name) && !SAME.test(name))
         if (!WHOLE.test(name)) return null;
       if (name && WHOLE.test(name)) continue;
-      value = value.map((kind) => {
-        const own = kind.replace('in-', '') as Kind;
-        return own === 'blank' && name && CUTS.test(name) ? 'empty' : own;
-      });
+      // `state.get("notes", ["start"])` where there may be no notes.
+      const isAsked = isCall && /^(?:get|pop)$/.test(name ?? '');
+      const other = isAsked ? piecesOf(inside)[1] : undefined;
+      const instead = other ? go(other) : (['none'] as const);
+      value = value
+        .map((kind): Nothing => {
+          const own = kind.replace('in-', '') as Kind;
+          if (isAsked && kind === 'empty') return instead;
+          if (isAsked && kind !== own) return join([own], instead);
+          return [own === 'blank' && CUTS.test(name ?? '') ? 'empty' : own];
+        })
+        .reduce(join, []);
     }
     return value;
   };

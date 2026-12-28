@@ -34,6 +34,11 @@ it.each<[string, Nothing]>([
   ['(await request.json()).get("xx", "").strip()', ['empty']],
   ['request.json.get("xx", "").strip()', ['empty']],
   ['request.text', ['blank']],
+  ['empty.get("xx", "")', ['empty']],
+  ['empty.get("xx", ["xx"])', null],
+  ['empty.get("xx")', ['none']],
+  ['request.args.get("xx", other)', null],
+  ['request.args.get("xx")', ['blank', 'none']],
 ])('reads what %j holds', (code, value) => {
   expect(valueOf(code)).toEqual(value);
 });

@@ -610,3 +610,72 @@ CASES = [{"text": "Which city?", "want": "Paris"}]
 
 for case in CASES:
     assert case["want"] in ask(case["text"])
+=== app/core.py
+--- app/__init__.py
+--- app/core.py
+from openai import OpenAI
+
+client = OpenAI()
+
+def ask(text):
+    res = client.responses.create(model="gpt-4o-mini", input=text)
+    return res.output_text
+
+def reply(text, options):
+    if not options.get("use_ai", True):
+        return "off"
+    return ask(text)
+
+def tell(state):
+    question = state.get("question", "")
+    if not question:
+        return "no question"
+    return ask(question)
+
+def digest(topic, limit=0):
+    notes = []
+    total = collect(topic, notes)
+    if not notes:
+        return f"nothing of {total}"
+    return ask(topic)
+
+def collect(topic, notes):
+    notes.append(topic)
+    return 1
+
+def count(topic, limit=0):
+    notes = []
+    total = len(notes)
+    if not notes:
+        return f"nothing of {total}"
+    return ask(topic)
+>>> test tick: Python, no options where the way to the model is the usual one
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import reply
+
+def test_reply():
+    with patch("app.core.client"):
+        assert reply("A long text.", {})
+>>> no test tick: Python, a state without the question that is asked for
+--- tests/test_core.py
+from app.core import tell
+
+def test_tell():
+    assert tell({}) == "no question"
+>>> test tick: Python, a list that a function fills while it counts
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import digest
+
+def test_digest():
+    with patch("app.core.client"):
+        assert digest("cats")
+>>> no test tick: Python, a list that is only counted
+--- tests/test_core.py
+from app.core import count
+
+def test_count():
+    assert count("cats") == "nothing of 0"

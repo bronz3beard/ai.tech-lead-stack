@@ -221,8 +221,13 @@ export function pythonGuards({
     if (name && MAKES.test(value)) state.made.add(name);
     return null;
   };
-  const forget = (text: string, { values, made }: State) => {
-    const handed = CALLS.test(text) ? (text.match(NAME) ?? []) : [];
+  const forget = (text: string, { part, values, made }: State) => {
+    // `fill(texts)`; `total = fill(texts)` of the product, but not `len(texts)`.
+    const run = text.replace(START, '').replace(/^await\s+/, '');
+    const fills =
+      CALLS.test(text) ||
+      (CALLS.test(run) && calledAs(part, run.split('(')[0].trim()).length > 0);
+    const handed = fills ? (run.match(NAME) ?? []) : [];
     for (const name of handed) if (made.has(name)) values.set(name, null);
     for (const [, name] of text.matchAll(FILLS)) values.set(name, null);
     for (const name of TARGETS.exec(text)?.[0].match(NAME) ?? [])
