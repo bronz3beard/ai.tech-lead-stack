@@ -452,7 +452,8 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
   },
   'prompt CL-EVAL': {
     need: 'eval',
-    title: 'Add an eval for this prompt',
+    title:
+      'Add an eval script whose entry file names this prompt file and checks reference cases',
     files: ({ file }) => {
       const name = evalName(file);
       return [

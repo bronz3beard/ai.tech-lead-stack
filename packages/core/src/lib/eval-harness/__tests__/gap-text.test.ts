@@ -186,7 +186,7 @@ describe('gapText', () => {
     );
     // Its folder alone would only give "could not tell".
     expect(text('CL-EVAL').cheapestControl).toBe(
-      'Add an eval script whose entry file names this prompt file and checks reference cases.'
+      'Add an eval script whose entry file names this prompt file and checks reference cases'
     );
   });
 
