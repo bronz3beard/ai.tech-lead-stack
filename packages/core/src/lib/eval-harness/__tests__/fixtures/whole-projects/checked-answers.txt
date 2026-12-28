@@ -149,6 +149,66 @@ for (const one of cases) {
 }
 --- scripts/cases.json
 [{ "text": "The launch date is 4 May.", "want": "May" }]
+>>> no eval tick: a script with a table of cases
+--- scripts/smoke.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { summarize } from '../src/summarize';
+
+for (const [text, want] of Object.entries({ 'The launch date is 4 May.': 'May' }))
+  if (!(await summarize(text)).includes(want)) process.exitCode = 1;
+>>> no eval tick: a script that counts its cases
+--- scripts/smoke.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { summarize } from '../src/summarize';
+
+const cases = [{ text: 'The launch date is 4 May.', want: 'May' }];
+for (const [i, one] of cases.entries()) console.log(i, (await summarize(one.text)).includes(one.want));
+>>> no eval tick: a script with a part of a file
+--- scripts/smoke.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { summarize } from '../src/summarize';
+
+const FILE = path.join(import.meta.dirname, 'cases.json');
+const { cases } = JSON.parse(readFileSync(FILE, 'utf8'));
+for (const { text, want } of cases) if ((await summarize(text)) !== want) process.exitCode = 1;
+>>> no eval tick: a script with a folder of cases
+--- scripts/smoke.ts
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { summarize } from '../src/summarize';
+
+for (const file of readdirSync('scripts/cases')) {
+  const { text, want } = JSON.parse(readFileSync(path.join('scripts/cases', file), 'utf8'));
+  if ((await summarize(text)) !== want) process.exitCode = 1;
+}
+>>> no eval tick: an eval of a package that has other uses too
+--- scripts/smoke.ts
+import { Eval } from 'braintrust';
+import { summarize } from '../src/summarize';
+
+Eval('summaries', {
+  data: () => [{ input: 'The launch date is 4 May.', expected: 'May' }],
+  task: (input) => summarize(input),
+  scores: [({ output, expected }) => ({ name: 'names it', score: output.includes(expected) ? 1 : 0 })],
+});
+>>> no eval tick: an experiment with a list of cases far away
+--- scripts/smoke.ts
+import { LangfuseClient } from '@langfuse/client';
+import { summarize } from '../src/summarize';
+
+const cases = await new LangfuseClient().dataset.get('summaries');
+await cases.runExperiment({ name: 'nightly', task: async ({ input }) => summarize(input) });
+>>> eval gap: a script that asks what somebody types
+--- scripts/smoke.ts
+import { input } from '@inquirer/prompts';
+import { summarize } from '../src/summarize';
+
+const out = await summarize(await input({ message: 'What is it about?' }));
+if (out.includes('TODO')) console.warn('still open');
+console.log(out);
 >>> no eval tick: a script that needs any answer to its question
 --- scripts/smoke.ts
 import { summarize } from '../src/summarize';

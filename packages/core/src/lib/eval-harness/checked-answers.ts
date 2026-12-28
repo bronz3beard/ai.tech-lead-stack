@@ -6,15 +6,13 @@
 import ts from 'typescript';
 
 import { COMPARES, comesTo } from './answer-ends';
-import { importsOf, requiresOf, unwrap } from './ast';
-import { itemsBehind } from './callers';
+import { callsOf, importsOf, requiresOf } from './ast';
 import { nameOf } from './checks';
-import { bindingOf } from './classify-provider';
+import { ownValues } from './own-questions';
 import { chainOf, isAround, loadsModule, mayRun, partsOf } from './sure-uses';
 import { namesOf } from './test-files';
-import { importBehind, importOf, type Sources } from './trace-client';
+import { importBehind, type Sources } from './trace-client';
 import { isAssignment } from './variables';
-import { writtenValues } from './written-values';
 
 interface Askers {
   sources: Sources;
@@ -52,47 +50,12 @@ function callsWith(asker: ts.Node): ts.CallExpression[] {
   });
 }
 
-/** What a person or another program gives to a program. */
-const GIVEN = /\b(?:process|Deno|Bun|stdin)\b/;
-/** Whether a value comes out of a file with a name that is written in the code:
- * `JSON.parse(readFileSync('cases.json', 'utf8'))`, a case of an imported list. */
-function isOfFile(e: ts.Expression, steps = 8): boolean {
-  let x = unwrap(e);
-  while (ts.isPropertyAccessExpression(x)) x = unwrap(x.expression);
-  if (steps === 0) return false;
-  if (ts.isIdentifier(x)) {
-    const from = itemsBehind(x) ?? bindingOf(x);
-    const specifier = importOf(x.getSourceFile(), x.text)?.ref.specifier;
-    return from ? isOfFile(from, steps - 1) : /\.json$/.test(specifier ?? '');
-  }
-  if (!ts.isCallExpression(x)) return false;
-  const { expression: callee, arguments: args } = x;
-  const place = args[0]?.getText() ?? '';
-  if (/^readFile(?:Sync)?$/.test(nameOf(callee)))
-    return /['"`]/.test(place) && !GIVEN.test(place);
-  const on = ts.isPropertyAccessExpression(callee) ? [callee.expression] : [];
-  return [...on, ...args.slice(0, 1)].some((a) => isOfFile(a, steps - 1));
-}
-
 /** Whether the code says itself what it asks: a text, a list of cases, a file. A
  * program that is asked by somebody else is a part of the product. */
-function isOwnQuestion(call: ts.CallExpression, sources: Sources): boolean {
-  const { valuesOf } = writtenValues(sources);
-  const isWritten = (e: ts.Expression): boolean =>
-    /^(?:[\d.]+|true|false)$/.test(e.getText()) ||
-    (ts.isTemplateExpression(e) &&
-      e.templateSpans.every((s) => isWritten(s.expression))) ||
-    isOfFile(e) ||
-    valuesOf(e).every((v) => {
-      if (v === null || typeof v === 'string') return v !== null;
-      return ts.isArrayLiteralExpression(v)
-        ? v.elements.every(isWritten)
-        : v.properties.every(
-            (p) => ts.isPropertyAssignment(p) && isWritten(p.initializer)
-          );
-    });
-  return call.arguments.length > 0 && call.arguments.every(isWritten);
-}
+const isOwnQuestion = (
+  { arguments: args }: ts.CallExpression,
+  sources: Sources
+) => args.length > 0 && args.every(ownValues(sources));
 
 const FAILS = /^(?:throw\b|process\.exit(?:\((?!0?\))|Code\s*=))/;
 /** `if (!answer) { console.error('none'); process.exit(1); }` */
@@ -123,6 +86,13 @@ function isComparison(p: ts.Node, e: ts.Node): boolean {
 const JUDGES =
   /^(?:autoevals|openevals|agentevals|evalite|vitest-evals|promptfoo|@mastra\/evals|langsmith\/(?:evaluation|vitest|jest))(?:\/|$)/;
 
+/** `Eval('ask', { data, task, scores })`, `dataset.runExperiment(…)`: a part of a
+ * package that has other uses too. */
+const RUNS_EVAL = /^(?:Eval|runExperiment)$/;
+const hasJudge = (sf: ts.SourceFile) =>
+  importsOf(sf).some((i) => JUDGES.test(i.specifier)) ||
+  callsOf(sf).some((c) => RUNS_EVAL.test(c.callee));
+
 /** Whether a file, when it is started, asks the model and looks at the answer:
  * it asserts something of it or has a package that judges, or it compares or
  * needs it after a question of its own. */
@@ -131,8 +101,7 @@ export function looksAtAnswer(
   { sources, asksIn }: Askers
 ): boolean {
   const askers = asksIn(sf);
-  if (askers.length > 0 && importsOf(sf).some((i) => JUDGES.test(i.specifier)))
-    return true;
+  if (askers.length > 0 && hasJudge(sf)) return true;
   const starts = askers.flatMap(callsWith).filter(mayRun.isRun);
   if (comesTo({ starts, sources, isEnd: isAssertion })) return true;
   let isNeeded = false;
