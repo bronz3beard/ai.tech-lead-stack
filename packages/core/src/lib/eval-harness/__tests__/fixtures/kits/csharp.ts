@@ -217,7 +217,11 @@ public static class Ask
       },
       test: 'tests/Core.Tests/AskTests.cs',
       eval: 'tests/Core.Tests/AskEval.cs',
-      holds: ['Run it in src/Core with: dotnet test ../../tests/Core.Tests -e'],
+      holds: [
+        'Run it in src/Core with: dotnet test ../../tests/Core.Tests -e',
+        // Looked for in each folder above the tests, so up to the repository.
+        '"src/Core/evals/Ask.json"',
+      ],
     },
     {
       // "Contest" ends in "test", but it holds no tests.

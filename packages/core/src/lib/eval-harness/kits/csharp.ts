@@ -196,8 +196,8 @@ public class ${name}
     [EvalFact]
     public async Task KnownCases()
     {
-        // Write your own cases in this file. The tests run in a folder below it:
-        var file = "${place.cases}";
+        // Write your own cases in this file. It is looked for from each folder above the tests:
+        var file = "${path.posix.join(place.folder, place.cases)}";
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(folder.FullName, file)))
             folder = folder.Parent ?? throw new FileNotFoundException(file);
