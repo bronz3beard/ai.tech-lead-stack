@@ -194,8 +194,11 @@ export function onlyShows({
         open ? closing(text, from + open[0].length - 1) + 1 : from
       );
     }
-    const own = [...(asks.get(i) ?? []), ...giving];
-    const calls = new Set([...own, ...held]);
+    // Those that stand in it: an eval may have thousands of names.
+    const words = [...new Set(wordsOf(text))];
+    const own = words.filter((w) => asks.get(i)?.has(w) || giving.has(w));
+    const names = words.filter((w) => held.has(w));
+    const calls = new Set([...own, ...names]);
     for (let n = 0; n < MAX_CALLS && calls.size > 0; n++) {
       const call = callsIn(text).find((c) => calls.has(bare(c.name)));
       if (!call) break;
@@ -213,7 +216,6 @@ export function onlyShows({
         ),
         ANSWER
       );
-    const names = [...held];
     for (let p = statements[i].parent; p >= 0; p = statements[p].parent)
       if (gets.has(p)) names.push('it', '\\$0');
     if (names.length > 0)
@@ -245,7 +247,7 @@ export function onlyShows({
     const fn = heads.get(p);
     if (!fn) {
       if (!DROPS.test(statements[p].text)) add(gives, p);
-    } else if (!STARTS.test(statements[p].text)) add(giving, fn.name);
+    } else if (!STARTS.test(statements[p].text)) add(giving, bare(fn.name));
   };
 
   /** What a call that gets an answer does with it: `judges` when it may judge
@@ -469,7 +471,8 @@ export function onlyShows({
     files.some(({ code }) =>
       code.statements.some(
         ({ text }, i) =>
-          code.heads.get(i)?.name !== name && wordsOf(text).includes(name)
+          bare(code.heads.get(i)?.name ?? '') !== name &&
+          wordsOf(text).includes(name)
       )
     );
   return [...giving].every(isCalled);

@@ -101,3 +101,11 @@ it.each([
   const asked = [{ file, at: text.indexOf('ask'), name: 'ask' }];
   expect(timeOf(() => onlyShows({ units, asked }))).toBeLessThan(8_000);
 });
+it('stays fast on an answer that goes through thousands of names', () => {
+  const steps = Array.from({ length: 8_000 }, (_, i) => `x${i + 1} := x${i}\n`);
+  const text = `x0 := ask(1)\n${steps.join('')}fmt.Println(x8000)\n`;
+  const units = unitsOf([{ file: 'e.go', text }]);
+  const asked = [{ file: 'e.go', at: text.indexOf('ask'), name: 'ask' }];
+  const shows = () => expect(onlyShows({ units, asked })).toBe(true);
+  expect(timeOf(shows)).toBeLessThan(8_000);
+});
