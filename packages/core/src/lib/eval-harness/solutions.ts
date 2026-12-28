@@ -20,6 +20,10 @@ export interface Solution {
   doneWhen: string;
 }
 type Place = Pick<Touchpoint, 'class' | 'file' | 'line'>;
+/** A solution for any place: only its files depend on the place. */
+interface Recipe extends Omit<Solution, 'files'> {
+  files: (place: Place) => Solution['files'];
+}
 
 // A schema with example fields would look like a check and be none, so in the
 // next five recipes the check itself is a comment. With the comment off and the
@@ -164,32 +168,30 @@ export function fitToContext<T extends object>(input: T, maxTokens: number): T {
 /** `made` is the call that reads its input from `input`. A spread (`...input`)
  * would hide the other options of some SDKs from the scan; for `embed` it is
  * the only form the scan reads. */
-const limitInput =
-  (own: string, made: string) =>
-  ({ file, line }: Place): Solution => {
+const limitInput = (own: string, made: string): Recipe => ({
+  need: 'harness',
+  title: 'Refuse an input the model cannot read whole',
+  files: ({ file, line }) => {
     const helper = helperFor({
       file,
       name: 'fit-to-context',
       code: FIT_TO_CONTEXT,
     });
-    return {
-      need: 'harness',
-      title: 'Refuse an input the model cannot read whole',
-      files: [
-        helper.file,
-        {
-          path: `${file}:${line}`,
-          code: `// Needs: import { fitToContext } from '${helper.from}';
+    return [
+      helper.file,
+      {
+        path: `${file}:${line}`,
+        code: `// Needs: import { fitToContext } from '${helper.from}';
 // 3000 is for a model that reads 4096 tokens. Take the context size yours runs with
 // (Ollama: CONTEXT in "ollama ps") and leave room for the answer.
 const input = fitToContext({ ${own} }, 3000); // all the text your own call sends
 ${made}`,
-        },
-      ],
-      doneWhen:
-        'An input over the limit fails with a message, and no call is made.',
-    };
-  };
+      },
+    ];
+  },
+  doneWhen:
+    'An input over the limit fails with a message, and no call is made.',
+});
 
 const WITH_RETRY = `/** By name, so this file needs no library: the AI SDK's errors for a bad answer
  * and a bad tool call, zod's error, and the one of JSON.parse. */
@@ -214,24 +216,22 @@ export async function withRetry<T>(call: () => Promise<T>): Promise<T> {
 }
 `;
 
-const retry =
-  (code: string) =>
-  ({ file, line }: Place): Solution => {
+const retry = (code: string): Recipe => ({
+  need: 'harness',
+  title: 'Ask again once when the answer does not fit',
+  files: ({ file, line }) => {
     const helper = helperFor({ file, name: 'with-retry', code: WITH_RETRY });
-    return {
-      need: 'harness',
-      title: 'Ask again once when the answer does not fit',
-      files: [
-        helper.file,
-        {
-          path: `${file}:${line}`,
-          code: `// Needs: import { withRetry } from '${helper.from}';\n${code}`,
-        },
-      ],
-      doneWhen:
-        'A fake model that answers badly once, then well, gives the good answer.',
-    };
-  };
+    return [
+      helper.file,
+      {
+        path: `${file}:${line}`,
+        code: `// Needs: import { withRetry } from '${helper.from}';\n${code}`,
+      },
+    ];
+  },
+  doneWhen:
+    'A fake model that answers badly once, then well, gives the good answer.',
+});
 
 const RETRY_ANSWER = `const output = await withRetry(async () => {
   const result = await generateText({ model, output: Output.object({ schema }), prompt });
@@ -403,14 +403,20 @@ const judgeRecord = (file: string) =>
   );
 
 /** A recipe that is one piece of code for the place itself. */
-const atPlace =
-  (recipe: { title: string; code: string; doneWhen: string }) =>
-  ({ file, line }: Place): Solution => ({
-    need: 'harness',
-    title: recipe.title,
-    files: [{ path: `${file}:${line}`, code: recipe.code }],
-    doneWhen: recipe.doneWhen,
-  });
+const atPlace = ({
+  title,
+  code,
+  doneWhen,
+}: {
+  title: string;
+  code: string;
+  doneWhen: string;
+}): Recipe => ({
+  need: 'harness',
+  title,
+  files: ({ file, line }) => [{ path: `${file}:${line}`, code }],
+  doneWhen,
+});
 
 const checkAnswer = atPlace({
   title: 'Check the answer with a schema before using it',
@@ -422,11 +428,11 @@ const EVAL_DONE =
   'It has at least 3 cases: the main rule, a missing fact and a real failure. It passes today, and a deliberately worse prompt makes it fail.';
 
 /** By `<class> <requirement>`, or by `<requirement>` for any code. */
-const RECIPES: Readonly<Record<string, (place: Place) => Solution>> = {
-  'prompt CL-TYPE': ({ file }) => ({
+const RECIPES: Readonly<Record<string, Recipe>> = {
+  'prompt CL-TYPE': {
     need: 'harness',
     title: 'Check the prompt files with a script',
-    files: [
+    files: ({ file }) => [
       { path: 'scripts/validate-prompts.mjs', code: CHECK_PROMPTS },
       script(
         'validate:prompts',
@@ -435,48 +441,48 @@ const RECIPES: Readonly<Record<string, (place: Place) => Solution>> = {
     ],
     doneWhen:
       'Every folder with prompts is named in the command, and a prompt without a description makes it exit 1.',
-  }),
-  'prompt CL-GATE': () => ({
+  },
+  'prompt CL-GATE': {
     need: 'harness',
     title: 'Run the prompt check on every pull request',
-    files: [
+    files: () => [
       workflow('run: npm run validate:prompts # or your own check script'),
     ],
     doneWhen: 'A broken prompt turns a pull request red.',
-  }),
-  'prompt CL-EVAL': ({ file }) => {
-    const name = evalName(file);
-    return {
-      need: 'eval',
-      title: 'Add an eval for this prompt',
-      files: [
+  },
+  'prompt CL-EVAL': {
+    need: 'eval',
+    title: 'Add an eval for this prompt',
+    files: ({ file }) => {
+      const name = evalName(file);
+      return [
         { path: `evals/${name}.json`, code: PROMPT_CASES },
         { path: `evals/${name}.mts`, code: promptEval(file, name) },
         script(`${name}:eval`, `node evals/${name}.mts`),
-      ],
-      doneWhen: EVAL_DONE,
-    };
+      ];
+    },
+    doneWhen: EVAL_DONE,
   },
-  'CL-EVAL': ({ file }) => {
-    const name = evalName(file);
-    return {
-      need: 'eval',
-      title: 'Add an eval for this call',
-      files: [
+  'CL-EVAL': {
+    need: 'eval',
+    title: 'Add an eval for this call',
+    files: ({ file }) => {
+      const name = evalName(file);
+      return [
         {
           path: `evals/${name}.mts`,
           code: codeEval(importName('evals', file)),
         },
         // Unlike Node, tsx also follows imports without an ending.
         script(`${name}:eval`, `npx tsx evals/${name}.mts`),
-      ],
-      doneWhen: EVAL_DONE,
-    };
+      ];
+    },
+    doneWhen: EVAL_DONE,
   },
-  'CL-JUDGE': ({ file }) => ({
+  'CL-JUDGE': {
     need: 'eval',
     title: 'Measure a judge against answers a person has marked',
-    files: [
+    files: ({ file }) => [
       { path: 'evals/judge.mts', code: JUDGE },
       { path: 'evals/judge-answers.json', code: MARKED_ANSWERS },
       { path: '.ai/judge-calibration.json', code: judgeRecord(file) },
@@ -484,21 +490,21 @@ const RECIPES: Readonly<Record<string, (place: Place) => Solution>> = {
     ],
     doneWhen:
       'A person has marked at least 20 real answers, good and bad. The judge has run and written evals/judge-labels.jsonl (never write it by hand), and measuredAt has the day of that run. The report shows how often they agree.',
-  }),
-  'CL-GATE': ({ file }) => {
-    const { dir, name, ext } = path.posix.parse(file);
-    return {
-      need: 'harness',
-      title: 'Test this file on every pull request',
-      files: [
+  },
+  'CL-GATE': {
+    need: 'harness',
+    title: 'Test this file on every pull request',
+    files: ({ file }) => {
+      const { dir, name, ext } = path.posix.parse(file);
+      return [
         {
           path: path.posix.join(dir, `${name}.test${ext}`),
           code: startingTest(importName(dir, file)),
         },
         workflow('run: npm ci', 'run: npm test'),
-      ],
-      doneWhen: `Breaking ${file} turns a pull request red.`,
-    };
+      ];
+    },
+    doneWhen: 'Breaking this file turns a pull request red.',
   },
   'LR7-context-budget': limitInput(
     'system, prompt',
@@ -542,8 +548,23 @@ const RECIPES: Readonly<Record<string, (place: Place) => Solution>> = {
   }),
 };
 
-/** What to build at `place` for `requirement`. Throws when there is no recipe,
- * so a new requirement cannot ship without one. */
+/** What to build for `requirement`. Throws when there is no recipe, so a new
+ * requirement cannot ship without one. */
+export function recipeFor({
+  cls,
+  requirement,
+}: {
+  cls: Touchpoint['class'];
+  requirement: string;
+}): Recipe {
+  const recipe =
+    RECIPES[`${cls} ${requirement}`] ??
+    (cls === 'prompt' ? undefined : RECIPES[requirement]);
+  if (!recipe) throw new Error(`no solution for ${cls} ${requirement}`);
+  return recipe;
+}
+
+/** The recipe with the files for `place`. */
 export function solutionFor({
   place,
   requirement,
@@ -551,18 +572,17 @@ export function solutionFor({
   place: Place;
   requirement: string;
 }): Solution {
-  const isPrompt = place.class === 'prompt';
-  const recipe =
-    RECIPES[`${place.class} ${requirement}`] ??
-    (isPrompt ? undefined : RECIPES[requirement]);
-  if (!recipe) throw new Error(`no solution for ${place.class} ${requirement}`);
-  const solution = recipe(place);
+  const recipe = recipeFor({ cls: place.class, requirement });
   // The judge is a program of its own: it reads marked answers, not this file.
-  if (isPrompt || requirement === 'CL-JUDGE' || isParsed(place.file))
-    return solution;
-  const at = `${place.file}:${place.line}`;
-  return {
-    ...solution,
-    files: [{ path: at, code: 'There is no code for this language yet.' }],
-  };
+  const isSame = place.class === 'prompt' || requirement === 'CL-JUDGE';
+  const files =
+    isSame || isParsed(place.file)
+      ? recipe.files(place)
+      : [
+          {
+            path: `${place.file}:${place.line}`,
+            code: 'There is no code for this language yet.',
+          },
+        ];
+  return { ...recipe, files };
 }

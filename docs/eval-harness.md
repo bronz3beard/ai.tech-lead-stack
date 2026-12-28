@@ -72,7 +72,7 @@ flowchart LR
     U --> P["prompt-evidence.ts<br/>code and tests that may check a prompt"] --> G
     I --> C["controls<br/>repo-meta, package-scripts, import-graph,<br/>python-imports, python-tests, python-ci,<br/>detect-controls, detect-gates, judge-calibration,<br/>collect-controls"]
     I --> G
-    C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts"]
+    C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts, solutions.ts"]
     S["sources.ts + retro-entries.ts<br/>audit findings, ai-impact, retro ledger"] --> G
     G --> J[("graph.json")]
     J --> R["report.ts<br/>report.md"]
@@ -596,10 +596,10 @@ agent command and an MCP tool surface still need `CL-TYPE`.
 
 Each unmet requirement is a **gap** with a fixed `failureMode` (what was looked
 for and not found, and what may happen; the script sees no harm),
-`cheapestControl` and effort (`S`, `M`, `L`) from `gap-text.ts`; a gap on a
-non-deterministic rung (`CL-JUDGE`) also carries a one-line
-`whyNotDeterministic`. A rung is met only by a control of the same id: a test
-does not stand in for a type.
+`cheapestControl` (the title of its [solution](#what-to-build)) and effort (`S`,
+`M`, `L`) from `gap-text.ts`; a gap on a non-deterministic rung (`CL-JUDGE`)
+also carries a one-line `whyNotDeterministic`. A rung is met only by a control
+of the same id: a test does not stand in for a type.
 
 - `exposure` = the sum of the joined findings' severity weights: critical 4,
   high 3, medium 2, low 1, info 0.
