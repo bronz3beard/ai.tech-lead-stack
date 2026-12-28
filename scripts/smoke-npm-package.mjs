@@ -4,7 +4,8 @@
  * @description Proves a packed `tech-lead-stack` tarball works before it is
  * published: installs it into an empty folder, starts the MCP server through
  * `npx` with no database or API keys, and checks it completes the MCP
- * handshake and serves a bundled skill. Exits non-zero on any failure.
+ * handshake and serves a bundled skill. Then it runs doctor, a shipped script
+ * and the eval-harness program. Exits non-zero on any failure.
  * Usage: node scripts/smoke-npm-package.mjs <path/to/tech-lead-stack-x.y.z.tgz>
  */
 
@@ -167,8 +168,38 @@ async function smoke(tarball) {
         '`tech-lead-stack tool delivery-forecast` gave no dates.'
       );
     }
+    // The built program must run too, on a project with no JavaScript in it.
+    const goProject = path.join(dir, 'go-project');
+    fs.mkdirSync(goProject);
+    fs.writeFileSync(path.join(goProject, 'go.mod'), 'module example.com/a\n');
+    fs.writeFileSync(
+      path.join(goProject, 'chat.go'),
+      'package main\n\nimport "github.com/openai/openai-go"\n\nfunc ask(client openai.Client) {\n\tclient.Chat.Completions.New(nil, openai.ChatCompletionNewParams{})\n}\n'
+    );
+    const harness = execFileSync(
+      'npx',
+      ['--no-install', 'tech-lead-stack', 'tool', 'eval-harness'].concat([
+        'run',
+        '--root',
+        goProject,
+        '--model-class',
+        'small',
+      ]),
+      { cwd: dir, env, encoding: 'utf8' }
+    );
+    const reportFile = harness.match(/^report: (.+)$/m)?.[1];
+    if (
+      !reportFile ||
+      !fs
+        .readFileSync(reportFile, 'utf8')
+        .includes('chat.go#Chat.Completions.New:1')
+    ) {
+      throw new Error(
+        '`tech-lead-stack tool eval-harness run` did not report the Go call.'
+      );
+    }
     console.log(
-      `Smoke test passed: ${path.basename(tarball)} starts, serves bundled skills, runs doctor and runs a shipped script.`
+      `Smoke test passed: ${path.basename(tarball)} starts, serves bundled skills, runs doctor, a shipped script and eval-harness.`
     );
   } finally {
     child.removeAllListeners('exit');
