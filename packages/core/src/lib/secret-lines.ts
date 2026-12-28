@@ -86,10 +86,10 @@ const isRandom = (run: string) =>
   });
 
 const SECRET_WORD =
-  /^(?:auth|pass|pwd)$|authoriz|cookie|credential|mnemonic|passphrase|passw|secret|token|(?:key|salt)s?$/i;
+  /^auth$|authoriz|bearer|cookie|credential|mnemonic|passphrase|passw|secret|token|(?:key|pass|pwd?|salt)s?$/i;
 
 /** Whether a word of the name says that its value is a secret: `accessToken`,
- * `API_KEY_PROD`, `groqKey`. Wrong for `cacheKey`, at the price of one string. */
+ * `API_KEY_PROD`, `dbpass`. Wrong for `cacheKey`, at the price of one string. */
 const isSecretName = (name: string) =>
   name
     .split(/[_-]|(?<=[a-z\d])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/)
