@@ -116,6 +116,19 @@ import { summarize } from '../src/summarize';
 
 const answer = await summarize('a');
 console.log(answer, Math.ceil(answer.length / 4), 'tokens');
+>>> no eval tick: TypeScript, a word for a long answer
+--- evals/run.ts
+import { summarize } from '../src/summarize';
+
+const answer = await summarize('The launch date is 4 May.');
+if (answer.length > 100) console.log('long');
+console.log(answer);
+>>> eval tick: TypeScript, a long answer that ends the program
+--- evals/run.ts
+import { summarize } from '../src/summarize';
+
+const answer = await summarize('The launch date is 4 May.');
+if (answer.length > 100) process.exit(1);
 >>> no eval tick: TypeScript, answers and what they cost
 --- evals/run.ts
 import { summarize } from '../src/summarize';

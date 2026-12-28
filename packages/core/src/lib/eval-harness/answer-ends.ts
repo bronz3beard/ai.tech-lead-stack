@@ -81,6 +81,16 @@ const isShown = (s: ts.Statement | undefined): boolean =>
     ? s.statements.every(isShown)
     : ts.isExpressionStatement(s) && isLog(s.expression));
 
+/** `if (…) console.log('long')` */
+const onlyShows = (s: ts.Node): boolean =>
+  ts.isIfStatement(s) && isShown(s.thenStatement) && isShown(s.elseStatement);
+/** `answer.length > 100` */
+const isLength = (p: ts.Node, e: ts.Node): boolean =>
+  ts.isBinaryExpression(p) &&
+  /^[<>]=?$/.test(p.operatorToken.getText()) &&
+  ts.isPropertyAccessExpression(e) &&
+  e.name.text === 'length';
+
 type Call = ts.CallExpression | ts.NewExpression;
 
 /** Whether the values that come from `starts` come to a place that `isEnd` looks
@@ -176,11 +186,7 @@ export function comesTo({
         !ts.isExpressionStatement(p) &&
         !ts.isVoidExpression(p) &&
         !(isAssignment(p) && p.left === e) &&
-        !(
-          ts.isIfStatement(p) &&
-          isShown(p.thenStatement) &&
-          isShown(p.elseStatement)
-        )
+        !onlyShows(isLength(p, e) ? p.parent : p)
       );
     return false;
   };

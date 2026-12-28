@@ -50,8 +50,7 @@ it('gives a text', async () => expect((await ask('one')).length).toBeGreaterThan
       'package.json': '{ "scripts": { "eval": "tsx evals/run.ts" } }',
       'evals/run.ts': `import { ask } from '../src/ask';
 const answer = await ask('one');
-if (answer.length > 100) console.log('long');
-console.log(answer);
+console.log(answer, answer.length > 100 ? 'long' : 'short');
 `,
     });
     expect(present).toContain('CL-EVAL');
