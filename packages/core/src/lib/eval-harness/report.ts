@@ -53,8 +53,8 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Agent CLI',
-    'a command in one string (`exec("claude -p …")`), or with its name or arguments in a parameter; in a shell script, more than 200 characters between the command and its prompt flag; no miss, but slow: 8,000 command lists in one file take about 9 s',
-    'output read through events, in another function or not at all gives `?`; a list or call with such words that runs nothing',
+    'a command in one string (`exec("claude -p …")`), or with its name or arguments in a parameter; in a shell script, more than 200 characters between the command and its prompt flag; in a file that starts nothing, a command that ends with its prompt flag in a list with other commands (`[["git", "diff"], ["claude", "-p"]]`), also when another file starts them; no miss, but slow: 8,000 command lists in one file take about 9 s',
+    'output read through events, in another function or not at all gives `?`; a list by itself, a list of agent commands only, or a call, with such words, that runs nothing',
   ],
   [
     'MCP tools',
@@ -93,8 +93,8 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Provider hosts',
-    'other providers’ hosts; a host built from parts or read from settings at run time; in a file with SDK calls, a raw call to a bare address that is local, of the same provider or held in a base-URL name (taken as the client’s address)',
-    'a host in a setting or a message that no code calls',
+    'other providers’ hosts; a host built from parts or read from settings at run time; in a file with SDK calls, a raw call to a bare address that is local, of the same provider or held in a base-URL name (taken as the client’s address); a host without a path in a plain list, or under a path that starts like none of its own (`/docs`), in a file that has no path to call: taken for a list of hosts or a page',
+    'a host in a setting, or alone in a message, that no code calls; outside TypeScript and JavaScript also one in a list that a call makes (`Set.of("api.openai.com")`) or that a function is asked about (`host.endswith("api.openai.com")`)',
   ],
   [
     'SDK rules',

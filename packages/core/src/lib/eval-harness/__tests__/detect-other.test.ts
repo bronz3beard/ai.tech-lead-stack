@@ -51,6 +51,12 @@ describe('detectOther: embeddings fetch', () => {
     ['a parameter', 'function f(url) { return fetch(url); }'],
     ['a let', "let u = 'http://x/api/embeddings'; fetch(u);"],
     ['a concatenation', "fetch(base + '/api/embeddings');"],
+    ["the app's own server", "fetch('/api/embeddings', { method: 'POST' });"],
+    ['its own server in a const', "const U = '/api/embeddings'; fetch(U);"],
+    [
+      'its own server behind a setting',
+      "fetch(process.env.U || './api/embeddings');",
+    ],
   ])('ignores %s', (_label, source) => {
     expect(detect(source)).toEqual([]);
   });
@@ -184,8 +190,26 @@ describe('detectOther: agent CLIs and the MCP tool surface', () => {
     ['a version check', "run('claude', ['--version']);"],
     ['a config call', "run('claude', ['mcp', 'add', name]);"],
     ['an unknown CLI', "const x = ['aider', 'run'];"],
+    [
+      'a list of suggestions',
+      "const S = [['ollama', 'run'], ['ollama', 'pull'], ['docker', 'run']];",
+    ],
   ])('ignores %s', (_label, source) => {
     expect(detect(source)).toEqual([]);
+  });
+
+  it.each([
+    ['only agents', "const A = [['claude', '-p'], ['codex', 'exec']];", 2],
+    ['a prompt', "const A = [['npm', 'test'], ['claude', '-p', 'go']];", 1],
+    ['a pipe', "pipeline([['git', 'diff'], ['claude', '-p']]);", 1],
+    [
+      'a loop that starts each',
+      "const A = [['npm', 'ci'], ['claude', '-p']]; for (const [c, ...a] of A) spawnSync(c, a);",
+      1,
+    ],
+    ['one command by itself', "const A = ['claude', '-p'];", 1],
+  ])('finds the commands of a list with %s', (_label, source, count) => {
+    expect(detect(source)).toHaveLength(count);
   });
 
   it('finds the tool request handler as one touchpoint', () => {

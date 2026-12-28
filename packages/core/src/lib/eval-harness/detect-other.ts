@@ -6,7 +6,7 @@
 import ts from 'typescript';
 
 import { blankWords } from '../secret-lines';
-import { callsOf, lineOf, oncePer } from './ast';
+import { callsOf, importsOf, lineOf, oncePer } from './ast';
 import { bindingOf } from './classify-provider';
 import type { Provider, TouchpointClass } from './inventory-schema';
 import { valueOf } from './options';
@@ -32,6 +32,9 @@ export const AGENT_CLIS: Record<string, Concrete> = {
   ollama: { name: 'ollama', locality: 'local' },
 };
 export const PROMPT_ARGS = new Set(['exec', '-p', '--print', 'run']);
+/** The name of something that starts a program. */
+export const STARTS =
+  /spawn|exec|run|pipe|shell|system|command|cmd|process|\bzx\b/i;
 
 const literal = (e: ts.Expression) =>
   ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)
@@ -71,12 +74,30 @@ function agentCommand(n: ts.Node) {
     : null;
 }
 
+const isMixed = oncePer((list: ts.ArrayLiteralExpression) =>
+  list.elements.some((e) => !agentCommand(e))
+);
+
+/** Whether `n` is one of a list of commands and asks its agent nothing:
+ * `[['ollama', 'run'], ['docker', 'run']]`. A list of agents only may be there
+ * to start each. */
+const isSuggestion = (n: ts.Node, words: (string | null)[]) =>
+  ts.isArrayLiteralExpression(n) &&
+  ts.isArrayLiteralExpression(n.parent) &&
+  PROMPT_ARGS.has(words.at(-1) ?? '') &&
+  isMixed(n.parent);
+
 /** The agent commands of a file, in source order. */
 export const agentCommandsOf = oncePer((sf: ts.SourceFile) => {
   const out: { cli: string; words: (string | null)[]; node: ts.Node }[] = [];
+  const startsNothing = ![
+    ...callsOf(sf).map((c) => c.callee),
+    ...importsOf(sf).map((i) => i.specifier),
+  ].some((name) => STARTS.test(name));
   const visit = (node: ts.Node): void => {
     const command = agentCommand(node);
-    if (command) out.push({ ...command, node });
+    if (command && !(startsNothing && isSuggestion(node, command.words)))
+      out.push({ ...command, node });
     ts.forEachChild(node, visit);
   };
   visit(sf);
@@ -105,7 +126,9 @@ export function detectOther(sf: ts.SourceFile): OtherTouchpoint[] {
   const file = sf.fileName;
   for (const { node, callee, receiver, line } of callsOf(sf)) {
     if (callee !== 'fetch' || receiver !== null) continue;
-    if (!urlText(node.arguments[0])?.includes(EMBEDDINGS_PATH)) continue;
+    const url = urlText(node.arguments[0]);
+    // An address without a host is the app's own server.
+    if (!url?.includes(EMBEDDINGS_PATH) || !/^https?:/i.test(url)) continue;
     const n = out.filter((t) => t.callee === 'fetch').length + 1;
     out.push({
       id: `${file}#fetch:${n}`,

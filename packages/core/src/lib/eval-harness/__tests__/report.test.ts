@@ -472,6 +472,18 @@ describe('the detector limits', () => {
       ],
     ],
     [
+      'Agent CLI',
+      [
+        'in a file that starts nothing, a command that ends with its prompt flag',
+      ],
+    ],
+    [
+      'Provider hosts',
+      [
+        'a host without a path in a plain list, or under a path that starts like none of its own (`/docs`), in a file that has no path to call',
+      ],
+    ],
+    [
       'Prompt checks elsewhere',
       [
         'a `.sh` file behind a program that may not run it (`docker`, `ssh`)',
@@ -493,6 +505,7 @@ describe('the detector limits', () => {
     ['Agent CLI', ['8,000 command lists in one file take about 9 s']],
   ];
   const wrongTicks: [string, string[]][] = [
+    ['Provider hosts', ['one in a list that a call makes (`Set.of(']],
     [
       'Safeguards',
       ['a listed name of a package that does not actually bound the input'],
