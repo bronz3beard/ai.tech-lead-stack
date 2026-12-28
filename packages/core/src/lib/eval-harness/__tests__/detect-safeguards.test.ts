@@ -227,6 +227,35 @@ describe('detectSafeguards: context budget', () => {
       ],
       'fitToContext@3',
     ],
+    [
+      'a limit written in the call, outside any function',
+      ['generateText({ model, prompt: truncateToTokens(q, 9) });'],
+      'truncateToTokens@2',
+    ],
+    [
+      'an awaited limit of a helper object inside the messages',
+      [
+        'const f = async (q) => generateText({',
+        "  messages: [{ role: 'user', content: await tokens.truncate(q, 9) }],",
+        '});',
+      ],
+      'truncate@3',
+    ],
+    [
+      'a limit spread into the call after the raw prompt',
+      ['generateText({ prompt: q, ...truncate({ prompt: q }) });'],
+      'truncate@2',
+    ],
+    [
+      'a limit in the options a function around the call made',
+      [
+        'function f(q) {',
+        '  const options = { model, prompt: capJson(q) };',
+        '  return withRetry(() => generateText(options));',
+        '}',
+      ],
+      'capJson@3',
+    ],
   ])('finds %s', (_label, lines, form) => {
     expect(budget(...lines)).toEqual([true, [form]]);
   });
@@ -283,6 +312,26 @@ describe('detectSafeguards: context budget', () => {
         '  const p = capJson(o);',
         '  return generateText({ ...o });',
         '}',
+      ],
+    ],
+    [
+      'a limit in the call that a later property replaces',
+      ['generateText({ ...truncate({ prompt: q }), prompt: q });'],
+    ],
+    [
+      'a limit in the call that no input option gets',
+      ['generateText({ prompt: q, headers: { size: countTokens(q) } });'],
+    ],
+    [
+      'a limit on each message, not on their number',
+      ['generateText({ messages: all.map((m) => truncate(m, 9)) });'],
+    ],
+    [
+      'such a limit held in a const of the callback',
+      [
+        'generateText({',
+        '  messages: all.map((m) => { const t = truncate(m, 9); return t; }),',
+        '});',
       ],
     ],
     [

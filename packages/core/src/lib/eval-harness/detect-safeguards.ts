@@ -305,11 +305,42 @@ export const enclosingFunction = (n: ts.Node) => {
   return f;
 };
 
+const isBudgetCall = (n: ts.Node): n is ts.CallExpression =>
+  ts.isCallExpression(n) && BUDGET_FUNCTIONS.has(calleeName(n) ?? '');
+
+/** The calls of a listed budget function written in `n`. One in a callback
+ * (`map`) limits a part, not the whole. */
+function budgetCallsIn(
+  n: ts.Node | undefined,
+  out: ts.CallExpression[] = []
+): ts.CallExpression[] {
+  if (!n || ts.isFunctionLike(n)) return out;
+  if (isBudgetCall(n)) out.push(n);
+  ts.forEachChild(n, (c) => void budgetCallsIn(c, out));
+  return out;
+}
+
+/** What limits an input in `e`: a listed budget function called in it, or a
+ * `const` it reads that holds the result of one. */
+function limitsIn(e: ts.Expression | undefined) {
+  const held = referencesIn(e).flatMap((ref) => {
+    let init = bindingOf(ref);
+    const at = init?.parent;
+    while (init && ts.isAwaitExpression(init)) init = init.expression;
+    return init && at && isBudgetCall(init) ? [{ limit: init, at }] : [];
+  });
+  return [
+    ...held,
+    ...budgetCallsIn(e).map((limit) => ({ limit, at: limit as ts.Node })),
+  ];
+}
+
 /**
- * The SDK's context-size option on the call, or a `const` of a function around
- * it (resolved by scope), initialised by a listed budget function and read by
- * one of the call's input options or spread into them. An output cap is no
- * input budget; a call outside any function has no such `const`.
+ * The SDK's context-size option on the call, or a listed budget function that
+ * one of the call's input options gets or that is spread into them: called
+ * there, or held in a `const` of a function around the call (resolved by
+ * scope). An output cap is no input budget; a call outside any function has no
+ * such `const`.
  */
 function contextBudget(
   sf: ts.SourceFile,
@@ -345,23 +376,25 @@ function contextBudget(
     ...options.flatMap((p, at) =>
       ts.isSpreadAssignment(p) ? [{ e: p.expression, at }] : []
     ),
-  ].flatMap(({ e, at }) => referencesIn(e).map((ref) => ({ ref, at })));
-  for (const { ref, at } of given) {
-    let init = bindingOf(ref);
-    if (!init || !around.has(enclosingFunction(init))) continue;
-    const declaration = init.parent;
-    while (ts.isAwaitExpression(init)) init = init.expression;
-    if (!ts.isCallExpression(init)) continue;
-    const name = calleeName(init);
-    const limited = objectKeys(init.arguments[0]);
-    if (name && BUDGET_FUNCTIONS.has(name) && !isReplaced(at, limited))
-      return {
+  ].flatMap(({ e, at }) =>
+    limitsIn(e).map((found) => ({ ...found, spread: at }))
+  );
+  /** In a function around the call, or outside any function in the call. */
+  const isNear = (n: ts.Node) => {
+    const fn = enclosingFunction(n);
+    return fn ? around.has(fn) : n.pos >= call.pos && n.end <= call.end;
+  };
+  const own = given.find(
+    ({ limit, at, spread }) =>
+      isNear(at) && !isReplaced(spread, objectKeys(limit.arguments[0]))
+  );
+  return own
+    ? {
         safeguard: 'context-budget',
-        form: name,
-        line: lineOf(sf, declaration),
-      };
-  }
-  return null;
+        form: calleeName(own.limit)!,
+        line: lineOf(sf, own.at),
+      }
+    : null;
 }
 
 export function detectSafeguards({
