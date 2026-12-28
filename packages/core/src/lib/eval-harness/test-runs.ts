@@ -204,16 +204,16 @@ function runnerOf(
 
 /** It runs no test: it lists them or prints help. */
 const RUNS_NONE =
-  /^(?:--?(?:version|help|list|listTests|list-tests|showConfig|init|clearCache|v|h)|bench|list|init|typecheck)$/i;
+  /^(?:--?(?:version|help|list|listTests|list-tests|showConfig|init|clearCache|dry-run|v|h)|bench|list|init|typecheck)$/i;
 /** Flags that say nothing about which tests run. Any other flag may choose some
  * of them, and the word after it may be its value. */
 const ALONE =
-  /^(?:--|-[Abiu]|--(?:ci|coverage|run|runInBand|in-band|silent|verbose|quiet|json|bail|exit|force-?exit|detectOpenHandles|passWithNoTests|watch(?:All)?|recursive|parallel|serial|isolate|colors?|check-leaks|forbid-only|fail-fast|headless|expand|logHeapUsage|(?:clear|reset|restore)Mocks|collectCoverage|testLocationInResults|randomize|full-trace|sequence\.\w+|typecheck|tap|(?:update-?|test-update-)[sS]napshots?|no-?(?:\w|-)*|(?:experimental|allow|enable|trace)-.*|test-force-exit))$/;
+  /^(?:--|-[Abiu]|--(?:ci|coverage|run|runInBand|in-band|silent|verbose|quiet|json|bail|exit|force-?[eE]xit|detectOpenHandles|passWithNoTests|watch(?:All)?|recursive|parallel|serial|isolate|colors?|check-leaks|forbid-only|fail-fast|headless|expand|logHeapUsage|(?:clear|reset|restore)Mocks|collectCoverage|testLocationInResults|randomize|full-trace|sequence\.\w+|typecheck|tap|(?:update-?|test-update-)[sS]napshots?|notify|no(?:-[\w-]+|[A-Z]\w*)|(?:experimental|allow|enable|trace)-.*|test-force-exit))$/;
 const HAS_VALUE =
-  /^(?:-[wjr]|--(?:(?:max|min)-?workers|workers|jobs|reporters?|outputFile(?:\.\w+)?|(?:test-?|hook-?)?timeout|env|environment|pool|coverage(?:[A-Z]\w*|\.\w+)|collectCoverageFrom|seed|ui|slow|globals|retry|retries|require|import|loader|preload|experimental-(?:loader|config-file)|test-(?:reporter(?:-destination)?|concurrency|timeout|isolation|coverage-\w+)|unhandled-rejections|max-old-space-size|env-file|conditions|logLevel|extension|cacheDirectory|browser|trace))$/i;
+  /^(?:-[wjr]|--(?:(?:max|min)-?workers|workers|jobs|reporters?|outputFile(?:\.\w+)?|(?:test-?|hook-?)?timeout|env|environment|pool|coverage(?:[A-Z]\w*|\.\w+)|collectCoverageFrom|seed|ui|slow|globals|retry|retries|require|import|loader|preload|experimental-(?:loader|config-file)|test-(?:reporter(?:-destination)?|concurrency|timeout|isolation|coverage-\w+)|unhandled-rejections|notifyMode|node-(?:option|arguments)|sequence\.(?:hooks|setupFiles|seed)|trace-(?:event-(?:categories|file-pattern)|require-module)|allow-fs-(?:read|write)|max-old-space-size|env-file|conditions|logLevel|extension|cacheDirectory|browser|trace))$/i;
 /** For these of jest, every word up to the next flag is a value. */
 const HAS_VALUES =
-  /^--(?:reporters|setupFiles(?:AfterEnv)?|(?:transform|coveragePath|modulePath|watchPath)IgnorePatterns)$/;
+  /^--(?:reporters|coverageReporters|setupFiles(?:AfterEnv)?|(?:transform|coveragePath|modulePath|watchPath)IgnorePatterns)$/;
 const CHOOSES_BY_VALUES =
   /^--(?:projects|(?:select|ignore)Projects|roots|testMatch|testRegex|testPathPatterns?|testPathIgnorePatterns)$/;
 /** How many words are its value, and whether it may choose some of the tests. */
@@ -221,10 +221,18 @@ type Flag = readonly [values: number, mayChoose: boolean];
 const JEST = /^(?:jest|react-scripts test)$/;
 /** Flags that mean something else for one runner. */
 const OWN: readonly (readonly [runner: RegExp, flag: RegExp, Flag])[] = [
-  [/^mocha$/, /^-[bcpw]$/, [0, false]],
+  [
+    /^mocha$/,
+    /^(?:-[bcpwCS]|--(?:diff|inline-diffs|sort|fail-zero|delay|invert))$/,
+    [0, false],
+  ],
   [/^mocha$/, /^-u$/, [1, false]],
   [/^ava$/, /^-[stuvw]$/, [0, false]],
-  [/^vitest$/, /^(?:-w|--globals)$/, [0, false]],
+  [
+    /^vitest$/,
+    /^(?:-w|--(?:globals|ui|coverage\.(?:skipFull|enabled|clean|cleanOnRerun|reportOnFailure|allowExternal|excludeAfterRemap|autoAttachSubprocess)))$/,
+    [0, false],
+  ],
   [/^vitest$/, /^-[ru]$/, [1, true]],
   [JEST, /^(?:-e|--runTestsByPath)$/, [0, false]],
   [JEST, /^(?:-[of]|--only(?:Changed|Failures))$/, [0, true]],
@@ -267,8 +275,11 @@ function choiceOf({
       : [args[i]];
     const own = ownFlag(name, flag);
     if (!own && RUNS_NONE.test(flag)) return null;
-    // `vitest run`, `--bail 1`
-    if ((i === 0 && /^(?:run|watch|dev)$/.test(flag)) || /^\d+$/.test(flag))
+    // `vitest run`, `--bail 1`, `--silent passed-only`
+    if (
+      (i === 0 && /^(?:run|watch|dev)$/.test(flag)) ||
+      /^(?:\d+|passed-only)$/.test(flag)
+    )
       continue;
     if (!flag.startsWith('-')) {
       out.paths.push(flag);
@@ -289,8 +300,10 @@ function choiceOf({
     else if (mayChoose && !(flag === '--shard' && given[0]?.includes('$')))
       out.isUnclear = true;
   }
-  // Without a path mocha reads only this folder.
-  if (name === 'mocha' && out.paths.length === 0) out.paths.push('./test/');
+  // Without a path mocha reads only this folder. An unclear flag may have
+  // taken the path.
+  if (name === 'mocha' && out.paths.length === 0 && !out.isUnclear)
+    out.paths.push('./test/');
   return out;
 }
 

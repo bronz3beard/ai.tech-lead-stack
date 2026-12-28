@@ -52,6 +52,29 @@ describe('runsOf', () => {
     ['jest --roots lib test', []],
     ['jest --testPathIgnorePatterns e2e unit', []],
     ['jest --testPathPatterns unit e2e --ci', ['unit', 'e2e']],
+    ['jest --coverageReporters text lcov', []],
+    ['jest --coverageReporters text lcov --ci src/unit', ['src/unit']],
+    // These stand alone, or take one word.
+    ['vitest run --coverage.skipFull tests', ['tests']],
+    ['vitest run --coverage.enabled tests', ['tests']],
+    ['vitest run --coverage.reporter text tests', ['tests']],
+    ['vitest --ui tests', ['tests']],
+    ['vitest run --silent passed-only tests', ['tests']],
+    ['vitest run --silent tests', ['tests']],
+    ['vitest run --sequence.hooks list tests', ['tests']],
+    ['vitest run --sequence.setupFiles list tests', ['tests']],
+    ['vitest run --sequence.concurrent tests', ['tests']],
+    ['jest --forceExit src/unit', ['src/unit']],
+    ['jest --notifyMode always --notify src/unit', ['src/unit']],
+    ['jest --noStackTrace --no-coverage src/unit', ['src/unit']],
+    ['mocha --node-option inspect spec', ['spec']],
+    ['ava --node-arguments inspect tests', ['tests']],
+    ['mocha --diff --inline-diffs -S -C --fail-zero --delay spec', ['spec']],
+    ['mocha --sort --invert spec', ['spec']],
+    ['node --test --trace-event-categories v8 tests/', ['tests/']],
+    ['node --test --allow-fs-read lib --trace-warnings tests/', ['tests/']],
+    // The word may be a path, or the value of a flag that is not known.
+    ['mocha --not-known spec', []],
   ])('gives the paths that %s names: %j', (run, paths) => {
     const repo = { manifests: [], shellTexts: new Map() };
     const { runners } = runsOf({ run, dir: '', sure: true }, repo);
@@ -60,6 +83,9 @@ describe('runsOf', () => {
 
   it.each([
     ['jest --reporters default jest-junit', false],
+    ['jest --forceExit --coverageReporters text lcov', false],
+    ['vitest run --coverage.skipFull --silent passed-only', false],
+    ['mocha --not-known spec', true],
     ['vitest run -w --globals', false],
     ['mocha -u tdd', false],
     ['jest --onlyChanged', true],
@@ -75,6 +101,12 @@ describe('runsOf', () => {
 });
 
 describe('stepRuns', () => {
+  it('sees that mocha --dry-run runs no test', () => {
+    const repo = { manifests: [], shellTexts: new Map() };
+    const step = { run: 'mocha --dry-run', dir: '', sure: true };
+    expect(stepRuns(step, 'test/a.test.ts', repo)).toBe('no');
+  });
+
   /** `count` shell files that each call the next one from five folders. */
   const chain = (count: number) =>
     new Map(
