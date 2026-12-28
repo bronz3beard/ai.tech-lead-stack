@@ -721,6 +721,18 @@ describe('the pull request job', () => {
     ['vitest run --dir tests', '`tests`'],
     ['mocha test', '`test`'],
     ['npm run test:unit', '`src/unit`'],
+    // A flag that takes no value does not hide the path after it.
+    ...['colors', 'expand', 'json', 'updateSnapshot', 'onlyChanged'].map(
+      (flag) => [`jest --${flag} src/unit`, '`src/unit`']
+    ),
+    ['vitest run --globals packages/a', '`packages/a`'],
+    ['node --test --test-only tests/', '`tests/`'],
+    // The same flag takes a value for one of them and none for another.
+    ['jest -w 2 src/unit', '`src/unit`'],
+    ['vitest -w tests', '`tests`'],
+    ['vitest watch --bail 1 tests', '`tests`'],
+    ['mocha --bail -u tdd test', '`test`'],
+    ['node --test --experimental-loader ./load.mjs tests/', '`tests/`'],
   ])('says that npm test does not run the new test: %s', (test, where) => {
     const scripts = { test, 'test:unit': 'jest src/unit' };
     for (const dir of ['', 'packages/app']) {
@@ -744,6 +756,12 @@ describe('the pull request job', () => {
     ...['node --test --test-reporter spec', 'jest --maxWorkers 2'],
     ...['jest -t "adds one"', 'jest --coverageDirectory ./cov'],
     ...['vitest --root packages/a', 'vitest run --exclude e2e/**'],
+    ...['jest -w 2', 'vitest run --bail 1', 'vitest watch'],
+    ...["jest --globals '{}'", 'vitest -u all'],
+    // Every word up to the next flag is a value of these.
+    ...['jest --projects packages/a packages/b --ci', 'jest --roots lib test'],
+    ...['jest --reporters default jest-junit', 'jest --selectProjects a b'],
+    ...['jest --testPathIgnorePatterns e2e unit', 'jest --testMatch "a" "b"'],
     // One of them runs all, or the folder is not known.
     ...['jest src/unit && vitest run', 'cd ../.. && jest packages/b'],
     ...['jest $TESTS', 'jest ../other'],

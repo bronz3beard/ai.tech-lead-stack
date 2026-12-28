@@ -4,15 +4,37 @@
  */
 import path from 'node:path';
 
-/** What runs the tests; the words after it may name them. */
-const RUNNER = /^(?:jest|vitest|mocha|ava|--test)$/;
+/** What runs the tests, each with its flags that stand alone. The word after any
+ * other flag may be its value. The same flag can differ: `-w` is a number of
+ * workers for jest, and no more than "watch" for the others. */
+const ALONE = new Map([
+  [
+    'jest',
+    /^(?:-[beiou]|--(?:bail|ci|colors?|coverage|detectOpenHandles|expand|forceExit|json|onlyChanged|passWithNoTests|runInBand|runTestsByPath|silent|updateSnapshot|verbose|watch(?:All)?))$/,
+  ],
+  [
+    'vitest',
+    /^(?:-w|--(?:coverage|globals|isolate|passWithNoTests|run|typecheck|watch))$/,
+  ],
+  [
+    'mocha',
+    /^(?:-[bcipw]|--(?:bail|check-leaks|colors?|exit|forbid-only|parallel|recursive|watch))$/,
+  ],
+  [
+    'ava',
+    /^(?:-[stuvw]|--(?:fail-fast|serial|tap|update-snapshots|verbose|watch))$/,
+  ],
+  [
+    '--test',
+    /^--(?:enable-source-maps|experimental-(?!config-file|loader).*|test-(?:force-exit|only|update-snapshots)|watch)$/,
+  ],
+]);
+const ALONE_ANYWHERE = /^(?:--|--no-.*|-.*=.*)$/;
+/** For these of jest, every word up to the next flag is a value. */
+const TAKES_ALL =
+  /^--(?:\w*(?:[pP]rojects|[rR]eporters|Patterns)|roots|setupFiles(?:AfterEnv)?|testMatch|testRegex)$/;
 /** Flags that only say which tests to run. */
 const PATH_FLAG = /--(?:testPathPatterns?|dir)[= ]/g;
-/** Flags that stand alone. The word after any other one may be its value. */
-const ALONE =
-  /^(?:-[iuw]|--(?:ci|coverage|watch(?:All)?|runInBand|verbose|silent|bail|forceExit|detectOpenHandles|passWithNoTests|runTestsByPath|run|recursive|exit|(?:no|experimental)-.*)|-.*=.*)$/;
-const isValue = (before: string) =>
-  before.startsWith('-') && !ALONE.test(before);
 /** A word may be in quotes, or have a part that is. */
 const WORDS = /(?:"[^"]*"|'[^']*'|[^\s"'])+/g;
 
@@ -33,18 +55,26 @@ export function pathsWithout({
     const words = (command.replace(PATH_FLAG, '').match(WORDS) ?? []).map(
       (word) => word.replace(/["']/g, '')
     );
-    const at = words.findIndex((w) => RUNNER.test(path.posix.basename(w)));
+    const at = words.findIndex((w) => ALONE.has(path.posix.basename(w)));
     if (at < 0) continue;
-    const named = words
-      .slice(at + 1)
-      .filter(
-        (word, i, all) =>
-          !word.startsWith('-') &&
-          word !== 'run' &&
-          !(i > 0 && isValue(all[i - 1]))
+    const runner = path.posix.basename(words[at]);
+    const valuesOf = (flag: string) => {
+      if (ALONE_ANYWHERE.test(flag) || ALONE.get(runner)?.test(flag)) return 0;
+      return TAKES_ALL.test(flag) ? Infinity : 1;
+    };
+    let values = 0;
+    const named = words.slice(at + 1).filter((word) => {
+      if (word.startsWith('-')) {
+        values = valuesOf(word);
+        return false;
+      }
+      values -= 1;
+      return (
+        values < 0 && !(runner === 'vitest' && /^(?:run|watch)$/.test(word))
       );
+    });
     // These two look for the words anywhere in a path.
-    const isAnywhere = /(?:jest|vitest)$/.test(words[at]);
+    const isAnywhere = runner === 'jest' || runner === 'vitest';
     const runs = (word: string) => {
       const place = path.posix.join(word).replace(/^\.\/?$/, '');
       if (/[*{]/.test(place)) return path.matchesGlob(file, place);
