@@ -35,8 +35,8 @@ import {
 import { skipsIn } from './skip-helpers';
 import { ANY_REQUEST, type Mocks } from './test-mocks';
 import { sdkOf } from './trace-client';
-import { isRefused } from './wanted-answers';
-import { waysOut } from './ways-out';
+import { bodyWanted, isRefused } from './wanted-answers';
+import { givesBefore, waysOut } from './ways-out';
 
 /** A call, with its line and its name when they are known. */
 export type Place = Pick<Touchpoint, 'file'> &
@@ -251,6 +251,8 @@ interface Ways {
 }
 /** No real part of an app is below more paths. */
 const MAX_BASES = 10;
+/** For so many requests the answer that is waited for is read. */
+const MAX_REQUESTS = 100;
 /** Follows files, and parts of files, to all that they use. */
 function followIn(
   sources: Sources,
@@ -323,24 +325,35 @@ function followIn(
       for (const goOn of ready) goOn();
     };
 
-    const requests: Route[] = [];
+    /** With the answer that the check waits for. */
+    const requests: (Route & { body?: string })[] = [];
+    /** Whether code at a place of the app is asked for. The answer to a request
+     * may be one that the app gives before it comes there. */
+    const isAskedAt = ({ at, routes }: Around, base: string | null) => {
+      const comesTo = (some: readonly Route[]) =>
+        areAsked({ routes, base, requests: some });
+      return (
+        comesTo(requests) &&
+        comesTo(requests.filter((r) => !r.body || !givesBefore(r.body, at)))
+      );
+    };
     const waitingRoutes = new Set<() => boolean>();
     /** Goes on below the path of `around` once its routes are asked for. */
     const onceAsked = (
-      { routes, base: own }: Around,
+      around: Around,
       base: string | null,
       goOn: (base: string | null) => void
     ) => {
       const tryIt = () => {
-        const isReady = areAsked({ routes, base, requests });
-        if (isReady) goOn(joined(base, own));
+        const isReady = isAskedAt(around, base);
+        if (isReady) goOn(joined(base, around.base));
         return isReady;
       };
       if (!tryIt()) waitingRoutes.add(tryIt);
     };
-    const askFor = (request: Route) => {
-      const { method, path } = request;
-      if (requests.some((r) => r.method === method && r.path === path)) return;
+    const askFor = (request: (typeof requests)[number]) => {
+      const keys = ['method', 'path', 'body'] as const;
+      if (requests.some((r) => keys.every((k) => r[k] === request[k]))) return;
       requests.push(request);
       // What goes on may ask for more, and then tries the others itself.
       for (const tryIt of [...waitingRoutes])
@@ -360,7 +373,11 @@ function followIn(
           else use(next, used, '');
         for (const member of code.membersAsked(sf)) ask(member);
         for (const { by, ...request } of code.requests(sf))
-          if (!isRefused(by)) askFor(request);
+          if (!isRefused(by)) {
+            const isOneOfMany = requests.length >= MAX_REQUESTS;
+            const body = isOneOfMany ? undefined : bodyWanted(by);
+            askFor({ ...request, body });
+          }
       } else {
         const sf = next.getSourceFile();
         const take = ({ value }: Named, below: string | null) => {
@@ -380,7 +397,7 @@ function followIn(
       isAsked: (node, part) =>
         membersAround(node, part).every((m) => asked.has(m)) &&
         [...(seen.get(part) ?? [])].some((base) =>
-          areAsked({ ...routesAround(node, part), base, requests })
+          isAskedAt(routesAround(node, part), base)
         ),
     };
   };

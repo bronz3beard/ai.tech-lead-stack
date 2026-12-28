@@ -358,4 +358,202 @@ it('answers', async () => {
   const res = await POST(new Request('http://app/ask', { method: 'POST', body: JSON.stringify({ text: 'news' }) }));
   expect(await res.json()).toEqual({ answer: 'ok' });
 });
+>>> no test tick: the body of a refusal
+--- src/app.ts
+import { Hono } from 'hono';
+import OpenAI from 'openai';
 
+const client = new OpenAI();
+export const app = new Hono();
+
+app.post('/ask', async (c) => {
+  const { text } = await c.req.json();
+  if (!text) return c.json({ error: 'no text' }, 400);
+  try {
+    const res = await client.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [{ role: 'user', content: text }],
+    });
+    return c.json({ answer: res.choices[0].message.content });
+  } catch (e) {
+    return c.json({ error: 'busy' }, 429);
+  }
+});
+--- test/app.test.ts
+import { expect, it, vi } from 'vitest';
+import { app } from '../src/app';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('answers', async () => {
+  const res = await app.request('/ask', { method: 'POST', body: JSON.stringify({}) });
+  expect(await res.json()).toEqual({ error: 'no text' });
+});
+>>> tick: the body of a failure of the model
+--- src/app.ts
+import { Hono } from 'hono';
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+export const app = new Hono();
+
+app.post('/ask', async (c) => {
+  const { text } = await c.req.json();
+  if (!text) return c.json({ error: 'no text' }, 400);
+  try {
+    const res = await client.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [{ role: 'user', content: text }],
+    });
+    return c.json({ answer: res.choices[0].message.content });
+  } catch (e) {
+    return c.json({ error: 'busy' }, 429);
+  }
+});
+--- test/app.test.ts
+import { expect, it, vi } from 'vitest';
+import { app } from '../src/app';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('answers', async () => {
+  const res = await app.request('/ask', { method: 'POST', body: JSON.stringify({ text: 'news' }) });
+  expect(await res.json()).toEqual({ error: 'busy' });
+});
+>>> tick: the body of a refusal, and one of an answer
+--- src/app.ts
+import { Hono } from 'hono';
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+export const app = new Hono();
+
+app.post('/ask', async (c) => {
+  const { text } = await c.req.json();
+  if (!text) return c.json({ error: 'no text' }, 400);
+  try {
+    const res = await client.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [{ role: 'user', content: text }],
+    });
+    return c.json({ answer: res.choices[0].message.content });
+  } catch (e) {
+    return c.json({ error: 'busy' }, 429);
+  }
+});
+--- test/app.test.ts
+import { expect, it, vi } from 'vitest';
+import { app } from '../src/app';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('answers', async () => {
+  const res = await app.request('/ask', { method: 'POST', body: JSON.stringify({}) });
+  expect(await res.json()).toEqual({ error: 'no text' });
+});
+it('is busy', async () => {
+  const res = await app.request('/ask', { method: 'POST', body: JSON.stringify({ text: 'news' }) });
+  expect(await res.json()).toEqual({ error: 'busy' });
+});
+>>> tick: the same body before and after the call
+--- src/app.ts
+import { Hono } from 'hono';
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+export const app = new Hono();
+
+app.post('/ask', async (c) => {
+  const { text } = await c.req.json();
+  if (!text) return c.json({ error: 'no text' }, 400);
+  try {
+    const res = await client.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [{ role: 'user', content: text }],
+    });
+    return c.json({ answer: res.choices[0].message.content });
+  } catch (e) {
+    return c.json({ error: 'no text' }, 429);
+  }
+});
+--- test/app.test.ts
+import { expect, it, vi } from 'vitest';
+import { app } from '../src/app';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('answers', async () => {
+  const res = await app.request('/ask', { method: 'POST', body: JSON.stringify({ text: 'news' }) });
+  expect(await res.json()).toEqual({ error: 'no text' });
+});
+=== src/ask.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "test": "vitest run" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" }
+}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm ci
+      - run: npm test
+--- src/ask.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+export async function ask(text: string) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content;
+}
+--- src/app.ts
+import { Hono } from 'hono';
+import { ask } from './ask';
+
+export const app = new Hono();
+
+app.post('/ask', async (c) => {
+  const { text } = await c.req.json();
+  if (!text) return c.json({ error: 'no text' }, 400);
+  try {
+    return c.json({ answer: await ask(text) });
+  } catch (e) {
+    return c.json({ error: 'busy' }, 429);
+  }
+});
+>>> no test tick: the body of a refusal, and the call in another file
+--- test/app.test.ts
+import { expect, it, vi } from 'vitest';
+import { app } from '../src/app';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('answers', async () => {
+  const res = await app.request('/ask', { method: 'POST', body: JSON.stringify({}) });
+  expect(await res.json()).toEqual({ error: 'no text' });
+});
+>>> tick: a body with another word, and the call in another file
+--- test/app.test.ts
+import { expect, it, vi } from 'vitest';
+import { app } from '../src/app';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('answers', async () => {
+  const res = await app.request('/ask', { method: 'POST', body: JSON.stringify({ text: 'news' }) });
+  expect(await res.json()).toEqual({ error: 'busy' });
+});

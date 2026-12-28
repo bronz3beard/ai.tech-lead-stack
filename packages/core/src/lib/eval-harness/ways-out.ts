@@ -7,7 +7,7 @@
  */
 import ts from 'typescript';
 
-import { oncePer, unwrap } from './ast';
+import { enclosingFunction, oncePer, unwrap } from './ast';
 import { functionBehind, isFunction } from './callees';
 import { namedAs, placesIn, usesOf } from './callers';
 import { outerOf } from './checks';
@@ -21,6 +21,7 @@ import {
   type Value,
   valuesGiven,
 } from './given-values';
+import { nodesIn } from './goes-round';
 import { isUnasked } from './not-asked';
 import { isAround } from './sure-uses';
 import { namesOf } from './test-files';
@@ -31,6 +32,7 @@ import {
   isCheck,
   isGivenBy,
   isRefused,
+  plain,
   type Wanted,
   wantedOf,
 } from './wanted-answers';
@@ -76,6 +78,22 @@ function outsOf(fn: ts.FunctionLikeDeclaration, place: ts.Node): Out[] {
       out = out.concat(endsIn(fn).filter((o) => o.pos >= n.end));
   }
   return out;
+}
+/** The objects in what a function gives, as they are written. */
+const objectsIn = oncePer((out: Out) =>
+  nodesIn(out)
+    .filter(ts.isObjectLiteralExpression)
+    .map((n) => plain(n.getText()))
+);
+/** Whether a function gives this object only without coming to a place in it:
+ * `if (!text) return c.json({ error: 'no text' }, 400)`. */
+export function givesBefore(body: string, place: ts.Node): boolean {
+  const fn = enclosingFunction(place);
+  const all = fn && isFunction(fn) ? endsIn(fn) : [];
+  if (all.length === 0 || all.length > MAX_WAYS) return false;
+  const outs = outsOf(fn as ts.FunctionLikeDeclaration, place);
+  const gives = (out: Out) => objectsIn(out).includes(body);
+  return outs.some(gives) && !all.some((o) => !outs.includes(o) && gives(o));
 }
 /** `return ask(text)`, `(text) => ask(text)` */
 function isGivenBack(call: ts.Node): boolean {

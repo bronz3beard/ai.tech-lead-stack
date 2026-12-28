@@ -32,7 +32,7 @@ export interface Wanted {
   parts?: (string | null)[];
 }
 
-const plain = (text: string) => text.replace(/[\s;,]+/g, '');
+export const plain = (text: string) => text.replace(/[\s;,]+/g, '');
 /** `ok:false` for each part of `{ ok: false }`. */
 const partsIn = (e: ts.Expression | undefined): string[] =>
   e && ts.isObjectLiteralExpression(e)
@@ -78,6 +78,7 @@ export function wantedOf(
       const by = p.parent;
       if (!ts.isCallExpression(by) || by.expression !== p)
         return look(p, p.name.text);
+      if (p.name.text === 'json') return look(by, 'body');
       // `ask('x').then((out) => expect(out).toBe(''))`
       const [next] = p.name.text === 'then' ? by.arguments : [];
       const name =
@@ -250,4 +251,13 @@ export const isRefused = oncePer((request: ts.CallExpression): boolean => {
     return others.length > 0 && others.every(look);
   };
   return !lets(request.getSourceFile()) && look(request);
+});
+/** The one object that a test waits for as the body of an answer, as it is
+ * written: `{ error: 'no text' }`. */
+export const bodyWanted = oncePer((request: ts.CallExpression) => {
+  const texts = wantedOf(chainOf(request), plainIn).flatMap((w) =>
+    w.part === 'body' ? (w.text ?? '') : []
+  );
+  const [text, ...others] = new Set(texts);
+  return text?.startsWith('{') && others.length === 0 ? plain(text) : undefined;
 });
