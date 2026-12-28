@@ -1,0 +1,364 @@
+=== LR7-retry src/a.ts
+--- src/a.ts
+import { generateObject, generateText, NoObjectGeneratedError } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { z } from 'zod';
+import { report, isRetryable, assertRetryable } from './errors';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+const S = z.object({ a: z.string() });
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export async function run(q: string, max: number) {
+  const ask = { model: local('llama3'), schema: S, prompt: q };
+  @@
+}
+--- src/errors.ts
+export const isRetryable = (e: any) => e.status === 429;
+export function assertRetryable(e: any) { if (e.status !== 429) throw e; }
+export function report(e: unknown) { console.error(e); }
+>>> unknown: only errors of the network
+for (let i = 0; i < 3; i++) {
+  try { return await generateObject(ask); } catch (e: any) { if (e.code !== 'ECONNRESET') throw e; }
+}
+>>> unknown: only rate limits, or a count
+for (let i = 0; ; i++) {
+  try { return await generateObject(ask); } catch (e: any) {
+    if (e.statusCode !== 429 || i >= 3) throw e;
+    await sleep(1000 * i);
+  }
+}
+>>> unknown: only what a function allows
+for (let i = 0; i < 3; i++) {
+  try { return await generateObject(ask); } catch (e) { if (!isRetryable(e)) throw e; }
+}
+>>> unknown: a function that throws the others
+for (let i = 0; i < 3; i++) {
+  try { return await generateObject(ask); } catch (e) { assertRetryable(e); await sleep(100); }
+}
+>>> unknown: a bad answer gives nothing
+for (let i = 0; i < 3; i++) {
+  try { return await generateObject(ask); } catch (e) {
+    if (NoObjectGeneratedError.isInstance(e)) return null;
+    await sleep(500);
+  }
+}
+>>> unknown: a break for some errors
+for (let i = 0; i < 3; i++) {
+  try { return await generateObject(ask); } catch (e: any) { if (e.name === 'AI_NoObjectGeneratedError') break; }
+}
+>>> unknown: a status that the catch reads first
+for (let i = 0; i < 3; i++) {
+  try { return await generateObject(ask); } catch (e: any) {
+    const status = e.status;
+    if (status !== 429) throw e;
+  }
+}
+>>> unknown: a part of the error
+for (let i = 0; i < 3; i++) {
+  try { return await generateObject(ask); } catch ({ status }: any) { if (status < 500) return null; }
+}
+>>> unknown: the loop asks what the catch sets
+let again = true;
+while (again) {
+  try { return await generateObject(ask); } catch (e: any) { again = e.status === 429; }
+}
+>>> unknown: the code after the try leaves
+for (let i = 0; i < 3; i++) {
+  let failure: any;
+  try { return await generateObject(ask); } catch (e) { failure = e; }
+  if (failure.status !== 429) throw failure;
+}
+>>> unknown: a switch on the error
+for (let i = 0; i < 3; i++) {
+  try { return await generateObject(ask); } catch (e: any) {
+    switch (e.status) { case 429: await sleep(100); break; default: throw e; }
+  }
+}
+>>> unknown: the next turn asks for the last error
+let last: any;
+for (let i = 0; i < 3; i++) {
+  if (last && last.status !== 429) throw last;
+  try { return await generateObject(ask); } catch (e) { last = e; }
+}
+>>> unknown: a promise that fails for the others
+for (let i = 0; i < 3; i++) {
+  try { return await generateObject(ask); } catch (e: any) { await (e.status === 429 ? sleep(10) : Promise.reject(e)); }
+}
+>>> unknown: the end of the try leaves
+for (let i = 0; i < 3; i++) {
+  try { return await generateObject(ask); } catch (e) { console.warn(e); } finally { return null; }
+}
+>>> met: the last turn throws
+for (let i = 0; i < 3; i++) {
+  try { return await generateObject(ask); } catch (e) { if (i === 2) throw e; }
+}
+>>> met: a limit that is given
+for (let tries = 1; ; tries++) {
+  try { return await generateObject(ask); } catch (e) { console.warn(e); if (tries === max) throw e; await sleep(100 * tries); }
+}
+>>> met: a count that the catch changes
+let left = max;
+while (true) {
+  try { return await generateObject(ask); } catch (e) { if (--left <= 0) throw e; }
+}
+>>> met: a time limit
+const end = Date.now() + 60_000;
+for (;;) {
+  try { return await generateObject(ask); } catch (e) { if (Date.now() > end) throw e; await sleep(200); }
+}
+>>> met: every way of a condition goes round
+let prompt = q;
+for (let i = 0; i < 3; i++) {
+  try { return await generateObject({ ...ask, prompt }); } catch (e: any) {
+    if (e.status === 429) { await sleep(1000); continue; }
+    prompt = `${q}\nYour last answer was wrong: ${e}`;
+  }
+}
+>>> met: a function that only writes the error down
+for (let i = 0; i < 3; i++) {
+  try { return await generateObject(ask); } catch (e) { report(e); }
+}
+>>> met: the answer is given back after the try
+for (let i = 0; i < 3; i++) {
+  let out;
+  try { out = await generateObject(ask); } catch (e) { console.warn(e); }
+  if (out) return out;
+}
+>>> met: a turn that failed is skipped
+for (let i = 0; i < 3; i++) {
+  let out;
+  try { out = await generateObject(ask); } catch { continue; }
+  return out.object;
+}
+>>> unknown: what was set before the call
+for (let i = 0; i < 3; i++) {
+  let hasBegun = false;
+  try { hasBegun = true; return await generateObject(ask); } catch {}
+  if (hasBegun) return null;
+}
+>>> met: a check that says no
+for (let i = 0; i < 3; i++) {
+  const { text } = await generateText({ ...ask, tools: {} });
+  const r = S.safeParse(text);
+  if (!r.success) continue;
+  return r.data;
+}
+>>> met: a check in parts
+for (let i = 0; i < 3; i++) {
+  const { text } = await generateText({ ...ask, tools: {} });
+  const { success, data } = S.safeParse(text);
+  if (success) return data;
+}
+>>> unknown: a check that says no throws
+for (let i = 0; i < 3; i++) {
+  const { text } = await generateText({ ...ask, tools: {} });
+  const r = S.safeParse(text);
+  if (!r.success) throw r.error;
+  return r.data;
+}
+>>> unknown: a check that says no gives nothing
+for (let i = 0; i < 3; i++) {
+  try {
+    const { text } = await generateText({ ...ask, tools: {} });
+    const r = S.safeParse(text);
+    return r.success ? r.data : null;
+  } catch {}
+}
+>>> unknown: a check that throws out of the loop
+for (let i = 0; i < 3; i++) {
+  let r;
+  try { r = await generateText({ ...ask, tools: {} }); } catch { continue; }
+  return S.parse(r.text);
+}
+=== LR7-retry src/a.ts
+--- src/a.ts
+import { generateObject, NoObjectGeneratedError } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { z } from 'zod';
+import pRetry, { AbortError } from 'p-retry';
+import retry from 'async-retry';
+import { onlyLimits, settings } from './errors';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+const S = z.object({ a: z.string() });
+const RETRY = { retries: 3, minTimeout: 200 };
+const NARROW = { ...RETRY, shouldRetry: onlyLimits };
+export async function run(q: string, retries: number, options: any) {
+  const ask = { model: local('llama3'), schema: S, prompt: q };
+  @@
+}
+--- src/errors.ts
+export const onlyLimits = (e: any) => e.status === 429;
+export const settings = { retries: 3 };
+>>> met: counts and delays
+return pRetry(() => generateObject(ask), { retries: 3, factor: 2, minTimeout: 1000, maxTimeout: 5000, randomize: true });
+>>> met: counts of a const
+return pRetry(() => generateObject(ask), RETRY);
+>>> met: a count that is given
+return pRetry(() => generateObject(ask), { retries });
+>>> unknown: shouldRetry
+return pRetry(() => generateObject(ask), { retries: 5, shouldRetry: (e: any) => e.statusCode === 429 });
+>>> unknown: shouldRetry in a const
+return pRetry(() => generateObject(ask), NARROW);
+>>> unknown: an option that nobody knows
+return pRetry(() => generateObject(ask), { retries: 5, onFailedAttempt: onlyLimits });
+>>> unknown: options that are not read
+return pRetry(() => generateObject(ask), options);
+>>> unknown: options spread in
+return pRetry(() => generateObject(ask), { retries: 2, ...options });
+>>> unknown: options changed later
+const own: any = { retries: 2 };
+own.shouldRetry = onlyLimits;
+return pRetry(() => generateObject(ask), own);
+>>> unknown: options of another file
+return pRetry(() => generateObject(ask), settings);
+>>> unknown: one attempt
+return pRetry(() => generateObject(ask), { attempts: 1 });
+>>> unknown: a bad answer ends it
+return pRetry(async () => {
+  try { return await generateObject(ask); } catch (e) {
+    if (NoObjectGeneratedError.isInstance(e)) throw new AbortError(e as Error);
+    throw e;
+  }
+}, { retries: 5 });
+>>> unknown: bail
+return retry(async (bail) => {
+  try { return await generateObject(ask); } catch (e) { bail(e as Error); }
+}, { retries: 5 });
+>>> unknown: the failure stays inside
+return pRetry(async () => {
+  try { return await generateObject(ask); } catch { return null; }
+}, { retries: 5 });
+>>> unknown: the failure of a promise stays inside
+return pRetry(() => generateObject(ask).catch(() => null), { retries: 5 });
+>>> unknown: the failure stays inside a function that it runs
+const safe = async () => { try { return await generateObject(ask); } catch { return null; } };
+return pRetry(() => safe(), { retries: 5 });
+>>> met: the failure is written down and thrown again
+return pRetry(async () => {
+  try { return await generateObject(ask); } catch (e) { console.warn(e); throw e; }
+}, { retries: 5 });
+>>> met: an error of its own
+return pRetry(async () => {
+  const { object } = await generateObject(ask);
+  if (!object.a) throw new Error('empty');
+  return object;
+});
+>>> met: the number of the attempt in the text
+return pRetry((attempt) => generateObject({ ...ask, prompt: `${q} (${attempt})` }));
+>>> unknown: what the retry gave goes elsewhere
+return retry((bail) => askOnce(bail), { retries: 5 });
+}
+export async function askOnce(end: any) {
+  return generateObject({ model: local('llama3'), schema: S, prompt: 'q' }).then((r) => r.object);
+=== LR7-retry src/a.ts
+--- src/a.ts
+import { generateObject } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { z } from 'zod';
+import { retry } from './retry';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+const S = z.object({ a: z.string() });
+export async function run(q: string) {
+  return retry(() => generateObject({ model: local('llama3'), schema: S, prompt: q }));
+}
+--- src/retry.ts
+import pRetry from 'p-retry';
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+@@
+>>> met: a loop
+export async function retry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try { return await fn(); } catch (e) { if (i >= tries) throw e; await sleep(2 ** i * 100); }
+  }
+}
+>>> met: a loop that keeps the last error
+export async function retry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    try { return await fn(); } catch (e) { last = e; }
+  }
+  throw last;
+}
+>>> met: it calls itself
+export async function retry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
+  try { return await fn(); } catch (e) { if (tries <= 1) throw e; return retry(fn, tries - 1); }
+}
+>>> met: it calls itself while there are tries left
+export async function retry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
+  try { return await fn(); } catch (e) { if (tries > 1) return retry(fn, tries - 1); throw e; }
+}
+>>> met: once more in the catch
+export async function retry<T>(call: () => Promise<T>): Promise<T> {
+  try { return await call(); } catch { return call(); }
+}
+>>> met: once more in the catch of the promise
+export const retry = <T>(fn: () => Promise<T>) => fn().catch(() => fn());
+>>> met: a library does it
+export const retry = <T>(fn: () => Promise<T>) => pRetry(fn, { retries: 3 });
+>>> unknown: a library does it for some errors
+export const retry = <T>(fn: () => Promise<T>) => pRetry(fn, { retries: 3, shouldRetry: (e: any) => e.status === 429 });
+>>> unknown: only timeouts
+export const retry = <T>(fn: () => Promise<T>) => fn().catch((e) => { if (e.code !== 'ETIMEDOUT') throw e; return fn(); });
+>>> unknown: a status of the answer
+export async function retry<T>(fn: () => Promise<T>): Promise<T> {
+  const res: any = await fn();
+  if (res?.status === 503) return fn();
+  return res;
+}
+>>> unknown: a loop for rate limits
+export async function retry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try { return await fn(); } catch (e: any) { if (e.status !== 429 || i >= tries) throw e; await sleep(100); }
+  }
+}
+>>> unknown: it runs it once
+export const retry = async (fn: any) => fn();
+>>> unknown: it does not wait for the answer
+export async function retry(fn: any) { try { return fn(); } catch { return fn(); } }
+>>> unknown: it is made
+export const retry = makeRetry({ only: 'timeouts' });
+>>> unknown: it calls itself for ever
+export const retry = async (fn: any): Promise<any> => retry(fn);
+=== LR7-retry src/a.ts
+--- src/a.ts
+import { generateObject } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { z } from 'zod';
+import { jsonrepair } from 'jsonrepair';
+import { repairWith } from './repair';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+const S = z.object({ a: z.string() });
+const strip = async ({ text }: { text: string }) => text.replace(/^```json|```$/g, '');
+const nothing = async () => null;
+export async function run(q: string, isStrict: boolean) {
+  const ask = { model: local('llama3'), schema: S, prompt: q };
+  @@
+}
+--- src/repair.ts
+export const repairWith = (model: any) => async ({ text }: { text: string }) => {
+  const at = text.indexOf('{');
+  return at < 0 ? null : text.slice(at);
+};
+>>> met: a function that repairs
+return generateObject({ ...ask, experimental_repairText: async ({ text }) => text.trim() });
+>>> met: a function by its name
+return generateObject({ ...ask, experimental_repairText: strip });
+>>> met: a function that is made
+return generateObject({ ...ask, experimental_repairText: repairWith(ask.model) });
+>>> met: a method
+return generateObject({ ...ask, async experimental_repairText({ text }) { return `${text}}`; } });
+>>> met: a function that code left out makes
+return generateObject({ ...ask, experimental_repairText: repairFor(ask.model) });
+>>> unknown: a function of a package
+return generateObject({ ...ask, experimental_repairText: jsonrepair });
+>>> gap: undefined
+return generateObject({ ...ask, experimental_repairText: undefined });
+>>> unknown: a function that gives up
+return generateObject({ ...ask, experimental_repairText: async () => null });
+>>> unknown: a function by its name that gives up
+return generateObject({ ...ask, experimental_repairText: nothing });
+>>> unknown: a function that gives nothing back
+return generateObject({ ...ask, experimental_repairText: async ({ error }) => { console.error(error); return undefined; } });
+>>> unknown: a flag that may be off
+return generateObject({ ...ask, experimental_repairText: isStrict ? undefined : strip });
+>>> unknown: a flag before it
+return generateObject({ ...ask, experimental_repairText: isStrict && strip });

@@ -411,24 +411,12 @@ const LIMIT_INPUT: Recipe = {
     'An input over the limit fails with a message, and no call is made.',
 };
 
-const WITH_RETRY = `/** By name, so this file needs no library: the AI SDK's errors for a bad answer
- * and a bad tool call, zod's error, and the one of JSON.parse. */
-const BAD_ANSWER = [
-  'AI_NoObjectGeneratedError',
-  'AI_NoOutputGeneratedError',
-  'AI_InvalidToolInputError',
-  'AI_NoSuchToolError',
-  'ZodError',
-  'SyntaxError',
-];
-
-/** Asks once more, only when the answer had the wrong shape. */
+const WITH_RETRY = `/** Asks once more after any failure, also when only the request failed: every step can
+ * throw for a bad answer (the SDK, zod, JSON.parse), so no list of errors decides. */
 export async function withRetry<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call();
-  } catch (error) {
-    const isBadAnswer = error instanceof Error && BAD_ANSWER.includes(error.name);
-    if (!isBadAnswer) throw error;
+  } catch {
     return call();
   }
 }
@@ -478,15 +466,13 @@ function retryAnswer(place: Place) {
   const first = `// Only for an answer that nobody reads while it comes: what a reader has seen cannot be
 // asked again. Else check the answer when the stream has ended, and ${SECOND_CALL}
 `;
-  const hidden = `
-// The AI SDK does not say why there is no answer, so a request that failed is sent again too.`;
   const read = `
   // for await (const _ of result.textStream); // the answer comes when this has been read`;
   return retryIn({
     place,
     first,
     code: `// Put your own call in here as it is, and wait for its whole answer and check it in here too:
-// only there a bad one throws.${place.callee === 'streamText' ? hidden : ''}
+// only there a bad one throws.
 const answer = await withRetry(async () => {
   throw new Error('${NOT_WRITTEN}'); // your call goes here
   // ${said}. Take the comment off:${mustBeRead ? read : ''}

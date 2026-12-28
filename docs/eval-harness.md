@@ -555,21 +555,28 @@ is a `repairText` or `repairToolCall` key (or their older names, with
 `experimental_` in front), a loop that wraps the call in its own `try` or parses
 the call's own result, or a `pRetry`/`retry`/`withRetry`/`backoff` callback; the
 function around the call may also be given to one by its name (`pRetry(ask)`) or
-be called in its callback. The retry must surely run the call again, else it is
-unknown (`?`): the `try` waits for the answer (`await`), it may run more than
-once (not `retries: 0`), a success ends the loop (`return`, `break`) and a
-failure does not, which is not so for a loop over data; and a streamed answer
-(`streamText`, `streamObject`, `stream: true`) is waited for inside
-(`await result.object`, `.text` or `.output`, `for await` over the stream),
-since it fails while it is read. It is unknown too when something else may run
-the call again: the function around it calls itself, is called again in a
-`catch` or a loop, or is given to a function that is not known to run it once,
-or a name, an option or a decorator around it says `retry`, `backoff` or
-`attempts`. The callers are followed through three functions, also in the files
-that import this one. When the model comes from `ai-sdk-ollama`, the retry is
-unknown as well: that package asks again by itself unless it is told not to.
-`hasContextBudget` is `providerOptions.ollama.num_ctx` or
-`providerOptions.ollama.options.num_ctx` (`options.num_ctx` for `ollama`),
+be called in its callback. A repair counts only when it is a function that can
+give something back; `undefined` is no repair, and a flag that may be off is
+unknown (`?`). The retry must surely run the call again after every failure,
+else it is unknown: the `try` waits for the answer (`await`), it may run more
+than once (not `retries: 0`), a success ends the loop (`return`, `break`) and a
+failure does not, which is not so for a loop over data. Only a count or a time
+limit may end it (`if (i === 2) throw error`); a condition on the error
+(`if (error.code !== 'ECONNRESET') throw error`), or a function that gets it and
+may throw, can leave out the bad answers. A `pRetry` counts with counts and
+delays only: any other option (`shouldRetry`), an `AbortError` or a `catch` that
+keeps the failure inside makes it unknown. The code of an own `retry()` is read
+in the same way. And a streamed answer (`streamText`, `streamObject`,
+`stream: true`) is waited for inside (`await result.object`, `.text` or
+`.output`, `for await` over the stream), since it fails while it is read. It is
+unknown too when something else may run the call again: the function around it
+calls itself, is called again in a `catch` or a loop, or is given to a function
+that is not known to run it once, or a name, an option or a decorator around it
+says `retry`, `backoff` or `attempts`. The callers are followed through three
+functions, also in the files that import this one. When the model comes from
+`ai-sdk-ollama`, the retry is unknown as well: that package asks again by itself
+unless it is told not to. `hasContextBudget` is `providerOptions.ollama.num_ctx`
+or `providerOptions.ollama.options.num_ctx` (`options.num_ctx` for `ollama`),
 `options.num_ctx` or `numCtx` in the settings of the model
 (`ollama('gemma4:12b', { numCtx: 8192 })`), or `truncate`, `truncateToTokens`,
 `trimToBudget`, `fitToContext` or `capJson` in what the call sends (`prompt`,
@@ -1020,11 +1027,12 @@ for its whole answer, and says what to do in a function that gives the stream
 on. The report does not see a check there, so it goes on saying the same: that
 it is missing, or that it could not tell. The retry waits for the whole answer
 too, for a stream that nobody reads while it comes: what a reader has seen
-cannot be asked again. The check of a call that is asked again stands inside the
-callback of the retry, and both recipes say so. For a tool call in `streamText`
-the recipe repairs that one call with a second one, which has its own limit and
-retry, and for a tool call in a stream of another SDK it says in words what to
-do.
+cannot be asked again. It asks once more after every failure, also when only the
+request failed, for a list of errors could leave out a bad answer. The check of
+a call that is asked again stands inside the callback of the retry, and both
+recipes say so. For a tool call in `streamText` the recipe repairs that one call
+with a second one, which has its own limit and retry, and for a tool call in a
+stream of another SDK it says in words what to do.
 
 The limit of an input names the system text of the call too: one that is not
 written in the code may be of any length, so with a limit on the input alone the

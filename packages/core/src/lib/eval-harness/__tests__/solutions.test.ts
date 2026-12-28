@@ -1618,8 +1618,8 @@ it('names a limit for each text of a call that the report asks about', async () 
 it.each([
   ['a bad answer, then a good one', "['Sure!', '7']", 'gives 7 after 2'],
   ['two bad answers', "['Sure!', 'Yes!', '7']", 'throws SyntaxError after 2'],
-  ['an error of the server', "[new Error('429')]", 'throws Error after 1'],
-])('asks again only for a bad answer: %s', (_, answers, expected) => {
+  ['an error of the server', "[new Error('429'), '7']", 'gives 7 after 2'],
+])('asks once more after every failure: %s', (_, answers, expected) => {
   const { output } = runHelper(
     'LR7-retry',
     `import { withRetry } from './with-retry.ts';
@@ -1822,7 +1822,7 @@ describe('the retry of an answer that streams', () => {
       [BAD, BAD, GOOD],
       'throws AI_NoObjectGeneratedError after 2',
     ],
-    [OBJECT, 'a request that fails', [null, GOOD], 'throws Error after 1'],
+    [OBJECT, 'a request that fails', [null, GOOD], 'gives {"a":"x"} after 2'],
     [OUTPUT_OF, 'a good answer', [GOOD], 'gives {"a":"x"} after 1'],
     [
       OUTPUT_OF,
@@ -1836,7 +1836,6 @@ describe('the retry of an answer that streams', () => {
       [BAD, BAD, GOOD],
       'throws AI_NoObjectGeneratedError after 2',
     ],
-    // As its text says: the SDK does not tell why there is no answer.
     [
       OUTPUT_OF,
       'a request that fails',
@@ -1879,16 +1878,14 @@ await f(model, 'x').then(
   it.each(['streamText', 'streamObject', 'models.generateContentStream'])(
     'says first for which stream it is, and what to do for another one: %s',
     (callee) => {
-      const { code } = filesFor(callee).at(-1)!;
+      const [helper, { code }] = filesFor(callee);
       expect(code).toMatch(
         /^\/\/ Only for an answer that nobody reads while it comes: /
       );
       expect(code).toMatch(
         /second call that does not stream\. [^]*goes on saying the same about this check\./
       );
-      expect(code.includes('request that failed')).toBe(
-        callee === 'streamText'
-      );
+      expect(helper.code).toMatch(/also when only the request failed/);
     }
   );
 

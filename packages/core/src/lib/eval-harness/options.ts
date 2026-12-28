@@ -103,7 +103,8 @@ function propertyOf(
   return { seen: all };
 }
 
-const isNothing = (e: ts.Expression) =>
+/** `null` or `undefined`. */
+export const isNothing = (e: ts.Expression) =>
   e.kind === ts.SyntaxKind.NullKeyword ||
   (ts.isIdentifier(e) && e.text === 'undefined');
 

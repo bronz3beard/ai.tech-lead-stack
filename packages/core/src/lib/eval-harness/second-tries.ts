@@ -9,8 +9,8 @@ import ts from 'typescript';
 import { importsOf, objectKeys, oncePer } from './ast';
 import { functionBehind, isFunction } from './callees';
 import { nameOf } from './checks';
+import { isSureRetry, reachesRetry } from './sure-retries';
 import { importersOf, importGraph } from './import-graph';
-import { optionAt } from './options';
 import { RETRY_WRAPPERS } from './result-uses';
 import type { Sources } from './trace-client';
 import { isName } from './variables';
@@ -29,14 +29,17 @@ const ONCE =
 
 const textOf = (n: ts.Node) => n.getText().slice(0, 200);
 
-/** Whether a known retry gets a function, and may run it more than once. */
-export function wrapperOf(p: ts.CallExpression): Again | null {
-  const form = nameOf(p.expression);
-  if (!RETRY_WRAPPERS.has(form)) return null;
-  const isNone = p.arguments.some(
-    (a) => optionAt(a, 'retries')?.getText() === '0'
-  );
-  return { form, at: p, isSure: !isNone };
+/** Whether a known retry gets `given`, and surely runs it again when it
+ * failed. */
+export function wrapperOf(
+  call: ts.CallExpression,
+  given: ts.Node,
+  sources: Sources
+): Again | null {
+  const form = nameOf(call.expression);
+  return RETRY_WRAPPERS.has(form)
+    ? { form, at: call, isSure: isSureRetry({ call, given, sources }) }
+    : null;
 }
 
 /** What is called in a part of the code, by the text of its name. */
@@ -189,7 +192,8 @@ function givenTo(e: ts.Node, place: Place): Again | null {
   const p = n.parent;
   if (!(ts.isCallExpression(p) || ts.isNewExpression(p)) || p.expression === n)
     return null;
-  const known = ts.isCallExpression(p) && n === e && wrapperOf(p);
+  const known =
+    ts.isCallExpression(p) && n === e && wrapperOf(p, e, place.sources);
   if (known) return known;
   const form = nameOf(p.expression) || 'a function';
   const says =
@@ -254,7 +258,12 @@ function around(call: ts.Node, place: Place): Again | null {
   for (let n = call; n.parent; n = n.parent) {
     const p = n.parent;
     const again = (form: string): Again => ({ form, at: p, isSure: false });
-    if (isFunction(n)) return aroundFunction(n, place);
+    if (isFunction(n)) {
+      const by = aroundFunction(n, place);
+      const isLost =
+        by?.isSure && !reachesRetry({ call, fn: n, sources: place.sources });
+      return isLost ? { ...by, isSure: false } : by;
+    }
     if (ts.isTryStatement(p) && p.tryBlock === n && p.catchClause) {
       isCaught = true;
       if (calledIn(p.catchClause).has(callee)) return again('catch');
