@@ -1,6 +1,14 @@
 import path from 'node:path';
 
-import { type Kit, type KitPlace, NOT_WRITTEN, pascal } from './kit';
+import {
+  type Kit,
+  type KitPlace,
+  NOT_WRITTEN,
+  packageOf,
+  pascal,
+  runWith,
+  TOO_FEW,
+} from './kit';
 
 /** The name in the `package` line, which need not be that of the folder. */
 const packageLine = ({ unit }: KitPlace) =>
@@ -66,8 +74,85 @@ func Test${pascal(name)}(t *testing.T) {
     'uses: actions/setup-go@v6\nwith: { go-version: stable }',
     'run: go test ./...',
   ],
-  eval: (place) =>
-    packageLine(place) === 'main'
-      ? 'No other program can import "package main": first move the function that makes this\ncall to a package of its own.'
-      : '',
+  eval: (place) => {
+    const own = packageLine(place);
+    const from = packageOf(place);
+    if (own === 'main')
+      return 'No other program can import "package main": first move the function that makes this\ncall to a package of its own.';
+    if (!own || !from)
+      return 'There is no code here, because the go.mod with the name of this module was not found.';
+    // Only code beside an `internal` folder can import what is in it.
+    const [, beside = ''] = /^(?:(.*)\/)?internal\//.exec(place.file) ?? [];
+    const folder = path.posix.join(beside, 'evals', place.name);
+    const alias = path.posix.basename(from) === own ? '' : `${own} `;
+    return [
+      {
+        path: `${folder}/main.go`,
+        code: `// ${runWith(place, `go run ./${folder}`)}
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	// 1. Import the package of the function that makes the model call:
+	// ${alias}"${from}"
+)
+
+func answer(question string) (string, error) {
+	// 2. Call it here with what it needs, in place of the line that stops:
+	// return ${own}.Ask(question)
+	panic("${NOT_WRITTEN}")
+}
+
+func main() {
+	// 3. Write your own cases in this file:
+	data, err := os.ReadFile("${place.cases}")
+	if err != nil {
+		panic(err)
+	}
+	var cases []struct {
+		ID, Input     string
+		Must, MustNot []string
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		panic(err)
+	}
+	enough := len(cases) >= 3
+	for _, c := range cases {
+		enough = enough && len(c.Must) > 0
+	}
+	if !enough {
+		fmt.Println("${TOO_FEW}")
+		os.Exit(1)
+	}
+	failed := 0
+	for _, c := range cases {
+		text, err := answer(c.Input)
+		if err != nil {
+			fmt.Println(err)
+		}
+		ok := err == nil
+		for _, word := range c.Must {
+			ok = ok && strings.Contains(strings.ToLower(text), strings.ToLower(word))
+		}
+		for _, word := range c.MustNot {
+			ok = ok && !strings.Contains(strings.ToLower(text), strings.ToLower(word))
+		}
+		if ok {
+			fmt.Println("PASS", c.ID)
+		} else {
+			fmt.Println("FAIL", c.ID)
+			failed++
+		}
+	}
+	if failed > 0 {
+		os.Exit(1)
+	}
+}
+`,
+      },
+    ];
+  },
 };

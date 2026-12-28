@@ -130,7 +130,7 @@ function paste({
 const edited = (repo: Files, edits: readonly Edit[]) =>
   edits.reduce((files, [file, from, to]) => {
     expect(files[file]).toContain(from);
-    return { ...files, [file]: files[file].replace(from, to) };
+    return { ...files, [file]: files[file].replace(from, () => to) };
   }, repo);
 
 describe.each(LANGUAGES)(
@@ -139,7 +139,7 @@ describe.each(LANGUAGES)(
     it.each(Object.entries(rows.written))(
       'has code for %s that counts once the developer has written their part',
       async (requirement, edits) => {
-        const repo: Files = { [file]: code };
+        const repo: Files = { ...rows.project, [file]: code };
         const pasted = paste({ repo, file, requirement });
         // Steps in a comment are no code.
         const codeOf = (files: Files) =>

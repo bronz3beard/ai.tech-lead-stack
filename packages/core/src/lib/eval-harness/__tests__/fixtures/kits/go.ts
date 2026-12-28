@@ -38,6 +38,7 @@ func Ask(prompt string) (string, error) {
 	return text, os.WriteFile("answer.txt", []byte(data["status"]), 0o600)
 }
 `,
+  project: { 'go.mod': 'module example.com/shop\n' },
   written: {
     'CL-GATE': [
       ['ask/ask_test.go', '// text, err := Ask(', 'text, err := Ask('],
@@ -47,7 +48,15 @@ func Ask(prompt string) (string, error) {
         'if err != nil || text != "{}" {\n\t\tt.Fatal(text, err)\n\t}',
       ],
     ],
-    'CL-EVAL': [],
+    'CL-EVAL': [
+      [
+        'evals/ask/main.go',
+        '// "example.com/shop/ask"',
+        '"example.com/shop/ask"',
+      ],
+      ['evals/ask/main.go', '// return ask.Ask(', 'return ask.Ask('],
+      ['evals/ask/main.go', '\tpanic("Not written yet")\n', ''],
+    ],
     'CL-TYPE': [
       ['ask/ask.go', 'ReplaceWithYourFields string', 'Status string'],
       ['ask/ask.go', 'json:"replaceWithYourFields"', 'json:"status"'],
@@ -103,20 +112,57 @@ func Ask(prompt string) (string, error) {
       code: 'package ask\n',
       project: { 'go.mod': 'module example.com/shop\n' },
       test: 'ask/ask_test.go',
-      eval: 'ask/ask.go:1',
-      holds: ['package ask\n', 'func TestAsk(', '- run: go test ./...'],
+      eval: 'evals/ask/main.go',
+      holds: [
+        'package ask\n',
+        'func TestAsk(',
+        '- run: go test ./...',
+        '// Run it with: go run ./evals/ask\n',
+        '\t// "example.com/shop/ask"\n',
+        '"evals/ask.json"',
+      ],
     },
     {
       file: 'services/api/my-ask/ask_all.go',
       code: '// Package ask asks.\npackage ask\n',
       project: { 'services/api/go.mod': 'module example.com/shop\n' },
       test: 'services/api/my-ask/ask_all_test.go',
-      eval: 'services/api/my-ask/ask_all.go:1',
+      eval: 'services/api/evals/ask_all/main.go',
       holds: [
         'package ask\n',
         'func TestAskAll(',
         '- run: go test ./...\n        working-directory: services/api',
+        '// Run it in services/api with: go run ./evals/ask_all\n',
+        '\t// ask "example.com/shop/my-ask"\n',
+        '\t// return ask.Ask(question)\n',
       ],
+    },
+    {
+      // Only code below `cmd/shop` can import it.
+      file: 'cmd/shop/internal/ask/ask.go',
+      code: 'package ask\n',
+      project: { 'go.mod': 'module example.com/shop\n' },
+      test: 'cmd/shop/internal/ask/ask_test.go',
+      eval: 'cmd/shop/evals/ask/main.go',
+      holds: [
+        '// Run it with: go run ./cmd/shop/evals/ask\n',
+        '\t// "example.com/shop/cmd/shop/internal/ask"\n',
+      ],
+    },
+    {
+      file: 'internal/ask/ask.go',
+      code: 'package ask\n',
+      project: { 'go.mod': 'module example.com/shop\n' },
+      test: 'internal/ask/ask_test.go',
+      eval: 'evals/ask/main.go',
+      holds: ['\t// "example.com/shop/internal/ask"\n'],
+    },
+    {
+      file: 'ask/ask.go',
+      code: 'package ask\n',
+      test: 'ask/ask_test.go',
+      eval: 'ask/ask.go:1',
+      holds: ['go.mod', 'prints PASS or FAIL'],
     },
     {
       file: 'main.go',

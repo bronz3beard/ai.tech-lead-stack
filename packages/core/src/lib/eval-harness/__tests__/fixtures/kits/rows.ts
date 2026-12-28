@@ -14,6 +14,8 @@ export interface KitRows {
   /** Its input is called `prompt` and its answer `text`, as in the recipes. A
    * comment line `BEFORE` and one `AFTER` say where code for the call goes. */
   code: string;
+  /** The rest of the repository, such as `go.mod`. */
+  project?: Files;
   /** By check: the part only the developer can write. */
   written: Readonly<Record<string, readonly Edit[]>>;
   /** Files whose names are easy to get wrong. */
