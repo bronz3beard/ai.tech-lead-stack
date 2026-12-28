@@ -247,10 +247,16 @@ export function runsTest(texts: readonly Text[]) {
       above.push(d);
       if (d === '.') break;
     }
+    const own = above.find((d) => named(d, rule.project).length > 0);
+    /** A C# project takes nothing from the project file of a folder above. */
+    const isOther = (d: string, name: string) =>
+      language === 'dotnet' && d !== own && rule.project?.test(name);
     if (
       omitting.has(language) ||
       above.some((d) =>
-        named(d, rule.settings).some((f) => rule.omits?.test(f.text))
+        named(d, rule.settings).some(
+          (f) => rule.omits?.test(f.text) && !isOther(d, f.name)
+        )
       )
     )
       return false;

@@ -109,6 +109,18 @@ it.each<[string, ...Row]>([
     },
   ],
   [
+    // A C# project takes every file below its folder, so it has to leave these out.
+    'tests below the C# project that they test',
+    'dotnet test',
+    'tests/Shop.Tests/AskTests.cs',
+    {
+      'Shop.sln': SLN('tests\\Shop.Tests\\Shop.Tests.csproj'),
+      'Shop.csproj':
+        '<IsTestProject>false</IsTestProject><Compile Remove="tests/**" />',
+      'tests/Shop.Tests/Shop.Tests.csproj': '<Project/>',
+    },
+  ],
+  [
     'a suite of PHPUnit',
     'vendor/bin/phpunit',
     'tests/Unit/AskTest.php',
@@ -626,6 +638,26 @@ it.each<[string, ...Row]>([
     {
       'buildSrc/src/main/java/Conventions.java':
         'class Conventions { void a(Test t) { t.exclude("**/A*"); } }\n',
+    },
+  ],
+  [
+    'tests that their own C# project leaves out',
+    'dotnet test',
+    'tests/Shop.Tests/AskTests.cs',
+    {
+      'Shop.sln': SLN('tests\\Shop.Tests\\Shop.Tests.csproj'),
+      'Shop.csproj': '<Project/>',
+      'tests/Shop.Tests/Shop.Tests.csproj': '<Compile Remove="Ask*.cs" />',
+    },
+  ],
+  [
+    'tests that the settings above all C# projects leave out',
+    'dotnet test',
+    'tests/Shop.Tests/AskTests.cs',
+    {
+      'Shop.sln': SLN('tests\\Shop.Tests\\Shop.Tests.csproj'),
+      'Directory.Build.props': '<Compile Remove="Ask*.cs" />',
+      'tests/Shop.Tests/Shop.Tests.csproj': '<Project/>',
     },
   ],
   [
