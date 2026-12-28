@@ -60,16 +60,14 @@ export function assertTableIdsInLadder(ladder: LadderRungs): void {
   const ids = new Set(ladder.rungs.map((r) => r.id));
   const missing = TABLE_IDS.filter((id) => !ids.has(id));
   if (missing.length)
-    throw new Error(
-      `required-controls names rungs missing from the ladder: ${missing.join(', ')}`
-    );
+    throw new Error(`not in the list of checks: ${missing.join(', ')}`);
   const unexplained = ladder.rungs
     .filter((r) => TABLE_IDS.includes(r.id) && !r.deterministic)
     .filter((r) => WHY_NOT_DETERMINISTIC[r.id] === undefined)
     .map((r) => r.id);
   if (unexplained.length)
     throw new Error(
-      `non-deterministic rungs without a whyNotDeterministic sentence: ${unexplained.join(', ')}`
+      `no reason why a script cannot decide it (whyNotDeterministic): ${unexplained.join(', ')}`
     );
 }
 

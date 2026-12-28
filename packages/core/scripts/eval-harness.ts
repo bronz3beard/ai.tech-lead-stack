@@ -9,9 +9,9 @@
  * `inventory` prints; `run` writes
  * `graph.json` and `report.md` under the target's
  * `.tls/output/eval-harness/<date>/`; `summary` prints the latest grouped entries and ranked gaps and
- * `show <touchpointId>` one touchpoint's subgraph, both byte-capped (LR4);
- * full mode only: `pass-prompt <touchpointId>` writes one model-pass prompt,
- * `pass-wrap <touchpointId>` wraps the model's raw answer, and `merge` validates the answers and rewrites `report.md` (LR5). No model,
+ * `show <place>` one place's subgraph, both byte-capped (LR4);
+ * full mode only: `pass-prompt <place>` writes one model-pass prompt,
+ * `pass-wrap <place>` wraps the model's raw answer, and `merge` validates the answers and rewrites `report.md` (LR5). No model,
  * network or child process (LR2). */
 import { access, readdir, readFile, realpath } from 'node:fs/promises';
 import os from 'node:os';
@@ -73,7 +73,9 @@ const stackRoot = await access(path.resolve(here, '..', LADDER_REPO_PATH)).then(
   () => path.resolve(here, '../../..')
 );
 const USAGE =
-  'usage: eval-harness inventory|run|summary|show <touchpointId>|pass-prompt <touchpointId>|pass-wrap <touchpointId>|merge [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]';
+  'usage: eval-harness inventory|run|summary|show <place>|pass-prompt <place>|pass-wrap <place>|merge [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]';
+/** How a message names `.ai/control-ladder.json`. */
+const LADDER_LABEL = 'the list of checks (--ladder)';
 const COMMANDS = [
   'inventory',
   'run',
@@ -153,10 +155,13 @@ function runDate(now: string | undefined): Date {
 /** The ladder must parse and have an active rung before anything runs. */
 async function checkLadder(file: string) {
   const ladder = await readLadderFile(file).catch((error: Error) =>
-    fail(2, `ladder: ${error.message}`)
+    fail(2, `${LADDER_LABEL}: ${error.message}`)
   );
   if (!ladder.rungs.some((rung) => rung.status === 'active')) {
-    fail(3, `${file}: no active rungs; run H1`);
+    fail(
+      3,
+      `${file}: no check in this list is switched on, so there is nothing to look for. The owner switches them on: see docs/control-ladder.md`
+    );
   }
   return ladder;
 }
@@ -246,7 +251,7 @@ async function show({
     fail(2, error.message)
   );
   const view = touchpointView(graph, id);
-  if (!view) return fail(2, `show: no touchpoint ${id} in the latest graph`);
+  if (!view) return fail(2, `show: no place ${id} in the latest graph.json`);
   const project = await projectOf(root, [view.touchpoint]);
   printCapped({
     value: { ...view, solutions: solutionsOf({ graph, id, project }) },
@@ -456,7 +461,7 @@ if (command === 'inventory') {
   try {
     assertTableIdsInLadder(ladder);
   } catch (error) {
-    fail(2, `ladder: ${(error as Error).message}`);
+    fail(2, `${LADDER_LABEL}: ${(error as Error).message}`);
   }
   // Before the scan, which reads `.tls/output`: a `.tls` that is a link or a
   // file stops here with one line.

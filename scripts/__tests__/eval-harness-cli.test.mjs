@@ -147,13 +147,22 @@ for (const [name, args, message] of [
   });
 }
 
+test('the usage line names a place, and no internal word but the flag', () => {
+  const usage = run('promote').stderr.split('\n').at(-2);
+  assert.match(usage, /show <place>\|pass-prompt <place>\|pass-wrap <place>/);
+  assert.doesNotMatch(
+    usage.replaceAll('--ladder', ''),
+    /touchpoint|\brungs?\b|ladder|blast/i
+  );
+});
+
 test('a ladder with no active rung exits 3', () => {
   const file = path.join(target, 'no-active.json');
   const rungs = seed.rungs.filter((r) => r.status === 'proposed');
   fs.writeFileSync(file, JSON.stringify({ ...seed, rungs }));
   const r = run('inventory', '--root', target, '--ladder', file);
   assert.equal(r.status, 3, r.stderr);
-  assert.match(r.stderr, /no active rungs; run H1/);
+  assert.match(r.stderr, /no check in this list is switched on/);
   assert.equal(r.stdout, '');
 });
 
@@ -166,7 +175,7 @@ for (const [name, text] of [
     fs.writeFileSync(file, text);
     const r = run('inventory', '--root', target, '--ladder', file);
     assert.equal(r.status, 2, r.stderr);
-    assert.match(r.stderr, /^ladder: /m);
+    assert.match(r.stderr, /^the list of checks \(--ladder\): /m);
     assert.equal(r.stdout, '');
   });
 }
@@ -233,7 +242,7 @@ test('a ladder missing a required-controls rung exits 2', () => {
   fs.writeFileSync(file, JSON.stringify({ ...seed, rungs }));
   const r = run('run', '--root', target, '--ladder', file, '--now', NOW);
   assert.equal(r.status, 2, r.stderr);
-  assert.match(r.stderr, /missing from the ladder: CL-EVAL/);
+  assert.match(r.stderr, /not in the list of checks: CL-EVAL/);
 });
 
 test('summary --max-bytes 2000 prints the latest ranked gaps within the cap', () => {
@@ -514,11 +523,7 @@ test('show says why a check could not be told, inside the cap', () => {
 });
 
 for (const [name, args, message] of [
-  [
-    'an unknown touchpoint',
-    ['show', 'nope.ts#x:1'],
-    /no touchpoint nope\.ts#x:1/,
-  ],
+  ['an unknown place', ['show', 'nope.ts#x:1'], /no place nope\.ts#x:1/],
   ['show without an id', ['show'], /usage: eval-harness/],
 ]) {
   test(`${name} exits 2`, () => {

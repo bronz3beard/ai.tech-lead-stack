@@ -87,7 +87,7 @@ describe('assertTableIdsInLadder', () => {
   it('throws naming a table id missing from the ladder', () => {
     const rungs = ladder().rungs.filter((r) => r.id !== 'CL-EVAL');
     expect(() => assertTableIdsInLadder({ rungs })).toThrow(
-      'required-controls names rungs missing from the ladder: CL-EVAL'
+      'not in the list of checks: CL-EVAL'
     );
   });
 
@@ -96,7 +96,7 @@ describe('assertTableIdsInLadder', () => {
       r.id === 'CL-EVAL' ? { ...r, deterministic: false } : r
     );
     expect(() => assertTableIdsInLadder({ rungs })).toThrow(
-      'non-deterministic rungs without a whyNotDeterministic sentence: CL-EVAL'
+      'no reason why a script cannot decide it (whyNotDeterministic): CL-EVAL'
     );
   });
 

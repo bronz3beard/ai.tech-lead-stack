@@ -132,9 +132,7 @@ describe('runHarness', () => {
     };
     await expect(
       runHarness({ root, mode: 'script-only', ladder, now })
-    ).rejects.toThrow(
-      'required-controls names rungs missing from the ladder: CL-EVAL'
-    );
+    ).rejects.toThrow('not in the list of checks: CL-EVAL');
   });
 });
 
