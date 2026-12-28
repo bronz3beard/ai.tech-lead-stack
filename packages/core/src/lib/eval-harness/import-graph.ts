@@ -91,7 +91,7 @@ function aliasesOf(files: Files, manifests: readonly Manifest[]) {
       const rest = restOf(alias, specifier);
       if (rest === null) continue;
       const found = to.flatMap((place) => {
-        const own = `./${place.replace('*', () => rest)}`;
+        const own = `./${place.split('*').join(rest)}`;
         return resolveImport({ from: '', specifier: own, files }) ?? [];
       });
       return found[0] ?? null;

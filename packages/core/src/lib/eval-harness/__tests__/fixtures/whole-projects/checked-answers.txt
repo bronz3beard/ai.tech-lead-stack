@@ -196,10 +196,10 @@ Eval('summaries', {
 });
 >>> no eval tick: an experiment with a list of cases far away
 --- scripts/smoke.ts
-import { LangfuseClient } from '@langfuse/client';
+import { RecordsClient } from '@records/client';
 import { summarize } from '../src/summarize';
 
-const cases = await new LangfuseClient().dataset.get('summaries');
+const cases = await new RecordsClient().dataset.get('summaries');
 await cases.runExperiment({ name: 'nightly', task: async ({ input }) => summarize(input) });
 >>> eval gap: a script that asks what somebody types
 --- scripts/smoke.ts

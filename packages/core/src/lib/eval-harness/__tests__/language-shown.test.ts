@@ -396,6 +396,12 @@ describe('a block of Ruby', () => {
   });
 });
 
+it('stays fast on a function in many packages with the name of a log', () => {
+  const text = `${'slog.'.repeat(32)}keep(ask(1))\n`;
+  const units = unitsOf([{ file: 'e.go', text }]);
+  const asked = [{ file: 'e.go', at: text.indexOf('ask'), name: 'ask' }];
+  expect(timeOf(() => onlyShows({ units, asked }))).toBeLessThan(2_000);
+});
 /** The largest eval that is read: 200 KB. */
 it.each([
   ['e.go', 'xN := xN\n'],

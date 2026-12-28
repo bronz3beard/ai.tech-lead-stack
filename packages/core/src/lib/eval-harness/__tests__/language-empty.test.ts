@@ -305,6 +305,12 @@ it.each([
   const stops = () => stopsOf({ code: codeFor(file, text), at });
   expect(timeOf(stops)).toBeLessThan(8_000);
 });
+it('stays fast on a value with many members', () => {
+  const text = `fun ask(x: String) {\nval y = x${'!.y'.repeat(32)} + 1\nq(x)\n}\n`;
+  const code = codeFor('a.kt', text);
+  const stops = () => stopsOf({ code, at: text.indexOf('q(x)') });
+  expect(timeOf(stops)).toBeLessThan(2_000);
+});
 /** Just below the size of a function that is read. */
 it.each(['!', '!(', ' ', 'not ', '- '])(
   'stays fast on a long condition: %j',

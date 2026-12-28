@@ -147,7 +147,7 @@ export default () => void http.createServer((_req, res) => res.end('{}')).listen
 --- vitest.config.ts
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({ test: { globalSetup: './test/start.ts', env: { DATABASE_URL: 'postgres://localhost:5432/app' } } });
+export default defineConfig({ test: { globalSetup: './test/start.ts', env: { STORE_URL: 'postgres://localhost:5432/app' } } });
 --- test/start.ts
 import http from 'node:http';
 

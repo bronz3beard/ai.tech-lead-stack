@@ -1,5 +1,5 @@
 /**
- * What a test sets for all its tests: `process.env.AI_OFF = '1'`, and `test` for
+ * What a test sets for all its tests: `vi.stubEnv('AI_OFF', '1')`, and `test` for
  * `NODE_ENV`, which vitest and jest set themselves. TypeScript AST only, pure.
  */
 import ts from 'typescript';

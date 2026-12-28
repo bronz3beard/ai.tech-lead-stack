@@ -73,7 +73,7 @@ const GIVES_ERROR =
   /\b(?:return\b.*\b(?:\w+\.)?(?:errors?\.|Errorf\b|[eE]rr\w*)|Err\s*\()|:error\b/;
 /** `text`, `text.trim()`, `text == null ? "" : text.strip()` */
 const SAME =
-  /^(?:[\s\S]*(?:\?|:|\belse)\s)?[&*$@]*(\w+)(?:\s*[?!]?\.\s*\w+[?!]?(?:\(\s*\))?)*;?$/;
+  /^(?:[\s\S]*(?:\?|:|\belse)\s)?[&*$@]*(\w+)(?:\s*[?!]{0,2}\.\s*\w+(?:[?!]?\(\s*\))?)*[?!]?;?$/;
 /** One of a list or a text; of an empty one that is none. */
 const TAKES_ONE =
   /\.\s*(?:get)?(?:first|last|peek|pop|max|min|single|find|next)(?!Index)\w*/i;
