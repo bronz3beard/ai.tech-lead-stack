@@ -16,6 +16,16 @@ const FILE = 'src/Shop/Ai/Ask.cs';
 const TEST = 'tests/Shop.Tests/AskTests.cs';
 const EVAL = 'tests/Shop.Tests/AskEval.cs';
 
+/** A project that uses the one in `src/<name>`, as `dotnet add reference` writes
+ * it. */
+const using = (name: string) =>
+  `<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\\..\\src\\${name}\\${name}.csproj" />
+  </ItemGroup>
+</Project>
+`;
+
 export const csharp: KitRows = {
   language: 'csharp',
   file: FILE,
@@ -147,6 +157,39 @@ public static class Ask
         '- run: dotnet test\n        working-directory: api',
         '// Run it in api with: dotnet test test/Shop.UnitTests -e RUN_EVALS=1 --filter OrderAskEval\n',
       ],
+    },
+    {
+      // The only tests here are those of another project.
+      file: 'src/Core/Ask.cs',
+      code: 'namespace Core;\n\npublic static class Ask { }\n',
+      project: {
+        'Shop.sln': '',
+        'src/Core/Core.csproj': '',
+        'src/Web/Web.csproj': '',
+        'tests/Web.Tests/Web.Tests.csproj': using('Web'),
+      },
+      test: 'tests/Core.Tests/AskTests.cs',
+      eval: 'tests/Core.Tests/AskEval.cs',
+      holds: [
+        '//   dotnet new xunit -o tests/Core.Tests\n',
+        '//   dotnet add tests/Core.Tests reference src/Core\n',
+        '--filter AskEval\n',
+      ],
+    },
+    {
+      // Its tests have a name of their own, but they use its project.
+      file: 'src/Core/Ask.cs',
+      code: 'namespace Core;\n\npublic static class Ask { }\n',
+      project: {
+        'Shop.sln': '',
+        'src/Core/Core.csproj': '',
+        'src/Web/Web.csproj': '',
+        'tests/Web.Tests/Web.Tests.csproj': using('Web'),
+        'tests/AllTests/AllTests.csproj': using('Core'),
+      },
+      test: 'tests/AllTests/AskTests.cs',
+      eval: 'tests/AllTests/AskEval.cs',
+      holds: ['// Needs xunit (tried with 2.9).\n'],
     },
     {
       file: 'Ask.cs',

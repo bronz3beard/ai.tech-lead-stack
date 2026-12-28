@@ -13,12 +13,18 @@ import {
 /** `Shop.Tests`, `ShopTests`, `Shop.UnitTests`. */
 const TESTS = /\W?(?:Unit|Integration)?Tests?$/i;
 
+/** The project files that a project file refers to. */
+const referencesOf = ({ file, text }: { file: string; text: string }) =>
+  [...text.matchAll(/<ProjectReference\s[^>]*?\bInclude="([^"]+)"/g)].map((m) =>
+    path.posix.join(path.posix.dirname(file), m[1].replaceAll('\\', '/'))
+  );
+
 /** The project that holds the tests of a file, and the commands that make it
  * when there is none; null when the project of the file is not known. */
 function testsOf({ file, sources, marker }: KitPlace) {
   const projects = sources
     .filter((s) => s.file.endsWith('.csproj'))
-    .map((s) => path.posix.parse(s.file));
+    .map((s) => ({ ...path.posix.parse(s.file), ...s }));
   const [own] = projects
     .filter(
       ({ dir, name }) =>
@@ -29,7 +35,7 @@ function testsOf({ file, sources, marker }: KitPlace) {
   const tests = projects.filter(({ name }) => TESTS.test(name));
   const found =
     tests.find(({ name }) => name.replace(TESTS, '') === own.name) ??
-    (tests.length === 1 ? tests[0] : undefined);
+    tests.find((project) => referencesOf(project).includes(own.file));
   if (found) return { folder: found.dir, needs: '' };
   const folder = `tests/${own.name}.Tests`;
   const make = [
