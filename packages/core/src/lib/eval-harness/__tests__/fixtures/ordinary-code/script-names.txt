@@ -1,0 +1,54 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- src/a.test.ts
+import { ask } from './a';
+it('asks', () => { expect(ask('x')).toBeDefined(); });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+--- package.json
+@@
+>>> met: a script for other scripts only
+{"scripts":{"test":"npm run _unit","_unit":"jest"}}
+>>> met: yarn needs no `run`
+{"scripts":{"test":"yarn _unit","_unit":"jest"}}
+>>> met: a name like a path
+{"scripts":{"test":"npm run test/unit","test/unit":"jest"}}
+>>> met: a name that begins with a digit
+{"scripts":{"test":"npm run 1-unit","1-unit":"jest"}}
+>>> met: with a dot
+{"scripts":{"test":"npm run .unit",".unit":"jest"}}
+>>> met: with another sign
+{"scripts":{"test":"npm run '#unit'","#unit":"jest"}}
+>>> met: like a package
+{"scripts":{"test":"pnpm run @unit","@unit":"jest"}}
+>>> met: a name of two words
+{"scripts":{"test":"npm run \"unit tests\"","unit tests":"jest"}}
+>>> met: a name with a plus
+{"scripts":{"test":"npm run a+b","a+b":"jest"}}
+>>> unknown: a variable is the name
+{"scripts":{"test":"npm run $X","a+b":"jest"}}
+>>> unknown: a variable is a part of the name
+{"scripts":{"test":"npm run test:$X","test:b":"jest"}}
+>>> unknown: a pattern of pnpm
+{"scripts":{"test":"pnpm run /unit/","unit:a":"jest"}}
+
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- scripts/eval.ts
+import { ask } from '../src/a';
+console.log(await ask('x'));
+--- package.json
+@@
+>>> met: a script for other scripts only
+{"scripts":{"eval":"npm run _ask","_ask":"tsx scripts/eval.ts"}}

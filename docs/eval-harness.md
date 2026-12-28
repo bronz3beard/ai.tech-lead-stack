@@ -263,66 +263,67 @@ condition (`if:`, `if …; then`, a loop) or its failure is lost (`|| true`,
 `| tee`, `continue-on-error`); the runner names other paths, has a flag that may
 choose some tests (`-t`, `--project`, `--shard=1/4`) or a config that is not
 there; or something named after tests is run by a program outside the fixed list
-(`make test`, `nx test`, `doppler run -- jest`, `node test/run.js`). The filters
-of the `pull_request` trigger (`paths`, `paths-ignore`, `branches`, `types`) are
-read too: a workflow that a change of the file never starts is no gate, and one
-that may not start leaves it unknown. A command in a comment or in a text
-(`echo "npm test"`), and one that only installs or lists (`npm install jest`,
-`jest --listTests`), runs nothing. A `validate*`, `lint*` or `check*` script may
-also run a TypeScript or JavaScript program, directly or through `.sh` files
-that may call each other. Such a file counts when a command runs it, by its name
-or with a shell (`bash`, `sh`, `zsh`, `source`), also behind a setting (`A=b`),
-`timeout 60`, `npx`, `dotenv --`, `xargs` and the like, and in the commands of
-`concurrently` and `bash -c`; one that is only named or read
-(`echo "bash x.sh"`, `shellcheck x.sh`, `bash -n x.sh`) does not, nor does the
-word after `--ignore`, `--exclude` and the like. Behind a program that may not
-run it (`docker run img ./x.sh`), a missing rung is unknown. When that program
-names the prompt or its folder, a missing `CL-TYPE` is unknown, and so is a
-missing `CL-GATE` when a pull request runs the script: naming a folder does not
-prove a check. A pull-request step that runs such a program (`node`, `tsx`,
-`ts-node`, `bun` or `deno`, also after `npx` or `pnpm exec`) or a `.sh` file,
-itself or through a package script with another name, makes both unknown in the
-same way: nothing says whether it is a check. A test that names the prompt or
-its folder in one path does the same. A test that imports `child_process` may
-start the code it names: when a pull request runs that test, a missing `CL-GATE`
-is unknown for the file at the path it names, or else for every file with the
-name of the program (`dist/server.mjs` may be built from `src/server/index.ts`),
-and for the files these import. An import that is not a relative path to a
-scanned file does the same, in the test or in a file on the way (`@/llm`,
-`@app/llm`, `src/llm`, `../dist/llm.js`): the settings of aliases are not read,
-so it may be every file with that last name. A module of Node and a package that
-a `package.json` lists are no such import. The same holds for a test file
-without one test that surely runs: all are skipped (`it.skip`, `xit`,
-`describe.skip`, `it.todo`, `{ skip: true }`), depend on a condition
-(`it.skipIf`, `if (key) it(…)`, `const live = key ? describe : describe.skip`)
-or have another name than `it`, `test`, `specify` or `Deno.test`. A file that a
-test mocks is no way from that test to the code behind it. When the whole file
-is replaced (`jest.mock('./llm')`, `vi.mock('./llm', () => ({ … }))` at the top)
-and nothing else leads there, the gate is absent. It is unknown when the real
-code may still run: the mock asks for it (`requireActual`, `importOriginal`,
-`{ spy: true }`), is set or taken away later (`doMock`, `unmock`), names the
-file by an alias, only replaces a function (`spyOn(llm, 'ask')`), or is in a
-helper or in a file for all tests (`jest.setup.ts`). A test that names a code
-file by a relative path in any other call may load it, so that is unknown too.
-The settings of the runner are read as well: `jest.config.*` (from the runner's
-folder up to the nearest `package.json`) or `jest` in that `package.json`,
-`vitest.config.*` or `vite.config.*`, `playwright.config.*`, and the file after
-`--config`. A test is run only when the runner takes its name and each key that
-chooses files (`testMatch`, `testRegex`, `testPathIgnorePatterns`, `roots`,
-`rootDir`, `include`, `exclude`, `dir`, `testDir`, `testIgnore`) is plain text
-and takes it. In settings with another form (`projects`, a list that depends on
-a condition, settings from a package), or when a key leaves the test out, the
-gate is unknown. For `mocha`, `ava`, `bun test` and `deno test` a key that
-chooses files makes it unknown. `CL-EVAL` is unknown where something looks like
-an eval and is not followed. That holds for every touchpoint when a script or a
-workflow with a name for evals (`evals`, `evaluate`) runs a program that is not
-on the list of the ladder table below (`evalite`, `promptfoo eval`,
-`braintrust eval`, `make eval`), a file that was not scanned (`dist/eval.js`),
-or a test runner with a config of its own; and when any other script or step
-runs a program with `eval` in its name or arguments. The same holds when an eval
-is in a file that is not parsed: a program in another language or a notebook
-with the name of an eval (`evals/run.py`, `evals/chat.ipynb`), the settings of
-promptfoo (`promptfooconfig.yaml`), or a `Makefile`, `justfile`, `Taskfile.yml`,
+(`make test`, `nx test`, `doppler run -- jest`, `pnpm run /^test:/`,
+`node test/run.js`). The filters of the `pull_request` trigger (`paths`,
+`paths-ignore`, `branches`, `types`) are read too: a workflow that a change of
+the file never starts is no gate, and one that may not start leaves it unknown.
+A command in a comment or in a text (`echo "npm test"`), and one that only
+installs or lists (`npm install jest`, `jest --listTests`), runs nothing. A
+`validate*`, `lint*` or `check*` script may also run a TypeScript or JavaScript
+program, directly or through `.sh` files that may call each other. Such a file
+counts when a command runs it, by its name or with a shell (`bash`, `sh`, `zsh`,
+`source`), also behind a setting (`A=b`), `timeout 60`, `npx`, `dotenv --`,
+`xargs` and the like, and in the commands of `concurrently` and `bash -c`; one
+that is only named or read (`echo "bash x.sh"`, `shellcheck x.sh`,
+`bash -n x.sh`) does not, nor does the word after `--ignore`, `--exclude` and
+the like. Behind a program that may not run it (`docker run img ./x.sh`), a
+missing rung is unknown. When that program names the prompt or its folder, a
+missing `CL-TYPE` is unknown, and so is a missing `CL-GATE` when a pull request
+runs the script: naming a folder does not prove a check. A pull-request step
+that runs such a program (`node`, `tsx`, `ts-node`, `bun` or `deno`, also after
+`npx` or `pnpm exec`) or a `.sh` file, itself or through a package script with
+another name, makes both unknown in the same way: nothing says whether it is a
+check. A test that names the prompt or its folder in one path does the same. A
+test that imports `child_process` may start the code it names: when a pull
+request runs that test, a missing `CL-GATE` is unknown for the file at the path
+it names, or else for every file with the name of the program (`dist/server.mjs`
+may be built from `src/server/index.ts`), and for the files these import. An
+import that is not a relative path to a scanned file does the same, in the test
+or in a file on the way (`@/llm`, `@app/llm`, `src/llm`, `../dist/llm.js`): the
+settings of aliases are not read, so it may be every file with that last name. A
+module of Node and a package that a `package.json` lists are no such import. The
+same holds for a test file without one test that surely runs: all are skipped
+(`it.skip`, `xit`, `describe.skip`, `it.todo`, `{ skip: true }`), depend on a
+condition (`it.skipIf`, `if (key) it(…)`,
+`const live = key ? describe : describe.skip`) or have another name than `it`,
+`test`, `specify` or `Deno.test`. A file that a test mocks is no way from that
+test to the code behind it. When the whole file is replaced
+(`jest.mock('./llm')`, `vi.mock('./llm', () => ({ … }))` at the top) and nothing
+else leads there, the gate is absent. It is unknown when the real code may still
+run: the mock asks for it (`requireActual`, `importOriginal`, `{ spy: true }`),
+is set or taken away later (`doMock`, `unmock`), names the file by an alias,
+only replaces a function (`spyOn(llm, 'ask')`), or is in a helper or in a file
+for all tests (`jest.setup.ts`). A test that names a code file by a relative
+path in any other call may load it, so that is unknown too. The settings of the
+runner are read as well: `jest.config.*` (from the runner's folder up to the
+nearest `package.json`) or `jest` in that `package.json`, `vitest.config.*` or
+`vite.config.*`, `playwright.config.*`, and the file after `--config`. A test is
+run only when the runner takes its name and each key that chooses files
+(`testMatch`, `testRegex`, `testPathIgnorePatterns`, `roots`, `rootDir`,
+`include`, `exclude`, `dir`, `testDir`, `testIgnore`) is plain text and takes
+it. In settings with another form (`projects`, a list that depends on a
+condition, settings from a package), or when a key leaves the test out, the gate
+is unknown. For `mocha`, `ava`, `bun test` and `deno test` a key that chooses
+files makes it unknown. `CL-EVAL` is unknown where something looks like an eval
+and is not followed. That holds for every touchpoint when a script or a workflow
+with a name for evals (`evals`, `evaluate`) runs a program that is not on the
+list of the ladder table below (`evalite`, `promptfoo eval`, `braintrust eval`,
+`make eval`), a file that was not scanned (`dist/eval.js`), or a test runner
+with a config of its own; and when any other script or step runs a program with
+`eval` in its name or arguments. The same holds when an eval is in a file that
+is not parsed: a program in another language or a notebook with the name of an
+eval (`evals/run.py`, `evals/chat.ipynb`), the settings of promptfoo
+(`promptfooconfig.yaml`), or a `Makefile`, `justfile`, `Taskfile.yml`,
 `deno.json` or `project.json` whose text runs one (`eval:`). A shell file for
 evals is read, whatever starts it. For the touchpoints that a file leads to it
 holds when such a script only may run that file or gets it as an argument, when

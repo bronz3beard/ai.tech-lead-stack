@@ -84,9 +84,15 @@ describe.each([
     expect(await answers(name)).toEqual(await answers('other'))
   );
 
-  // The reader of JSON and YAML drops an entry with this name.
-  it('__proto__ does not stop the scan', async () =>
-    expect(await answers('__proto__')).toHaveLength(
-      (await answers('other')).length
-    ));
+  // The reader of JSON and YAML drops an entry with this name, so what runs such
+  // a script runs nothing, and only the calls that are found are the same.
+  it('__proto__ does not stop the scan', async () => {
+    const [own, other] = await Promise.all([
+      graph('__proto__'),
+      graph('other'),
+    ]);
+    expect(own.touchpoints.map((t) => t.id)).toEqual(
+      other.touchpoints.map((t) => t.id)
+    );
+  });
 });

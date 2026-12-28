@@ -79,7 +79,9 @@ const RUNS = list('run run-script foreach');
 const EXECS = list('exec dlx x');
 /** Package-manager commands that are not scripts. */
 const BUILTINS = list('exec dlx install i ci add x');
-const NAME = /^[A-Za-z][\w:.-]*$/;
+const NAME = /^\w[\w:.-]*$/;
+/** After `npm run` every word is one, but not a variable or the pattern of pnpm. */
+const NAME_AFTER_RUN = /^[^/$*`{(][^$*`{(]*$/;
 /** No path of a real repository is longer. */
 const MAX_PATH = 1_000;
 /** So many words of one command are read. */
@@ -126,7 +128,12 @@ function scriptCall(words: readonly string[], here: string | null) {
     else if (!name && RUNS.has(flag)) isRun = true;
     else if (!name && !flag.startsWith('-')) {
       at = j;
-      if (!NAME.test(flag) || (!isRun && BUILTINS.has(flag))) break;
+      if (
+        isRun && MANAGERS.has(manager)
+          ? !NAME_AFTER_RUN.test(flag)
+          : !NAME.test(flag) || (!isRun && BUILTINS.has(flag))
+      )
+        break;
       name = manager === 'npm' && flag === 't' ? 'test' : flag;
     }
   }
@@ -375,7 +382,11 @@ function readCommand({
       const flags = all.filter((w, i) => !isTask(w, i));
       for (const task of all.filter(isTask)) {
         const words = ['pnpm', '-r', ...flags, 'run', task];
-        commands.push({ ...command, call: scriptCall(words, folder).call });
+        // The package of `web#test` is not looked for.
+        const call = task.includes('#')
+          ? undefined
+          : scriptCall(words, folder).call;
+        commands.push({ ...command, call });
       }
     } else if (SPLITS.test(program)) {
       for (const w of own.slice(1, MAX_WORDS).filter((x) => !x.startsWith('-')))

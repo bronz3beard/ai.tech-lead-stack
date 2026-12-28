@@ -433,11 +433,12 @@ function runsNoOther(words: readonly string[]): boolean {
 function mayTest(words: readonly string[], isForTests: boolean): boolean {
   const program = programOf(words[0]);
   if (runsNoOther(words) || OTHER_LANGUAGE.test(program)) return false;
-  // A script whose name is not known: `npm run $NAME`, `npm run test:*`.
+  // A script whose name is not known: `npm run $NAME`, `npm run test:*`, `pnpm
+  // run /^test:/`.
   if (/^(?:npm|pnpm|yarn|bun)$/.test(program))
     return (
       words.some((w) => /^(?:run|test)$/.test(w)) &&
-      words.some((w) => /[$*]/.test(w) || NAMES_TESTS.test(w))
+      words.some((w) => /^\/|[$*`{(]/.test(w) || NAMES_TESTS.test(w))
     );
   const mayRun = isForTests || program.startsWith('$') || namesTests(words);
   // `python -m pytest` runs Python tests only.
