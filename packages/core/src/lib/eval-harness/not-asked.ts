@@ -1,16 +1,106 @@
 /**
  * Whether a test says that the model was not asked:
- * `expect(create).not.toHaveBeenCalled()`. TypeScript AST only, pure.
+ * `expect(create).not.toHaveBeenCalled()`. A mock is that of the model when it
+ * stands where the app asks the model, not by its name. TypeScript AST only,
+ * pure.
  */
 import ts from 'typescript';
 
 import { callsOf, enclosingFunction, unwrap } from './ast';
-import { chainOf } from './sure-uses';
+import { literalText } from './classify-provider';
+import { chainOf, isAround } from './sure-uses';
 import { lastName, namesOf } from './test-files';
+import { historyOf, readsOf, writtenAt } from './variables';
 import { numberIn, wantedOf } from './wanted-answers';
 
-/** So much of a test is read after a call. */
+/** Two names tell `completions.create` from `tickets.create`. */
+const NAMES = 2;
+/** So far around a use is looked for them, so many uses of a mock are read, and
+ * so much of a test after a call. */
+const MAX_UP = 50;
+const MAX_USES = 2_000;
 const MAX_AFTER = 5_000;
+
+/** `create`, `completions` for `client.chat.completions.create`, and `client`
+ * as its root. */
+function membersOf(e: ts.Node) {
+  const members: string[] = [];
+  let x = e;
+  while (
+    isAround(x) ||
+    ts.isCallExpression(x) ||
+    ts.isElementAccessExpression(x) ||
+    ts.isPropertyAccessExpression(x)
+  ) {
+    if (ts.isPropertyAccessExpression(x) && x.name.text !== 'prototype')
+      members.push(x.name.text);
+    x = (x as ts.PropertyAccessExpression).expression;
+  }
+  const root = ts.isIdentifier(x) ? x : undefined;
+  return { members, root, all: [...members, root?.text ?? ''] };
+}
+
+/** The names under which a value is given: `create`, `completions` for
+ * `{ completions: { create: mock } }`. */
+function namesAround(use: ts.Node): string[] {
+  const out: string[] = [];
+  let n = use;
+  for (let i = 0; i < MAX_UP && out.length < NAMES && n.parent; i++) {
+    const { parent: p } = n;
+    if (
+      ts.isObjectLiteralElement(p) ||
+      ts.isClassElement(p) ||
+      ts.isVariableDeclaration(p)
+    )
+      out.push((p.name && literalText(p.name)) ?? p.name?.getText() ?? '');
+    if (ts.isBinaryExpression(p) && p.right === n)
+      out.push(...membersOf(p.left).all);
+    if (ts.isCallExpression(p) && lastName(p) === 'stubGlobal')
+      out.push(literalText(p.arguments[0]) ?? '');
+    n = p;
+  }
+  return out;
+}
+/** `create`, `completions` for `vi.spyOn(client.chat.completions, 'create')`. */
+function spiedOn(value: ts.Expression): string[] {
+  let x = value;
+  while (ts.isCallExpression(x) || ts.isPropertyAccessExpression(x)) {
+    const [on, name] = ts.isCallExpression(x) ? x.arguments : [];
+    const text = name && literalText(name);
+    if (text) return [text, ...membersOf(on).all];
+    x = x.expression;
+  }
+  return [];
+}
+
+/** Every place that reads `mocks.create`. */
+function usesOf(mock: ts.Expression, root: ts.Identifier): ts.Node[] {
+  const text = mock.getText();
+  return readsOf(root).flatMap((id) => {
+    let n: ts.Node = id;
+    while (
+      ts.isPropertyAccessExpression(n.parent) &&
+      n.getWidth() < text.length
+    )
+      n = n.parent;
+    return n.getText() === text ? [n] : [];
+  });
+}
+/** Whether a mock stands where the app asks the model. */
+function isOfModel(mock: ts.Expression, model: ts.CallExpression): boolean {
+  const { members, all } = membersOf(model.expression);
+  const wanted = (members.length > 0 ? members : all).slice(0, NAMES);
+  const isIt = (names: string[]) =>
+    wanted.every((w, i) => w && w.toLowerCase() === names[i]?.toLowerCase());
+  const { root, all: own } = membersOf(mock);
+  const isVariable = root === mock && !!writtenAt(root);
+  if (!isVariable && isIt(own)) return true;
+  if (!root) return false;
+  return (
+    usesOf(mock, root).some((use) => isIt(namesAround(use))) ||
+    (isVariable && historyOf(root).values.some((v) => isIt(spiedOn(v))))
+  );
+}
 
 /** The mock that `expect(create)` or `equal(create.mock.callCount(), 0)` looks
  * at, and whether it is only at how often it was asked. */
@@ -50,23 +140,28 @@ function saysNever(call: ts.CallExpression, isCount: boolean): boolean {
   );
 }
 
-const CLEARS = /\b(?:mock(?:Clear|Reset)|(?:clear|reset|restore)AllMocks)$/;
-/** `mockCreate`, `client.create` for `create` */
-function isNamed(mock: ts.Expression, name: string): boolean {
-  const asked = /\w+$/.exec(mock.getText())?.[0] ?? '';
-  const own = asked.toLowerCase().replace(/mock|spy|stub|fake|fn|_/g, '');
-  return own.endsWith(name.toLowerCase());
-}
-/** Whether the test says after a call that the function `name` was not asked. */
-export function isUnasked(call: ts.CallExpression, name: string): boolean {
-  if (!name) return false;
+const CLEARS = /\b(?:clear|reset|restore)AllMocks$/;
+/** Whether the test says after a call that the model was not asked, and says
+ * nothing else of its mock. */
+export function isUnasked(call: ts.CallExpression, model: ts.Node): boolean {
+  if (!ts.isCallExpression(model)) return false;
   const end = enclosingFunction(call)?.end ?? call.end;
   const last = Math.min(end, call.end + MAX_AFTER);
+  const never = new Map<ts.Node, boolean>();
   for (const { node: c } of callsOf(call.getSourceFile())) {
     if (c.pos < call.end || c.end > last) continue;
-    if (CLEARS.test(c.expression.getText())) return false;
+    if (CLEARS.test(c.expression.getText())) break;
     const at = lookedAt(c);
-    if (at && isNamed(at.mock, name) && saysNever(c, at.isCount)) return true;
+    if (at && !never.has(at.mock)) never.set(at.mock, saysNever(c, at.isCount));
   }
-  return false;
+  return [...never].some(([mock, isNever]) => {
+    const { root } = membersOf(mock);
+    if (!isNever) return false;
+    const uses = root ? usesOf(mock as ts.Expression, root) : [mock];
+    return (
+      uses.length <= MAX_USES &&
+      uses.every((u) => u.pos < call.end || u.end > end || never.get(u)) &&
+      isOfModel(mock as ts.Expression, model)
+    );
+  });
 }

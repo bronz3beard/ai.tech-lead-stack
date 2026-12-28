@@ -10,7 +10,7 @@ import ts from 'typescript';
 import { oncePer } from './ast';
 import { functionBehind, isFunction } from './callees';
 import { namedAs, placesIn, usesOf } from './callers';
-import { nameOf, outerOf } from './checks';
+import { outerOf } from './checks';
 import { declarationOf } from './classify-provider';
 import {
   holds,
@@ -111,8 +111,8 @@ export function waysOut(sources: Sources) {
     let steps = 0;
     let depth = 0;
     let hasLeft = false;
-    /** The name of the call to the model. */
-    let asked = '';
+    /** The call to the model. */
+    let model: ts.Node;
     const known = new Map<Fn, Scope[]>();
     const isCut = () => ++steps > MAX_STEPS;
 
@@ -281,7 +281,7 @@ export function waysOut(sources: Sources) {
             : isGivenBack(p) && said.get(scope);
           if (wanted) said.set(inside, wanted);
           const isOut =
-            (isOwn && (isRefused(p) || isUnasked(p, asked))) ||
+            (isOwn && (isRefused(p) || isUnasked(p, model))) ||
             isOnlyOut(fn, place, inside);
           hasLeft ||= isOut;
           return isOut ? [] : [inside];
@@ -339,7 +339,7 @@ export function waysOut(sources: Sources) {
 
     return (call) => {
       steps = 0;
-      asked = ts.isCallExpression(call) ? nameOf(call.expression) : '';
+      model = call;
       hasLeft = false;
       known.clear();
       said.clear();

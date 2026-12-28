@@ -20,6 +20,70 @@ import http from 'node:http';
 import { summarize } from './summarize';
 
 http.createServer(async (_req, res) => res.end(await summarize('news'))).listen(3000);
+>>> tick: a ticket is not made
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+interface Tickets {
+  create(text: string): Promise<void>;
+}
+
+export async function summarize(text: string, tickets?: Tickets) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  const answer = res.choices[0].message.content ?? '';
+  if (!answer) await tickets?.create(text);
+  return answer;
+}
+--- test/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+const create = vi.hoisted(() => vi.fn(async () => ({ choices: [{ message: { content: 'ok' } }] })));
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('opens no ticket for a good answer', async () => {
+  const tickets = { create: vi.fn() };
+  await summarize('news', tickets);
+  expect(tickets.create).not.toHaveBeenCalled();
+});
+>>> tick: the model is not asked yet, and then once
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+interface Tickets {
+  create(text: string): Promise<void>;
+}
+
+export async function summarize(text: string, tickets?: Tickets) {
+  await new Promise((done) => setTimeout(done, 500));
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  const answer = res.choices[0].message.content ?? '';
+  if (!answer) await tickets?.create(text);
+  return answer;
+}
+--- test/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+const create = vi.hoisted(() => vi.fn(async () => ({ choices: [{ message: { content: 'ok' } }] })));
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+it('waits', async () => {
+  vi.useFakeTimers();
+  const answer = summarize('news');
+  expect(create).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(500);
+  await answer;
+  expect(create).toHaveBeenCalledTimes(1);
+});
 >>> no test tick: the list of calls has no length
 --- src/summarize.ts
 import OpenAI from 'openai';
