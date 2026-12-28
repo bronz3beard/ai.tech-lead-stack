@@ -122,6 +122,7 @@ export function filesByName(files: Iterable<string>): Map<string, string[]> {
  * load any module, and the harness imports nothing that can. */
 const NODE_MODULE =
   /^(?:node:.*|(?:assert|async_hooks|buffer|child_process|cluster|console|constants|crypto|dgram|diagnostics_channel|dns|domain|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|sys|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)(?:\/.*)?)$/;
+export const isOfNode = (specifier: string) => NODE_MODULE.test(specifier);
 
 interface Repository {
   sources: ReadonlyMap<string, ts.SourceFile>;
@@ -155,7 +156,7 @@ export function importTargets({ sources, manifests }: Repository) {
     const exact = resolveImport({ from, specifier, files: sources });
     if (exact) return [exact];
     const name = packageNamed(specifier);
-    if (NODE_MODULE.test(specifier) || installed.has(name)) return [];
+    if (isOfNode(specifier) || installed.has(name)) return [];
     const named = byName.get(programName(specifier.replace(/^#/, ''))) ?? [];
     // `#llm` is a file of the package that `from` is in.
     const dirs = name.startsWith('#') ? [packageOf(from)] : own.get(name);

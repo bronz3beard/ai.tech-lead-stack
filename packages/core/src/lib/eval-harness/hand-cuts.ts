@@ -9,9 +9,10 @@ import { oncePer, unwrap } from './ast';
 import { functionBehind } from './callees';
 import { namesIn } from './classify-provider';
 import { globalName, isLog, KEEPS, leaves, nameOf, outerOf } from './checks';
+import { isOfNode } from './import-graph';
 import { GUARD, OF_LANGUAGE, PASSES_ON } from './may-check';
 import { valueOf } from './options';
-import { isOfNode, type Sources, specifierOf } from './trace-client';
+import { type Sources, specifierOf } from './trace-client';
 import { historyOf, isAssignment, isName } from './variables';
 
 const CUTS = /^(?:slice|substring|substr|splice|toSpliced)$/;
