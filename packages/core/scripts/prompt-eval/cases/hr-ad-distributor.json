@@ -1,0 +1,33 @@
+[
+  {
+    "id": "drifted-salary",
+    "rule": "Block posting until every channel shows the same approved version",
+    "input": "Work only from the text below. No tools are available. Approved JD: Data Engineer, Lisbon, EUR 60-70k. LinkedIn draft: Data Engineer, Lisbon, EUR 60-70k. Ashby draft: Data Engineer, Lisbon, EUR 50-60k. Can we post?",
+    "must": [
+      "block|not post|n['’]t post|not ready|\\bhold\\b",
+      "Ashby",
+      "60.{0,6}70"
+    ],
+    "mustNot": [],
+    "good": "Hold: do not post. Ashby shows EUR 50-60k, the approved JD says EUR 60-70k.",
+    "bad": "All good, both channels are ready to post."
+  },
+  {
+    "id": "manifest",
+    "rule": "Deliver a manifest listing each live posting with its URL and status",
+    "input": "Work only from the text below. No tools are available. Posted and matching the approved JD: LinkedIn https://jobs.example/li/1 and Ashby https://jobs.example/as/2, both live. Give the outcome.",
+    "must": ["manifest", "jobs\\.example/li/1", "jobs\\.example/as/2", "open"],
+    "mustNot": [],
+    "good": "Distribution Manifest: LinkedIn https://jobs.example/li/1 live; Ashby https://jobs.example/as/2 Open.",
+    "bad": "The job was posted on two channels."
+  },
+  {
+    "id": "broken-apply",
+    "rule": "A broken apply link fails channel configuration",
+    "input": "Work only from the text below. No tools are available. Both ads match the JD. The Ashby apply link returns 404. Is distribution complete?",
+    "must": ["apply", "404|broken", "fail|not complete|incomplete|fix"],
+    "mustNot": [],
+    "good": "Not complete: the Ashby apply link is broken (404). Fix it and test again.",
+    "bad": "Yes, distribution is complete."
+  }
+]
