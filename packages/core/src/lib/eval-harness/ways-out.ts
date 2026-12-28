@@ -10,7 +10,8 @@ import ts from 'typescript';
 import { oncePer } from './ast';
 import { functionBehind, isFunction } from './callees';
 import { namedAs, placesIn, usesOf } from './callers';
-import { outerOf } from './checks';
+import { nameOf, outerOf } from './checks';
+import { declarationOf } from './classify-provider';
 import {
   holds,
   isList,
@@ -24,7 +25,13 @@ import { isAround } from './sure-uses';
 import { namesOf } from './test-files';
 import type { Sources } from './trace-client';
 import { writtenAt } from './variables';
-import { isGivenBy, isRefused, type Wanted, wantedOf } from './wanted-answers';
+import {
+  isGivenBy,
+  isRefused,
+  isUnasked,
+  type Wanted,
+  wantedOf,
+} from './wanted-answers';
 
 /** So many ways to one place are told apart, through so many functions, and so
  * many steps are taken for one call: beyond that it is not known. */
@@ -98,6 +105,8 @@ export function waysOut(sources: Sources) {
     let steps = 0;
     let depth = 0;
     let hasLeft = false;
+    /** The name of the call to the model. */
+    let asked = '';
     const known = new Map<Fn, Scope[]>();
     const isCut = () => ++steps > MAX_STEPS;
 
@@ -150,8 +159,15 @@ export function waysOut(sources: Sources) {
     function isOnlyOut(fn: Fn, place: ts.Node, scope: Scope): boolean {
       const wanted = said.get(scope) ?? [];
       const outs = wanted.length > 0 ? outsOf(fn, place) : [];
-      const read = (e: ts.Expression | undefined, part?: string) =>
-        e ? valueOf(e, scope, part) : undefined;
+      const read = (e: ts.Expression | undefined, part?: string): Value => {
+        const value = e && valueOf(e, scope, part);
+        // `let out = ''; if (isOn) out = await ask(text); return out;`
+        const first =
+          value === UNKNOWN && ts.isIdentifier(e!)
+            ? declarationOf(e)?.initializer
+            : undefined;
+        return first ? valueOf(first, scope, part) : value;
+      };
       return (
         outs.length <= MAX_WAYS &&
         outs.some(
@@ -245,7 +261,9 @@ export function waysOut(sources: Sources) {
             ? wantedOf(p, (a) => valueOf(a, scope))
             : isGivenBack(p) && said.get(scope);
           if (wanted) said.set(inside, wanted);
-          const isOut = (isOwn && isRefused(p)) || isOnlyOut(fn, place, inside);
+          const isOut =
+            (isOwn && (isRefused(p) || isUnasked(p, asked))) ||
+            isOnlyOut(fn, place, inside);
           hasLeft ||= isOut;
           return isOut ? [] : [inside];
         });
@@ -302,6 +320,7 @@ export function waysOut(sources: Sources) {
 
     return (call) => {
       steps = 0;
+      asked = ts.isCallExpression(call) ? nameOf(call.expression) : '';
       hasLeft = false;
       known.clear();
       said.clear();

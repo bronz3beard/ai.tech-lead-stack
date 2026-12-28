@@ -2,7 +2,7 @@ import ts from 'typescript';
 
 import { callsOf, parseSource } from '../ast';
 import { valuesGiven } from '../given-values';
-import { isGivenBy, isRefused, wantedOf } from '../wanted-answers';
+import { isGivenBy, isRefused, isUnasked, wantedOf } from '../wanted-answers';
 
 /** Whether a test may only see what the last line of `way` gives. */
 function isSeen(test: string, way: string): boolean {
@@ -91,6 +91,14 @@ describe('what a test waits for', () => {
     ],
     ["await assert.rejects(() => ask('x'));", "return '';", false],
     ["await ask('x');", 'return;', false],
+    ["expect(await ask('x')).toContain('off');", "return 'It is off.';", true],
+    ["expect(await ask('x')).toContain('ok');", "return 'It is off.';", false],
+    [
+      "expect(await ask('x')).toMatch(/is OFF/i);",
+      "return 'It is off.';",
+      true,
+    ],
+    ["expect(await ask('x')).toMatch(rule);", "return 'It is off.';", false],
   ])('%s and %s', (test, way, wanted) => {
     expect(isSeen(test, way)).toBe(wanted);
   });
@@ -119,5 +127,32 @@ describe('a request that the test wants to be refused', () => {
     const call = callsOf(sf).find((c) => /^(?:post|request)$/.test(c.callee));
     const made = callsOf(sf).find((c) => c.receiver === 'app') ?? call;
     expect(isRefused(made!.node)).toBe(wanted);
+  });
+});
+
+describe('a model that is not asked', () => {
+  it.each<[string, boolean]>([
+    ['expect(create).not.toHaveBeenCalled();', true],
+    ['expect(mockCreate).toHaveBeenCalledTimes(0);', true],
+    ['expect(vi.mocked(client.create)).not.toBeCalled();', true],
+    ['assert.equal(create.mock.callCount(), 0);', true],
+    ['expect(create).toHaveBeenCalledTimes(1);', false],
+    ['expect(createUser).not.toHaveBeenCalled();', false],
+    ['create.mockClear(); expect(create).not.toHaveBeenCalled();', false],
+    ["}); it('b', () => { expect(create).not.toHaveBeenCalled();", false],
+  ])('%s', (after, wanted) => {
+    const text = `it('a', async () => { await ask('x'); ${after} });`;
+    const sf = parseSource({ path: 'a.test.ts', text });
+    const call = callsOf(sf).find((c) => c.callee === 'ask')!.node;
+    expect(isUnasked(call, 'create')).toBe(wanted);
+    expect(isUnasked(call, '')).toBe(false);
+  });
+
+  it('is not looked for without end', () => {
+    const text = `ask('x'); '${'expect(('.repeat(50_000)}';`;
+    const sf = parseSource({ path: 'a.test.ts', text });
+    const since = Date.now();
+    isUnasked(callsOf(sf)[0].node, 'ask');
+    expect(Date.now() - since).toBeLessThan(2000);
   });
 });

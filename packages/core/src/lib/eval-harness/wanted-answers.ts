@@ -20,11 +20,14 @@ export interface Wanted {
   value?: Value;
   text?: string;
   isError?: boolean;
+  /** It is only in the answer: `toContain('May')`, `toMatch(/May/)`. */
+  isPart?: boolean;
 }
 
 type Chained = ts.CallExpression | ts.PropertyAccessExpression;
 const IS_SAME =
   /^(?:toBe|to(?:Strict)?Equal|(?:strict|deep|deepStrict)?equal)$/i;
+const IS_PART = /^(?:toContain|toMatch|includes?|match|contains?)$/;
 const FAILS = /^(?:rejects|throws|toThrow(?:Error)?)$/;
 const IS: Readonly<Record<string, Value>> = {
   toBeUndefined: undefined,
@@ -70,8 +73,9 @@ export function wantedOf(
     const by = lastName(whole);
     const other = [...whole.arguments].find((a) => a !== e);
     if (FAILS.test(by)) return [{ isError: true, text: other?.getText() }];
-    if (IS_SAME.test(by) && other)
-      return [{ part, value: read(other), text: other.getText() }];
+    const isPart = IS_PART.test(by);
+    if ((isPart || IS_SAME.test(by)) && other)
+      return [{ part, value: read(other), text: other.getText(), isPart }];
     return by in IS ? [{ part, value: IS[by] }] : [];
   };
   return look(answer);
@@ -79,20 +83,23 @@ export function wantedOf(
 
 const plain = (text: string) => text.replace(/[\s;,]+/g, '');
 
+/** Whether a text has the words of `/too (?:long|short)/i` or `'too long'`. */
+function hasWords(said: string, pattern: string): boolean {
+  const words = pattern.toLowerCase().match(/[\w ]{3,}/g) ?? [];
+  return words.some((w) => said.toLowerCase().includes(w));
+}
 /** Whether an error that is thrown is the one that the test waits for. */
 function isThatError(thrown: ts.Expression, text: string | undefined): boolean {
   if (text === undefined) return true;
-  if (/^\w+$/.test(text)) return thrown.getText().startsWith(`new ${text}(`);
-  // `/too (?:long|short)/i`, `'too long'`
-  const words = text.toLowerCase().match(/[\w ]{3,}/g) ?? [];
-  const said = thrown.getText().toLowerCase();
-  return words.some((w) => said.includes(w));
+  return /^\w+$/.test(text)
+    ? thrown.getText().startsWith(`new ${text}(`)
+    : hasWords(thrown.getText(), text);
 }
 
 /** Whether a way out gives what the test waits for. */
 export function isGivenBy(
   out: ts.Expression | ts.ReturnStatement | ts.ThrowStatement,
-  { part, value, text, isError }: Wanted,
+  { part, value, text, isError, isPart }: Wanted,
   read: (e: ts.Expression | undefined, part?: string) => Value
 ): boolean {
   if (ts.isThrowStatement(out))
@@ -100,8 +107,32 @@ export function isGivenBy(
   const e = ts.isReturnStatement(out) ? out.expression : out;
   const given = read(e, part);
   if (isError) return false;
+  if (isPart && typeof given === 'string')
+    return typeof value === 'string'
+      ? given.includes(value)
+      : text!.startsWith('/') && hasWords(given, text!);
   if (given !== UNKNOWN && value !== UNKNOWN && given === value) return true;
   return !part && !!e && !!text && plain(e.getText()) === plain(text);
+}
+
+/** `expect(create).not.toHaveBeenCalled()`, `equal(create.mock.callCount(), 0)` */
+const NOT_ASKED =
+  /\bexpect\(((?:[^()]|\([^()]*\))*)\)\.(?:not\.(?:toHaveBeenCalled|toBeCalled)\(\)|(?:toHaveBeenCalled|toBeCalled)Times\(0\))|\bequal\(([\w.]{1,100})\.mock\.(?:callCount\(\)|calls\.length),\s*0\)/gi;
+const CLEARS = /\bmock(?:Clear|Reset)\(|\b(?:clear|reset)AllMocks\(/;
+/** So much of a test is read after a call. */
+const MAX_AFTER = 5_000;
+/** Whether the test says after a call that the function `name` was not asked. */
+export function isUnasked(call: ts.CallExpression, name: string): boolean {
+  const end = enclosingFunction(call)?.end ?? call.end;
+  const { text } = call.getSourceFile();
+  const after = text.slice(call.end, Math.min(end, call.end + MAX_AFTER));
+  const [here] = after.split(CLEARS);
+  if (!name) return false;
+  return [...here.matchAll(NOT_ASKED)].some(([, a, b]) => {
+    const asked = /\w+(?=\W*$)/.exec(a ?? b ?? '')?.[0] ?? '';
+    const own = asked.toLowerCase().replace(/mock|spy|stub|fake|fn|_/g, '');
+    return own.endsWith(name.toLowerCase());
+  });
 }
 
 /** `400`: the code says no before it asks the model. */
