@@ -163,6 +163,85 @@ func main() {
 		log.Fatal("wrong answer")
 	}
 }
+>>> no eval tick: Go, a type of the eval through a variable and a function
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"log"
+	"strings"
+
+	"example.com/trips/planner"
+	"github.com/openai/openai-go"
+)
+
+func check(chat planner.Chat, city string) {
+	p := planner.New(openai.Client{}, chat)
+	answer, err := p.Plan(context.Background(), city)
+	if err != nil || !strings.Contains(answer, city) {
+		log.Fatal("wrong answer")
+	}
+}
+
+func main() {
+	replay := &canned{answer: "Rome"}
+	check(replay, "Rome")
+}
+>>> no eval tick: Go, a real client over a type of the eval
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"log"
+	"net/http"
+	"strings"
+
+	"example.com/trips/planner"
+	"github.com/openai/openai-go"
+	"github.com/openai/openai-go/option"
+)
+
+type replay struct{ body string }
+
+func (r replay) RoundTrip(req *http.Request) (*http.Response, error) { return respond(r.body), nil }
+
+func client() openai.Client {
+	c := openai.NewClient(option.WithHTTPClient(&http.Client{Transport: replay{"Rome"}}))
+	return c
+}
+
+func main() {
+	answer, err := planner.New(client(), nil).Plan(context.Background(), "Rome")
+	if err != nil || !strings.Contains(answer, "Rome") {
+		log.Fatal("wrong answer")
+	}
+}
+>>> no eval tick: Go, a stand-in in a table
+--- evals/plan_eval_test.go
+package evals
+
+import (
+	"context"
+	"testing"
+
+	"example.com/trips/planner"
+	"github.com/openai/openai-go"
+)
+
+type replay string
+
+func (r replay) Ask(context.Context, string) (string, error) { return string(r), nil }
+
+func TestPlans(t *testing.T) {
+	other := replay("Rome")
+	p := planner.New(openai.Client{}, other)
+	answer, _ := p.Plan(context.Background(), "Rome")
+	if answer != "Rome" {
+		t.Error("missing Rome")
+	}
+}
 === src/main/java/shop/Asker.java
 --- src/main/java/shop/Asker.java
 package shop;
@@ -267,6 +346,49 @@ class AskerEval {
         assertTrue(asker.ask("What is the capital of France?").contains("Paris"));
     }
 }
+>>> no eval tick: Java, an object with a body
+--- src/test/java/shop/evals/AskerEval.java
+package shop.evals;
+
+import shop.Asker;
+
+class AskerEval {
+    @Test
+    void knowsTheCapital() {
+        OpenAIClient client = new OpenAIClient() {
+            @Override
+            public ResponseService responses() {
+                return params -> replyWith("Paris");
+            }
+        };
+        assertTrue(new Asker(client).ask("What is the capital of France?").contains("Paris"));
+    }
+}
+>>> no eval tick: Java, set up before each test
+--- src/test/java/shop/evals/AskerEval.java
+package shop.evals;
+
+import shop.Asker;
+
+class AskerEval {
+    private OpenAIClient client;
+    private Asker asker;
+
+    @BeforeEach
+    void setUp() {
+        client = new Canned("Paris");
+        asker = new Asker(client);
+    }
+
+    @Test
+    void knowsTheCapital() {
+        assertTrue(asker.ask("What is the capital of France?").contains("Paris"));
+    }
+
+    static final class Canned implements OpenAIClient {
+        Canned(String answer) {}
+    }
+}
 === src/main/kotlin/shop/Asker.kt
 --- src/main/kotlin/shop/Asker.kt
 package shop
@@ -310,6 +432,38 @@ import shop.Asker
 
 class AskerEval {
   private val asker = Asker(client = Replay("Paris"))
+
+  @Test
+  fun `knows the capital`() {
+    assertTrue("Paris" in asker.ask("What is the capital of France?"))
+  }
+}
+>>> no eval tick: Kotlin, an object without a name
+--- src/test/kotlin/shop/evals/AskerEval.kt
+package shop.evals
+
+import shop.Asker
+
+class AskerEval {
+  @Test
+  fun `knows the capital`() {
+    val client = object : OpenAIClient {
+      override fun responses() = canned("Paris")
+    }
+    assertTrue("Paris" in Asker(client).ask("What is the capital of France?"))
+  }
+}
+>>> no eval tick: Kotlin, made when it is first asked for
+--- src/test/kotlin/shop/evals/AskerEval.kt
+package shop.evals
+
+import shop.Asker
+
+class Replay : OpenAIClient
+
+class AskerEval {
+  private val client by lazy { Replay() }
+  private val asker by lazy { Asker(client) }
 
   @Test
   fun `knows the capital`() {
@@ -391,6 +545,37 @@ public class AskerEval
         Assert.Contains("Paris", await asker.Ask("What is the capital of France?"));
     }
 }
+>>> no eval tick: C#, kept in a field of the eval
+--- tests/evals/AskerEval.cs
+using Shop;
+public class AskerEval
+{
+    private readonly Canned _client = new();
+
+    [Fact]
+    public async Task KnowsTheCapital()
+    {
+        var asker = new Asker(_client);
+        Assert.Contains("Paris", await asker.Ask("What is the capital of France?"));
+    }
+
+    private class Canned : ChatClient { }
+}
+>>> no eval tick: C#, set in the fields of the object
+--- tests/evals/AskerEval.cs
+using Shop;
+public class AskerEval
+{
+    private class Canned : ChatClient { }
+
+    [Fact]
+    public async Task KnowsTheCapital()
+    {
+        ChatClient client = new Canned();
+        var asker = new Asker(null) { Client = client };
+        Assert.Contains("Paris", await asker.Ask("What is the capital of France?"));
+    }
+}
 === lib/replier.rb
 --- lib/replier.rb
 require "openai"
@@ -447,6 +632,46 @@ end
 
 answer = Replier.new(client: Canned.new).reply("When do you open?")
 abort "wrong" unless answer.to_s.include?("nine")
+>>> no eval tick: Ruby, a class from a file beside the eval, without brackets
+--- evals/replay.rb
+class Replay
+  def initialize(answer) = @answer = answer
+  def chat(parameters:) = @answer
+end
+--- evals/run_eval.rb
+require_relative "../lib/replier"
+require_relative "replay"
+
+client = Replay.new("nine")
+answer = Replier.new client: client
+abort "wrong" unless answer.reply("When do you open?").to_s.include?("nine")
+>>> no eval tick: Ruby, a client set on the object
+--- evals/run_eval.rb
+require_relative "../lib/replier"
+
+Canned = Struct.new(:answer) do
+  def chat(parameters:) = answer
+end
+
+replier = Replier.new
+replier.client = Canned.new("nine")
+abort "wrong" unless replier.reply("When do you open?").to_s.include?("nine")
+>>> no eval tick: Ruby, let in a spec
+--- spec/evals/replier_eval_spec.rb
+require "replier"
+
+class Replay
+  def chat(parameters:) = "nine"
+end
+
+RSpec.describe Replier do
+  let(:client) { Replay.new }
+  subject(:replier) { described_class.new(client: client) }
+
+  it "knows the hours" do
+    expect(Replier.new(client: client).reply("When do you open?")).to include("nine")
+  end
+end
 === src/Asker.php
 --- src/Asker.php
 <?php
@@ -479,6 +704,22 @@ function client() {
 $question = new Question('What is the capital of France?', 'Paris');
 $answer = (new Asker(client()))->ask($question->text);
 if (!str_contains($answer, $question->want)) {
+    exit(1);
+}
+>>> no eval tick: PHP, a class of the eval
+--- evals/run.php
+<?php
+use Shop\Asker;
+
+final class Canned
+{
+    public function responses() { return $this; }
+    public function create(array $options) { return (object) ['outputText' => 'Paris']; }
+}
+
+$client = new Canned();
+$answer = (new Asker($client))->ask('What is the capital of France?');
+if (!str_contains($answer, 'Paris')) {
     exit(1);
 }
 >>> no eval tick: PHP, a class without a name
@@ -550,6 +791,25 @@ async fn main() -> anyhow::Result<()> {
     }
     anyhow::ensure!(wrong == 0, "{wrong} wrong");
     Ok(())
+}
+>>> no eval tick: Rust, a type of the eval
+--- examples/answers_eval.rs
+use async_openai::Client;
+use shop::ask::ask;
+
+struct Canned;
+
+impl Config for Canned {
+    fn api_base(&self) -> &str {
+        "http://localhost:9"
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    let client = Client::with_config(Canned);
+    let answer = ask(&client, "What is the capital of France?").await.unwrap();
+    assert!(answer.contains("Paris"));
 }
 === Sources/App/Asker.swift
 --- Package.swift
@@ -679,4 +939,13 @@ defmodule Canned do
 end
 
 answer = Shop.Ask.ask("What is the capital of France?", client: Canned)
+unless answer =~ "Paris", do: System.halt(1)
+>>> no eval tick: Elixir, a module put in the settings
+--- evals/answers.exs
+defmodule Canned do
+  def create(_request), do: {:ok, "Paris"}
+end
+
+Application.put_env(:shop, :client, Canned)
+answer = Shop.Ask.ask("What is the capital of France?")
 unless answer =~ "Paris", do: System.halt(1)

@@ -6,24 +6,64 @@
  * Read with text patterns. Pure.
  */
 import { PATH, type Unit } from './language-links';
-import { closing } from './language-statements';
+import { closing, split } from './language-statements';
 
 /** What is in brackets is not longer. */
 const MAX_TEXT = 4_000;
 /** More of them no person wrote. */
 const MAX_USES = 3_000;
+const MAX_NAMES = 100;
 const TYPES =
   /\b(?:class|struct|object|record|actor|enum|type|defmodule)\s+([\w.]+)|(?<![\w.])([A-Z]\w*)\s*=\s*(?:Struct|Class|Data)\.\w/g;
 /** An object of a class without a name; Java: `new Client() { … }`. */
 const NAMELESS =
   /\bnew\s+class\b|\bobject\s*:|\bnew\s+[\w.<>]+\s*\((?:[^()]|\([^()]*\))*\)\s*\{\s*(?:@|public\b)/;
+/** They put something in the place of what the product looks up. */
+const PUTS = /\b(?:put_env|instance|bind|singleton|swap)(?=\s*\()/g;
 /** What makes an object of the type before it. */
 const MAKES = /^(?:new|default|INSTANCE|shared)$/;
+/** `asker`, `this.asker` and `@asker`, but not `other.asker`. */
+const own = (name: string) =>
+  `\\b${name}\\b(?<=(?<![\\w.])(?:(?:this|self|\\$this)\\.|[@$]{1,2})?${name})`;
+/** A word or a type stands before the name of a function that is declared. */
+const declared = (name: string) =>
+  `(?<=[\\w>\\]?)]\\s(?:self\\.)?${name})(?<!\\b(?:return|new|await|yield|throw|if|else|while|in|not|and|or|case|match|guard|switch|try|when)\\s(?:self\\.)?${name})`;
 /** Where the bracket at `from` closes, as far as one can be. */
 const closed = (body: string, from: number) =>
   from + closing(body.slice(from, from + MAX_TEXT), 0);
+/** The text of a value, from its start to the end of its statement. */
+function valueAt(body: string, from: number): string {
+  let end = from;
+  for (const last = Math.min(body.length, from + MAX_TEXT); end < last; end++) {
+    if ('([{'.includes(body[end])) end = closed(body, end);
+    else if (';)]},'.includes(body[end])) break;
+    else if (body[end] === '\n' && !/^\s*[.?]/.test(body.slice(end, end + 99)))
+      break;
+  }
+  return body.slice(from, end + 1);
+}
+const argumentsAt = (body: string, open: number) =>
+  split(body.slice(open + 1, closed(body, open)));
+/** What the function gives back whose name ends at `from`. */
+function resultsAt(body: string, from: number): string[] {
+  const head = body[from] === '(' ? closed(body, from) + 1 : from;
+  const sign = /\{|=>?|,?\s*\bdo:?|\n/.exec(body.slice(head, head + 300));
+  if (!sign) return [];
+  const start = head + sign.index + sign[0].length;
+  if (/=|:/.test(sign[0])) return [valueAt(body, start)];
+  const line = body.slice(body.lastIndexOf('\n', from) + 1, from);
+  const end =
+    sign[0] === '{'
+      ? closed(body, start - 1)
+      : body.indexOf(`\n${/^[ \t]*/.exec(line)![0]}end`, start - 1);
+  const own = body.slice(start, Math.max(start, end)).slice(0, MAX_TEXT);
+  const back = [...own.matchAll(/\breturn\b/g)];
+  return back.length > 0
+    ? back.map((m) => valueAt(own, m.index + m[0].length))
+    : [own];
+}
 /** What stands behind a name of the product: the arguments of each call in
- * `Asker(client).ask(q)` and `planner.Planner{Client: c}`. */
+ * `Asker(client).ask(q)` and `planner.Planner{Client: c}`, or `asker.client = c`. */
 function givenTo({ file, language, body }: Unit, from: number): string[] {
   const out: string[] = [];
   const hasFields = /^(?:go|rust|dotnet)$/.test(language);
@@ -37,8 +77,10 @@ function givenTo({ file, language, body }: Unit, from: number): string[] {
       out.push(body.slice(i + open.length + 1, end));
       i = end + 1;
     } else {
+      const set = /^\s*=(?![=>~])/.exec(rest);
+      if (set) out.push(valueAt(body, i + set[0].length));
       // `Replier.new client: canned`
-      if (/\.(?:rb|exs?)$/.test(file) && /^[ \t]+[\w:&%@]/.test(rest))
+      else if (/\.(?:rb|exs?)$/.test(file) && /^[ \t]+[\w:&%@]/.test(rest))
         out.push(/^(?:.*,\s*\n)*.*/.exec(body.slice(i, i + MAX_TEXT))![0]);
       return out;
     }
@@ -61,10 +103,60 @@ export function handsOwnObject({
       [...body.matchAll(TYPES)].map((m) => (m[1] ?? m[2]).split('.').at(-1)!)
     )
   );
-  const given = new Set<string>();
+  /** What a name stands for in a file: what it is set to, what a function of
+   * that name gives back, or what a parameter gets. */
+  const valuesIn = ({ body }: Unit, name: string): string[] => {
+    const find = (form: string) =>
+      [...body.matchAll(new RegExp(form, 'g'))].slice(0, MAX_NAMES);
+    const after = (m: RegExpMatchArray) => m.index! + m[0].length;
+    const isIt = new RegExp(`\\b${name}\\b`);
+    return [
+      ...find(
+        `${own(name)}\\s*(?::\\s*[^=:;(){}\\n]{1,99})?(?::=|\\|\\|=|=(?![=>~]))|\\b${name}(?:(?<=\\(\\s*:${name})\\s*\\)\\s*(?:\\{|do\\b)|\\s+by\\s+lazy\\s*\\{)`
+      ).map((m) => valueAt(body, after(m))),
+      // `private readonly Canned _client = new();`
+      ...find(`\\b${name}\\b(?<=(\\w+)\\s${name})(?=\\s*=\\s*new\\()`).map(
+        (m) => m[1]
+      ),
+      ...find(`\\b${name}\\b${declared(name)}(?=\\s*[(\\n=,])`).flatMap((m) =>
+        resultsAt(body, after(m))
+      ),
+      // `func run(client Client) {`, then `run(canned)`
+      ...find(
+        `\\b${name}\\b(?<=${declared('(\\w+)')}\\([^()]{0,500})(?=[^\\n;]{0,500}[{=\\n])`
+      ).flatMap((m) => {
+        const open = body.lastIndexOf('(', m.index);
+        const at = argumentsAt(body, open).findIndex((p) => isIt.test(p));
+        return find(`\\b${m[1] ?? m[2]}\\(`).flatMap(
+          (call) => argumentsAt(body, after(call) - 1)[at] ?? []
+        );
+      }),
+    ];
+  };
+  /** The values that wait to be looked at. */
+  const queue = new Map<string, { unit: Unit; value: string }>();
+  const add = (unit: Unit, values: readonly string[]) => {
+    for (const value of values)
+      queue.set(`${unit.file} ${value}`, { unit, value });
+  };
+  const known = new Map<string, boolean>();
+  /** Whether a name stands for something of the eval: its own file says it, or
+   * else one beside it. */
+  const looksUp = (unit: Unit, name: string): boolean => {
+    const key = `${unit.file} ${name}`;
+    const before = known.get(key);
+    if (before !== undefined) return before;
+    const by = [unit, ...units].find((u) => {
+      const values = valuesIn(u, name);
+      add(u, values);
+      return values.length > 0;
+    });
+    known.set(key, !!by);
+    return !!by;
+  };
   /** Whether a value is or holds such an object as a whole: `q.text` is a part
-   * of one. */
-  const holdsOwn = (value: string): boolean => {
+   * of one. The names it stands on are looked up later. */
+  const holdsOwn = (unit: Unit, value: string): boolean => {
     if (NAMELESS.test(value)) return true;
     const text = value.replace(/\$this\.|\b(?:this|self)\.|[$@]/g, '');
     const word = /(?<![\w.])[\p{L}_]\w*(?:\s*[?!]?\.\s*\w+)*/gu;
@@ -78,6 +170,10 @@ export function handsOwnObject({
       if (types.has(names.at(-1) ?? '')) {
         const end = /[({]/.test(text[from]) ? closing(text, from) + 1 : from;
         if (!/^\s*[?!]?\./.test(text.slice(end))) return true;
+      } else if (names.length === 1) {
+        const isOwn = looksUp(unit, names[0]);
+        // What its own function gets is looked at in there.
+        if (isOwn && text[from] === '(') word.lastIndex = closing(text, from);
       }
     }
     return false;
@@ -86,11 +182,28 @@ export function handsOwnObject({
   const [unit] = units;
   const { file, body } = unit;
   let uses = 0;
+  const addAt = (from: number) => {
+    if (uses++ < MAX_USES) add(unit, givenTo(unit, from));
+  };
+  for (const m of body.matchAll(PUTS)) addAt(m.index + m[0].length);
+  const values = new Set<string>();
   for (const { 0: name, index } of body.matchAll(PATH)) {
     const to = through.get(file)?.get(name);
     if (!to || isBeside(to)) continue;
-    if (uses++ > MAX_USES) return true;
-    for (const value of givenTo(unit, index + name.length)) given.add(value);
+    addAt(index + name.length);
+    const value =
+      /(\w+)\s*(?::[^=\n]*)?(?::=|\|\|=|(?<![=!<>])=)\s*(?:(?:new|await|const|try[!?]?)\s+|[&*(]\s*)*$/.exec(
+        body.slice(Math.max(0, index - 200), index)
+      );
+    if (value) values.add(value[1]);
   }
-  return [...given].some(holdsOwn);
+  for (const name of values)
+    for (const m of body.matchAll(
+      new RegExp(`${own(name)}(?=\\s*[?!]*\\.)`, 'g')
+    ))
+      addAt(m.index + m[0].length);
+  if (uses > MAX_USES) return true;
+  for (const { unit: by, value } of queue.values())
+    if (known.size > MAX_NAMES || holdsOwn(by, value)) return true;
+  return false;
 }
