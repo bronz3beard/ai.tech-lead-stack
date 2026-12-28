@@ -735,6 +735,24 @@ npx jest
 bash scripts/ci.sh
 --- scripts/ci.sh
 bash scripts/ci.sh
+>>> met: flag ava -v
+npx ava -v
+>>> met: flag jest with two reporters
+npx jest --ci --reporters default jest-junit
+>>> met: flag mocha -u tdd with the folder
+npx mocha -u tdd src
+>>> met: flag jest -e with the folder
+npx jest -e src
+>>> unknown: flag vitest -w with another folder
+npx vitest run -w lib
+>>> unknown: flag mocha -b -w with another folder
+npx mocha -b -w lib
+>>> unknown: flag vitest --globals with another folder
+npx vitest run --globals lib
+>>> unknown: flag jest with projects
+npx jest --projects src lib
+>>> unknown: flag jest --onlyChanged with the folder
+npx jest --onlyChanged src
 === CL-GATE src/a.ts
 --- src/a.ts
 import { generateText } from 'ai';

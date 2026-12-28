@@ -28,11 +28,46 @@ describe('runsOf', () => {
     ['NODE_ENV=test jest --coverage src/unit --ci', ['src/unit']],
     ['jest --testPathPattern=unit --maxWorkers 2', ['unit']],
     ['vitest run --dir tests --reporter verbose', ['tests']],
-    ['mocha', ['test']],
+    ['mocha', ['./test/']],
     ['jest -t "adds one"', []],
+    // The same flag takes a value for one of them and none for another.
+    ['jest -w 2 src/unit', ['src/unit']],
+    ['vitest -w tests', ['tests']],
+    ['vitest watch --bail 1 tests', ['tests']],
+    ['vitest run --globals tests', ['tests']],
+    ["jest --globals '{}' src/unit", ['src/unit']],
+    ['mocha -b -w -u tdd spec', ['spec']],
+    ['mocha -r ts-node/register --globals app', ['./test/']],
+    ['mocha -c -p spec', ['spec']],
+    ['ava -v tests', ['tests']],
+    ['jest -e --updateSnapshot src/unit', ['src/unit']],
+    ['jest --onlyChanged src/unit', ['src/unit']],
+    ['node --test --test-only tests/', ['tests/']],
+    ['node --test --experimental-loader ./load.mjs tests/', ['tests/']],
+    // Every word up to the next flag is a value of these.
+    ['jest --reporters default jest-junit --ci', []],
+    ['jest --projects packages/a packages/b --ci', []],
+    ['jest --roots lib test', []],
+    ['jest --testPathIgnorePatterns e2e unit', []],
+    ['jest --testPathPatterns unit e2e --ci', ['unit', 'e2e']],
   ])('gives the paths that %s names: %j', (run, paths) => {
     const repo = { manifests: [], shellTexts: new Map() };
     const { runners } = runsOf({ run, dir: '', sure: true }, repo);
     expect(runners.map((r) => r.tests.paths)).toEqual([paths]);
+  });
+
+  it.each([
+    ['jest --reporters default jest-junit', false],
+    ['vitest run -w --globals', false],
+    ['mocha -u tdd', false],
+    ['jest --onlyChanged', true],
+    ['jest --projects packages/a packages/b', true],
+    ['jest --testMatch "a" "b"', true],
+    ['node --test --test-only', true],
+    ['vitest -u all', true],
+  ])('knows whether %s may leave tests out: %s', (run, isUnclear) => {
+    const repo = { manifests: [], shellTexts: new Map() };
+    const { runners } = runsOf({ run, dir: '', sure: true }, repo);
+    expect(runners.map((r) => r.tests.isUnclear)).toEqual([isUnclear]);
   });
 });

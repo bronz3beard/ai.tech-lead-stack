@@ -194,12 +194,39 @@ function runnerOf(
 /** It runs no test: it lists them or prints help. */
 const RUNS_NONE =
   /^(?:--?(?:version|help|list|listTests|list-tests|showConfig|init|clearCache|v|h)|bench|list|init|typecheck)$/i;
-/** Flags, and flags with a value, that say nothing about which tests run. Any
- * other flag may choose some of them. */
+/** Flags that say nothing about which tests run. Any other flag may choose some
+ * of them, and the word after it may be its value. */
 const ALONE =
-  /^(?:-[Aiub]|--(?:ci|coverage|run|runInBand|in-band|silent|verbose|quiet|json|bail|exit|force-?exit|detectOpenHandles|passWithNoTests|watch(?:All)?|recursive|parallel|serial|globals|colors?|check-leaks|forbid-only|fail-fast|headless|expand|logHeapUsage|(?:clear|reset|restore)Mocks|collectCoverage|testLocationInResults|randomize|full-trace|sequence\.\w+|typecheck|no-?(?:\w|-)*|(?:experimental|allow|enable|trace)-.*|unhandled-rejections|test-(?:force-exit|coverage-.*|isolation|update-snapshots)|max-old-space-size|env-file|conditions))$/;
+  /^(?:--|-[Abiu]|--(?:ci|coverage|run|runInBand|in-band|silent|verbose|quiet|json|bail|exit|force-?exit|detectOpenHandles|passWithNoTests|watch(?:All)?|recursive|parallel|serial|isolate|colors?|check-leaks|forbid-only|fail-fast|headless|expand|logHeapUsage|(?:clear|reset|restore)Mocks|collectCoverage|testLocationInResults|randomize|full-trace|sequence\.\w+|typecheck|tap|(?:update-?|test-update-)[sS]napshots?|no-?(?:\w|-)*|(?:experimental|allow|enable|trace)-.*|test-force-exit))$/;
 const HAS_VALUE =
-  /^(?:-[wjr]|--(?:(?:max|min)-?workers|workers|jobs|reporters?|outputFile(?:\.\w+)?|(?:test-?|hook-?)?timeout|env|environment|pool|coverage(?:[A-Z]\w*|\.\w+)|collectCoverageFrom|seed|ui|slow|transformIgnorePatterns|retry|retries|require|import|loader|preload|test-(?:reporter(?:-destination)?|concurrency|timeout)|logLevel|extension|cacheDirectory|browser|trace))$/i;
+  /^(?:-[wjr]|--(?:(?:max|min)-?workers|workers|jobs|reporters?|outputFile(?:\.\w+)?|(?:test-?|hook-?)?timeout|env|environment|pool|coverage(?:[A-Z]\w*|\.\w+)|collectCoverageFrom|seed|ui|slow|globals|retry|retries|require|import|loader|preload|experimental-(?:loader|config-file)|test-(?:reporter(?:-destination)?|concurrency|timeout|isolation|coverage-\w+)|unhandled-rejections|max-old-space-size|env-file|conditions|logLevel|extension|cacheDirectory|browser|trace))$/i;
+/** For these of jest, every word up to the next flag is a value. */
+const HAS_VALUES =
+  /^--(?:reporters|setupFiles(?:AfterEnv)?|(?:transform|coveragePath|modulePath|watchPath)IgnorePatterns)$/;
+const CHOOSES_BY_VALUES =
+  /^--(?:projects|(?:select|ignore)Projects|roots|testMatch|testRegex|testPathPatterns?|testPathIgnorePatterns)$/;
+/** How many words are its value, and whether it may choose some of the tests. */
+type Flag = readonly [values: number, mayChoose: boolean];
+const JEST = /^(?:jest|react-scripts test)$/;
+/** Flags that mean something else for one runner. */
+const OWN: readonly (readonly [runner: RegExp, flag: RegExp, Flag])[] = [
+  [/^mocha$/, /^-[bcpw]$/, [0, false]],
+  [/^mocha$/, /^-u$/, [1, false]],
+  [/^ava$/, /^-[suvw]$/, [0, false]],
+  [/^vitest$/, /^(?:-w|--globals)$/, [0, false]],
+  [/^vitest$/, /^-[ru]$/, [1, true]],
+  [JEST, /^(?:-e|--runTestsByPath)$/, [0, false]],
+  [JEST, /^(?:-[of]|--only(?:Changed|Failures))$/, [0, true]],
+  [JEST, HAS_VALUES, [Infinity, false]],
+  [JEST, CHOOSES_BY_VALUES, [Infinity, true]],
+  [/^node/, /^--test-only$/, [0, true]],
+];
+const ownFlag = (runner: string, flag: string) =>
+  OWN.find(([r, f]) => r.test(runner) && f.test(flag))?.[2];
+const flagOf = (flag: string): Flag => {
+  if (HAS_VALUE.test(flag)) return [1, false];
+  return ALONE.test(flag) ? [0, false] : [1, true];
+};
 /** Flags whose value names tests, as a word without a flag does. */
 const NAMES_PATHS = /^--(?:testPathPatterns?|dir|spec)$/;
 const LEAVES_OUT = /^--(?:testPathIgnorePatterns|exclude|ignore)$/;
@@ -227,8 +254,8 @@ function choiceOf({
     const [flag, inline] = /^-.*?=/.test(args[i])
       ? args[i].split(/=(.*)/)
       : [args[i]];
-    const value = inline ?? args[i + 1] ?? '';
-    if (RUNS_NONE.test(flag)) return null;
+    const own = ownFlag(name, flag);
+    if (!own && RUNS_NONE.test(flag)) return null;
     // `vitest run`, `--bail 1`
     if ((i === 0 && /^(?:run|watch|dev)$/.test(flag)) || /^\d+$/.test(flag))
       continue;
@@ -236,25 +263,29 @@ function choiceOf({
       out.paths.push(flag);
       continue;
     }
-    if (flag === '--' || ALONE.test(flag)) continue;
-    const isUsual =
-      (HAS_VALUE.test(flag) && !(name === 'vitest' && flag === '-r')) ||
-      // Each part of the tests has its own run.
-      (flag === '--shard' && value.includes('$'));
-    if (NAMES_PATHS.test(flag)) out.paths.push(value);
-    else if (LEAVES_OUT.test(flag)) out.leavesOut.push(value);
-    else if (CONFIG.test(flag)) out.configs.push(value);
-    else if (!isUsual) out.isUnclear = true;
-    if (inline === undefined && !value.startsWith('-')) i += 1;
+    const [values, mayChoose] = own ?? flagOf(flag);
+    const given = inline === undefined ? [] : [inline];
+    while (inline === undefined && given.length < values) {
+      const next = args[i + 1];
+      if (next === undefined || next.startsWith('-')) break;
+      given.push(next);
+      i += 1;
+    }
+    if (NAMES_PATHS.test(flag)) out.paths.push(...given);
+    else if (LEAVES_OUT.test(flag)) out.leavesOut.push(...given);
+    else if (!own && CONFIG.test(flag)) out.configs.push(...given);
+    // With a variable in it, each part of the tests has its own run.
+    else if (mayChoose && !(flag === '--shard' && given[0]?.includes('$')))
+      out.isUnclear = true;
   }
   // Without a path mocha reads only this folder.
-  if (name === 'mocha' && out.paths.length === 0) out.paths.push('test');
+  if (name === 'mocha' && out.paths.length === 0) out.paths.push('./test/');
   return out;
 }
 
 /** A path without a pattern. */
 const PLAIN = /^[\w@./+-]+$/;
-/** Whether a path or a pattern names `file`; false when it is not understood. */
+/** Whether a path or a pattern names `file`; null when it is not understood. */
 function names({
   pattern,
   file,
@@ -266,8 +297,9 @@ function names({
   at: string;
   /** The runner looks for the words anywhere in the path. */
   isPart: boolean;
-}): boolean {
+}): boolean | null {
   const own = path.posix.join(at, pattern).replace(/\/$/, '');
+  if (own.startsWith('..')) return null;
   if (PLAIN.test(pattern))
     return (
       own === '.' ||
@@ -276,23 +308,38 @@ function names({
       (isPart && file.includes(pattern.replace(/^\.\//, '')))
     );
   const stars = pattern.match(/\*+/g) ?? [];
-  return (
-    !/[$\\()|^[\]!]/.test(pattern) &&
-    pattern.length < 500 &&
-    stars.length <= 3 &&
-    path.posix.matchesGlob(file, own)
-  );
+  const isRead =
+    !/[$\\()|^[\]!]/.test(pattern) && pattern.length < 500 && stars.length <= 3;
+  return isRead ? path.posix.matchesGlob(file, own) : null;
+}
+
+/** They look for the words of a path from its start, not anywhere. */
+const FROM_THE_START = /^(?:node|deno|mocha|ava)/;
+/** Whether the paths that a runner gets name the test `file`; null when that is
+ * not known. */
+export function namesTest({
+  runner: { name, tests, at },
+  file,
+  paths = tests.paths,
+}: {
+  runner: Runner;
+  file: string;
+  paths?: readonly string[];
+}): boolean | null {
+  if (at === null) return null;
+  const isPart = !FROM_THE_START.test(name);
+  const all = paths.map((pattern) => names({ pattern, file, at, isPart }));
+  return all.includes(true) || (all.includes(null) ? null : false);
 }
 
 /** Whether a runner takes the test `file`. */
-function takes({ name, tests, at, isSure }: Runner, file: string): Answer {
+function takes(runner: Runner, file: string): Answer {
+  const { name, tests, at, isSure } = runner;
   if (at === null) return 'maybe';
   const isIn = (folder: string) =>
     folder === '.' || file.startsWith(`${folder}/`);
   if (!isIn(at)) return 'no';
-  const isPart = !/^(?:node|deno|mocha|ava)/.test(name);
-  const isNamed = (pattern: string) => names({ pattern, file, at, isPart });
-  const isHit = tests.paths.some(isNamed);
+  const isHit = namesTest({ runner, file }) === true;
   // Which tests are its own is in its config, but the name often says it.
   const isOther =
     name === 'playwright test' &&
@@ -302,7 +349,8 @@ function takes({ name, tests, at, isSure }: Runner, file: string): Answer {
     tests.isUnclear ||
     isOther ||
     (tests.paths.length > 0 && !isHit) ||
-    tests.leavesOut.some((p) => isNamed(p) || !PLAIN.test(p)) ||
+    namesTest({ runner, file, paths: tests.leavesOut }) !== false ||
+    tests.leavesOut.some((p) => !PLAIN.test(p)) ||
     !tests.configs.every(
       (c) =>
         USUAL_CONFIG.test(path.posix.basename(c)) &&
