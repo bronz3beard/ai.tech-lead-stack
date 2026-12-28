@@ -218,9 +218,18 @@ export function waysOut(sources: Sources) {
       const isGiven = ts.isCallExpression(by) && by.expression !== outer;
       const ways = isGiven ? waysByItem(by, fn) : waysByUse(fn, place);
       depth -= 1;
-      const some = ways.length > MAX_WAYS ? [NOTHING] : ways;
-      known.set(fn, some);
-      return some;
+      known.set(fn, ways);
+      return ways;
+    }
+    /** What a loop goes over; more than that is not told apart. */
+    function itemsOf(
+      list: ts.Expression | undefined,
+      scope: Scope
+    ): readonly Value[] {
+      const all = list ? valueOf(list, scope) : UNKNOWN;
+      if (!isList(all) || all.items.length > MAX_WAYS) return [UNKNOWN];
+      hasLeft ||= all.items.length === 0;
+      return all.items;
     }
     /** `texts.map((text) => …)`, `it.each(rows)('…', (text) => …)` */
     function waysByItem(by: ts.CallExpression, fn: Fn): Scope[] {
@@ -232,16 +241,17 @@ export function waysOut(sources: Sources) {
           : ts.isPropertyAccessExpression(f) && FOR_EACH.test(f.name.text)
             ? f.expression
             : undefined;
-      return waysTo(by).flatMap((scope) => {
-        const all = list ? valueOf(list, scope) : UNKNOWN;
-        if (!isList(all)) return [scope];
-        hasLeft ||= all.items.length === 0;
-        return all.items.map((item) => {
-          const given: readonly Value[] =
+      return waysTo(by).flatMap((scope) =>
+        itemsOf(list, scope).map((item) => {
+          const some: readonly Value[] =
             isEach && isList(item) ? item.items : [item];
+          // It may get more, such as the place in the list.
+          const given = fn.parameters.map((_, i) =>
+            i < some.length ? some[i] : UNKNOWN
+          );
           return bound({ fn, given, scope });
-        });
-      });
+        })
+      );
     }
     /** Where the files that the check loads ask for a function: `ask`,
      * `llm.ask`, and `ask` of `const { ask } = await import('./llm')`. */
@@ -322,13 +332,13 @@ export function waysOut(sources: Sources) {
         if (by === ts.SyntaxKind.BarBarToken) return only(p.left, false);
       }
       if (ts.isForOfStatement(p) && n === p.statement) {
-        const list = valueOf(p.expression, scope);
         const [name] = ts.isVariableDeclarationList(p.initializer)
           ? p.initializer.declarations.map((d) => d.name)
           : [];
-        const items: readonly Value[] = isList(list) ? list.items : [UNKNOWN];
         return name
-          ? items.map((item) => new Map([...scope, [name, item]]))
+          ? itemsOf(p.expression, scope).map(
+              (item) => new Map([...scope, [name, item]])
+            )
           : [scope];
       }
       return [scope];

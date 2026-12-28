@@ -73,6 +73,14 @@ describe('what a test gives comes to the call', () => {
     ['const one = (t) => t && model(t); text.map(one);', "ask(['']);", false],
     ['const one = (t) => t && model(t); text.map(one);', "ask(['a']);", true],
     ['const one = (t) => model(t); run(one);', 'ask([]);', true],
+    // The place in the list is not known, nor is what is in a long list.
+    ['text.map((t, i) => i && model(t));', "ask(['a', 'b']);", true],
+    ['text.map((t) => t && model(t));', `ask([${"'',".repeat(100)}]);`, false],
+    ['text.map((t) => t && model(t));', `ask([${"'',".repeat(101)}]);`, true],
+    // The place in the list is not known, nor is what is in a long list.
+    ['text.map((t, i) => i && model(t));', "ask(['a', 'b']);", true],
+    ['text.map((t) => t && model(t));', `ask([${"'',".repeat(100)}]);`, false],
+    ['text.map((t) => t && model(t));', `ask([${"'',".repeat(101)}]);`, true],
     // Functions that call themselves or each other
     [
       'function f(n) { if (n) f(n - 1); } f(3); return model(text);',
