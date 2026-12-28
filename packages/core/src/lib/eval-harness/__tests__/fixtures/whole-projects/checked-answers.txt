@@ -348,3 +348,22 @@ http.createServer(async (_req, res) => {
   logger.log({ output: text });
   res.end(text);
 }).listen(3000);
+>>> no eval tick: a script with cases of a function
+--- scripts/smoke.ts
+import { summarize } from '../src/summarize';
+
+function cases() {
+  return [{ text: 'The launch date is 4 May.', want: 'May' }];
+}
+for (const { text, want } of cases())
+  if (!(await summarize(text)).includes(want)) process.exitCode = 1;
+>>> eval gap: a script with a function that asks somebody
+--- scripts/smoke.ts
+import { asked } from 'asked';
+import { summarize } from '../src/summarize';
+
+function cases() {
+  return asked();
+}
+for (const { text, want } of cases())
+  if (!(await summarize(text)).includes(want)) process.exitCode = 1;

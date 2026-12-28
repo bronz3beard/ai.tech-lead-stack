@@ -365,7 +365,7 @@ export function waysOut(sources: Sources) {
       hasLeft = false;
       known.clear();
       said.clear();
-      return waysTo(call).length > 0 || !hasLeft || steps > MAX_STEPS;
+      return waysTo(call).length > 0 || !hasLeft;
     };
   };
 }

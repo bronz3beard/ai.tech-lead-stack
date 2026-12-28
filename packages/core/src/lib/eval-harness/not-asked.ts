@@ -10,7 +10,7 @@ import { callsOf, enclosingFunction, unwrap } from './ast';
 import { literalText } from './classify-provider';
 import { chainOf, isAround } from './sure-uses';
 import { lastName, namesOf } from './test-files';
-import { historyOf, readsOf, writtenAt } from './variables';
+import { historyOf, readsOf } from './variables';
 import { numberIn, wantedOf } from './wanted-answers';
 
 /** Two names tell `completions.create` from `tickets.create`. */
@@ -93,12 +93,11 @@ function isOfModel(mock: ts.Expression, model: ts.CallExpression): boolean {
   const isIt = (names: string[]) =>
     wanted.every((w, i) => w && w.toLowerCase() === names[i]?.toLowerCase());
   const { root, all: own } = membersOf(mock);
-  const isVariable = root === mock && !!writtenAt(root);
-  if (!isVariable && isIt(own)) return true;
+  if (isIt(own)) return true;
   if (!root) return false;
   return (
     usesOf(mock, root).some((use) => isIt(namesAround(use))) ||
-    (isVariable && historyOf(root).values.some((v) => isIt(spiedOn(v))))
+    (root === mock && historyOf(root).values.some((v) => isIt(spiedOn(v))))
   );
 }
 

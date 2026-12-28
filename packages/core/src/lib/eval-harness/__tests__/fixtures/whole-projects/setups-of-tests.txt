@@ -174,3 +174,15 @@ import { summarize } from '../src/summarize';
 it.skipIf(!process.env.CI)('gives the answer', async () => {
   expect(await summarize('The launch date is 4 May.')).toContain('May');
 });
+>>> eval gap: the same beside a package with tests of its own
+--- vitest.config.ts
+import path from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { alias: { openai: path.resolve('test/openai.ts') } } });
+--- test/openai.ts
+export default class {
+  chat = { completions: { create: async () => ({ choices: [{ message: { content: 'in May' } }] }) } };
+}
+--- packages/ui/package.json
+{ "name": "ui", "scripts": { "test": "vitest run" }, "devDependencies": { "vitest": "^4.0.0" } }

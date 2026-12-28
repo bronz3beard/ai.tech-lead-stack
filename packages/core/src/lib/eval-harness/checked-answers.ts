@@ -100,9 +100,8 @@ export function looksAtAnswer(
   sf: ts.SourceFile,
   { sources, asksIn }: Askers
 ): boolean {
-  const askers = asksIn(sf);
-  if (askers.length > 0 && hasJudge(sf)) return true;
-  const starts = askers.flatMap(callsWith).filter(mayRun.isRun);
+  if (hasJudge(sf)) return true;
+  const starts = asksIn(sf).flatMap(callsWith).filter(mayRun.isRun);
   if (comesTo({ starts, sources, isEnd: isAssertion })) return true;
   let isNeeded = false;
   let isUsed = false;

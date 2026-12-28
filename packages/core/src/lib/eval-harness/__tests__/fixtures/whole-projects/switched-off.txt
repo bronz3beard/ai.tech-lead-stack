@@ -231,3 +231,100 @@ process.env.OPENAI_API_KEY = 'x';
 it('works', async () => {
   expect(typeof (await summarize('news'))).toBe('string');
 });
+>>> tick: a switch that gets two texts
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (process.env.AI_OFF) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({ default: class { chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } }; } }));
+beforeEach(() => {
+  process.env.AI_OFF = '';
+});
+process.env.AI_OFF = '1';
+it('works', async () => {
+  expect(typeof (await summarize('news'))).toBe('string');
+});
+>>> tick: a switch that the test turns on in some places
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (process.env.AI_OFF) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({ default: class { chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } }; } }));
+if (process.platform === 'win32') process.env.AI_OFF = '1';
+it('works', async () => {
+  expect(typeof (await summarize('news'))).toBe('string');
+});
+>>> tick: a switch that the code reads when it is loaded
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+const isOff = process.env.AI_OFF;
+
+export async function summarize(text: string) {
+  if (isOff) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({ default: class { chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } }; } }));
+process.env.AI_OFF = '1';
+it('works', async () => {
+  expect(typeof (await summarize('news'))).toBe('string');
+});
+>>> no tick: a key that the test takes away
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!process.env.OPENAI_API_KEY) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, expect, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({ default: class { chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } }; } }));
+delete process.env.OPENAI_API_KEY;
+it('works', async () => {
+  expect(typeof (await summarize('news'))).toBe('string');
+});

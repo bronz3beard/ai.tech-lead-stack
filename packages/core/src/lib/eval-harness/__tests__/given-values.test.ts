@@ -49,6 +49,11 @@ describe('what an expression gives', () => {
     ['x.text', '{}', undefined],
     ['x.text', `{ "text": 'a' }`, 'a'],
     ["x.startsWith('/')", "'/help'", true],
+    ['x.some((t) => t)', '[]', false],
+    ['x.every((t) => t)', '[]', true],
+    // One side is enough, whatever the other one gives.
+    ['load() || x', "'a'", true],
+    ['load() && x', "''", false],
   ])('%s for (%s)', (expression, given, wanted) => {
     expect(valueFor(of(expression), given)).toEqual(wanted);
   });
@@ -82,6 +87,10 @@ describe('what an expression gives', () => {
     [of('x.repeat(1e9)'), "'a'"],
     [of('x.text'), '{ ...given }'],
     [of('x[0]'), "['a']"],
+    [of('x.some((t) => t)'), "['a']"],
+    [of('load() || x'), "''"],
+    [of('load() && x'), "'a'"],
+    [of('load() ?? x'), "'a'"],
     ['function f(...x) { return x; }', "'a'"],
     ["function f(x) { if (y) x = 'b'; return x; }", "'a'"],
     ['let y = 1;\nfunction g() { y = 2; }\nfunction f(x) { return y; }', "'a'"],

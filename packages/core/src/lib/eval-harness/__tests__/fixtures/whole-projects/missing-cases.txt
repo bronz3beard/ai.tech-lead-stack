@@ -260,6 +260,31 @@ for (const c of cases) {
   const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
   if (!text.includes(c.wanted)) process.exitCode = 1;
 }
+>>> eval tick: cases of a package
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = JSON.parse(readFileSync('node_modules/sums/cases.json', 'utf8'));
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+>>> eval tick: cases that a package loads from an address
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+import { loadJson } from 'load-json';
+
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = await loadJson('https://example.org/cases.json');
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
 === src/summarize.ts
 --- package.json
 {

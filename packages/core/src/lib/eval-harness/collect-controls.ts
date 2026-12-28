@@ -58,7 +58,7 @@ import type { PythonTests } from './python-tests';
 import type { RepoMeta } from './repo-meta';
 import { isParsed } from './required-controls';
 import { runsOfTests, withSetups } from './runner-setups';
-import { hasOpenLine, hasTest, isOpen, waitsForSetting } from './test-files';
+import { hasOpenLine, hasTest, isOpen } from './test-files';
 import { mocksOf } from './test-mocks';
 import { testNameNotes } from './test-names';
 import { settingsOf, type SettingsOf } from './test-settings';
@@ -446,12 +446,11 @@ export function collectControls({
   const askers = { sources, asksIn };
   const isTest = new Set(tests);
   const proving = new Set(testsFound.map((c) => c.file));
-  // Those that may ask the real model.
-  const live = [...sources].flatMap(([file, sf]) =>
-    proving.has(file) || (isTest.has(file) && waitsForSetting(sf)) ? [file] : []
-  );
   const mocksInTests = withSetups({
-    runs: runsOfTests(live, repository),
+    runs: runsOfTests(
+      tests.filter((file) => proving.has(file)),
+      repository
+    ),
     mocks,
     graph,
     sources,
@@ -521,9 +520,7 @@ export function collectControls({
         checksAnswer: (sf) => {
           const { fileName: file } = sf;
           if (!isTest.has(file)) return looksAtAnswer(sf, askers);
-          return (
-            proving.has(file) && asksForReal(sf, askers) && asksModel(file)
-          );
+          return asksForReal(sf, askers) && asksModel(file);
         },
         ...repository,
       }),

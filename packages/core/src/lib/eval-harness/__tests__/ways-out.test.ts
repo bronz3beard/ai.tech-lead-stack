@@ -3,7 +3,7 @@ import { waysOut } from '../ways-out';
 import { type Files, graphOf } from './fixtures/graph-of';
 
 /** Whether a test with this code comes to `model(…)` in `ask`. */
-function isReached(body: string, test: string): boolean {
+function isReached(body: string, test: string, isUsed = true): boolean {
   const app = `export async function ask(text, isLong) { ${body} }`;
   const sources = new Map(
     Object.entries({
@@ -16,7 +16,7 @@ function isReached(body: string, test: string): boolean {
     check: 't.ts',
     files: new Set(sources.keys()),
     isRun: () => true,
-    isUsed: () => true,
+    isUsed: () => isUsed,
   })(call!.node);
 }
 
@@ -37,6 +37,8 @@ describe('what a test gives comes to the call', () => {
     ["return text ? model(text) : '';", "ask('');", false],
     ['return text && model(text);', "ask('');", false],
     ['return text || model(text);', "ask('');", true],
+    ['return text || model(text);', "ask('a');", false],
+    ['return (await load()) || model(text);', "ask('a');", true],
     ['need(text); return model(text);', "ask('');", true],
     ['for (const c of []) model(c);', "ask('');", false],
     ["for (const c of text.split('')) model(c);", "ask('');", true],
@@ -77,10 +79,15 @@ describe('what a test gives comes to the call', () => {
     ['text.map((t, i) => i && model(t));', "ask(['a', 'b']);", true],
     ['text.map((t) => t && model(t));', `ask([${"'',".repeat(100)}]);`, false],
     ['text.map((t) => t && model(t));', `ask([${"'',".repeat(101)}]);`, true],
-    // The place in the list is not known, nor is what is in a long list.
-    ['text.map((t, i) => i && model(t));', "ask(['a', 'b']);", true],
-    ['text.map((t) => t && model(t));', `ask([${"'',".repeat(100)}]);`, false],
-    ['text.map((t) => t && model(t));', `ask([${"'',".repeat(101)}]);`, true],
+    // The test may only see what is given back before the call.
+    ...[
+      [1, false],
+      [101, true],
+    ].map(([count, wanted]): [string, string, boolean] => [
+      `if (isOff()) return 'off'; const a = await model(text); ${'if (a) return a; '.repeat(+count)}`,
+      "it('x', async () => { expect(await ask('a')).toBe('off'); });",
+      !!wanted,
+    ]),
     // Functions that call themselves or each other
     [
       'function f(n) { if (n) f(n - 1); } f(3); return model(text);',
@@ -138,6 +145,10 @@ const calls = (length: number, last: string) =>
     (_, i) => `function f${i}(n) { ${i + 1 < length ? `f${i + 1}(n);` : last} }`
   ).join(' ');
 
+it('code that nothing seems to ask for may be reached', () => {
+  expect(isReached('return model(text);', 'run();', false)).toBe(true);
+});
+
 it.each([
   [50, false],
   [20_000, true],
@@ -151,6 +162,7 @@ it.each([
 describe('a way out in functions that call each other', () => {
   it.each([
     [20, false],
+    [60, true],
     [5000, true],
   ])('%i of them', (length, wanted) => {
     const body = `${calls(length, 'if (!n) throw new Error();')} f0(text); return model(text);`;
@@ -162,6 +174,7 @@ describe('a way out far from the call', () => {
   it('is seen through some functions', async () => {
     expect(await isProof(chain(20, `a ? ${ASK} : ''`))).toBe(false);
     expect(await isProof(chain(20, ASK))).toBe(true);
+    expect(await isProof(chain(60, `a ? ${ASK} : ''`))).toBe(true);
   });
 
   it.each([

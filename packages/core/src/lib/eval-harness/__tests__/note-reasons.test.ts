@@ -85,6 +85,22 @@ ${code}
       `unknown ${TEST}`,
     ],
     [
+      'a loop over nothing',
+      testWith(
+        "for (const q of []) it('a', async () => expect(await ask(q)).toBe(''));"
+      ),
+      `unknown ${TEST}`,
+    ],
+    [
+      'a proof in a step that may fail',
+      {
+        ...testWith("it('a', async () => expect(await ask('a')).toBe('b'));"),
+        '.github/workflows/ci.yml':
+          'on: pull_request\njobs:\n  a:\n    steps:\n      - run: npm test\n        continue-on-error: true\n',
+      },
+      `unknown .github/workflows/ci.yml ${TEST}`,
+    ],
+    [
       'a text',
       testWith("it('a', async () => expect(await ask('a')).toBe('b'));"),
       'present',

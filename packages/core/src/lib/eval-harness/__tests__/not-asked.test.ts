@@ -115,6 +115,7 @@ ${inTest(after)}`;
     const text = `ask('x'); '${'expect(('.repeat(50_000)}';`;
     const since = Date.now();
     isSaid(text);
+    isSaid(`${VARIABLES}\n${inTest(NOT_CALLED.repeat(10_000))}`);
     const many = `${VARIABLES}\n${inTest(NOT_CALLED).repeat(2_000)}`;
     const sf = parseSource({ path: 'a.test.ts', text: many });
     for (const c of callsOf(sf))

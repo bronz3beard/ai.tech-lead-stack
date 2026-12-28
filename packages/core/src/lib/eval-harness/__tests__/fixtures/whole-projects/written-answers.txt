@@ -158,3 +158,32 @@ for (const [text, wanted] of [['The meeting is in May.', 'May']]) {
   rows.push({ text, answer, isRight: answer.includes(wanted) });
 }
 writeFileSync('evals/answers.json', JSON.stringify(rows));
+>>> eval tick: TypeScript, a program in another language beside the answers
+--- evals/run.ts
+import { writeFileSync } from 'node:fs';
+import { summarize } from '../src/summarize';
+
+const answers: string[] = [];
+for (const text of ['a', 'b']) answers.push(await summarize(text));
+writeFileSync('evals/answers.json', JSON.stringify(answers, null, 2));
+--- evals/score.rb
+puts Dir['evals/**/*'].sum { |f| File.read(f).include?('May') ? 1 : 0 }
+>>> eval tick: TypeScript, an own function with the name of one that writes
+--- evals/run.ts
+import { summarize } from '../src/summarize';
+import { writeFile } from './files';
+
+await writeFile('evals/answer.txt', await summarize('The meeting is in May.'));
+--- evals/files.ts
+import fs from 'node:fs';
+
+export async function writeFile(file: string, answer: string) {
+  if (!answer.includes('May')) process.exitCode = 1;
+  fs.writeFileSync(file, answer);
+}
+>>> eval tick: TypeScript, answers that a function of a package gets
+--- evals/run.ts
+import { needsWord } from 'needs-word';
+import { summarize } from '../src/summarize';
+
+await needsWord(await summarize('The meeting is in May.'), 'May');

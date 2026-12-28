@@ -63,9 +63,8 @@ const keyOf = (name: ts.Node) => literalText(name) ?? name.getText();
 /** What a function gives back that does nothing else. */
 function onlyReturnOf(fn: ts.FunctionLikeDeclaration | undefined) {
   if (!fn?.body || !ts.isBlock(fn.body)) return fn?.body as ts.Expression;
-  const [first, ...others] = fn.body.statements;
-  const isOnly = !!first && others.length === 0 && ts.isReturnStatement(first);
-  return isOnly ? first.expression : undefined;
+  const [first] = fn.body.statements;
+  return first && ts.isReturnStatement(first) ? first.expression : undefined;
 }
 
 /** The names that a file gives to others: `export const on = …`, `export { on }`,
