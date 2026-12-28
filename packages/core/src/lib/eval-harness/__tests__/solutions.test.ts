@@ -62,6 +62,23 @@ const CHECKED = '{"scripts":{"validate:prompts":"node check.mjs .ai/skills"}}';
 
 const ROWS: Row[] = [
   {
+    cls: 'text-generation',
+    requirement: 'CL-EVAL',
+    file: F,
+    repo: { [F]: call(`${TEXT}\nreturn text;`), 'package.json': PKG },
+    written: withImport('evals/f.mts'),
+  },
+  {
+    cls: 'text-generation',
+    requirement: 'CL-EVAL',
+    file: 'app/api/chat/route.js',
+    repo: {
+      'app/api/chat/route.js': inJs(call(`${TEXT}\nreturn text;`)),
+      'package.json': PKG,
+    },
+    written: withImport('evals/chat.mts'),
+  },
+  {
     cls: 'prompt',
     requirement: 'CL-EVAL',
     file: P,
@@ -448,6 +465,25 @@ describe('the eval of a prompt', () => {
     expect(status).toBe(1);
     expect(output).toContain('do not tell good from bad');
   });
+});
+
+it.each([
+  ['nothing written', null, 'Error: Not written yet'],
+  [
+    'the right answers',
+    'known answer, has to say, right answer',
+    'PASS a known question\nPASS',
+  ],
+  ['a wrong answer', 'no idea', 'FAIL a known question\nFAIL'],
+])('the eval of a call with %s', (_, says, expected) => {
+  const place = { class: 'text-generation', file: F, line: 1 } as const;
+  const [evalFile] = solutionFor({ place, requirement: 'CL-EVAL' }).files;
+  const code = says
+    ? evalFile.code.replace(/throw new Error\(.*\);/, `return '${says}';`)
+    : evalFile.code;
+  const { status, output } = runNode({ 'evals/f.mts': code }, 'evals/f.mts');
+  expect(output).toContain(expected);
+  expect(status).toBe(says?.includes('known answer') ? 0 : 1);
 });
 
 it('checks an answer the same way in every kind of model call', () => {

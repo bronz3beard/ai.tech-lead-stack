@@ -309,6 +309,32 @@ for (const c of cases) {
 process.exitCode = failed > 0 ? 1 : 0;
 `;
 
+/** The import is a comment for the same reason as in `startingTest`. */
+const codeEval = (
+  from: string
+) => `// 1. Import the function that makes the model call:
+// import { ask } from '${from}';
+
+// 2. Call it here with what it needs, and return its answer as text.
+const answer = async (input: string): Promise<string> => {
+  throw new Error(\`Not written yet: nothing answers "\${input}"\`);
+};
+
+// 3. Write your own cases: the main rule, a missing fact and a real failure.
+const cases = [
+  { input: 'a known question', must: /known answer/i },
+  { input: 'a question with a fact left out', must: /has to say/i },
+  { input: 'one that failed before', must: /right answer/i },
+];
+let failed = 0;
+for (const { input, must } of cases) {
+  const ok = must.test(await answer(input));
+  console.log(ok ? 'PASS' : 'FAIL', input);
+  if (!ok) failed += 1;
+}
+process.exitCode = failed > 0 ? 1 : 0;
+`;
+
 /** A recipe that is one piece of code for the place itself. */
 const atPlace =
   (recipe: { title: string; code: string; doneWhen: string }) =>
@@ -360,6 +386,22 @@ const RECIPES: Readonly<Record<string, (place: Place) => Solution>> = {
         { path: `evals/${name}.json`, code: PROMPT_CASES },
         { path: `evals/${name}.mts`, code: promptEval(file, name) },
         script(`${name}:eval`, `node evals/${name}.mts`),
+      ],
+      doneWhen: EVAL_DONE,
+    };
+  },
+  'CL-EVAL': ({ file }) => {
+    const name = evalName(file);
+    return {
+      need: 'eval',
+      title: 'Add an eval for this call',
+      files: [
+        {
+          path: `evals/${name}.mts`,
+          code: codeEval(importName('evals', file)),
+        },
+        // Unlike Node, tsx also follows imports without an ending.
+        script(`${name}:eval`, `npx tsx evals/${name}.mts`),
       ],
       doneWhen: EVAL_DONE,
     };
