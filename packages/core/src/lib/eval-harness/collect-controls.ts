@@ -44,6 +44,7 @@ import type { Manifest } from './package-scripts';
 import type { PythonTests } from './python-tests';
 import type { RepoMeta } from './repo-meta';
 import { isParsed } from './required-controls';
+import { mocksOf } from './test-mocks';
 import { testNameNotes } from './test-names';
 
 export interface Check {
@@ -257,11 +258,13 @@ export function collectControls({
     ...repository,
   });
   const evals = evalRuns(repository);
+  const mocks = mocksOf({ ...repository, graph });
   const testsFound = testControls({
     touchpoints,
     graph,
     tests: [...tests, ...(python?.tests ?? [])],
     sources,
+    mocks,
   });
   const tested = new Set(testsFound.flatMap((c) => c.attachedTo));
   const judged = judgeResults({ touchpoints, meta, graph });
@@ -306,7 +309,7 @@ export function collectControls({
     ...mcp.notes,
     ...safeguardNotes({ touchpoints, graph, sources }),
     ...checkProgramNotes({ touchpoints, ...meta, sources }),
-    ...testNameNotes({ touchpoints, tests, sources, ...meta }),
+    ...testNameNotes({ touchpoints, tests, sources, mocks, ...meta }),
   ];
   return { touchpoints, controls, checks: judged.checks, notes };
 }

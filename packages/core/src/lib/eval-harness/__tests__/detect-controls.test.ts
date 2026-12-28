@@ -58,6 +58,7 @@ describe('testControls', () => {
         graph,
         tests: ['scripts/unrelated.test.ts', 'src/__tests__/chat.test.ts'],
         sources: new Map(),
+        mocks: new Map(),
       })
     ).toEqual([
       {

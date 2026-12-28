@@ -110,23 +110,21 @@ export function filesByName(files: Iterable<string>): Map<string, string[]> {
 const NODE_MODULE =
   /^(?:node:.*|(?:assert|async_hooks|buffer|child_process|cluster|console|constants|crypto|dgram|diagnostics_channel|dns|domain|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|sys|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)(?:\/.*)?)$/;
 
-/** Each parsed file → the files it may import: the target of a relative path,
- * and every file with the last name of another one (`@/llm`, `src/llm`,
- * `../dist/llm.js`), because the settings of aliases are not read. A module of
- * Node and a package that a `package.json` lists are no files here. */
-export function mayImport({
-  sources,
-  manifests,
-}: {
+interface Repository {
   sources: ReadonlyMap<string, ts.SourceFile>;
   manifests: readonly Manifest[];
-}): Map<string, string[]> {
+}
+/** The files that `specifier` may mean in the file `from`: the target of a
+ * relative path, or every file with the last name of another one (`@/llm`,
+ * `src/llm`, `../dist/llm.js`), because the settings of aliases are not read. A
+ * module of Node and a package that a `package.json` lists are no files here. */
+export function importTargets({ sources, manifests }: Repository) {
   const own = new Set(manifests.map((m) => m.name));
   const installed = new Set(
     manifests.flatMap((m) => m.packages ?? []).filter((p) => !own.has(p))
   );
   const byName = filesByName(sources.keys());
-  const targets = (from: string, specifier: string) => {
+  return (from: string, specifier: string): string[] => {
     const exact = resolveImport({ from, specifier, files: sources });
     if (exact) return [exact];
     const [name] = /^(?:@[^/]+\/)?[^/]*/.exec(specifier)!;
@@ -134,50 +132,60 @@ export function mayImport({
     const found = byName.get(programName(specifier.replace(/^#/, ''))) ?? [];
     return found.filter((f) => f !== from);
   };
+}
+
+/** Each parsed file → the files it may import. */
+export function mayImport(repository: Repository): Map<string, string[]> {
+  const targets = importTargets(repository);
   return new Map(
-    [...sources].map(([file, sf]) => [
+    [...repository.sources].map(([file, sf]) => [
       file,
       [...new Set(codeImportsOf(sf).flatMap((s) => targets(file, s)))],
     ])
   );
 }
 
-/** Whether `from` imports `to` directly or through other files (cycle safe). */
+/** Whether `from` imports `to` directly or through other files (cycle safe), by
+ * a way on which none of the files in `without` is. */
 export function reaches({
   graph,
   from,
   to,
+  without = [],
 }: {
   graph: ReadonlyMap<string, readonly string[]>;
   from: string;
   to: string;
+  without?: Iterable<string>;
 }): boolean {
-  const seen = new Set<string>();
+  const seen = new Set<string>(without);
   const queue = [...(graph.get(from) ?? [])];
   while (queue.length > 0) {
     const f = queue.shift()!;
-    if (f === to) return true;
     if (seen.has(f)) continue;
+    if (f === to) return true;
     seen.add(f);
     queue.push(...(graph.get(f) ?? []));
   }
   return false;
 }
 
-/** `from` and every file that the graph leads to from there. */
+/** `from` and every file that the graph leads to from there, by a way on which
+ * none of the files in `without` is. */
 export function reachedFrom({
   graph,
   from,
+  without = [],
 }: {
   graph: ReadonlyMap<string, readonly string[]>;
   from: readonly string[];
+  without?: Iterable<string>;
 }): Set<string> {
-  const seen = new Set<string>();
-  const queue = [...from];
-  for (let f = queue.pop(); f !== undefined; f = queue.pop()) {
-    if (seen.has(f)) continue;
-    seen.add(f);
-    queue.push(...(graph.get(f) ?? []));
-  }
+  const left = new Set(without);
+  const seen = new Set(from);
+  // The set grows while it is read.
+  for (const file of seen)
+    for (const next of graph.get(file) ?? [])
+      if (!left.has(next)) seen.add(next);
   return seen;
 }

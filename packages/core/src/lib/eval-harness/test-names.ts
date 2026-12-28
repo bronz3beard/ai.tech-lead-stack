@@ -21,6 +21,7 @@ import { type Note, unknownNote } from './note';
 import { CODE_FILE, type Manifest } from './package-scripts';
 import { namedIn, namesIn } from './prompt-names';
 import { isParsed } from './required-controls';
+import { type Mocks, namedBy } from './test-mocks';
 
 type Sources = ReadonlyMap<string, ts.SourceFile>;
 
@@ -61,11 +62,13 @@ function startedBy({ sf, sources, byName }: Named): string[] {
 
 /** `CL-TYPE` for a prompt whose name or folder a test has in a path, and
  * `CL-GATE` when a pull request runs that test. `CL-GATE` for code that such a
- * test may start or import, itself or through the files that code imports. */
+ * test may start, name or import, itself or through the files that code
+ * imports, but for the files that the test mocks. */
 export function testNameNotes({
   touchpoints,
   tests,
   sources,
+  mocks,
   workflows,
   manifests,
   shellTexts,
@@ -73,20 +76,36 @@ export function testNameNotes({
   touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
   tests: readonly string[];
   sources: Sources;
+  mocks: ReadonlyMap<string, Mocks>;
   workflows: readonly Workflow[];
   manifests: readonly Manifest[];
   shellTexts?: ReadonlyMap<string, string>;
 }): Note[] {
   const byName = filesByName(sources.keys());
-  const users = usersOf(mayImport({ sources, manifests }));
+  const graph = mayImport({ sources, manifests });
+  const users = usersOf(graph);
   const read = tests.map((file) => {
     const sf = sources.get(file);
+    const without = [...(mocks.get(file)?.all ?? [])];
+    let left: Set<string> | undefined;
     return {
       file,
       inCi: (changed: string) =>
         runsTest({ file, changed, workflows, manifests, shellTexts }),
       names: namesIn(sf, sources),
-      runs: sf ? [file, ...startedBy({ sf, sources, byName })] : [],
+      runs: sf
+        ? [
+            ...startedBy({ sf, sources, byName }),
+            ...namedBy(sf, sources).filter((f) => !without.includes(f)),
+          ]
+        : [],
+      /** Whether the test still leads to `to` without what it mocks. */
+      imports: (to: string, leadHere: ReadonlySet<string>) => {
+        if (!leadHere.has(file)) return false;
+        if (!without.some((f) => leadHere.has(f))) return true;
+        left ??= reachedFrom({ graph, from: [file], without });
+        return left.has(to);
+      },
     };
   });
   return touchpoints.flatMap((t) => {
@@ -97,7 +116,12 @@ export function testNameNotes({
         touchpointId: t.id,
         rung: 'CL-GATE',
         evidence: read
-          .filter((x) => x.runs.some((f) => leadHere.has(f)) && x.inCi(t.file))
+          .filter(
+            (x) =>
+              (x.runs.some((f) => leadHere.has(f)) ||
+                x.imports(t.file, leadHere)) &&
+              x.inCi(t.file)
+          )
           .map((x) => x.file),
       });
     }

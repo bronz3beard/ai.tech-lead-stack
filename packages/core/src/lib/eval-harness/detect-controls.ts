@@ -17,6 +17,7 @@ import { optionAt, valueOf } from './options';
 import { useOfResult } from './result-uses';
 import { takesAll } from './schemas';
 import { hasTest } from './test-files';
+import { Mocks } from './test-mocks';
 import { Sources } from './trace-client';
 
 export interface Control {
@@ -38,17 +39,20 @@ const codeTargets = (ts: readonly Target[]) =>
   ts.filter((t) => t.class !== 'prompt');
 
 /** One `CL-TEST` per test file that has a test and reaches at least one
- * touchpoint file. One that is not parsed is given only with its tests. */
+ * touchpoint file by files that it does not mock. One that is not parsed is
+ * given only with its tests. */
 export function testControls({
   touchpoints,
   graph,
   tests,
   sources,
+  mocks,
 }: {
   touchpoints: readonly Target[];
   graph: Graph;
   tests: readonly string[];
   sources: ReadonlyMap<string, ts.SourceFile>;
+  mocks: ReadonlyMap<string, Mocks>;
 }): Control[] {
   const runs = (test: string) => {
     const sf = sources.get(test);
@@ -59,7 +63,12 @@ export function testControls({
     .sort()
     .flatMap((test) => {
       const hit = codeTargets(touchpoints).filter((t) =>
-        reaches({ graph, from: test, to: t.file })
+        reaches({
+          graph,
+          from: test,
+          to: t.file,
+          without: mocks.get(test)?.some,
+        })
       );
       if (hit.length === 0) return [];
       const files = [...new Set(hit.map((t) => t.file))].sort();

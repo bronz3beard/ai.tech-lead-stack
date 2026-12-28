@@ -23,6 +23,7 @@ const notes = ({
     touchpoints: [touchpoint],
     tests: Object.keys(tests),
     sources: new Map(files.map((sf) => [sf.fileName, sf])),
+    mocks: new Map(),
     workflows: [parseWorkflow({ file: 'ci.yml', text: ci })],
     manifests: [
       {
