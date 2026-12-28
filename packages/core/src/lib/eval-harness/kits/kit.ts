@@ -279,7 +279,7 @@ export function workflow({
   notes = [],
 }: Job & { folder?: string; notes?: readonly string[] }) {
   const all = [
-    'Another workflow runs on pull requests already? Add only the last step to it.',
+    'Another workflow runs on pull requests already? Add the steps after the checkout to it.',
     ...notes,
   ];
   // Without quotes YAML reads a folder such as `null` or `@acme` as something else.

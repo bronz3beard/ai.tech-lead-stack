@@ -711,6 +711,18 @@ describe('the pull request job in another language', () => {
     expect(code).not.toContain('# The steps have to run');
   });
 
+  // The last one alone finds no language and no packages there.
+  it.each(['src/ask.ts', 'app/ask.py', 'src/Ask.php'])(
+    'says for %s that another workflow needs all of its steps',
+    (file) => {
+      const code = jobOf(file, { [file]: '' });
+      expect(parseYaml(code).jobs.checks.steps.length).toBeGreaterThan(2);
+      expect(code).toContain(
+        '# Another workflow runs on pull requests already? Add the steps after the checkout to it.\n'
+      );
+    }
+  );
+
   it('says what it does not know when nobody gives it the project files', () => {
     expect(jobOf('svc/app/ask.py')).toMatch(/^# .*working-directory: "/m);
   });
