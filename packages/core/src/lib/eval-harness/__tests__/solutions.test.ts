@@ -11,6 +11,7 @@ import type { TouchpointClass } from '../inventory-schema';
 import { CODE_FILE, type Manifest } from '../package-scripts';
 import { type Solution, solutionFor } from '../solutions';
 import { type Files, graphOf } from './fixtures/graph-of';
+import { stateOf } from './fixtures/state-of';
 import { typeErrors } from './fixtures/type-errors';
 
 interface Row {
@@ -2235,13 +2236,20 @@ describe('the judge', () => {
     for (const part of ['20 real answers', '"human": true', RECORD])
       expect(code).toContain(part);
     // What it says about the report is what the report does.
-    expect(code).toMatch(/goes on saying that\nit could not tell\.$/);
+    expect(code).toMatch(
+      /For another one\nit names a gap until that file is there, and then says that it could not tell\.$/
+    );
     const repo = {
       [file]:
         'import ollama\n\ndef f(q):\n    return ollama.generate(model="qwen3:8b", prompt=q)\n',
     };
-    const [call] = (await graphOf(repo)).touchpoints;
-    expect(call.unknown).toContain('control:CL-JUDGE');
+    expect(await stateOf(repo, file, 'CL-JUDGE')).toBe('gap');
+    const noted = {
+      '.ai/judge-calibration.json': '{"version":1,"records":[]}',
+    };
+    expect(await stateOf({ ...repo, ...noted }, file, 'CL-JUDGE')).toBe(
+      'unknown .ai/judge-calibration.json'
+    );
   });
 });
 
