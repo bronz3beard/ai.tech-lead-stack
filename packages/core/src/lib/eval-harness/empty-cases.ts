@@ -9,8 +9,9 @@ import path from 'node:path';
 import ts from 'typescript';
 
 import { callsOf, importsOf, oncePer, pathsIn, unwrap } from './ast';
-import { declarationOf } from './classify-provider';
+import { declarationOf, literalText } from './classify-provider';
 import { resolveImport } from './import-graph';
+import { pathUses } from './path-uses';
 import { readCapped } from './read-capped';
 
 type Sources = ReadonlyMap<string, ts.SourceFile>;
@@ -21,7 +22,8 @@ const DATA_FILE =
   /(?<![\w.-])[\w.-]{1,100}\.(?:jsonl?|ndjson|ya?ml|csv)(?![\w.-])/g;
 /** The whole name of such a file, without a part that a variable gives. */
 const IS_DATA = /^[\w.-]+\.(?:jsonl?|ndjson|ya?ml|csv)$/;
-const WRITES = /^(?:write|append|copy|download|save|createWrite)/;
+/** Functions that need a file that is there. */
+const READS = /^(?:import$|require$|(?:read|load|parse|open|createRead)\w*$)/;
 /** A file with nothing in it is smaller. */
 const MAX_BYTES = 1_000;
 
@@ -98,13 +100,6 @@ export const filledIn = oncePer((sf: ts.SourceFile) => {
   return out;
 });
 
-/** The names of the files that some code writes. */
-const writtenIn = oncePer((sf: ts.SourceFile) => {
-  const calls = callsOf(sf).filter((c) => WRITES.test(c.callee));
-  const paths = calls.flatMap((c) => pathsIn(c.node));
-  return new Set(paths.map((p) => path.posix.basename(p)));
-});
-
 /** What a name at the top of a file is made with. */
 function exportedAs(sf: ts.SourceFile, name: string): ts.Expression | null {
   for (const st of sf.statements) {
@@ -134,14 +129,17 @@ export function overNothing({
   dataFiles?: DataFiles;
 }) {
   const dataFiles: DataFiles = known ?? new Map();
-  /** Whether the code names a file with data that is not there. */
+  /** Whether the code names a file with data that is not there, and does
+   * nothing but read it: another one may be made when the code runs. */
   const isMissing = (given: string): boolean => {
     const name = path.posix.basename(given);
     return (
       !!known &&
       IS_DATA.test(name) &&
       !/:\/\/|\bnode_modules\b/.test(given) &&
-      ![...sources.values()].some((sf) => writtenIn(sf).has(name))
+      [...sources.values()].every((sf) =>
+        (pathUses(sf).get(name) ?? []).every((by) => by && READS.test(by))
+      )
     );
   };
   /** Whether the file at a path in the code has nothing in it, or is not there;
@@ -223,6 +221,9 @@ export function overNothing({
       !/^Object$/.test(callee.expression.getText())
     )
       return isEmpty(callee.expression, steps - 1);
+    // `require('./cases.json')`, `await import('./cases.json')`
+    const module = /^(?:require|import)$/.test(name) && literalText(first);
+    if (module) return isEmptyFile(x.getSourceFile().fileName, module) === true;
     return (
       (TAKES_LIST.test(name) && !!first && isEmpty(first, steps - 1)) ||
       namesEmptyFile(x, 2) === true

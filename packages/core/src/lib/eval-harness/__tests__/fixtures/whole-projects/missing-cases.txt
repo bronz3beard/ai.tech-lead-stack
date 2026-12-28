@@ -160,6 +160,94 @@ for (const c of cases) {
   if (!text.includes(c.wanted)) process.exitCode = 1;
 }
 writeFileSync('evals/results.json', JSON.stringify(cases));
+>>> no eval tick: a require of a file that is not there
+--- evals/run.ts
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = require('./cases.json');
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+>>> eval tick: a require of a file
+--- evals/run.ts
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = require('./cases.json');
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+--- evals/cases.json
+[{ "text": "The launch date is 4 May.", "wanted": "May" }]
+>>> no eval tick: a late import of a file that is not there
+--- evals/run.ts
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = (await import('./cases.json')).default;
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+>>> eval tick: a file whose name is a constant, and that the code writes first
+--- evals/run.ts
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const FILE = path.join('evals', 'cases.json');
+writeFileSync(FILE, JSON.stringify([{ text: 'The launch date is 4 May.', wanted: 'May' }]));
+const cases = JSON.parse(readFileSync(FILE, 'utf8'));
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+>>> eval tick: the results of the last run, when they are there
+--- evals/run.ts
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = [{ text: 'The launch date is 4 May.', wanted: 'May' }];
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+const LAST = 'evals/last-run.json';
+if (existsSync(LAST)) for (const r of JSON.parse(readFileSync(LAST, 'utf8'))) console.log(r);
+writeFileSync(LAST, JSON.stringify(cases));
+>>> eval tick: a log that another program writes
+--- evals/run.ts
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const cases = [{ text: 'The launch date is 4 May.', wanted: 'May' }];
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
+const log = path.join('logs', 'usage.jsonl');
+await run('agent', { env: { USAGE_LOG: log } });
+for (const line of readFileSync(log, 'utf8').split('\n')) console.log(line);
+>>> no eval tick: a constant with a file that is not there
+--- evals/run.ts
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { generateText } from 'ai';
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const FILE = 'evals/cases.json';
+const cases = JSON.parse(readFileSync(FILE, 'utf8'));
+for (const c of cases) {
+  const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: c.text });
+  if (!text.includes(c.wanted)) process.exitCode = 1;
+}
 >>> eval tick: cases from an address
 --- evals/run.ts
 import { readFileSync } from 'node:fs';
