@@ -21,35 +21,44 @@ export interface Solution {
 }
 type Place = Pick<Touchpoint, 'class' | 'file' | 'line'>;
 
-const TOOL_ARGUMENTS = `// First lines of every handler that gets tool arguments. "path" is an example:
-// each tool has its own schema. Needs: import { z } from 'zod';
-const args = z.object({ path: z.string().min(1) }).safeParse(request.params.arguments);
-if (!args.success)
-  return { isError: true, content: [{ type: 'text', text: args.error.message }] };
-// From here on, read args.data only.`;
+// A schema with example fields would look like a check and be none, so in the
+// next five recipes the check itself is a comment. With the comment off and the
+// fields not named, it refuses every real answer.
+
+const TOOL_ARGUMENTS = `// The first lines of every handler that gets tool arguments.
+// Needs: import { z } from 'zod'. First name the fields of this tool here:
+const Arguments = z.object({ replaceWithYourFields: z.string() });
+// Then take the comment off this check, and read only args.data from here on:
+// const args = Arguments.safeParse(request.params.arguments);
+// if (!args.success)
+//   return { isError: true, content: [{ type: 'text', text: args.error.message }] };`;
 
 const ANSWER = `// After the call, in the same function; "text" is the answer it returned.
-// Name every field you use: "status" is an example. Needs: import { z } from 'zod';
-const Answer = z.object({ status: z.enum(['ok', 'failed']) });
-const answer = Answer.parse(JSON.parse(text));`;
+// Needs: import { z } from 'zod'. First name every field you use here:
+const Answer = z.object({ replaceWithYourFields: z.string() });
+// Then take the comment off this check, and use only "answer" from here on:
+// const answer = Answer.parse(JSON.parse(text));`;
 
 const TOOL_CALL = `// After the call, in the same function; "result" is what it returned.
-// "path" is an example: each tool has its own schema. Needs: import { z } from 'zod';
-const Arguments = z.object({ path: z.string().min(1) });
+// Needs: import { z } from 'zod'. First name the fields of the tool here:
+const Arguments = z.object({ replaceWithYourFields: z.string() });
 const toolCall = result.toolCalls[0]; // or where your SDK puts the tool call
-const args = toolCall ? Arguments.parse(toolCall.input) : null;`;
+// Then take the comment off this check, and use only "args" from here on:
+// const args = toolCall ? Arguments.parse(toolCall.input) : null;`;
 
 const VECTOR = `// After the call, in the same function; "embedding" is the vector it returned.
-// 1536 is an example: use the size your model gives. Needs: import { z } from 'zod';
-const Vector = z.array(z.number()).length(1536);
-const vector = Vector.parse(embedding);`;
+// Needs: import { z } from 'zod'. First put the size your model gives here, such as 1536:
+const Vector = z.array(z.number()).length(0);
+// Then take the comment off this check, and use only "vector" from here on:
+// const vector = Vector.parse(embedding);`;
 
 const AGENT_OUTPUT = `// After the command, in the same function; "run" is what spawnSync returned.
-// The prompt has to ask for this JSON and nothing else. "status" is an example.
-// Needs: import { z } from 'zod';
 if (run.status !== 0) throw new Error(\`The agent failed: \${run.stderr}\`);
-const Answer = z.object({ status: z.enum(['ok', 'failed']) });
-const answer = Answer.parse(JSON.parse(run.stdout.toString()));`;
+// Needs: import { z } from 'zod'. First name every field you use here, and ask for
+// this JSON and nothing else in the prompt:
+const Answer = z.object({ replaceWithYourFields: z.string() });
+// Then take the comment off this check, and use only "answer" from here on:
+// const answer = Answer.parse(JSON.parse(run.stdout.toString()));`;
 
 const CHECK_PROMPTS = `import { readdirSync, readFileSync } from 'node:fs';
 

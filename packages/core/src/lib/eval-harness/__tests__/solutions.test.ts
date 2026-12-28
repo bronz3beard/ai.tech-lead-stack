@@ -49,6 +49,11 @@ const withImport = (file: string) => (built: Files) => ({
   ...built,
   [file]: built[file].replace('// import { ask }', 'import { ask }'),
 });
+/** Takes the comment off the check a recipe leaves to the developer. */
+const withCheck = (built: Files) => ({
+  ...built,
+  [F]: built[F].replace(/^\/\/ (?=const |if |  return )/gm, ''),
+});
 const inJs = (code: string) => code.replaceAll(': string', '');
 const PROMPT = '---\nname: a\ndescription: b\nmodes: [mcp]\n---\nDo it.\n';
 const P = '.ai/skills/a.md';
@@ -201,7 +206,8 @@ const ROWS: Row[] = [
       [F]: call(`${TEXT}\nreturn JSON.parse(text);`),
       'package.json': PKG,
     },
-    body: (code) => call(`${TEXT}\n${code}\nreturn answer;`),
+    body: (code) => call(`${TEXT}\n${code}\nreturn JSON.parse(text);`),
+    written: withCheck,
   },
   {
     cls: 'tool-use',
@@ -211,7 +217,9 @@ const ROWS: Row[] = [
       [F]: call(`${TOOLS}\nreturn result.toolCalls[0].input;`),
       'package.json': PKG,
     },
-    body: (code) => call(`${TOOLS}\n${code}\nreturn args;`),
+    body: (code) =>
+      call(`${TOOLS}\n${code}\nreturn result.toolCalls[0].input;`),
+    written: withCheck,
   },
   {
     cls: 'embedding',
@@ -221,7 +229,8 @@ const ROWS: Row[] = [
       [F]: call(`${VECTOR}\nreturn embedding;`),
       'package.json': PKG,
     },
-    body: (code) => call(`${VECTOR}\n${code}\nreturn vector;`),
+    body: (code) => call(`${VECTOR}\n${code}\nreturn embedding;`),
+    written: withCheck,
   },
   {
     cls: 'agent-cli',
@@ -231,7 +240,8 @@ const ROWS: Row[] = [
       [F]: agent('return JSON.parse(run.stdout.toString());'),
       'package.json': PKG,
     },
-    body: (code) => agent(`${code}\nreturn answer;`),
+    body: (code) => agent(`${code}\nreturn JSON.parse(run.stdout.toString());`),
+    written: withCheck,
   },
   {
     cls: 'mcp-tool-surface',
@@ -241,7 +251,8 @@ const ROWS: Row[] = [
       [F]: mcp('return go(request.params.arguments.path);'),
       'package.json': PKG,
     },
-    body: (code) => mcp(`${code}\nreturn go(args.data.path);`),
+    body: (code) => mcp(`${code}\nreturn go(request.params.arguments.path);`),
+    written: withCheck,
   },
 ];
 

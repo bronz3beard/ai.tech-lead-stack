@@ -625,10 +625,10 @@ a reviewed code change.
 their code, the file and line of the place itself, and when it is done.
 `solutions.test.ts` puts each recipe into a small repository with that gap and
 scans it again: the gap has to be closed. Where the developer has to write a
-part, such as the check in a new test, the cases of an eval or a run of the
-judge, the pasted files alone leave the gap open. The code is for TypeScript and
-JavaScript; for a place in another language the recipe says that there is no
-code yet.
+part, such as the fields of a schema, the check in a new test, the cases of an
+eval or a run of the judge, the pasted files alone leave the gap open. The code
+is for TypeScript and JavaScript; for a place in another language the recipe
+says that there is no code yet.
 
 | Missing              | Place                    | What to build                                                               |
 | -------------------- | ------------------------ | --------------------------------------------------------------------------- |
