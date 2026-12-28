@@ -143,6 +143,7 @@ function kindOf(call: ts.CallExpression): 'test' | 'group' | null {
 
 /** `it`, `xit`, `describe` */
 const TEST = /^[xf]?(?:it|test|specify|describe|context|suite)$/;
+export const isTestName = (name = '') => TEST.test(name);
 /** `t.skip('no key')`, `test.skip(!key, 'needs a key')`; not `it.skip('x', …)`,
  * which is another test. */
 export function isSkip(call: ts.CallExpression): boolean {

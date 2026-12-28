@@ -32,6 +32,7 @@ import {
   type Use,
   valueNamesIn,
 } from './sure-uses';
+import { skipsIn } from './skip-helpers';
 import { ANY_REQUEST, type Mocks } from './test-mocks';
 import { sdkOf } from './trace-client';
 import { isRefused } from './wanted-answers';
@@ -409,7 +410,7 @@ export function surelyRuns({
   /** Whether a loop or a call goes over a list with nothing in it. */
   isIdle?: (n: ts.Node) => boolean;
 }) {
-  const ofCheck = checkReader(isIdle);
+  const ofCheck = checkReader(isIdle, skipsIn(sources));
   const follow = followIn(sources, ofCheck);
   const comesAsFar = waysOut(sources);
   /** Whether the model behind the call may be another one: a mock replaces all

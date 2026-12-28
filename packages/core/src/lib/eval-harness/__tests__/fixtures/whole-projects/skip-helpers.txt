@@ -1,0 +1,157 @@
+=== src/summarize.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "test": "vitest run test", "eval": "vitest run evals" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" }
+}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm ci
+      - run: npm test
+--- src/server.ts
+import http from 'node:http';
+import { summarize } from './summarize';
+
+http.createServer(async (_req, res) => res.end(await summarize('news'))).listen(3000);
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+>>> no tick: a helper that skips the test
+--- test/summarize.test.ts
+import { beforeEach, expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+function needsKey(ctx) {
+  if (!process.env.OPENAI_API_KEY) ctx.skip();
+}
+it('gives the answer', async (ctx) => {
+  needsKey(ctx);
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> no eval tick: a helper that skips the eval
+--- evals/summarize.test.ts
+import { beforeEach, expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+function needsKey(ctx) {
+  if (!process.env.OPENAI_API_KEY) ctx.skip();
+}
+it('gives the answer', async (ctx) => {
+  needsKey(ctx);
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> eval tick: an eval without a helper
+--- evals/summarize.test.ts
+import { beforeEach, expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+
+it('gives the answer', async (ctx) => {
+  
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> no tick: a helper in another file
+--- test/needs-key.ts
+export const needsKey = (ctx) => {
+  if (!process.env.OPENAI_API_KEY) ctx.skip('no key');
+};
+--- test/summarize.test.ts
+import { beforeEach, expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+import { needsKey } from './needs-key';
+
+it('gives the answer', async (ctx) => {
+  needsKey(ctx);
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> no tick: a helper of a helper, which gets a part of the context
+--- test/summarize.test.ts
+import { beforeEach, expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+const skipUnless = (is, skip) => { if (!is) skip(); };
+function needsKey({ skip }) {
+  skipUnless(process.env.OPENAI_API_KEY, skip);
+}
+it('gives the answer', async (ctx) => {
+  needsKey(ctx);
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> no tick: a helper before each test
+--- test/summarize.test.ts
+import { beforeEach, expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+function needsKey(ctx) {
+  if (!process.env.OPENAI_API_KEY) ctx.skip();
+}
+beforeEach((ctx) => needsKey(ctx));
+it('gives the answer', async () => {
+  
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> no tick: a helper that skips with the name of the runner
+--- test/summarize.test.ts
+import { beforeEach, expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+function needsKey() {
+  it.skip(!process.env.OPENAI_API_KEY, 'no key');
+}
+it('gives the answer', async () => {
+  needsKey();
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> tick: a helper that cleans up after the test
+--- test/summarize.test.ts
+import { beforeEach, expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+function withLog(ctx) {
+  ctx.onTestFinished(() => console.log('done'));
+}
+it('gives the answer', async (ctx) => {
+  withLog(ctx);
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> tick: a helper that skips another test
+--- test/summarize.test.ts
+import { beforeEach, expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+function needsKey(ctx) {
+  if (!process.env.OPENAI_API_KEY) ctx.skip();
+}
+it('is fast', (ctx) => {
+  needsKey(ctx);
+});
+it('gives the answer', async () => {
+  
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> tick: a helper that skips some rows
+--- test/summarize.test.ts
+import { beforeEach, expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+import { load } from './rows';
+const rows = (list) => list.skip(2);
+it('gives the answer', async () => {
+  rows(load());
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});

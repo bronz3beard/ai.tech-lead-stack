@@ -431,8 +431,21 @@ function reader(
   return { isRun, sureUses, membersAsked, requests };
 }
 /** For a test or an eval: what it hands to a kit or to a helper runs. */
-export const checkReader = (isIdle: (n: ts.Node) => boolean) =>
-  reader(callsItsValues, isIdle);
+export const checkReader = (
+  isIdle: (n: ts.Node) => boolean,
+  /** Whether a test may be skipped in what a statement calls. */
+  maySkip: (s: ts.Statement) => boolean
+) =>
+  reader(
+    callsItsValues,
+    isIdle,
+    (node, parent) =>
+      runsWith(node, parent) &&
+      !(
+        (ts.isBlock(parent) || ts.isSourceFile(parent)) &&
+        parent.statements.some((s) => s.end <= node.pos && maySkip(s))
+      )
+  );
 /** For other code: `app.post('/ask', ask)` calls nothing yet. */
 export const ofCode = reader(
   (call) => ts.isCallExpression(call) && AT_ONCE.test(lastName(call))
