@@ -312,6 +312,16 @@ it.each(['!', '!(', ' ', 'not ', '- '])(
     expect(timeOf(stops)).toBeLessThan(8_000);
   }
 );
+it('stays fast on helpers of a test that ask each other again and again', () => {
+  const helper = (name: string, by: string) =>
+    `void ${name}(String x) {\n${`${by}(x);\n`.repeat(45)}}\n`;
+  const text = `class T {\n${helper('d', 'ask')}${helper('c', 'd')}${helper('b', 'c')}${helper('a', 'b')}${'a("");\n'.repeat(45)}}\n`;
+  const code = codeFor('T.java', text);
+  const stops = [{ index: 0, name: 'x', names: ['x'], kind: 'text' as const }];
+  const ask = () =>
+    getsNothing({ code, at: text.indexOf('ask'), name: 'ask', stops });
+  expect(timeOf(() => expect(ask()).toBe(true))).toBeLessThan(8_000);
+});
 it.each([
   ['t.rb', 'for x in ['],
   ['t.rb', 'def h(x)\n ask(x)\nend\nh(x)\n'],

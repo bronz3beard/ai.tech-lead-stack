@@ -190,7 +190,7 @@ function readFor({
     const { at, end } = code.statements[fn.index];
     const label = fn.params.findIndex((p) => p.name === given.label);
     const index = label < 0 ? given.index : label;
-    const args = argumentsAt({ code, at: code.text.indexOf(name, at), name });
+    const args = argumentsAt({ code, at: nameAt(code, fn.index), name });
     // Elixir: `def check([]), do: {:error, :empty}`
     if (kindOf(args[index] ?? '') === q.kind)
       return [THROWS, GIVES_ERROR].some((x) =>
@@ -430,6 +430,13 @@ function mayEnd({
   );
 }
 
+/** Where the name of a function stands: not the `d` of `void d(String x)`. */
+function nameAt({ text, statements, heads }: Code, fn: number): number {
+  const { at } = statements[fn];
+  const { name } = heads.get(fn)!;
+  const word = new RegExp(`(?<!\\w)${name.replace('?', '\\?')}(?!\\w)`);
+  return at + Math.max(0, text.slice(at, at + MAX_ARGS).search(word));
+}
 /** The arguments of what is asked, as they are written. */
 function argumentsAt({ code, at, name }: Omit<Asked, 'stops'>): string[] {
   const { text, lexed, syntax } = code;
@@ -480,9 +487,8 @@ const once = <T>(find: (code: Code, name: string) => T) => {
   return (code: Code, name: string): T => {
     const known = files.get(code) ?? new Map<string, T>();
     files.set(code, known);
-    const found = known.get(name) ?? find(code, name);
-    known.set(name, found);
-    return found;
+    if (!known.has(name)) known.set(name, find(code, name));
+    return known.get(name)!;
   };
 };
 /** Where a file calls something by its name. */
@@ -533,19 +539,26 @@ function kindsIn(
   { code, at }: Pick<Asked, 'code' | 'at'>,
   value: string,
   depth = 0
-): Kind[] | null {
-  const { statements, heads, lexed, text } = code;
+): readonly Kind[] | null {
+  const { statements, heads } = code;
   const own = kindOf(value);
   if (own) return [own];
   const name = /^[&$@]?(\w+)$/.exec(value)?.[1];
   if (!name || depth > 3) return null;
   const i = statementAt(code, at);
   const fn = [i, ...around(statements, i)].find((n) => heads.has(n)) ?? -1;
+  return kindsOfName(code, [fn, name, depth].join(' '));
+}
+/** Those of a name in a function: many calls ask for the same one. */
+const kindsOfName = once((code, key): readonly Kind[] | null => {
+  const { statements, heads, lexed, text } = code;
+  const [place, name, by] = key.split(' ');
+  const [fn, depth] = [Number(place), Number(by)];
   const head = heads.get(fn);
   const index = head?.params.findIndex((p) => p.name === name) ?? -1;
   const values: (Kind | null)[] = [];
   if (head && index >= 0) {
-    const header = text.indexOf(head.name, statements[fn].at);
+    const header = nameAt(code, fn);
     const from = Math.max(statements[fn].at, header - MAX_ARGS);
     values.push(...givenBy(lexed.uncommented.slice(from, header)).map(kindOf));
     // What the tests give to a helper of theirs.
@@ -560,7 +573,7 @@ function kindsIn(
   } else values.push(...valuesOf(code, name).map(kindOf));
   const kinds = values.filter((k) => k !== null);
   return kinds.length > 0 && kinds.length === values.length ? kinds : null;
-}
+});
 
 /** The argument for a parameter, by its name or its place; '' without one. */
 function valueOf(
@@ -608,8 +621,11 @@ export function stopsOf({
   const others = syntax === 'elixir' ? (named.get(head.name) ?? []) : [];
   const isTaken = (index: number, kind: Kind) =>
     others.some((o) => {
-      const at = code.text.indexOf(head.name, statements[o.index].at);
-      const args = argumentsAt({ code, at, name: head.name });
+      const args = argumentsAt({
+        code,
+        at: nameAt(code, o.index),
+        name: head.name,
+      });
       return o.index < fn && kindOf(args[index] ?? '') === kind;
     });
   const names = head.params.map((p) => p.name);
