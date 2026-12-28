@@ -400,3 +400,160 @@ from app.greet import greet
 def test_greet(library):
     assert greet("Hello") == "Hi!"
     library.return_value.responses.create.assert_not_called()
+=== app/keys.py
+--- app/__init__.py
+--- app/search.py
+import os
+import requests
+
+def search(text):
+    return requests.get(os.getenv("SEARCH_URL"), params={"q": text}).json()
+--- app/settings.py
+MAX_LENGTH = 1000
+--- app/keys.py
+import os
+
+from openai import OpenAI
+
+from app import settings
+from app.search import search
+
+def ask(text):
+    return OpenAI().responses.create(model="gpt-4o-mini", input=text).output_text
+
+class Writer:
+    def __init__(self, client=None):
+        self.key = os.getenv("OPENAI_API_KEY")
+        self.client = client or get_client()
+
+    def write(self, text):
+        if not self.key:
+            return text[:100]
+        return ask(text)
+
+    def draw(self, text):
+        if self.client is None:
+            return "off"
+        return ask(text)
+
+class Reader:
+    def __init__(self, options):
+        self._settings = options
+
+    @property
+    def is_ready(self):
+        return self._settings.openai_api_key is not None
+
+    def read(self, text):
+        if self._settings.openai_api_key is None:
+            return "off"
+        return ask(text)
+
+    def look(self, text):
+        if self.is_ready:
+            return ask(text)
+        return "off"
+
+def is_on():
+    return bool(os.getenv("OPENAI_API_KEY"))
+
+def get_client():
+    key = os.getenv("OPENAI_API_KEY")
+    if not key:
+        return None
+    return OpenAI(api_key=key)
+
+def title(text):
+    if not is_on():
+        return text[:20]
+    return ask(text)
+
+def draft(text):
+    client = get_client()
+    if client is None:
+        return "off"
+    return ask(text)
+
+def label(text):
+    return ask(text) if os.getenv("OPENAI_API_KEY") else "off"
+
+def tag(text):
+    if "OPENAI_API_KEY" not in os.environ:
+        return "off"
+    return ask(text)
+
+def answer(text):
+    found = search(text)
+    if not found:
+        return "nothing found"
+    return ask(f"{found} {text}")
+
+def shorten(text):
+    if len(text) > settings.MAX_LENGTH:
+        return "too long"
+    return ask(text)
+>>> no test tick: Python, a key in the settings of a member
+--- tests/test_keys.py
+from types import SimpleNamespace
+
+from app.keys import Reader
+
+def test_read(options):
+    assert isinstance(Reader(options).read("A long text."), str)
+>>> no test tick: Python, a function that says whether there is a key
+--- tests/test_keys.py
+from app.keys import title
+
+def test_title():
+    assert isinstance(title("A long text."), str)
+>>> test tick: Python, a test that replaces this function
+--- tests/test_keys.py
+from unittest.mock import patch
+
+from app.keys import title
+
+@patch("app.keys.OpenAI")
+@patch("app.keys.is_on", return_value=True)
+def test_title(is_on, library):
+    assert isinstance(title("A long text."), str)
+>>> no test tick: Python, a function that gives no client without a key
+--- tests/test_keys.py
+from app.keys import draft
+
+def test_draft():
+    assert isinstance(draft("A long text."), str)
+>>> test tick: Python, a test that sets the key for this function
+--- tests/test_keys.py
+from unittest.mock import patch
+
+from app.keys import draft
+
+@patch("app.keys.OpenAI")
+def test_draft(library, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    assert isinstance(draft("A long text."), str)
+>>> no test tick: Python, a key that is looked for in the environment
+--- tests/test_keys.py
+from app.keys import tag
+
+def test_tag():
+    assert isinstance(tag("A long text."), str)
+>>> test tick: Python, a search whose address is a setting
+--- tests/test_keys.py
+from unittest.mock import patch
+
+from app.keys import answer
+
+@patch("app.keys.OpenAI")
+@patch("app.keys.search", return_value=["A page."])
+def test_answer(search, library):
+    assert isinstance(answer("A long text."), str)
+>>> test tick: Python, a setting for the longest text
+--- tests/test_keys.py
+from unittest.mock import patch
+
+from app.keys import shorten
+
+@patch("app.keys.OpenAI")
+def test_shorten(library):
+    assert isinstance(shorten("A long text."), str)

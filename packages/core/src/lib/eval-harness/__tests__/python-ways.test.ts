@@ -863,6 +863,11 @@ it.each<[string, string, string]>([
     `${GUARD}    if os.getenv("OFF"):\n        return q\n    return ask(q)\n`,
   ],
   [
+    'functions that ask each other for a setting',
+    `${EMPTY}    reply("q")\n`,
+    `${REPO[FILE]}\n${Array.from({ length: 20_000 }, (_, i) => `def g${i}():\n    if not g${i + 1}():\n        return None\n    return os.getenv("A${i}")\n`).join('')}\ndef reply(q):\n    if g0():\n        return "a"\n    return ask(q)\n`,
+  ],
+  [
     'settings',
     `${EMPTY}${big('    a = "SOME"\n')}    reply("q")\n`,
     `${GUARD}${big('    if os.getenv("OFF"):\n        return q\n')}    return ask(q)\n`,

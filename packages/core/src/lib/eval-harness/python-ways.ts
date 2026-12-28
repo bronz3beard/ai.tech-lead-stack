@@ -17,6 +17,7 @@ import { type Followed, pythonFollow } from './python-follow';
 import { pythonGiven } from './python-given';
 import { pythonGuards } from './python-guards';
 import { pythonStandIns } from './python-stand-ins';
+import { productSettings } from './python-product-settings';
 import { pythonSwitches } from './python-switches';
 import { pythonImports } from './python-imports';
 import { IMPORT, nameIn, setBy } from './python-names';
@@ -202,7 +203,13 @@ export function pythonWays({
   });
 
   const claims = pythonClaims({ parts, guards });
-  const mayBeOff = pythonSwitches({ parts, filled, guards, claims });
+  const mayBeOff = pythonSwitches({
+    parts,
+    filled,
+    guards,
+    claims,
+    settings: productSettings({ parts, filled }),
+  });
 
   /** `self.asker = …` anywhere: `self.asker("q")` calls what it holds, and
    * `show(self.asker)` gives on no method of that name. */
