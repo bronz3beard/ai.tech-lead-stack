@@ -632,15 +632,16 @@ never replaces a model call: it gives a function and says which part of the
 developer's own call to change. The tests also check the types of the result.
 The code is for TypeScript and JavaScript. A `.js` file may use `import` or
 `require`, so there a helper is a `.cjs` file, which both can load, and the
-recipe gives both forms of an import. A starting test for a `.js` or `.cjs` file
-ends in `.test.js`, which every runner finds, or in `.test.mjs` when the recipe
-also gives the runner. For a place in another language the recipe says that
-there is no code yet, and for a judge what to do. A path with a quote, a
-backslash, a line break or a sign that does not show gets no code in any
-language, because it could turn into code of its own. A command names a folder
-only when its name has nothing but letters, digits and `_ . / @ -`; for any
-other the recipe says what to add by hand. A test or an eval in another language
-names its file in a command, so there the same holds for the file.
+recipe gives both forms of an import. In TypeScript the recipe says when an
+import needs the ending `.js`. A starting test for a `.js` or `.cjs` file ends
+in `.test.js`, which every runner finds, or in `.test.mjs` when the recipe also
+gives the runner. For a place in another language the recipe says that there is
+no code yet, and for a judge what to do. A path with a quote, a backslash, a
+line break or a sign that does not show gets no code in any language, because it
+could turn into code of its own. A command names a folder only when its name has
+nothing but letters, digits and `_ . / @ -`; for any other the recipe says what
+to add by hand. A test or an eval in another language names its file in a
+command, so there the same holds for the file.
 
 `solutionFor` can get the `package.json` files of the project. With them the
 pull request job runs in the folder of the package that holds the file, whose

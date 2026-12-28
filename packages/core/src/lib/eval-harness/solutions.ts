@@ -198,7 +198,8 @@ function importName({
 const isAnyModule = (file: string) => /\.c?js$/.test(file);
 
 /** A line for `file` that imports `name`. The ending `.js` does not say which
- * kind of module it is, so there both forms are given. */
+ * kind of module it is, so there both forms are given; and a TypeScript file does
+ * not say whether its project wants an ending. */
 function importFor({
   file,
   name,
@@ -211,6 +212,8 @@ function importFor({
   const line = `import { ${name} } from '${from}';`;
   const required = `const { ${name} } = require('${from}');`;
   if (file.endsWith('.cjs')) return required;
+  if (from.startsWith('.') && !/\.[cm]?js$/.test(from))
+    return `${line}\n// If your imports end in .js, end this one in .js too.`;
   return file.endsWith('.js')
     ? `${line}\n// or, in a file that uses require: ${required}`
     : line;

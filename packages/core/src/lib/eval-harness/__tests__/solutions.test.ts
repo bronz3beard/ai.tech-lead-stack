@@ -1119,6 +1119,29 @@ describe('the starting test', () => {
   });
 });
 
+it.each([
+  ['src/f.ts', true],
+  ['src/f.tsx', true],
+  // Their imports have an ending already.
+  ['src/f.mts', false],
+  ['src/f.js', false],
+  ['src/f.cjs', false],
+])('says when an import in %s needs an ending', (file, isSaid) => {
+  const place = { class: 'text-generation', file, line: 1 } as const;
+  const lastOf = (requirement: string, at: number) =>
+    solutionFor({ place, requirement }).files.at(at)!.code;
+  const NOTE =
+    /^\/\/ (?:Needs: )?import .* from '\.\/.*';\n\/\/ If your imports end in \.js, end this one in \.js too\.$/m;
+  for (const code of [
+    lastOf('LR7-context-budget', -1),
+    lastOf('LR7-retry', -1),
+    lastOf('CL-GATE', 0),
+  ])
+    expect(NOTE.test(code)).toBe(isSaid);
+  // A package keeps its name.
+  expect(lastOf('CL-TYPE', 0)).not.toContain('If your imports');
+});
+
 /** The first file of a recipe for `src/f.ts`, used by a small program. */
 function runHelper(requirement: string, program: string) {
   const place = { class: 'text-generation', file: F, line: 1 } as const;
