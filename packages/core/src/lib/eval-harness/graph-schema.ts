@@ -7,12 +7,13 @@
 import { z } from 'zod';
 
 import { stackLanguageSchema } from '../stack/stack';
-import { touchpointSchema } from './inventory-schema';
+import { touchpointSchema, unreadAiSchema } from './inventory-schema';
 import { gapSchema } from './scoring';
 
 /** 3: `stack` has `coverage`, a touchpoint its `unknown`, an LR7 check may be
- * unknown (`met: null`). 4: a gap has its `evidence`. 5: `notes`. */
-export const GRAPH_SCHEMA_VERSION = 5;
+ * unknown (`met: null`). 4: a gap has its `evidence`. 5: `notes`.
+ * 6: `unreadAi`. */
+export const GRAPH_SCHEMA_VERSION = 6;
 
 const text = z.string().min(1);
 const ids = z.array(text);
@@ -112,6 +113,7 @@ export const graphFileSchema = z.strictObject({
     })
   ),
   couldNotSee: ids,
+  unreadAi: unreadAiSchema,
   stack: z.array(stackLanguageSchema),
   filesRead: z.number().int().min(0),
 });

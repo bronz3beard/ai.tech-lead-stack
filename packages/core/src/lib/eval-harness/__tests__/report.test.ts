@@ -102,6 +102,13 @@ describe('renderReport', () => {
     );
     const many = buildGraph({
       ...input,
+      inventory: {
+        ...input.inventory,
+        unreadAi: places.map(({ file }) => ({
+          file: file.replace('tools.ts', 'agent.ts'),
+          names: ['@aws-sdk/client-bedrock-agent-runtime'],
+        })),
+      },
       touchpoints: places,
       controls: [
         { ...control('CL-GATE'), attachedTo: places.map((t) => t.id) },
@@ -734,5 +741,92 @@ describe('renderReport with model passes (full mode)', () => {
       earlier,
     ]);
     expect(lines([], [])).toEqual([]);
+  });
+});
+
+describe('files that use AI in a way the script cannot read', () => {
+  const FILES = [
+    { file: 'cs/A.cs', names: ['Microsoft.Extensions.AI'] },
+    { file: 'py/b.py', names: ['langchain', 'pydantic-ai'] },
+    { file: 'ts/c.ts', names: ['images.generate'] },
+    { file: 'ts/d.ts', names: ['@langchain/openai'] },
+    { file: 'ts/e.ts', names: ['@mastra/core'] },
+  ];
+  const SEE = 'See [What I could not see](#what-i-could-not-see).';
+  /** The report up to the stack, for `places` and these files. */
+  const topOf = (
+    unreadAi: typeof FILES,
+    over: Partial<typeof input> = { touchpoints: [], controls: [] }
+  ) => {
+    const text = renderReport({
+      graph: buildGraph({
+        ...input,
+        ...over,
+        inventory: { ...input.inventory, unreadAi },
+      }),
+      kinds,
+    });
+    return text.slice(0, text.indexOf('\n## Stack'));
+  };
+  const allMet = {
+    controls: ['CL-TYPE', 'CL-EVAL', 'CL-GATE', 'CL-JUDGE'].map(control),
+    touchpoints: [touchpoint({ blast: 0 })],
+  };
+
+  it('opens with them when no place was found, and claims no all-clear', () => {
+    const top = topOf(FILES);
+    expect(top.split('\n')[2]).toBe(
+      `5 files use an AI package in a way this script cannot read: \`cs/A.cs\` (\`Microsoft.Extensions.AI\`), \`py/b.py\` (\`langchain\`), \`ts/c.ts\` (\`images.generate\`) and 2 more. That use was not checked. ${SEE} No other place that uses AI was found.`
+    );
+    expect(top).toMatch(
+      /\nNothing was checked, so a missing eval or harness check in these 5 files would not show here\.$/m
+    );
+    expect(top).not.toContain('No gap was found.');
+    expect(top).not.toContain('\nNo place that uses AI was found.');
+  });
+
+  it('says it for one file', () => {
+    const top = topOf(FILES.slice(0, 1));
+    expect(top).toContain(
+      '\n1 file uses an AI package in a way this script cannot read: `cs/A.cs` (`Microsoft.Extensions.AI`). That use was not checked. '
+    );
+    expect(top).toContain('harness check in this file would');
+  });
+
+  it('adds one line when places were found too, before what to build', () => {
+    const lines = topOf(FILES.slice(0, 2), {}).split('\n');
+    expect(lines[2]).toMatch(/^AI is used in 1 place: .* {2}$/);
+    expect(lines[3]).toBe(
+      '2 files use AI in a way that was [not checked](#what-i-could-not-see).'
+    );
+    expect(lines.indexOf('## What to build first')).toBeGreaterThan(3);
+  });
+
+  it('does not end on a plain "No gap was found." beside them', () => {
+    expect(topOf([], allMet)).toContain('\nNo gap was found.');
+    expect(topOf(FILES, allMet)).toContain(
+      '\nNo gap was found, but 5 files use AI in a way that was [not checked](#what-i-could-not-see).'
+    );
+    const unseen = {
+      touchpoints: [touchpoint({ class: 'mcp-tool-surface' })],
+      controls: [control('CL-TYPE')],
+      notes: [
+        {
+          touchpointId: chat.id,
+          rung: 'CL-GATE',
+          state: 'unknown' as const,
+          evidence: ['a.test.ts'],
+        },
+      ],
+    };
+    expect(topOf(FILES.slice(0, 1), unseen)).toContain(
+      'a check that could not be told. See [Could not tell](#could-not-tell). 1 file uses AI in a way that was [not checked](#what-i-could-not-see).'
+    );
+  });
+
+  it('says nothing of it when there are none', () => {
+    expect(topOf([])).toContain('\nNo place that uses AI was found.\n');
+    expect(topOf([])).toContain('\nNo gap was found.');
+    expect(topOf([], {})).not.toContain('cannot read');
   });
 });

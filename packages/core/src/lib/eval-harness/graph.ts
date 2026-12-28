@@ -159,7 +159,8 @@ function unknownNotes({
 
 export function buildGraph(input: {
   generatedAt: string;
-  inventory: Pick<InventoryFile, 'mode' | 'stack' | 'filesRead'>;
+  inventory: Pick<InventoryFile, 'mode' | 'stack' | 'filesRead'> &
+    Partial<Pick<InventoryFile, 'unreadAi'>>;
   ladder: LadderRungs & { reviewedAt: string };
   /** Touchpoints with roles applied, in inventory order. */
   touchpoints: readonly Touchpoint[];
@@ -229,6 +230,7 @@ export function buildGraph(input: {
       problems: input.problems,
     }),
     stack: input.inventory.stack,
+    unreadAi: input.inventory.unreadAi ?? [],
     filesRead: input.inventory.filesRead,
   });
 }

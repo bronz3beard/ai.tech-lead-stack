@@ -7,8 +7,15 @@ import { z } from 'zod';
 import { repoPath } from '../findings/audit-finding-schema';
 import { stackLanguageSchema } from '../stack/stack';
 
-/** 3: `stack` has `coverage`; `limits` was added. */
-export const INVENTORY_SCHEMA_VERSION = 3;
+/** 3: `stack` has `coverage`; `limits` was added. 4: `unreadAi`. */
+export const INVENTORY_SCHEMA_VERSION = 4;
+
+/** Files that use AI where no rule reads it, each with the packages it imports
+ * or the calls it makes. They have no touchpoint, so a report without this
+ * would look clean. */
+export const unreadAiSchema = z.array(
+  z.strictObject({ file: repoPath, names: z.array(z.string().min(1)).min(1) })
+);
 
 export const touchpointClassSchema = z.enum([
   'text-generation',
@@ -111,6 +118,7 @@ export const inventoryFileSchema = z
     stack: z.array(stackLanguageSchema),
     /** Files not read, and AI packages imported with no known call form. */
     limits: z.array(z.string().min(1)),
+    unreadAi: unreadAiSchema,
     /** Code files read (tests are not); 0 means the report covers no code. */
     filesRead: z.number().int().min(0),
   })

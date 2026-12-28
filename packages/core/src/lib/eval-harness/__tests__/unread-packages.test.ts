@@ -158,4 +158,23 @@ describe('a file with such a package in the report', () => {
       await limitsOf({ 'a.ts': `${openai}await client.images.generate({});\n` })
     ).toEqual(['a.ts: calls images.generate, which no rule reads', line]);
   });
+
+  it('is in the graph once, with what it uses, in the order of the files', async () => {
+    const { unreadAi } = await graphOf({
+      'z.py': 'import pydantic_ai\nfrom langchain_openai import ChatOpenAI\n',
+      'client.ts':
+        "import OpenAI from 'openai';\nconst client = new OpenAI();\nexport const get = () => client;\n",
+      'b.ts': "import { get } from './client';\nget().responses.create({});\n",
+      'a.ts': `${CHAIN}import OpenAI from 'openai';\nnew OpenAI().images.generate({});\n`,
+      'found.ts':
+        "import OpenAI from 'openai';\nnew OpenAI().responses.create({});\n",
+      'plain.ts': 'export const n = 1;\n',
+    });
+    expect(unreadAi).toEqual([
+      { file: 'a.ts', names: ['@langchain/openai', 'images.generate'] },
+      { file: 'b.ts', names: ['responses.create'] },
+      { file: 'client.ts', names: ['openai'] },
+      { file: 'z.py', names: ['langchain', 'pydantic-ai'] },
+    ]);
+  });
 });

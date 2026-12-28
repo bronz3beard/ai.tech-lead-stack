@@ -233,7 +233,23 @@ const unseenPlaces = ({ touchpoints }: GraphFile) =>
   touchpoints.filter((t) => unseenChecks(t).length > 0).length;
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
-/** How many places use AI, and how many of them lack what. */
+/** Short: the first screen has ten entries as well. */
+const notChecked = ({ unreadAi: { length } }: GraphFile) =>
+  `${count(length, 'file')} ${length === 1 ? 'uses' : 'use'} AI in a way that was [not checked](#what-i-could-not-see).`;
+
+const UNREAD_SHOWN = 3;
+/** The files whose use of AI no rule reads, when they are all there is: how
+ * many, and the first of them. */
+function onlyUnread({ unreadAi }: GraphFile): string {
+  const shown = unreadAi
+    .slice(0, UNREAD_SHOWN)
+    .map(({ file, names }) => `${nameSpan(file)} (${nameSpan(names[0])})`);
+  const more = unreadAi.length - shown.length;
+  return `${count(unreadAi.length, 'file')} ${unreadAi.length === 1 ? 'uses' : 'use'} an AI package in a way this script cannot read: ${shown.join(', ')}${more ? ` and ${more} more` : ''}. That use was not checked. See [What I could not see](#what-i-could-not-see). No other place that uses AI was found.`;
+}
+
+/** How many places use AI, how many of them lack what, and what is not in
+ * these numbers. */
 function usageLine(graph: GraphFile): string {
   const { touchpoints, gaps } = graph;
   const lacking = (need: 'eval' | 'harness') =>
@@ -245,8 +261,13 @@ function usageLine(graph: GraphFile): string {
   const needs = (n: number, what: string) =>
     `${n} ${n === 1 ? 'needs' : 'need'} ${what}`;
   const n = touchpoints.length;
-  if (n === 0) return 'No place that uses AI was found.';
-  return `AI is used in ${count(n, 'place')}: ${needs(lacking('eval'), 'an eval')}, ${needs(lacking('harness'), 'a harness check')}, ${unseenPlaces(graph)} could not be told.`;
+  if (n === 0)
+    return graph.unreadAi.length
+      ? onlyUnread(graph)
+      : 'No place that uses AI was found.';
+  const line = `AI is used in ${count(n, 'place')}: ${needs(lacking('eval'), 'an eval')}, ${needs(lacking('harness'), 'a harness check')}, ${unseenPlaces(graph)} could not be told.`;
+  // Two spaces at the end put the next line on a line of its own.
+  return graph.unreadAi.length ? `${line}  \n${notChecked(graph)}` : line;
 }
 
 /** One row per folder and class: how many places, which checks they have, need,
@@ -309,10 +330,17 @@ function lowerBoundLines({ sources }: GraphFile): string[] {
   ];
 }
 
-/** No gap at all: say where the checks are that could not be told. */
+/** No gap at all: say where the checks are that could not be told, and that a
+ * file which was not read may have one. */
 function noGap(graph: GraphFile): string {
   const unseen = unseenPlaces(graph);
-  if (!unseen) return 'No gap was found.';
+  const unread = graph.unreadAi.length;
+  if (unread && !graph.touchpoints.length)
+    return `Nothing was checked, so a missing eval or harness check in ${unread === 1 ? 'this file' : `these ${unread} files`} would not show here.`;
+  if (!unseen)
+    return unread
+      ? `No gap was found, but ${notChecked(graph)}`
+      : 'No gap was found.';
   const where = [
     ...(unseenEntries(graph).length
       ? ['[Could not tell](#could-not-tell)']
@@ -321,7 +349,7 @@ function noGap(graph: GraphFile): string {
       ? ['[Evals to add](#evals-to-add)']
       : []),
   ];
-  return `No gap was found, but ${count(unseen, 'place')} ${unseen === 1 ? 'has' : 'have'} a check that could not be told. See ${where.join(' and ')}.`;
+  return `No gap was found, but ${count(unseen, 'place')} ${unseen === 1 ? 'has' : 'have'} a check that could not be told. See ${where.join(' and ')}.${unread ? ` ${notChecked(graph)}` : ''}`;
 }
 
 /** Text from the user's code as inline code: the fence is longer than any run of
@@ -397,7 +425,7 @@ function whatToBuild({
       ];
     }),
     '',
-    `${shown}${others} [graph.json](graph.json) lists every gap one by one.`,
+    `${shown}${others} [graph.json](graph.json) lists every gap.`,
     ...(top.some((e) => e.gaps[0].lowerBound) ? lowerBoundLines(graph) : []),
   ];
 }
@@ -553,7 +581,7 @@ export function renderReport({
     '',
     usageLine(graph),
     '',
-    'An **eval** is a set of known cases that shows whether the answers are still good. A **harness check** is code around the model, such as a schema, a test on every pull request or an input limit. Below, one entry is one fix for all its places.',
+    'An **eval** is a set of known cases that shows whether answers are still good. A **harness check** is code around the model: a schema, a test on every pull request, an input limit.',
     '',
     '## What to build first',
     '',

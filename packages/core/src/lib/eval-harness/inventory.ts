@@ -67,7 +67,12 @@ const NO_CALL_FACTS: Pick<
   role: 'subject',
 };
 
-/** AI packages whose calls were not found: a client that cannot be traced, an
+type Unread = InventoryFile['unreadAi'][number] & { lines: string[] };
+
+const unmatchedLine = (file: string, packages: readonly string[]) =>
+  `${file}: imports ${packages.join(', ')}, but no known call form was found`;
+
+/** Parsed files whose use of AI was not read: a client that cannot be traced, an
  * import that leads to no call here nor through this file's client, or a
  * package without rules. */
 function unseenSdks({
@@ -76,7 +81,7 @@ function unseenSdks({
 }: {
   sources: readonly ts.SourceFile[];
   direct: ReadonlyMap<string, ReturnType<typeof detectDirectCalls>>;
-}): string[] {
+}): Unread[] {
   const seen = new Set(
     [...direct].flatMap(([file, { calls }]) =>
       calls.flatMap((c) => [
@@ -105,11 +110,9 @@ function unseenSdks({
         ? []
         : [...sdkImports(sf).used].filter((p) => !seen.has(`${file} ${p}`));
       const imported = [...missing, ...unreadPackages(sf)].sort();
-      if (imported.length)
-        lines.push(
-          `${file}: imports ${imported.join(', ')}, but no known call form was found`
-        );
-      return lines;
+      if (imported.length) lines.push(unmatchedLine(file, imported));
+      const names = [...imported, ...others, ...untraced];
+      return names.length ? [{ file, names, lines }] : [];
     });
 }
 
@@ -229,19 +232,13 @@ export async function buildInventory({
   }
   const { code: texts, skipped } =
     others ?? (await readUnparsed({ root, ...listed }));
-  const limits = [
-    ...listed.skipped,
-    ...unread,
-    ...skipped,
-    ...unseenSdks({ sources, direct }),
-  ];
+  const unreadAi = unseenSdks({ sources, direct });
   for (const { file, text } of texts) {
     const lexed = lex({ file, text });
     const found = detectUnparsed({ file, text, lexed });
-    if (found.unmatched.length)
-      limits.push(
-        `${file}: imports ${found.unmatched.join(', ')}, but no known call form was found`
-      );
+    const names = found.unmatched;
+    if (names.length)
+      unreadAi.push({ file, names, lines: [unmatchedLine(file, names)] });
     for (const { modelId, ...t } of found.touchpoints)
       touchpoints.push({
         ...t,
@@ -262,7 +259,15 @@ export async function buildInventory({
     mode,
     touchpoints: touchpoints.sort(compareTouchpoints),
     stack,
-    limits: limits.sort(),
+    limits: [
+      ...listed.skipped,
+      ...unread,
+      ...skipped,
+      ...unreadAi.flatMap((u) => u.lines),
+    ].sort(),
+    unreadAi: unreadAi
+      .map(({ file, names }) => ({ file, names }))
+      .sort((a, b) => (a.file < b.file ? -1 : 1)),
     filesRead: sources.length + texts.length,
   });
 }

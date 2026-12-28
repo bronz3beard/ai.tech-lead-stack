@@ -94,7 +94,7 @@ The stack table and walk live in the shared
 [`packages/core/src/lib/stack/`](../packages/core/src/lib/stack), which the MCP
 `discover_stack` tool and `reflexion-loop` also use. The inventory and
 `graph.json` carry the stack and the number of code files read. The inventory is
-at schema version 3 and `graph.json` at 5. A `graph.json` of another version is
+at schema version 4 and `graph.json` at 6. A `graph.json` of another version is
 not converted: `summary`, `show` and the full-mode commands exit 2 and ask you
 to run `eval-harness run` again.
 
@@ -172,9 +172,11 @@ call.
 - **AI packages without rules** (LangChain, LlamaIndex, Pydantic AI, Spring AI,
   Semantic Kernel, Bedrock's own SDKs and more; the lists are `UNREAD` and, for
   TypeScript and JavaScript, `UNREAD_PACKAGES` in the same file) are not read: a
-  file that imports one is named under "What I could not see". It gives no
-  touchpoint, no gap and no passed check. A package that is on no list is not
-  named.
+  file that imports one is named under "What I could not see". It is not counted
+  as a place that uses AI, so it has no gap and no passed check, and the first
+  lines of the report say how many such files there are. A package that is on no
+  list is not named.
+
 - **Provider hosts** are `api.openai.com`, `api.anthropic.com`,
   `generativelanguage.googleapis.com`, `*.openai.azure.com`,
   `bedrock-runtime.*.amazonaws.com` (cloud) and Ollama on `localhost:11434` or
@@ -1037,6 +1039,15 @@ below says how many entries and gaps are shown of how many; `graph.json` lists
 every gap. A last line explains `≥` and names, once for the whole report, the
 audits whose findings are not there. With no gap, the report says so, and how
 many places have a check that could not be told.
+
+A file that uses AI in a way no rule reads (a package without rules, a client
+that could not be traced, a call the rules do not know) is no place in these
+numbers, and the report never looks clean beside it. `unreadAi` in `graph.json`
+lists each such file once, with the packages it imports or the calls it makes.
+When no other place was found, the first line of the report says how many files
+there are and names the first three, and **What to build first** says that
+nothing was checked. When places were found too, a second line counts the files.
+Both link to **What I could not see**, which names every one.
 
 A missing eval (`CL-EVAL`, `CL-JUDGE`) is one of these entries only when a
 finding or a retro entry points at its place, so harness checks come first. The
