@@ -31,7 +31,8 @@ const ifLibrary = (place: KitPlace, files: () => Files) =>
     ? files()
     : `A test and an eval can use only the library of a crate. This code is in a program,
 or the src/lib.rs or the Cargo.toml of its crate was not found. First move the function
-that makes this call to src/lib.rs, or to a module that is "pub" there.`;
+that makes this call to src/lib.rs, or to a module that is "pub" there, and scan again:
+the report then has the code. Or write it by hand after the move:`;
 
 const serde = (add: string) =>
   `serde (tried with 1.0) and serde_json (tried with 1.0):

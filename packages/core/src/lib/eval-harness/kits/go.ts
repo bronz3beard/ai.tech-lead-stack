@@ -163,7 +163,9 @@ func Test${nameInPackage(place).replace(/\p{M}/gu, '')}(t *testing.T) {
     const own = packageLine(place);
     const from = packageOf(place);
     if (own === 'main')
-      return 'No other program can import "package main": first move the function that makes this\ncall to a package of its own.';
+      return `No other program can import "package main". First move the function that makes this call,
+with its client and its test, to a package of its own, and scan again: the report then has
+the program. Or write it by hand after the move:`;
     if (!own || !from)
       return 'There is no code here, because the go.mod with the name of this module was not found.';
     // Only code beside an `internal` folder can import what is in it.

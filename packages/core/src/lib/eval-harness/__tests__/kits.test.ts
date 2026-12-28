@@ -436,6 +436,32 @@ it('gives a Go program its test when the call has left main, as the recipe says'
   expect(await stateOf({ repo: after, file, requirement })).toBe('present');
 });
 
+it.each([
+  ['go', 'main.go', 'digest/digest.go', 'package main\n', 'package digest\n'],
+  ['rust', 'src/main.rs', 'src/ask.rs', '\n', 'pub fn ask() {}\n'],
+])(
+  'says for a %s program that a scan after the move gives the code of its eval',
+  (_, program, moved, before, after) => {
+    const evalOf = (file: string, text: string) => {
+      const { files } = solutionFor({
+        place: { class: 'text-generation', file, line: 1 },
+        requirement: 'CL-EVAL',
+        sources: sourcesIn({
+          'go.mod': 'module example.com/shop\n',
+          'Cargo.toml': '[package]\nname = "shop"\n',
+          'src/lib.rs': 'pub mod ask;\n',
+          [file]: text,
+        }),
+      });
+      return files[1].code.replace(/\n\/\/ /g, ' ');
+    };
+    const says = evalOf(program, before);
+    expect(says).toMatch(/First move the function .* and scan again/);
+    expect(says).not.toContain('Not written yet');
+    expect(evalOf(moved, after)).toContain('Not written yet');
+  }
+);
+
 describe('the names a language can use', () => {
   const GO = 'package ask\n\nfunc Ask() {}\n';
   const RUST = 'pub fn ask() {}\n';
