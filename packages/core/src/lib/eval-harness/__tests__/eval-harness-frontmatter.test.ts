@@ -46,6 +46,20 @@ describe('eval-harness skill and launcher text', () => {
     expect(skill).toMatch(/`4`\s+no\s+code\s+file/);
   });
 
+  it('is in plain words: no word of the source outside code marks', () => {
+    for (const text of [skill, launcher]) {
+      expect(text.replace(/`[^`]*`/g, '')).not.toMatch(
+        /touchpoint|\brungs?\b|ladder|blast/i
+      );
+      expect(text).not.toContain('<touchpointId>');
+    }
+    // The one who runs it has to explain the report to a newcomer.
+    const text = skill.replace(/\s+/g, ' ');
+    expect(text).toMatch(
+      /An \*\*eval\*\* sends .*A \*\*harness check\*\* is code/
+    );
+  });
+
   it('says which places the model step takes, and to skip it when there are none', () => {
     const text = skill.replace(/\s+/g, ' ');
     expect(text).toContain('For each id, one at a time:');
@@ -67,7 +81,7 @@ describe('eval-harness skill and launcher text', () => {
     // The default size keeps every gap; the larger one nearly doubles the text,
     // mostly with controls that are there, which this step does not use.
     expect(check).toContain(
-      'eval-harness show <touchpointId> [--root <dir>]` and open'
+      'eval-harness show <place> [--root <dir>]` and open'
     );
     expect(check).toContain('Never open `graph.json`');
     const offer = text.slice(text.indexOf('## Offer to build'));

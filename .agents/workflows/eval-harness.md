@@ -1,6 +1,6 @@
 ---
 name: eval-harness
-description: Find where deterministic controls, evals and harnesses are missing around the AI in any codebase. A script discovers the stack, parses TypeScript and JavaScript, reads other languages by SDK rules and provider hosts, and ranks gaps by rules.
+description: Find every place in any codebase where AI is used, and which evals and safety checks are missing there. A script discovers the stack, reads TypeScript and JavaScript in full, other languages by SDK rules and provider hosts, ranks the gaps by rules and gives the code or steps for each.
 modes:
   - read-only
   - write
