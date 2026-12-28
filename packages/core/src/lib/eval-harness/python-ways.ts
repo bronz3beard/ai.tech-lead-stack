@@ -153,17 +153,17 @@ function endsIn(address: string, route: string): boolean {
 export function pythonWays({
   files,
   calls,
-  leads,
-  surely,
+  leadsTo,
+  leadsAny,
   loadedFor,
   isTestSide,
 }: {
   files: ReadonlyMap<string, ReadFile>;
   calls: readonly Call[];
-  /** The names that may lead to the calls of a file, and those that surely
-   * do. */
-  leads: ReadonlyMap<string, ReadonlySet<string>>;
-  surely: ReadonlyMap<string, ReadonlySet<string>>;
+  /** The names that may lead to a call, and those that surely do. */
+  leadsTo: (call: Call) => Record<'leads' | 'surely', ReadonlySet<string>>;
+  /** The names that may lead to one of them. */
+  leadsAny: ReadonlySet<string>;
   /** The files whose names a file can use without naming them in an import. */
   loadedFor: (file: string) => readonly string[];
   /** Whether a file is there for the tests: only there are conditions read. */
@@ -183,7 +183,7 @@ export function pythonWays({
     called,
     filled,
     given,
-    leads: new Set([...leads.values()].flatMap((names) => [...names])),
+    leads: leadsAny,
     isCallAt: ({ file }, { at, text }) => {
       const { lexed } = files.get(file)!;
       const last = lexed.lineAt(at + text.length);
@@ -521,7 +521,7 @@ export function pythonWays({
     return { seen, classes, waiting, read };
   };
 
-  /** Whether an eval judges what a file with calls gives. */
+  /** Whether an eval judges what a call gives. */
   const judgesIn = (
     seen: ReadonlySet<Part>,
     leads: ReadonlySet<string>,
@@ -584,7 +584,8 @@ export function pythonWays({
         effort: lines,
       };
       const judges = oncePer(
-        (to: string) => mode === 'test' || judgesIn(seen, leads.get(to)!, asked)
+        (leads: ReadonlySet<string>) =>
+          mode === 'test' || judgesIn(seen, leads, asked)
       );
       const comesTo = (call: Call): boolean => {
         const found = statementsIn(call.file).get(call.line);
@@ -607,25 +608,27 @@ export function pythonWays({
           : loadedFrom(file).has(call.file) &&
               flows('eval').isSureAt(call.file).has(line.at);
       };
-      return (call) =>
-        comesTo(call) &&
-        judges(call.file) &&
-        (mode !== 'test' ||
-          !mayBeOff(
-            asked.own,
-            [...seen].filter(
-              (p) =>
-                !isTestSide(p.file) &&
-                leads.get(call.file)!.has(nameIn(p.file, p.name))
-            )
-          )) &&
-        !handsOver({
-          ...asked,
-          leads: leads.get(call.file)!,
-          surely: surely.get(call.file)!,
-          callee: call.callee ?? '',
-          isEval: mode !== 'test',
-        });
+      return (call) => {
+        const { leads, surely } = leadsTo(call);
+        return (
+          comesTo(call) &&
+          judges(leads) &&
+          (mode !== 'test' ||
+            !mayBeOff(
+              asked.own,
+              [...seen].filter(
+                (p) => !isTestSide(p.file) && leads.has(nameIn(p.file, p.name))
+              )
+            )) &&
+          !handsOver({
+            ...asked,
+            leads,
+            surely,
+            callee: call.callee ?? '',
+            isEval: mode !== 'test',
+          })
+        );
+      };
     };
   };
 }

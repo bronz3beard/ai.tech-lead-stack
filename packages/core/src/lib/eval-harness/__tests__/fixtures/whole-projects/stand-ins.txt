@@ -665,3 +665,61 @@ from app.asker import Asker
 
 client = type("C", (), {"responses": type("R", (), {"create": staticmethod(lambda **o: 1)})})
 assert "Paris" in Asker(client).ask("q")
+=== rag/model.py
+--- rag/__init__.py
+--- rag/model.py
+from openai import OpenAI
+
+client = OpenAI()
+
+def chat(prompt):
+    return client.responses.create(model="gpt-4o-mini", input=prompt).output_text
+
+def embed(text):
+    found = client.embeddings.create(model="text-embedding-3-small", input=text)
+    return found.data[0].embedding
+--- rag/answer.py
+from rag.model import chat, embed
+
+def nearest(question):
+    return [str(embed(question))]
+
+def answer(question, search=None):
+    search = search or nearest
+    return chat("\n".join(search(question)) + question)
+>>> test tick: Python, a search of the test next to the model that answers
+--- tests/test_answer.py
+from unittest.mock import patch
+
+from rag.answer import answer
+
+def test_answer():
+    with patch("rag.model.client") as client:
+        client.responses.create.return_value.output_text = "Paris"
+        assert answer("Capital?", search=lambda q: ["Paris"]) == "Paris"
+>>> test tick: Python, a search that the test replaces next to that model
+--- tests/test_answer.py
+from unittest.mock import patch
+
+from rag import answer
+
+def test_answer(monkeypatch):
+    monkeypatch.setattr(answer, "nearest", lambda q: ["Paris"])
+    with patch("rag.model.client") as client:
+        client.responses.create.return_value.output_text = "Paris"
+        assert answer.answer("Capital?") == "Paris"
+>>> no test tick: Python, the function around the model that the test replaces
+--- tests/test_answer.py
+from rag import answer
+
+def test_answer(monkeypatch):
+    monkeypatch.setattr(answer, "chat", lambda prompt: "Paris")
+    assert answer.answer("Capital?") == "Paris"
+>>> eval tick: Python, an eval with a search of its own
+--- evals/run.py
+from rag.answer import answer
+
+CASES = [("Capital of France?", "Paris"), ("Capital of Peru?", "Lima")]
+
+for question, want in CASES:
+    assert want in answer(question, search=lambda q: ["Lima", "Paris"])

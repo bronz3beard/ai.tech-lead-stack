@@ -16,7 +16,7 @@ import {
   stringsIn,
   testsIn,
 } from './python-blocks';
-import type { Bound, PythonGraph } from './python-imports';
+import type { PythonGraph } from './python-imports';
 import {
   allLeftOut,
   isIgnoredBy,
@@ -109,43 +109,38 @@ const once = <V>(compute: () => V) => {
   return () => at('');
 };
 
-/** The functions and classes with the AI calls of each file, as names. */
+/** The function or class with each AI call, as a name. */
 function holdersOf({
   read,
   calls,
 }: {
   read: ReadonlyMap<string, ReadFile>;
   calls: readonly Call[];
-}): Map<string, string[]> {
-  const holders = new Map<string, string[]>();
-  for (const file of new Set(calls.map((c) => c.file))) {
-    const own = read.get(file);
-    /** The block of each line. */
+}): Map<Call, string> {
+  /** The block of each line of a file. */
+  const holdsIn = oncePerKey((file) => {
     const holds = new Map<number, string>();
+    const own = read.get(file);
     for (const block of own?.blocks ?? [])
       for (const { at, text } of block.lines) {
         const last = own!.lexed.lineAt(at + text.length);
         for (let n = own!.lexed.lineAt(at); n <= last; n++)
           holds.set(n, block.name);
       }
-    const lines = calls.filter((c) => c.file === file).map((c) => c.line);
-    holders.set(
-      file,
-      lines.map((n) => nameIn(file, holds.get(n) ?? WHOLE))
-    );
-  }
-  return holders;
-}
-/** The names that lead to the AI calls of each file in a graph: surely, or also
- * by the name of a method alone. */
-function leadsOf(
-  names: PythonNames['maybe'],
-  holders: ReadonlyMap<string, readonly string[]>
-): Map<string, Set<string>> {
-  const graph = usersOf(names);
+    return holds;
+  });
   return new Map(
-    [...holders].map(([file, from]) => [file, reachedFrom({ graph, from })])
+    calls.map((call) => {
+      const { file, line } = call;
+      return [call, nameIn(file, holdsIn(file).get(line) ?? WHOLE)];
+    })
   );
+}
+/** The names that lead to a function in a graph: surely, or also by the name of
+ * a method alone. */
+function leadsIn(names: PythonNames['maybe']) {
+  const graph = usersOf(names);
+  return oncePerKey((to) => reachedFrom({ graph, from: [to] }));
 }
 
 /** For each test file or eval: whether it proves something about an AI call,
@@ -213,8 +208,8 @@ export function pythonProofs({
   });
   const names = pythonNames({ files: read, isTest: isTestFile, loadedFor });
   const holders = holdersOf({ read, calls });
-  const leads = leadsOf(names.maybe, holders);
-  const surely = leadsOf(names.sure, holders);
+  const leads = leadsIn(names.maybe);
+  const surely = leadsIn(names.sure);
   const mocksOf = oncePerKey((file) =>
     mocksIn({
       ...imports,
@@ -290,12 +285,12 @@ export function pythonProofs({
   const replacing = oncePerKey((to) =>
     leadingTo((n) =>
       replacedAt(n).some(({ nodes }) =>
-        nodes.some((r) => r === ANYTHING || leads.get(to)!.has(r))
+        nodes.some((r) => r === ANYTHING || leads(to).has(r))
       )
     )
   );
-  /** An eval asks the model itself: so what the code on its way to the calls
-   * of a file calls, or calls a method of, must be the real thing too:
+  /** An eval asks the model itself: so what the code on its way to a call calls,
+   * or calls a method of, must be the real thing too:
    * `client`, `create`, `OpenAI`. Gives the names of the tests that may put
    * something else there, for an eval that starts with the names `from`. */
   const standInsNear = (from: readonly string[]) => {
@@ -312,10 +307,10 @@ export function pythonProofs({
       const doubts = doubtsIn();
       if (doubts.length === 0) return new Set<string>();
       const onTheWay = nearby().filter(
-        (n) => leads.get(to)!.has(n) && !isTestSide(fileOf(n))
+        (n) => leads(to).has(n) && !isTestSide(fileOf(n))
       );
       // An address leads there without a name.
-      const from = [...onTheWay, ...holders.get(to)!];
+      const from = [...onTheWay, to];
       const used = reachedFrom({ graph: names.sure, from });
       const called = new Set<string>([ANYTHING]);
       for (const node of used)
@@ -379,8 +374,14 @@ export function pythonProofs({
   const ways = pythonWays({
     files: read,
     calls,
-    leads,
-    surely,
+    leadsTo: (call) => {
+      const to = holders.get(call)!;
+      return { leads: leads(to), surely: surely(to) };
+    },
+    leadsAny: reachedFrom({
+      graph: usersOf(names.maybe),
+      from: [...holders.values()],
+    }),
     loadedFor,
     isTestSide,
   });
@@ -408,9 +409,13 @@ export function pythonProofs({
     const standIns = isEval
       ? standInsNear([...nodes, ...own.blocks.map((b) => nameIn(file, b.name))])
       : null;
-    const isReplaced = (to: string, by: readonly string[]) =>
-      by.some((n) => replacing(to).has(n) || standIns?.(to).has(n)) ||
-      (isEval && by.some((n) => isLineAt(n, REPLAYS)));
+    const isReplaced = (call: Call, by: readonly string[]) => {
+      const to = holders.get(call)!;
+      return (
+        by.some((n) => replacing(to).has(n) || standIns?.(to).has(n)) ||
+        (isEval && by.some((n) => isLineAt(n, REPLAYS)))
+      );
+    };
     const reached = reachedFrom({ graph: imports.graph, from: [file] });
     const found = testsIn(own.blocks);
     // A script is one eval as a whole.
@@ -434,11 +439,11 @@ export function pythonProofs({
       hooks,
       tops,
       calls: calls.filter(
-        ({ file: to }) =>
-          to !== file &&
-          reached.has(to) &&
-          !nodes.some((n) => replacing(to).has(n)) &&
-          (mode === 'live' || !isReplaced(to, nodes))
+        (call) =>
+          call.file !== file &&
+          reached.has(call.file) &&
+          !nodes.some((n) => replacing(holders.get(call)!).has(n)) &&
+          (mode === 'live' || !isReplaced(call, nodes))
       ),
       isOut:
         nodes.some((n) => unfinished.has(n)) ||
@@ -480,9 +485,9 @@ export function pythonProofs({
                 (!hasAsync && has(blocks[0], /^\s*async\b/))),
           proves: (call: Call) =>
             (comesTo ??= comesFrom(blocks))(call) &&
-            !isReplaced(call.file, by) &&
+            !isReplaced(call, by) &&
             // Of a live test only few come to a call, and this takes long.
-            (mode !== 'live' || !isReplaced(call.file, nodes)),
+            (mode !== 'live' || !isReplaced(call, nodes)),
         };
       }),
     };
