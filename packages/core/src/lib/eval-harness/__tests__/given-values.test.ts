@@ -1,0 +1,78 @@
+import ts from 'typescript';
+
+import { parseSource } from '../ast';
+import { UNKNOWN, valuesGiven } from '../given-values';
+
+/** What the function in `code` gives back when it gets `given`. */
+const valueFor = (code: string, given: string) => {
+  const sf = parseSource({
+    path: 'a.ts',
+    text: `${code}\nconst given = [${given}];\n`,
+  });
+  const { valueOf, bound } = valuesGiven();
+  const [st, last] = [sf.statements.at(-2)!, sf.statements.at(-1)!];
+  const { initializer } = (last as ts.VariableStatement).declarationList
+    .declarations[0];
+  const scope = new Map();
+  const fn = st as ts.FunctionDeclaration;
+  const list = (initializer as ts.ArrayLiteralExpression).elements;
+  const inside = bound({
+    fn,
+    given: list.map((e) => valueOf(e, scope)),
+    scope,
+  });
+  const back = fn.body!.statements.at(-1) as ts.ReturnStatement;
+  return valueOf(back.expression!, inside);
+};
+const of = (expression: string) => `function f(x, y) { return ${expression}; }`;
+
+describe('what an expression gives', () => {
+  it.each<[string, string, unknown]>([
+    ['!x', "''", true],
+    ['!(x ?? "")', 'null', true],
+    ['x < 3', '2', true],
+    ['x === ""', "'a'", false],
+    ['y || true', '', true],
+    ['x && y', "'', 'b'", ''],
+    ['x || y', "'', 'b'", 'b'],
+  ])('%s for (%s)', (expression, given, wanted) => {
+    expect(valueFor(of(expression), given)).toEqual(wanted);
+  });
+
+  it.each<[string, string, unknown]>([
+    ["function f(x = 'a') { return x; }", '', 'a'],
+  ])('%s for (%s)', (code, given, wanted) => {
+    expect(valueFor(code, given)).toEqual(wanted);
+  });
+
+  it.each([
+    [of('x'), 'load()'],
+    [of('x.length'), 'process.env.TEXT'],
+    [of('x.at(0)'), "'ab'"],
+    [of('x + y'), "'a', 'b'"],
+    [of('/a+/.test(x)'), "'a'"],
+    [of('x.repeat(1e9)'), "'a'"],
+    [of('x[0]'), "['a']"],
+    ['function f(...x) { return x; }', "'a'"],
+    ["function f(x) { if (y) x = 'b'; return x; }", "'a'"],
+    ['let y = 1;\nfunction g() { y = 2; }\nfunction f(x) { return y; }', "'a'"],
+    ['let y = 1;\ny++;\nfunction f(x) { return y; }', "'a'"],
+    ['let y;\nif (z) y = 1;\nfunction f(x) { return y; }', "'a'"],
+    ['const all = [];\nall.push(1);\nfunction f(x) { return all; }', "'a'"],
+    ['const a = b;\nconst b = a;\nfunction f(x) { return a; }', "'a'"],
+  ])('it is not known: %s for (%s)', (code, given) => {
+    expect(valueFor(code, given)).toBe(UNKNOWN);
+  });
+
+  it('gives up on a text that grows for ever', () => {
+    const names = Array.from({ length: 60 }, (_, i) => `a${i}`);
+    const lines = names.map(
+      (n, i) =>
+        `const ${n} = ${names[i + 1] ?? "'x'"} || ${names[i + 1] ?? "'x'"};`
+    );
+    const code = `${lines.join('\n')}\nfunction f(x) { return !a0; }`;
+    const since = Date.now();
+    valueFor(code, "''");
+    expect(Date.now() - since).toBeLessThan(1000);
+  });
+});
