@@ -268,26 +268,32 @@ const retry = (code: string): Recipe => ({
     'A fake model that answers badly once, then well, gives the good answer.',
 });
 
-const RETRY_ANSWER = `const output = await withRetry(async () => {
-  const result = await generateText({ model, output: Output.object({ schema }), prompt });
-  return result.output; // read or parse the answer in here: this is where a bad one throws
+const RETRY_ANSWER = `// Put your own call in here as it is, with the lines that read or parse its answer: this
+// is where a bad one throws.
+const answer = await withRetry(async () => {
+  throw new Error('Not written yet'); // your call goes here; then return its answer
 });`;
 
-const RETRY_TOOL_CALL = `// The second try runs the tools again: use it only when that does no harm.
+const RETRY_TOOL_CALL = `// Put your own call in here as it is. The second try runs the tools again: use it only
+// when that does no harm.
 const result = await withRetry(async () => {
-  const answer = await generateText({ model, tools, prompt });
-  const bad = answer.toolCalls.find((c) => c.invalid);
-  if (bad) throw bad.error; // the AI SDK reports a bad tool call, it does not throw
-  return answer;
+  throw new Error('Not written yet'); // your call goes here; "answer" is what it returned
+  // Read its tool calls in here too: this is where a bad one throws. The AI SDK only
+  // reports it, so with that one take the comment off these lines:
+  // const bad = answer.toolCalls.find((c) => c.invalid);
+  // if (bad) throw bad.error;
+  // return answer;
 });`;
 
-const TWO_CALLS = `// Needs: import { generateText, Output, stepCountIs } from 'ai';
-const found = await generateText({ model, tools, prompt, stopWhen: stepCountIs(5) });
-const { output } = await generateText({
-  model,
-  output: Output.object({ schema }),
-  prompt: \`Put this in the schema:\\n\\n\${found.text}\`,
-});`;
+const TWO_CALLS = `// 1. Keep your call and its tools, and take out only the option that asks for the shape. It
+//    has to go on after a tool has run, to end with a text: "found" (in the AI SDK:
+//    stopWhen: stepCountIs(5)).
+// 2. Ask for the shape in a second call, without tools and with the same SDK. In the AI SDK:
+// const { output } = await generateText({
+//   model,
+//   output: Output.object({ schema }),
+//   prompt: \`Put this in the schema:\\n\\n\${found}\`,
+// });`;
 
 /** What an eval is called: the whole path, so that `a/client.ts` and
  * `b/client.ts` have two. `SKILL.md`, `index.ts` and such say nothing after

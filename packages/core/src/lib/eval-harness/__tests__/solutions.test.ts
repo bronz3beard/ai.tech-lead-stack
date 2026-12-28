@@ -111,6 +111,31 @@ const LIMITED: [TouchpointClass, string][] = [
     "const { data } = await client.embeddings.create({ model: 'nomic-embed-text', input: <<prompt>> });\nreturn data[0].embedding;",
   ],
 ];
+/** Calls whose answer may not fit: the class, the call, and what it gives. */
+const RETRIED: [TouchpointClass, string, string][] = [
+  [
+    'structured-output',
+    'const { output } = await generateText({ model, output: Output.object({ schema }), system, prompt });',
+    'output',
+  ],
+  [
+    'structured-output',
+    'const stream = streamText({ model, output: Output.object({ schema }), system, prompt });',
+    'await stream.output',
+  ],
+  [
+    'structured-output',
+    "const { choices } = await client.chat.completions.create({ model: 'qwen3:8b', response_format: { type: 'json_schema', json_schema: {} }, messages: [{ role: 'user', content: prompt }] });",
+    "schema.parse(JSON.parse(choices[0].message.content ?? ''))",
+  ],
+  [
+    'tool-use',
+    'const answer = await generateText({ model, tools: {}, system, prompt });',
+    'answer',
+  ],
+];
+const OUTPUT = 'output: Output.object({ schema }), ';
+const BOTH = `const { output } = await generateText({ model, tools, ${OUTPUT}prompt });`;
 const unlimited = (own: string) => own.replace(/<<|>>/g, '');
 const limited = (own: string) =>
   own.replace(/<<(.*)>>/, (_, value) => `fitToContext(${value}, 3000)`);
@@ -119,7 +144,7 @@ const OPENAI = `declare module 'openai' {
   type Message = { role: 'user' | 'system'; content: string };
   export default class OpenAI {
     constructor(options: { baseURL: string });
-    chat: { completions: { create(o: { model: string; messages: Message[] }): Promise<{ choices: { message: { content: string | null } }[] }> } };
+    chat: { completions: { create(o: { model: string; messages: Message[]; response_format?: object }): Promise<{ choices: { message: { content: string | null } }[] }> } };
     embeddings: { create(o: { model: string; input: string | string[] }): Promise<{ data: { embedding: number[] }[] }> };
   }
 }`;
@@ -185,34 +210,43 @@ const ROWS: Row[] = [
     repo: { [SKILL]: PROMPT, 'package.json': PKG },
     written: withPrompt('evals/claude-skills-review.mts', SKILL),
   },
-  {
-    cls: 'structured-output',
-    requirement: 'LR7-retry',
-    file: F,
-    repo: {
-      [F]: call(`${SCHEMA}\n${SHAPED}\nreturn output;`),
-      'package.json': PKG,
-    },
-    body: (code) => call(`${SCHEMA}\n${code}\nreturn output;`),
-  },
-  {
-    cls: 'tool-use',
-    requirement: 'LR7-retry',
-    file: F,
-    repo: { [F]: call(`${TOOLS}\nreturn result;`), 'package.json': PKG },
-    body: (code) => call(`${SCHEMA}\n${code}\nreturn result;`),
-  },
+  ...RETRIED.map(([cls, own, answer]): Row => {
+    const inPlace = `${own}\nreturn ${answer};`;
+    return {
+      cls,
+      requirement: 'LR7-retry',
+      file: F,
+      repo: { [F]: call(`${SCHEMA}\n${inPlace}`), 'package.json': PKG },
+      body: (code) => call(`${SCHEMA}\n${code}\n${inPlace}`),
+      // Moves the call into the callback, and returns what that gives.
+      written: withNeeds(F, (text) =>
+        text
+          .replace(
+            inPlace,
+            `return ${cls === 'tool-use' ? 'result' : 'answer'};`
+          )
+          .replace(/throw new Error\('Not written yet'\);.*/, () =>
+            cls === 'tool-use' ? own : inPlace
+          )
+          .replace(/^ {2}\/\/ (?=const |if |return )/gm, '')
+      ),
+    };
+  }),
   {
     cls: 'tool-use',
     requirement: 'LR7-schema-tools',
     file: F,
     repo: {
-      [F]: call(
-        `${SCHEMA}\n${SHAPED.replace('model,', 'model, tools,')}\nreturn output;`
-      ),
+      [F]: call(`${SCHEMA}\n${BOTH}\nreturn output;`),
       'package.json': PKG,
     },
-    body: (code) => call(`${SCHEMA}\n${code}\nreturn output;`),
+    body: (code) => call(`${SCHEMA}\n${BOTH}\n${code}\nreturn output;`),
+    written: (built) => ({
+      ...built,
+      [F]: built[F].replace(BOTH, () =>
+        BOTH.replace('{ output }', '{ text: found }').replace(OUTPUT, '')
+      ).replace(/^\/\/ (?=const |  \w+[,:]|\}\);)/gm, ''),
+    }),
   },
   ...LIMITED.map(([cls, own]): Row => ({
     cls,
@@ -440,10 +474,7 @@ it.each(ROWS)(
 );
 
 it('leaves no type error in the code around it', () => {
-  const later = ['LR7-retry', 'LR7-schema-tools'];
-  const inPlace = ROWS.filter(
-    (row) => row.body && row.file === F && !later.includes(row.requirement)
-  );
+  const inPlace = ROWS.filter((row) => row.body && row.file === F);
   const repos = inPlace.map((row) => {
     const place = { class: row.cls, file: F, line: 1 };
     const { requirement, written = (built) => built } = row;
