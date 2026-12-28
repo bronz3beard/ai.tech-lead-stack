@@ -212,6 +212,10 @@ function ownNames({
   const isWord = (t = '') => /^[\p{L}_]/u.test(t);
   // There an object needs `new`, so `Ask(` alone is a method.
   const callsWithNew = /\.(?:java|cs)$/.test(file);
+  // In Kotlin, a call inside these can be a method of the object they open.
+  const opensObject =
+    /\.kts?$/.test(file) &&
+    /\b(?:with[ \t]*\(|(?:apply|run)[ \t]*\{)/.test(code);
   // Inside `enum A { … }` and `class A< … >` a name is declared, not used.
   let list: '' | 'enum' | 'members' | 'parameters' = '';
   let last = '';
@@ -246,7 +250,8 @@ function ownNames({
             (isCall && ['>', ']', '?'].includes(before)) ||
             (isCall && callsWithNew && before !== 'new'));
     const isNamed = !order && next !== '.' && DECLARES.has(before);
-    const isVariable = /^\p{Ll}/u.test(name) && !isCall && next !== '.';
+    const isVariable =
+      /^\p{Ll}/u.test(name) && next !== '.' && (!isCall || opensObject);
     if (
       [':=', '=', ':'].includes(next) ||
       isListed ||

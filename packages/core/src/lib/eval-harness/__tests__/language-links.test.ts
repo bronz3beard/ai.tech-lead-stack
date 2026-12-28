@@ -239,6 +239,10 @@ const LINKS: Record<string, LinkCase> = {
       'another name for it': 'package t\nimport app.ask as q\nval a = q("q")',
     },
     not: {
+      'a method inside `with`':
+        'package app\nfun b() { with(client) { ask("q") } }',
+      'a method inside `apply`':
+        'package app\nval a = Client().apply { ask("q") }',
       'an enum member': 'package app\nenum class K { Tell, Answer }',
       'a type parameter': 'package app\nfun <Answer> b(a: Answer) {}',
       'something else': 'package app\nval a = total(1)',
