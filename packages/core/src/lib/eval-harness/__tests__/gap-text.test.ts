@@ -63,15 +63,15 @@ describe('gapText', () => {
 
   it('says what was looked for, not that harm was seen', () => {
     // prettier-ignore
-    const claims = /is used as data|is used without|without any check|are never scored/;
+    const claims = /is used as data|is used without|without any check|are never scored|is cut silently|fails the run|degrades/;
     for (const pair of producedPairs()) {
       const [cls, requirement] = pair.split(' ');
-      if (cls === 'prompt' || requirement.startsWith('LR7-')) continue;
       const { failureMode } = gapText({
         cls: touchpointClassSchema.parse(cls),
         requirement,
       });
-      expect(failureMode).toMatch(/^No .* was found.*, so .* may .*\.$/);
+      if (requirement !== 'LR7-schema-tools')
+        expect(failureMode).toMatch(/^No .* was found.*, so .* may .*\.$/);
       expect(failureMode).not.toMatch(claims);
     }
   });
@@ -113,8 +113,19 @@ describe('gapText', () => {
 
   it('gives LR7 text for a model call', () => {
     const text = gapText({ cls: 'text-generation', requirement: 'LR7-retry' });
-    expect(text.failureMode).toMatch(/retried once/);
+    expect(text.failureMode).toMatch(/^No check with a retry/);
     expect(text.effort).toBe('S');
+  });
+
+  it('gives the two sentences for a missing input limit and a combined call', () => {
+    const failure = (requirement: string) =>
+      gapText({ cls: 'tool-use', requirement }).failureMode;
+    expect(failure('LR7-context-budget')).toBe(
+      'No token or byte limit on the input was found in the calling function or its direct callers, so a small local model may drop part of it.'
+    );
+    expect(failure('LR7-schema-tools')).toBe(
+      'Tools and a structured output were found in one call, so a small model may break one of the two.'
+    );
   });
 
   it('throws for a pair without text', () => {

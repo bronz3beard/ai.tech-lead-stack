@@ -66,17 +66,19 @@ const PROMPT_FIX: Record<string, Fix> = {
   ),
 };
 
+// The script reads code: it sees what is not there, not the harm. So each
+// sentence below says what was looked for and what may happen.
+
 const LR7_FAILURE: Record<string, string> = {
   'LR7-context-budget':
-    "An input longer than a small model's context is cut silently, so the answer rests on part of it.",
+    'No token or byte limit on the input was found in the calling function or its direct callers, so a small local model may drop part of it.',
   'LR7-retry':
-    'One malformed structured answer from a small model fails the run instead of being retried once.',
+    'No check with a retry of the answer was found at the call, so one malformed answer from a small model may stop the run.',
   'LR7-schema-tools':
-    'Tools and a structured output in one call: small models often break one of the two.',
+    'Tools and a structured output were found in one call, so a small model may break one of the two.',
 };
 
-/** For every code class. The script reads code: it sees what is not there, not
- * the harm, so each sentence says what was looked for and what may happen. */
+/** For every code class. */
 const UNGATED =
   'No pull request step that runs a test reaching this file was found, so a change may merge unchecked.';
 
@@ -129,13 +131,13 @@ const RUNG_FAILURE: Partial<Record<TouchpointClass, Record<string, string>>> = {
   },
   prompt: {
     'CL-TYPE':
-      'Malformed frontmatter or a missing input contract ships without a validator noticing.',
+      'No check script that names this folder was found, so a prompt with malformed frontmatter may ship.',
     'CL-GATE':
-      'A change to the prompt merges without its validator running on the pull request.',
+      'No pull request step that runs a check of this folder was found, so a change may merge unchecked.',
     'CL-CAPABILITY':
-      'The prompt may ask for any action its host allows; no boundary is declared and checked.',
+      'No declared limit on what the prompt may ask for was found, so it may ask for any action its host allows.',
     'CL-EVAL':
-      "A wording change degrades the prompt's behaviour; no reference cases catch it.",
+      'No eval script that names this folder was found, so a change of wording may make its answers worse unseen.',
   },
 };
 

@@ -425,7 +425,8 @@ tools). Only the four classes whose call options are read (`text-generation`,
 `structured-output`, `tool-use`, `embedding`) get these checks; a prompt, an
 agent command and an MCP tool surface still need `CL-TYPE`.
 
-Each unmet requirement is a **gap** with a fixed `failureMode`,
+Each unmet requirement is a **gap** with a fixed `failureMode` (what was looked
+for and not found, and what may happen; the script sees no harm),
 `cheapestControl` and effort (`S`, `M`, `L`) from `gap-text.ts`; a gap on a
 non-deterministic rung (`CL-JUDGE`) also carries a one-line
 `whyNotDeterministic`. A rung is met only by a control of the same id: a test
