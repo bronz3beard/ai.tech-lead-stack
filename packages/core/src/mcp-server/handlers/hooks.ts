@@ -4,7 +4,7 @@ import * as path from 'path';
 import { z } from 'zod';
 import { KiError, KiService, type KnowledgeItem } from 'knowledge-items';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
-import { readGetSkillArgs } from './get-skill-args.js';
+import { badArguments, readGetSkillArgs } from './get-skill-args.js';
 import {
   approvalQuestion,
   readApprovalAnswer,
@@ -160,8 +160,8 @@ export class HookHandlers {
   ): Promise<{ allowed: boolean; refusalPayload?: any }> {
     if (toolName !== 'get_skills') return { allowed: true };
     const read = readGetSkillArgs(args);
-    // The loader refuses these arguments with the reason; nothing is loaded.
-    if ('error' in read) return { allowed: true };
+    if (read.error !== undefined)
+      return { allowed: false, refusalPayload: badArguments(read.error) };
     const given = read.data;
     const { resolvedName: safeSkillName, skill } = await this.findSkill(
       read.file

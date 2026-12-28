@@ -112,6 +112,22 @@ describe('the approval guard on get_skills', () => {
     expect(text).toContain(`→ at ${field}`);
   });
 
+  it.each([
+    [{ skillName: ['pr-automator'] }],
+    [{ names: [['clean-code']] }],
+    [{ skillName: 'clean-code', story: 5 }],
+  ])('the guard itself refuses arguments it cannot read: %j', async (args) => {
+    const handlers = newHandlers();
+    const { allowed, refusalPayload } = await handlers.evaluateHooks(
+      'get_skills',
+      args
+    );
+    expect(allowed).toBe(false);
+    expect(refusalPayload).toEqual(
+      await handlers.handleGetSkill('get_skills', args)
+    );
+  });
+
   // These are not in the skill graph, so only the skill itself says its phase.
   describe('skills the graph does not list', () => {
     const ask = async (

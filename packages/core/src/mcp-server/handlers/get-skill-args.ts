@@ -34,3 +34,9 @@ export function readGetSkillArgs(args: Record<string, unknown>) {
   const asked = skillName || name || first(many) || first(skillNames);
   return { data: parsed.data, file: path.basename(asked || 'unknown', '.md') };
 }
+
+/** The answer to arguments that cannot be read, from the guard or the loader. */
+export const badArguments = (reason: string) => ({
+  content: [{ type: 'text', text: `Error: ${reason}` }],
+  isError: true,
+});

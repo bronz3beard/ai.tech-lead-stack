@@ -13,7 +13,7 @@ import { isSkillTrace } from '../../lib/trace-utils.js';
 import { recordUsage, type SkillUse } from '../../lib/usage-log.js';
 import { repoName } from '../git-context.js';
 import { Telemetry } from '../telemetry.js';
-import { readGetSkillArgs } from './get-skill-args.js';
+import { badArguments, readGetSkillArgs } from './get-skill-args.js';
 
 /** The note an upgrade left for the user, added to one answer and no more. */
 async function upgradeSuffix(): Promise<string> {
@@ -232,11 +232,7 @@ export class SkillHandlers {
         durationMs: Date.now() - started,
       });
     const read = readGetSkillArgs(args);
-    if ('error' in read)
-      return {
-        content: [{ type: 'text', text: `Error: ${read.error}` }],
-        isError: true,
-      };
+    if (read.error !== undefined) return badArguments(read.error);
     const safeSkillName = read.file;
     const given = read.data;
     const { projectName, model, agent } = given;
