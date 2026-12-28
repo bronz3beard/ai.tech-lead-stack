@@ -30,6 +30,7 @@ import {
   computeRates,
   judgeControl,
 } from './judge-calibration';
+import { mcpTypeControls } from './mcp-arguments';
 import { type Note, unknownNote } from './note';
 import type { Manifest } from './package-scripts';
 import type { PythonTests } from './python-tests';
@@ -222,6 +223,7 @@ export function collectControls({
       touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
       sources,
     }),
+    ...mcpTypeControls({ touchpoints, sources }),
     ...promptTypeControls({ touchpoints, manifests, shellTexts }),
     ...hookControls({ touchpoints, hooks }),
     ...ciGateControls({

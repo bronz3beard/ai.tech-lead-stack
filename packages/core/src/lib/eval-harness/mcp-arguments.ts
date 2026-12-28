@@ -4,8 +4,11 @@
  */
 import ts from 'typescript';
 
-import { unwrap } from './ast';
+import { lineOf, unwrap } from './ast';
+import type { Control } from './detect-controls';
+import { callAt } from './detect-direct-calls';
 import { isFormatParse } from './detect-safeguards';
+import type { Touchpoint } from './inventory-schema';
 
 /** The properties that lead from a value to the arguments; none left: the
  * value is the arguments. */
@@ -178,4 +181,32 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
       .filter((p) => isOpen(p.node))
       .map(({ callee, at: i, rest: left }) => ({ callee, at: i, rest: left })),
   };
+}
+
+/** `CL-TYPE` for an MCP server whose callback checks the arguments itself. */
+export function mcpTypeControls({
+  touchpoints,
+  sources,
+}: {
+  touchpoints: readonly Touchpoint[];
+  sources: ReadonlyMap<string, ts.SourceFile>;
+}): Control[] {
+  return touchpoints.flatMap((t): Control[] => {
+    const sf = sources.get(t.file);
+    if (t.class !== 'mcp-tool-surface' || !sf) return [];
+    const call = callAt(sf, t);
+    const handler = call && handlerOf(call);
+    if (!handler) return [];
+    const r = readArguments(handler);
+    if (!r.checked || r.read || r.lost || r.passed.length > 0) return [];
+    return [
+      {
+        id: `CL-TYPE:${t.id}`,
+        rung: 'CL-TYPE',
+        file: t.file,
+        evidence: `the arguments are checked at line ${lineOf(sf, handler.fn)}`,
+        attachedTo: [t.id],
+      },
+    ];
+  });
 }

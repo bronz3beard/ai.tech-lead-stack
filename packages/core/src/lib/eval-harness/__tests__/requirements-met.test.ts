@@ -58,7 +58,7 @@ server.setRequestHandler(CallToolRequestSchema, async (r) => run(S.parse(r.param
     'on: pull_request\njobs:\n  t:\n    steps:\n      - run: npm test\n      - run: npm run validate:skills\n',
 };
 /** Pairs nothing can meet yet; the fix for each removes its line. */
-const OPEN = ['agent-cli CL-TYPE', 'mcp-tool-surface CL-TYPE'];
+const OPEN = ['agent-cli CL-TYPE'];
 
 it('every requirement a touchpoint can get is met somewhere', async () => {
   const ladder = await readLadderFile(LADDER);
