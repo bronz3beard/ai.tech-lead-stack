@@ -327,6 +327,34 @@ describe('renderReport', () => {
     expect(all).not.toContain('## Could not tell');
   });
 
+  it('says beside the file to open why it is no proof', () => {
+    const openIn = (evidence: string) => {
+      const text = renderReport({
+        graph: buildGraph({
+          ...input,
+          controls: [control('CL-TYPE')],
+          notes: [
+            {
+              touchpointId: chat.id,
+              rung: 'CL-EVAL',
+              state: 'unknown',
+              evidence: [evidence, 'z.ts'],
+            },
+          ],
+        }),
+        kinds,
+      });
+      const row = text.split('\n').find((l) => l.includes('and 1 more |'));
+      return row?.split(' | ').at(-1);
+    };
+    expect(openIn('evals/run.ts: its model is faked')).toBe(
+      '`evals/run.ts` (its model is faked) and 1 more |'
+    );
+    expect(openIn('evals/run.ts')).toBe('`evals/run.ts` and 1 more |');
+    // A name of the project never becomes text of the report.
+    expect(openIn('a: [b](c).ts')).toBe('`a: [b](c).ts` and 1 more |');
+  });
+
   it('lists every eval to add after the stack, and says so in the count', () => {
     const at = (file: string, over: Parameters<typeof touchpoint>[0] = {}) =>
       touchpoint({ id: file, file, blast: 0, ...over });
@@ -518,7 +546,7 @@ describe('the detector limits', () => {
         'CI other than GitHub Actions is named, not read',
         'a condition, a lost failure, another path or flag, `make test`, `nx test`',
         'a runner outside the fixed list whose command and script say nothing of tests',
-        'an alias import outside the test show as absent',
+        'an alias import without `paths` in a `tsconfig.json`',
       ],
     ],
   ];
@@ -550,10 +578,10 @@ describe('the detector limits', () => {
     [
       'Python tests and CI',
       [
-        'a call in a loop that runs over nothing',
+        'a way out before the call that hangs on the length of a text',
         'a method of the same name on an object whose class is not written',
         '`python_functions` or `python_classes` in the settings',
-        'a fake that a test hands over',
+        'a function of a library that skips the test and whose name does not say so',
       ],
     ],
   ];
