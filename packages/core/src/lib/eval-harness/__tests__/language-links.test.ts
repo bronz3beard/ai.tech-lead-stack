@@ -125,6 +125,10 @@ describe('linksOf: Go', () => {
     ['a key', 'var a = cfg{Ask: 1}'],
     ['a method of a fake', 'func (f fake) Ask(q string) {}'],
     ['a method of an interface', 'type i interface {\n\tAsk(v interface{})\n}'],
+    [
+      'an interface with braces in it',
+      'type i interface {\n\tDo(f func() struct{ A int })\n\tAsk(q string) error\n}',
+    ],
     ['a field of a struct', 'type s struct {\n\tAsk func()\n\tAsker []int\n}'],
     ['a variable', 'func TestT(t *testing.T) { askOnce, _ := f(); askOnce() }'],
   ])('is not sure about %s', (_, body) => {
@@ -201,6 +205,8 @@ const LINKS: Record<string, LinkCase> = {
         'package t;\r\nimport app.Ask;\r\nclass T { Ask a; }',
     },
     not: {
+      'an enum member': 'package app;\nenum K { Tell(1), Ask }',
+      'a type parameter': 'package app;\nclass T<Ask> { Ask a; }',
       'something else': 'package app;\nclass T { Total a; }',
       'a longer word': 'package app;\nclass T { AskAll a; ReAsk b; }',
       'a comment': 'package app;\n// Ask.ask()\nclass T { /* Ask */ }',
@@ -232,6 +238,8 @@ const LINKS: Record<string, LinkCase> = {
       'another name for it': 'package t\nimport app.ask as q\nval a = q("q")',
     },
     not: {
+      'an enum member': 'package app\nenum class K { Tell, Answer }',
+      'a type parameter': 'package app\nfun <Answer> b(a: Answer) {}',
       'something else': 'package app\nval a = total(1)',
       'a method': 'package app\nval a = client.ask("q")',
       'its own function':
@@ -260,6 +268,7 @@ const LINKS: Record<string, LinkCase> = {
       'Windows line ends': 'using Shop.Ai;\r\nclass T { Ask a; }\r\n',
     },
     not: {
+      'an enum member': 'using Shop.Ai;\nenum K { Tell = 1, Ask }',
       'something else': 'using Shop.Ai;\nclass T { Total a; }',
       'a longer word': 'using Shop.Ai;\nclass T { AskAll a; ReAsk b; }',
       'a comment': 'using Shop.Ai;\n/* Ask */ class T { } // Ask.Go()',
@@ -293,6 +302,8 @@ const LINKS: Record<string, LinkCase> = {
       'Windows line ends': '<?php\r\nuse Shop\\Ai\\Ask;\r\nnew Ask();\r\n',
     },
     not: {
+      'an enum member':
+        '<?php\nnamespace Shop\\Ai;\nenum K { case Tell; case Ask; }',
       'something else': '<?php\nuse Shop\\Ai\\Total;\nnew Total();',
       'a longer word': '<?php\nnamespace Shop\\Ai;\nnew AskAll(); new ReAsk();',
       'a comment': '<?php\nnamespace Shop\\Ai;\n# Ask\n// ask()\n/* Ask */',
@@ -326,6 +337,9 @@ const LINKS: Record<string, LinkCase> = {
       'Windows line ends': 'describe "a" do\r\n  Shop::Ask.new\r\nend\r\n',
     },
     not: {
+      'a word list': 'a = %w[Shop::Ask\n Shop::Ask]',
+      'other strings': 'a = %q(Shop::Ask) + %(Shop::Ask)',
+      'a pattern': 'expect(a).to match(/Shop::Ask/)',
       'something else': 'Shop::Total.new',
       'a longer word': 'Shop::AskAll.new; Shop::ReAsk.new',
       'a comment': '# Shop::Ask.new\n=begin\nShop::Ask\n=end\n',
@@ -370,6 +384,7 @@ const LINKS: Record<string, LinkCase> = {
       'Windows line ends': 'alias Shop.Ask\r\nAsk.ask("q")\r\n',
     },
     not: {
+      'a sigil': 'a = ~s(Shop.Ask now)\nb = ~r/Shop.Ask/',
       'something else': 'Shop.Total.of(1)',
       'a longer word': 'Shop.AskAll.go(); Shop.ReAsk.go()',
       'a comment': '# Shop.Ask.ask("q")',
@@ -400,6 +415,8 @@ const LINKS: Record<string, LinkCase> = {
         'use my_crate::ask::Asker;\r\nfn a() { Asker::run(); }',
     },
     not: {
+      'a raw string': 'fn a() { b(r##"\nmy_crate::ask::ask()\n"##); }',
+      'an enum member': 'use my_crate::ask::*;\nenum K { Tell, Asker }',
       'something else': 'use my_crate::total::total;\nfn a() { total(1); }',
       'a longer word': 'use my_crate::ask::*;\nfn a() { ask_all(); re_ask(); }',
       'a comment': '// my_crate::ask::ask()\n/* my_crate::ask::ask() */',
@@ -427,6 +444,9 @@ const LINKS: Record<string, LinkCase> = {
       'Windows line ends': 'import App\r\nlet a = Asker()\r\n',
     },
     not: {
+      'a raw string': 'import App\nlet a = #"say "Asker" now"#',
+      'an enum member': 'import App\nenum K { case tell, Asker }',
+      'a type parameter': 'import App\nstruct B<Asker> { let a: Asker }',
       'something else': 'import App\nlet a = Total()',
       'a longer word': 'import App\nlet a = AskerAll(ReAsker())',
       'a comment': 'import App\n// Asker()\n/* ask("q") */',
@@ -458,6 +478,8 @@ const LINKS: Record<string, LinkCase> = {
         "import 'package:shop/ask.dart';\r\nvoid main() { ask('q'); }\r\n",
     },
     not: {
+      'an enum member':
+        "import 'package:shop/ask.dart';\nenum K { tell, Asker }",
       'something else': "import 'package:shop/ask.dart';\nfinal a = total(1);",
       'a longer word':
         "import 'package:shop/ask.dart';\nfinal a = askAll(reask('q'));",
@@ -619,6 +641,10 @@ const HOSTILE: [string, string[]][] = [
   ['a.rs', ['\n', 'use a::{', 'use a;\n', 'pub(', 'fn a\n', 'use a::b as ']],
   ['a.swift', ['\n', 'import a\n', '@a ', 'func a\n']],
   ['a.dart', ['\n', 'a ', 'a\n', 'a<', 'import "a";\n', 'class A\n']],
+  ['b.rb', ['%w[', '%(', '(/']],
+  ['b.ex', ['~s(', '~r/']],
+  ['b.rs', ['r##"', '#"', 'enum A ', 'enum A {']],
+  ['b.kt', ['class A<', 'fun <A, ', 'enum class A {']],
 ];
 describe.each(HOSTILE)('a hostile 1 MB %s', (file, parts) => {
   it.each(parts)('%j ends within 2 seconds', (part) => {

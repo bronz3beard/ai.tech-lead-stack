@@ -59,8 +59,8 @@ interface Rule {
 
 const LETTER = '\\p{L}\\p{N}_';
 const WORD = new RegExp(`[${LETTER}]+`, 'gu');
-/** A name, a line end or a sign. */
-const TOKEN = new RegExp(`[${LETTER}]+|:=|[=-]>|[=!<>]=|\\n|\\S`, 'gu');
+/** A name, a sign, or a line end with the space after it. */
+const TOKEN = new RegExp(`[${LETTER}]+|:=|[=-]>|[=!<>]=|\\n\\s*|\\S`, 'gu');
 /** Not after a dot, a `$` or a `:`, where a name belongs to something else. */
 const PATH = new RegExp(
   `(?<![${LETTER}.$@:])[\\p{L}_][${LETTER}]*(?:\\.[\\p{L}_][${LETTER}]*)*`,
@@ -77,6 +77,34 @@ export const languageOf = (file: string): string | undefined =>
   LANGUAGES.find((l) =>
     l.extensions.includes(path.posix.extname(file).toLowerCase())
   )?.id;
+
+/** Code without the strings the lexer does not know, such as `%w[a b]`. */
+const withoutLiterals = (code: string, opening: string) =>
+  code.replace(
+    new RegExp(
+      `${opening}(?:\\([^()]{0,2000}\\)|\\[[^[\\]]{0,2000}\\]|\\{[^{}]{0,2000}\\}|<[^<>]{0,2000}>|\\|[^|\\n]*\\||/(?:\\\\.|[^/\\\\\\n])*/)`,
+      'g'
+    ),
+    blank
+  );
+/** Code without raw strings with signs around them: `#"…"#`, `r##"…"##`. */
+function withoutRawStrings({ code, uncommented }: Lexed) {
+  let out = '';
+  let from = 0;
+  const unclosed = new Set<string>();
+  for (const m of uncommented.matchAll(/(#+)"/g)) {
+    const close = `"${m[1]}`;
+    if (m.index < from || unclosed.has(close)) continue;
+    const end = uncommented.indexOf(close, m.index + m[0].length);
+    if (end < 0) unclosed.add(close);
+    else {
+      out += code.slice(from, m.index) + blank(code.slice(m.index, end));
+      from = end + close.length;
+      out += blank(close);
+    }
+  }
+  return out + code.slice(from);
+}
 
 /** The strings that `pattern` stands before, with what it caught. */
 const stringsAfter = ({ code, strings }: Lexed, pattern: RegExp) =>
@@ -112,13 +140,28 @@ function goNames(code: string) {
 }
 
 /** Go code without its imports and interfaces: a method there looks like a
- * call. */
-const goCode = (code: string) =>
-  blank(code.slice(0, goBody(code))) +
-  code
-    .slice(goBody(code))
-    .replace(/\b(?:interface|struct)[ \t]*\{\s?\}/g, blank)
-    .replace(/\binterface[ \t]*\{[^{}]*\}/g, blank);
+ * call. An interface ends at its own closing brace, not at the first one. */
+function goCode(code: string) {
+  const start = goBody(code);
+  let out = '';
+  let from = start;
+  let depth = 0;
+  for (const m of code.matchAll(/\binterface[ \t]*\{|[{}]/g)) {
+    if (m.index < start) continue;
+    if (depth > 0) {
+      depth += m[0] === '}' ? -1 : 1;
+      if (depth > 0) continue;
+      out += blank(code.slice(from, m.index));
+      from = m.index;
+    } else if (m[0].length > 1) {
+      out += code.slice(from, m.index);
+      from = m.index;
+      depth = 1;
+    }
+  }
+  const rest = code.slice(from);
+  return blank(code.slice(0, start)) + out + (depth > 0 ? blank(rest) : rest);
+}
 /** Where the declarations start: every import stands before them. */
 const goBody = (code: string) => {
   const at = code.search(/^(?:func|type|var|const)\b/m);
@@ -155,6 +198,8 @@ const DECLARES = new Set(
     'mod def module defmodule func var protocol actor typealias'
   ).split(' ')
 );
+/** Words that can have type parameters after them or after their name. */
+const TYPED = new Set([...DECLARES, 'record', 'fun', 'static']);
 /** Variables, fields, keys, parameters and methods. A name with a small letter
  * must also be called each time: variables have such names too. */
 function ownNames({
@@ -167,7 +212,22 @@ function ownNames({
   const isWord = (t = '') => /^[\p{L}_]/u.test(t);
   // There an object needs `new`, so `Ask(` alone is a method.
   const callsWithNew = /\.(?:java|cs)$/.test(file);
+  // Inside `enum A { … }` and `class A< … >` a name is declared, not used.
+  let list: '' | 'enum' | 'members' | 'parameters' = '';
+  let last = '';
   tokens.forEach((name, i) => {
+    const previous = last;
+    if (name[0] !== '\n') last = name;
+    if (name === 'enum') list = 'enum';
+    else if (name === '{') list = list === 'enum' ? 'members' : '';
+    else if (name === '<' && TYPED.has(tokens[i - 2] ?? ''))
+      list = 'parameters';
+    else if (name === '<' && TYPED.has(previous)) list = 'parameters';
+    else if (name === '}' || (name === ';' && order)) list = '';
+    else if (name === '>' && list === 'parameters') list = '';
+    const isListed =
+      (list === 'members' && ['{', ',', 'case'].includes(previous)) ||
+      (list === 'parameters' && ['<', ','].includes(previous));
     const [before, next, after] = [tokens[i - 1], tokens[i + 1], tokens[i + 2]];
     if (!isWord(name) || before === '.' || before === '$') return;
     const isCall = next === '(';
@@ -184,7 +244,13 @@ function ownNames({
             (isCall && callsWithNew && before !== 'new'));
     const isNamed = !order && DECLARES.has(before);
     const isVariable = /^\p{Ll}/u.test(name) && !isCall && next !== '.';
-    if ([':=', '=', ':'].includes(next) || isDeclared || isNamed || isVariable)
+    if (
+      [':=', '=', ':'].includes(next) ||
+      isListed ||
+      isDeclared ||
+      isNamed ||
+      isVariable
+    )
       own.add(name);
   });
   return own;
@@ -343,7 +409,14 @@ function nestedNames(code: string, declaration: RegExp) {
 
 const RUBY_ENDS = /^__END__\r?$/m;
 function readRuby({ file, lexed }: { file: string; lexed: Lexed }) {
-  const code = withoutTextBlocks(lexed, /<<[~-]?["']?([A-Z]\w*)/)
+  const blocks = withoutTextBlocks(lexed, /<<[~-]?["']?([A-Z]\w*)/);
+  const strings = withoutLiterals(blocks, '%[wWiIqQr]?');
+  // A `/` after a sign or one of these words starts a pattern, no division.
+  const code = strings
+    .replace(
+      /((?:^|[(,=~|&![{]|\b(?:if|unless|when|and|or|not|return))[ \t]{0,9})\/(?:\\.|[^/\\\n])+\//gm,
+      blank
+    )
     .split(RUBY_ENDS, 1)[0]
     .replace(/::|&\./g, '.');
   const types = nestedNames(
@@ -374,7 +447,8 @@ function readRuby({ file, lexed }: { file: string; lexed: Lexed }) {
     code,
   };
 }
-function readElixir({ lexed: { code } }: { lexed: Lexed }) {
+function readElixir({ lexed }: { lexed: Lexed }) {
+  const code = withoutLiterals(lexed.code, '~[a-zA-Z]+');
   const imports = new Map<string, string>();
   for (const [, name, alias] of code.matchAll(
     /^[ \t]*alias[ \t]+([\w.]+)(?:,[ \t]*as:[ \t]*(\w+))?[ \t]*\r?$/gm
@@ -395,6 +469,7 @@ function readElixir({ lexed: { code } }: { lexed: Lexed }) {
     declares: types.map((t) => t.name),
     imports,
     open: [],
+    code,
   };
 }
 
@@ -424,7 +499,7 @@ function readRust({
   lexed: Lexed;
   project: Source | null;
 }) {
-  const code = lexed.code.replaceAll('::', '.');
+  const code = withoutRawStrings(lexed).replaceAll('::', '.');
   const { crate, home } = rustHome(file, project);
   const imports = new Map([['crate', crate]]);
   const open: string[] = [];
@@ -520,6 +595,17 @@ function readDart({
   return { names: [...dartTypes(code), ...names], home: file, imports, open };
 }
 
+function readSwift({ file, lexed }: { file: string; lexed: Lexed }) {
+  const code = withoutRawStrings(lexed);
+  return {
+    names: swiftNames(code),
+    home: swiftHome(file),
+    imports: new Map<string, string>(),
+    open: [...code.matchAll(SWIFT_IMPORT)].map((m) => m[1]),
+    code,
+  };
+}
+
 const RULES: Readonly<Record<string, Rule>> = {
   go: {
     manifest: 'go.mod',
@@ -551,12 +637,7 @@ const RULES: Readonly<Record<string, Rule>> = {
     read: readRust,
   },
   swift: {
-    read: ({ file, lexed: { code } }) => ({
-      names: swiftNames(code),
-      home: swiftHome(file),
-      imports: new Map(),
-      open: [...code.matchAll(SWIFT_IMPORT)].map((m) => m[1]),
-    }),
+    read: readSwift,
   },
   dart: {
     manifest: 'pubspec.yaml',
@@ -603,7 +684,7 @@ export function unitsOf(files: readonly Source[]): Unit[] {
         declares: [...new Set(declares)],
         nests: rule.nests ?? false,
         own: ownNames({ code: body, order: rule.order, file: f.file }),
-        words: new Set(code.match(WORD)),
+        words: new Set(lexed.code.match(WORD)),
         paths: new Set(code.match(PATH)),
       },
     ];
