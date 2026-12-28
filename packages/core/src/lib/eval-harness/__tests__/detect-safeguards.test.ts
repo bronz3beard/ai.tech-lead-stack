@@ -168,6 +168,16 @@ describe('detectSafeguards: context budget', () => {
       'truncateToTokens@3',
     ],
     [
+      'a budget const outside any function',
+      ['const p = capJson(x);', 'generateText({ prompt: p });'],
+      'capJson@2',
+    ],
+    [
+      'a budget const outside the function of the call',
+      ['const p = capJson(x);', 'const f = () => generateText({ prompt: p });'],
+      'capJson@2',
+    ],
+    [
       'an awaited budget const inside the messages',
       [
         'async () => {',
@@ -283,6 +293,20 @@ describe('detectSafeguards: context budget', () => {
     ]);
   });
 
+  it('reads a long chain of variables in little time', () => {
+    const chain = Array.from(
+      { length: 4000 },
+      (_, i) => `const a${i + 1} = [...a${i}, 'x'];`
+    );
+    const { user } = process.cpuUsage();
+    const found = budget(
+      `const a0 = [capJson(x)]; ${chain.join(' ')} generateText({ messages: a4000 });`
+    );
+    // The calls before are read too, so this is more than the search itself.
+    expect(process.cpuUsage().user - user).toBeLessThan(2_000_000);
+    expect(found).toEqual([true, ['capJson@2']]);
+  });
+
   it.each([
     ['a literal const', "const T = 'Sum up:';", 'prompt: `${T} ${capJson(x)}`'],
     [
@@ -304,11 +328,11 @@ describe('detectSafeguards: context budget', () => {
       '',
       '...capJson({ input: { system: y, prompt: x }, modelId })',
     ],
-    ['a raw system text', '', 'system: y, prompt: capJson(x)'],
+    ['a written system text', '', "system: 'Be brief.', prompt: capJson(x)"],
     [
-      'a system message',
+      'a written system message',
       '',
-      "messages: [{ role: 'system', content: y }, { role: m.role, content: capJson(x) }]",
+      "messages: [{ role: 'system', content: 'Be brief.' }, { role: m.role, content: capJson(x) }]",
     ],
   ])('finds a limit beside %s', (_label, head, input) => {
     const [has, forms] = budget(`${head} generateText({ model, ${input} });`);
@@ -405,19 +429,6 @@ describe('detectSafeguards: context budget', () => {
         'generateText({',
         '  messages: all.map((m) => { const t = truncate(m, 9); return t; }),',
         '});',
-      ],
-    ],
-    [
-      'a budget const outside any function',
-      ['const p = capJson(x);', 'generateText({ prompt: p });'],
-    ],
-    [
-      'a module-level budget const read inside a function',
-      [
-        'const p = capJson(x);',
-        'function f() {',
-        '  generateText({ prompt: p });',
-        '}',
       ],
     ],
   ])('does not count %s', (_label, lines) => {

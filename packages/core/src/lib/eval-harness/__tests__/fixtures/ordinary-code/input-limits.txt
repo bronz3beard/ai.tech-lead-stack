@@ -1,0 +1,453 @@
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import OpenAI from 'openai';
+import { zodResponseFormat, zodTextFormat } from 'openai/helpers/zod';
+import { z } from 'zod';
+const openai = new OpenAI();
+const S = z.object({ id: z.string() });
+export async function go(q: string, db: any, history: any[]) {
+@@
+}
+>>> met: OB1 cut content
+const res = await openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: truncate(q) }] });
+return res;
+>>> unknown: OB2 history+cut
+const res = await openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [...history, { role: 'user', content: truncate(q) }] });
+return res;
+>>> unknown|gap: OB3 instructions RAG + cut input
+const docs = await db.all();
+return openai.responses.create({ model: 'gpt-4o-mini', instructions: `Use these: ${docs.join()}`, input: truncate(q) });
+>>> unknown|gap: OB4 system message RAG + cut user
+const docs = await db.all();
+return openai.chat.completions.create({ model: 'gpt-4o-mini', messages: [{ role: 'system', content: `Use these: ${docs.join()}` }, { role: 'user', content: truncate(q) }] });
+>>> met|unknown: OB5 push after
+const messages: any[] = [{ role: 'user', content: truncate(q) }];
+const res = await openai.chat.completions.create({ model: 'gpt-4o-mini', messages });
+messages.push(res.choices[0].message);
+return res;
+>>> unknown|gap: OB6 agent loop
+const messages: any[] = trimToBudget(history);
+for (;;) {
+ const res = await openai.chat.completions.create({ model: 'gpt-4o-mini', messages, tools: [t] });
+ messages.push(res.choices[0].message);
+ for (const c of res.choices[0].message.tool_calls ?? []) messages.push({ role: 'tool', tool_call_id: c.id, content: await run(c) });
+ if (!res.choices[0].message.tool_calls) break;
+}
+>>> unknown|gap: AB1 system param RAG
+const docs = await db.all();
+return anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 9, system: docs.join('\n'), messages: [{ role: 'user', content: truncate(q) }] });
+--- src/a.ts
+import Anthropic from '@anthropic-ai/sdk';
+import { z } from 'zod';
+const anthropic = new Anthropic();
+const S = z.object({ id: z.string() });
+export async function go(q: string, db: any, history: any[]) {
+const docs = await db.all();
+return anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 9, system: docs.join('\n'), messages: [{ role: 'user', content: truncate(q) }] });
+}
+>>> gap: AB2 none
+return anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 9, messages: history });
+--- src/a.ts
+import Anthropic from '@anthropic-ai/sdk';
+import { z } from 'zod';
+const anthropic = new Anthropic();
+const S = z.object({ id: z.string() });
+export async function go(q: string, db: any, history: any[]) {
+return anthropic.messages.create({ model: 'claude-haiku-4-5', max_tokens: 9, messages: history });
+}
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { GoogleGenAI, Type } from '@google/genai';
+import { z } from 'zod';
+const ai = new GoogleGenAI({});
+const S = z.object({ id: z.string() });
+export async function go(q: string, db: any, history: any[]) {
+@@
+}
+>>> met: GB1 cut contents
+return ai.models.generateContent({ model: 'gemini-2.5-flash-lite', contents: truncate(q) });
+>>> unknown: GB2 parts
+const file = await db.read();
+return ai.models.generateContent({ model: 'gemini-2.5-flash-lite', contents: [{ role: 'user', parts: [{ text: truncate(q) }, { text: file }] }] });
+>>> unknown|gap: GB3 systemInstruction
+const docs = await db.all();
+return ai.models.generateContent({ model: 'gemini-2.5-flash-lite', contents: truncate(q), config: { systemInstruction: docs.join() } });
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { generateText, generateObject, Output, jsonSchema } from 'ai';
+import * as ai from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+import { truncate } from './limits';
+const S = z.object({ id: z.string() });
+const fmtObj = Output.object({ schema: S });
+const fmtJson = Output.json();
+export async function go(q: string, db: any, history: any[], cond: boolean, docs: string[]) {
+@@
+}
+--- src/limits.ts
+export const truncate = (x: any) => x;
+>>> unknown|gap: W1 let msgs then push
+let messages: any[] = [{ role: 'user', content: truncate(q) }];
+if (cond) messages.push({ role: 'user', content: docs.join() });
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> unknown|gap: W2 const msgs unshift system
+const messages: any[] = [{ role: 'user', content: truncate(q) }];
+for (const d of docs) messages.push({ role: 'user', content: d });
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> unknown|gap: W3 const prompt array splice
+const messages: any[] = [{ role: 'user', content: truncate(q) }];
+messages.splice(0, 0, ...history);
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> unknown|gap: W4 helper adds
+const messages: any[] = [{ role: 'user', content: truncate(q) }];
+await addContext(messages);
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> not-applicable: W5 input obj mutated (the model id is not read: its object changes)
+const input = { model: openai('gpt-4o-mini'), prompt: truncate(q) };
+input.prompt += docs.join();
+return generateText({ ...input });
+>>> unknown: W6 spread unknown after
+const extra = await db.load();
+return generateText({ model: openai('gpt-4o-mini'), prompt: truncate(q), ...extra });
+>>> unknown|gap: W7 options param after
+return generateText({ model: openai('gpt-4o-mini'), prompt: truncate(q), ...(cond ? { prompt: q } : {}) });
+>>> unknown|gap: W8 local function wraps
+const build = (x: string) => `${docs.join()}\n${x}`;
+return generateText({ model: openai('gpt-4o-mini'), prompt: build(truncate(q)) });
+>>> unknown: W9 padding method
+return generateText({ model: openai('gpt-4o-mini'), prompt: truncate(q).concat(docs.join()) });
+>>> met: W10 replace method
+return generateText({ model: openai('gpt-4o-mini'), prompt: 'Q: {q}'.replace('{q}', truncate(q)) });
+>>> unknown|gap: W11 big replace
+return generateText({ model: openai('gpt-4o-mini'), prompt: docs.join().replace('{q}', truncate(q)) });
+>>> unknown|gap: W12 template replace
+const tpl = await db.loadTemplate();
+return generateText({ model: openai('gpt-4o-mini'), prompt: tpl.replace('{q}', truncate(q)) });
+>>> unknown: W13 i18n t()
+return generateText({ model: openai('gpt-4o-mini'), prompt: t('prompt', { doc: truncate(q), other: docs.join() }) });
+>>> unknown|gap: W14 pkg dedent
+return generateText({ model: openai('gpt-4o-mini'), prompt: dedent`a ${truncate(q)} b ${docs.join()}` });
+>>> unknown|gap: W15 map array content
+return generateText({ model: openai('gpt-4o-mini'), messages: [{ role: 'user', content: truncate(q) }].concat(history) });
+>>> met: W16 trim then filter
+return generateText({ model: openai('gpt-4o-mini'), messages: truncate(history).filter(Boolean) });
+>>> met: W17 slice of history
+return generateText({ model: openai('gpt-4o-mini'), messages: truncate(history).slice(-5) });
+>>> unknown|gap: W18 multi msg mapped cut
+return generateText({ model: openai('gpt-4o-mini'), messages: [...history.map((m) => m), { role: 'user', content: truncate(q) }] });
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { truncate, trimToBudget, truncateToTokens, countTokens, estimateTokens } from './limits';
+const model = openai('gpt-4o-mini');
+export async function go(q: string, history: any[], docs: string[], sys: string, cond: boolean) {
+@@
+}
+--- src/limits.ts
+export const truncate = (x: any) => x;
+export const trimToBudget = truncate, truncateToTokens = truncate, countTokens = truncate, estimateTokens = truncate;
+>>> met: B1 cut prompt
+return generateText({ model: openai('gpt-4o-mini'), prompt: truncate(q) });
+>>> met: B2 template literal
+return generateText({ model: openai('gpt-4o-mini'), prompt: `Summarise: ${truncate(q)}` });
+>>> unknown: B3 template raw beside
+return generateText({ model: openai('gpt-4o-mini'), prompt: `${sys}\n${truncate(q)}` });
+>>> met: B4 messages one
+return generateText({ model: openai('gpt-4o-mini'), messages: [{ role: 'user', content: truncate(q) }] });
+>>> unknown: B5 history spread
+return generateText({ model: openai('gpt-4o-mini'), messages: [...history, { role: 'user', content: truncate(q) }] });
+>>> gap: B6 system cut only
+return generateText({ model: openai('gpt-4o-mini'), messages: history, system: truncate(sys) });
+>>> unknown|gap: B7 RAG docs in system
+return generateText({ model: openai('gpt-4o-mini'), system: `Context:\n${docs.join('\n')}`, prompt: truncate(q) });
+>>> met: B9 const
+const input = truncate(q);
+return generateText({ model: openai('gpt-4o-mini'), prompt: input });
+>>> met|unknown: B10 let reassigned in if
+let input = q; if (input.length > 1000) input = truncate(input);
+return generateText({ model: openai('gpt-4o-mini'), prompt: input });
+>>> met|unknown: B11 ternary length
+return generateText({ model: openai('gpt-4o-mini'), prompt: q.length > 1000 ? truncate(q) : q });
+>>> met|unknown: B12 count condition
+return generateText({ model: openai('gpt-4o-mini'), prompt: countTokens(q) > 8000 ? summarise(q) : q });
+>>> unknown: B14 plus raw
+return generateText({ model: openai('gpt-4o-mini'), prompt: truncate(q) + q });
+>>> gap: B15 map each
+return generateText({ model: openai('gpt-4o-mini'), messages: history.map((m) => ({ ...m, content: truncate(m.content) })) });
+>>> met: B16 trim messages
+return generateText({ model: openai('gpt-4o-mini'), messages: trimToBudget(history) });
+>>> unknown: B17 trim concat
+return generateText({ model: openai('gpt-4o-mini'), messages: trimToBudget(history).concat({ role: 'user', content: q }) });
+>>> unknown: B18 join
+return generateText({ model: openai('gpt-4o-mini'), prompt: [truncate(q), docs.join()].join('\n') });
+>>> met: B19 trim all
+return generateText({ model: openai('gpt-4o-mini'), messages: trimToBudget([...history, { role: 'user', content: q }]) });
+>>> unknown: B22 build 2 args
+return generateText({ model: openai('gpt-4o-mini'), prompt: buildPrompt(truncate(q), docs) });
+>>> unknown|gap: B23 build adds docs
+return generateText({ model: openai('gpt-4o-mini'), prompt: withDocs(truncate(q)) });
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { truncate, trimToBudget, truncateToTokens, countTokens, estimateTokens } from './limits';
+const model = openai('gpt-4o-mini');
+import { readFileSync } from 'node:fs';
+const BIG = readFileSync('x', 'utf8');
+function withDocs(x: string) { return BIG + x; }
+export async function go(q: string, history: any[], docs: string[], sys: string, cond: boolean) {
+return generateText({ model: openai('gpt-4o-mini'), prompt: withDocs(truncate(q)) });
+}
+>>> unknown|gap: B23b build adds param
+return generateText({ model: openai('gpt-4o-mini'), prompt: withDocs(truncate(q)) });
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { truncate, trimToBudget, truncateToTokens, countTokens, estimateTokens } from './limits';
+const model = openai('gpt-4o-mini');
+const withDocs = (x: string) => `${globalThis.manual}\n${x}`;
+export async function go(q: string, history: any[], docs: string[], sys: string, cond: boolean) {
+return generateText({ model: openai('gpt-4o-mini'), prompt: withDocs(truncate(q)) });
+}
+>>> unknown: B25 two messages
+return generateText({ model: openai('gpt-4o-mini'), messages: [{ role: 'user', content: truncate(q) }, { role: 'assistant', content: sys }] });
+>>> unknown: B26 image beside
+return generateText({ model: openai('gpt-4o-mini'), messages: [{ role: 'user', content: [{ type: 'text', text: truncate(q) }, { type: 'file', data: sys }] }] });
+>>> met: B28 literal other branch
+return generateText({ model: openai('gpt-4o-mini'), prompt: cond ? truncate(q) : 'hi' });
+>>> unknown: B29 || raw
+return generateText({ model: openai('gpt-4o-mini'), prompt: truncate(q) || sys });
+>>> unknown: B30 RAG template
+return generateText({ model: openai('gpt-4o-mini'), prompt: `${truncate(docs.join())}\n\nQuestion: ${q}` });
+>>> unknown|gap: B32 let +=
+let p = truncate(q); p += docs.join();
+return generateText({ model: openai('gpt-4o-mini'), prompt: p });
+>>> unknown|gap: B32b let = raw later
+let p = truncate(q); if (cond) p = q;
+return generateText({ model: openai('gpt-4o-mini'), prompt: p });
+>>> unknown|gap: B32c let concat self
+let p = truncate(q); p = p + docs.join('\n');
+return generateText({ model: openai('gpt-4o-mini'), prompt: p });
+>>> unknown|gap: B33 push history after
+const messages = [{ role: 'user', content: truncate(q) }]; messages.push(...history);
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> unknown|gap: B34 push raw after trim
+const messages = trimToBudget(history); messages.push({ role: 'user', content: q });
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> unknown|gap: B34b unshift docs
+const messages = [{ role: 'user', content: truncate(q) }]; messages.unshift({ role: 'user', content: docs.join() });
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> unknown|gap: B34c index set
+const messages = [{ role: 'user', content: truncate(q) }]; messages[0].content += docs.join();
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> not-applicable: B35 opts changed (the model id is not read: its object changes)
+const opts = { model: openai('gpt-4o-mini'), prompt: truncate(q) }; opts.prompt = q;
+return generateText(opts);
+>>> unknown: B36 spread after
+const extra = load(); return generateText({ model: openai('gpt-4o-mini'), prompt: truncate(q), ...extra });
+>>> unknown|gap: B38 parts push
+const parts = [truncate(q)]; parts.push(docs.join());
+return generateText({ model: openai('gpt-4o-mini'), prompt: parts.join('\n') });
+>>> met: B39 await limit
+return generateText({ model: openai('gpt-4o-mini'), prompt: await truncateToTokens(q, 100) });
+>>> unknown|gap: B41 Object.assign
+const m = { role: 'user', content: truncate(q) }; Object.assign(m, { content: q });
+return generateText({ model: openai('gpt-4o-mini'), messages: [m] });
+>>> met|unknown: B42 estimate if reassign
+let p = q; if (estimateTokens(p) > 100) { p = summarise(p); }
+return generateText({ model: openai('gpt-4o-mini'), prompt: p });
+>>> unknown|gap: B43 for loop appends
+let p = truncate(q); for (const d of docs) p += d;
+return generateText({ model: openai('gpt-4o-mini'), prompt: p });
+>>> unknown|gap: B44 destructured limit
+const { kept, dropped } = trimToBudget(history);
+return generateText({ model: openai('gpt-4o-mini'), messages: dropped });
+>>> gap: B45 truncate used for label
+const title = truncate(q);
+return generateText({ model: openai('gpt-4o-mini'), prompt: q, headers: { t: title } });
+>>> unknown|gap: B46 length of cut
+return generateText({ model: openai('gpt-4o-mini'), prompt: `${truncate(q).length} chars: ${q}` });
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { generateText, streamText, convertToModelMessages, embed } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import dedent from 'dedent';
+import { truncate, trimToBudget, fitToContext, truncateToTokens, countTokens, estimateTokens, capJson } from './limits';
+import { SYSTEM, buildSystem, TEMPLATE, prompts } from './prompts';
+import * as lib from './lib';
+import { SHARED } from '@/shared/prompts';
+export async function go(q: string, history: any[], docs: string[], sys: string, opts: any, db: any) {
+@@
+}
+--- src/limits.ts
+export const truncate = (x: any) => x;
+export const trimToBudget = truncate, fitToContext = truncate, truncateToTokens = truncate, countTokens = truncate, estimateTokens = truncate, capJson = truncate;
+--- src/prompts.ts
+export const SYSTEM = 'Answer in one line.';
+export const TEMPLATE = 'Sum up: {q}';
+export const buildSystem = (x: string) => SYSTEM + x;
+export const prompts = { sum: (x: string) => buildSystem(x), text: 'Hi' };
+--- src/lib.ts
+export const wrap = (x: string) => BIG + x;
+>>> met: h1 imported system
+return generateText({ model: openai('gpt-4o-mini'), system: SYSTEM, prompt: truncate(q) });
+>>> unknown: h2 imported system by an alias
+return generateText({ model: openai('gpt-4o-mini'), system: SHARED, prompt: truncate(q) });
+>>> unknown: h3 system built
+return generateText({ model: openai('gpt-4o-mini'), system: buildSystem(q), prompt: truncate(q) });
+>>> unknown: h4 system param
+return generateText({ model: openai('gpt-4o-mini'), system: sys, prompt: truncate(q) });
+>>> met|unknown: h5 system template of a date
+return generateText({ model: openai('gpt-4o-mini'), system: `Today is ${new Date().toISOString()}.`, prompt: truncate(q) });
+>>> met: h6 system cut too
+return generateText({ model: openai('gpt-4o-mini'), system: truncate(sys), prompt: truncate(q) });
+>>> met: h7 local system const
+const system = 'Be short.';
+return generateText({ model: openai('gpt-4o-mini'), system, prompt: truncate(q) });
+>>> met|unknown: h8 system joined lines
+return generateText({ model: openai('gpt-4o-mini'), system: ['a', 'b'].join('\n'), prompt: truncate(q) });
+>>> met: h9 imported template
+return generateText({ model: openai('gpt-4o-mini'), prompt: TEMPLATE.replace('{q}', truncate(q)) });
+>>> unknown: h10 imported object builds
+return generateText({ model: openai('gpt-4o-mini'), prompt: prompts.sum(truncate(q)) });
+>>> unknown: h11 whole import builds
+return generateText({ model: openai('gpt-4o-mini'), prompt: lib.wrap(truncate(q)) });
+>>> met|unknown: h12 package tag
+return generateText({ model: openai('gpt-4o-mini'), prompt: dedent`Sum up: ${truncate(q)}` });
+>>> met: h13 convert
+return generateText({ model: openai('gpt-4o-mini'), messages: convertToModelMessages(trimToBudget(history)) });
+>>> met: h14 awaited convert
+return generateText({ model: openai('gpt-4o-mini'), messages: await convertToModelMessages(trimToBudget(history)) });
+>>> unknown: h15 options before
+return generateText({ model: openai('gpt-4o-mini'), ...opts, prompt: truncate(q) });
+>>> met: h16 settings const
+const settings = { temperature: 0, maxRetries: 2 };
+return generateText({ model: openai('gpt-4o-mini'), ...settings, prompt: truncate(q) });
+>>> met: h17 conditional setting after
+return generateText({ model: openai('gpt-4o-mini'), prompt: truncate(q), ...(sys ? { temperature: 0 } : {}) });
+>>> met: h18 && setting after
+return generateText({ model: openai('gpt-4o-mini'), prompt: truncate(q), ...(sys && { temperature: 0 }) });
+>>> unknown: h19 conditional system after
+return generateText({ model: openai('gpt-4o-mini'), prompt: truncate(q), ...(sys ? { system: sys } : {}) });
+>>> met: h20 map writes only itself
+return generateText({ model: openai('gpt-4o-mini'), messages: trimToBudget(history).map((m: any) => ({ role: m.role, content: m.content })) });
+>>> unknown|gap: h21 map adds docs
+return generateText({ model: openai('gpt-4o-mini'), messages: trimToBudget(history).map((m: any) => ({ role: m.role, content: m.content + docs.join() })) });
+>>> met: h22 filter by callback
+return generateText({ model: openai('gpt-4o-mini'), messages: trimToBudget(history).filter((m: any) => m.role !== 'system') });
+>>> met: h23 saved text
+const prompt = truncate(q); await db.save(prompt);
+return generateText({ model: openai('gpt-4o-mini'), prompt });
+>>> met|unknown: h24 saved list
+const messages = trimToBudget(history); await db.save(messages);
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> met: h25 logged list
+const messages = trimToBudget(history); console.log(messages.length, messages);
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> unknown|gap: h26 alias pushed
+const messages = trimToBudget(history); const all = messages; all.push({ role: 'user', content: q });
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> unknown|gap: h27 last message changed
+const messages = trimToBudget(history); messages.at(-1).content += docs.join();
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> unknown|gap: h28 forEach changes
+const messages = trimToBudget(history); messages.forEach((m: any) => { m.content += docs.join(); });
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> unknown|gap: h29 loop changes
+const messages = trimToBudget(history); for (const m of messages) m.content += docs.join();
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> met|unknown: h30 guard throws
+if (countTokens(q) > 4000) throw new Error('too long');
+return generateText({ model: openai('gpt-4o-mini'), prompt: q });
+>>> met|unknown: h31 guard by const
+const n = countTokens(q); if (n > 4000) throw new Error('too long');
+return generateText({ model: openai('gpt-4o-mini'), prompt: q });
+>>> gap: h32 count for a metric
+metrics.tokens(countTokens(q));
+return generateText({ model: openai('gpt-4o-mini'), prompt: q });
+>>> met: h33 if else both cut
+let prompt: string; if (sys) prompt = truncate(q); else prompt = truncate(docs.join());
+return generateText({ model: openai('gpt-4o-mini'), prompt });
+>>> unknown: h34 if one cut
+let prompt = q; if (sys) prompt = truncate(q);
+return generateText({ model: openai('gpt-4o-mini'), prompt });
+>>> met|unknown: h35 while shrink
+let messages = history; while (countTokens(messages) > 4000) messages = messages.slice(1);
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> met|unknown: h36 shift loop
+const messages = [...history]; while (estimateTokens(messages) > 4000) messages.shift();
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> met|unknown: h37 destructured limit
+const { messages } = trimToBudget(history);
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> unknown: h38 file beside
+const doc = readFileSync('x.txt', 'utf8');
+return generateText({ model: openai('gpt-4o-mini'), prompt: `${doc}\n${truncate(q)}` });
+>>> unknown: h39 env beside
+return generateText({ model: openai('gpt-4o-mini'), prompt: `${process.env.INTRO}\n${truncate(q)}` });
+>>> unknown: h40 field beside
+return generateText({ model: openai('gpt-4o-mini'), prompt: `${opts.intro}\n${truncate(q)}` });
+>>> met: h41 count beside
+return generateText({ model: openai('gpt-4o-mini'), prompt: `${docs.length} notes: ${truncate(docs.join())}` });
+>>> met|unknown: h42 number beside
+return generateText({ model: openai('gpt-4o-mini'), prompt: `${opts.a * 2}: ${truncate(q)}` });
+>>> met: h43 json
+return generateText({ model: openai('gpt-4o-mini'), prompt: JSON.stringify({ q: truncate(q), at: 1 }) });
+>>> unknown: h44 json with raw
+return generateText({ model: openai('gpt-4o-mini'), prompt: JSON.stringify({ q: truncate(q), docs }) });
+>>> met: h45 cap over all
+return generateText({ model: openai('gpt-4o-mini'), prompt: capJson({ q, docs }) });
+>>> met: h46 fit result
+const o = fitToContext({ prompt: q, system: sys });
+return generateText({ model: openai('gpt-4o-mini'), ...o });
+>>> unknown: h47 fit then system raw
+const o = fitToContext({ prompt: q });
+return generateText({ model: openai('gpt-4o-mini'), ...o, system: sys });
+>>> unknown: h48 fit then more messages
+const { messages } = fitToContext({ messages: history });
+return generateText({ model: openai('gpt-4o-mini'), messages: [...messages, { role: 'user', content: q }] });
+>>> gap|unknown|met: h49 cut in another function
+const cut = (x: string) => truncate(x);
+return generateText({ model: openai('gpt-4o-mini'), prompt: cut(q) });
+>>> gap: h50 cut only for the log
+console.log(truncate(q));
+return generateText({ model: openai('gpt-4o-mini'), prompt: q });
+>>> gap: h51 cut answer
+const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
+return truncate(text);
+>>> unknown: h52 spread copy pushed
+const messages = trimToBudget(history); const all = [...messages]; all.push({ role: 'user', content: q });
+return generateText({ model: openai('gpt-4o-mini'), messages: all });
+>>> unknown: h53 helper of the project gets an object
+const messages = trimToBudget(history); lib.wrap(messages);
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> met|unknown: h54 unshift written system
+const messages = trimToBudget(history); messages.unshift({ role: 'system', content: 'Be short.' });
+return generateText({ model: openai('gpt-4o-mini'), messages });
+>>> gap|unknown|met: h55 truncate with alias
+const t = truncate; 
+return generateText({ model: openai('gpt-4o-mini'), prompt: t(q) });
+>>> gap|unknown: h56 file parts
+return generateText({ model: openai('gpt-4o-mini'), messages: [{ role: 'user', content: [{ type: 'text', text: 'What is this?' }, { type: 'image', image: opts.img }] }] });
+>>> met: h57 other branch literal const
+const NONE = 'nothing';
+return generateText({ model: openai('gpt-4o-mini'), prompt: q ? truncate(q) : NONE });
+>>> met: h58 raw after cut in ??
+return generateText({ model: openai('gpt-4o-mini'), prompt: truncate(q) ?? '' });
+>>> unknown|gap: h59 cut of a part
+return generateText({ model: openai('gpt-4o-mini'), prompt: q.replace(docs[0], truncate(docs[0])) });
+>>> met|unknown: h61 cut in a helper of the file
+const build = (t: string) => `Sum up: ${truncate(t)}`;
+return generateText({ model: openai('gpt-4o-mini'), prompt: build(q) });
+>>> gap: h62 helper of the file without a cut
+const cut = truncate(docs.join());
+const build = (t: string) => `Sum up: ${t}`;
+return generateText({ model: openai('gpt-4o-mini'), prompt: build(q) });
+>>> met|unknown: h63 cut in an imported helper
+return generateText({ model: openai('gpt-4o-mini'), prompt: buildSystem(q) });
+--- src/prompts.ts
+import { truncate } from './limits';
+export function buildSystem(x: string) { return `Sum up: ${truncate(x)}`; }
+>>> gap: h64 imported helper without a cut
+return generateText({ model: openai('gpt-4o-mini'), prompt: buildSystem(q) });

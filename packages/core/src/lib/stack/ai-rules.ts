@@ -254,7 +254,7 @@ export const PARSED_SDKS: readonly ParsedSdk[] = [
       {
         ...GOOGLE_CONFIG,
         calls: ['models.generateContent', 'models.generateContentStream'],
-        input: ['contents'],
+        input: ['contents', 'config.systemInstruction'],
       },
       { calls: ['models.embedContent'], embedding: true, input: ['contents'] },
       {

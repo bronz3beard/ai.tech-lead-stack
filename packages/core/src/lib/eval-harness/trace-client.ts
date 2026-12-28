@@ -108,6 +108,35 @@ export function importOf(sf: ts.SourceFile, local: string) {
   return null;
 }
 
+/** Where a name is imported from, also one for a whole file. */
+export const specifierOf = (id: ts.Identifier): string | undefined =>
+  importsOf(id.getSourceFile()).find(
+    (r) =>
+      r.defaultName === id.text ||
+      r.namespace === id.text ||
+      r.named.some((n) => n.local === id.text)
+  )?.specifier;
+
+interface Imported {
+  id: ts.Identifier;
+  sources: Sources;
+}
+/** The scanned file that an imported name comes from. */
+export function importedFile({ id, sources }: Imported) {
+  const sf = id.getSourceFile();
+  const specifier = specifierOf(id);
+  const file =
+    specifier &&
+    resolveImport({ from: sf.fileName, specifier, files: sources });
+  return file ? sources.get(file) : undefined;
+}
+/** The value of an imported name, when a scanned file exports it. */
+export function importedValue(from: Imported): ts.Expression | undefined {
+  const file = importedFile(from);
+  const as = importOf(from.id.getSourceFile(), from.id.text);
+  return file && as ? exportsOf(file).get(as.name) : undefined;
+}
+
 /** Follows names to what they stand for; at most `hops` relative imports. */
 export function originOf({
   node,
@@ -140,17 +169,11 @@ export function originOf({
   if (!from) return null;
   const { specifier } = from.ref;
   if (isPackage(specifier)) return { specifier, name: from.name };
-  const file = resolveImport({
-    from: sf.fileName,
-    specifier,
-    files: sources,
-  });
-  const target = file && hops > 0 ? sources.get(file) : undefined;
-  const value = target && exportsOf(target).get(from.name);
+  const value = hops > 0 ? importedValue({ id: x, sources }) : undefined;
   return value
     ? originOf({
         node: value,
-        sf: target,
+        sf: value.getSourceFile(),
         sources,
         hops: hops - 1,
         steps: steps - 1,

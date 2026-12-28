@@ -4,9 +4,9 @@
  */
 import ts from 'typescript';
 
-import { enclosingFunction, importsOf, oncePer, unwrap } from './ast';
+import { enclosingFunction, oncePer, unwrap } from './ast';
 import { declarationOf } from './classify-provider';
-import { importOf, isPackage } from './trace-client';
+import { importOf, isPackage, specifierOf } from './trace-client';
 import { isAssignment, readsAfter } from './variables';
 
 /** The methods of a schema that check a value. */
@@ -58,16 +58,29 @@ export function checkedBy(call: ts.CallExpression): ts.Expression | undefined {
   if (!SCHEMA_CHECKS.has(nameOf(call.expression))) return undefined;
   const e = unwrap(call.expression);
   const root = ts.isPropertyAccessExpression(e) ? unwrap(e.expression) : e;
-  if (ts.isIdentifier(root) && declarationOf(root) === undefined) {
-    const sf = call.getSourceFile();
-    const from =
-      importOf(sf, root.text)?.ref ??
-      importsOf(sf).find((r) => r.namespace === root.text);
-    if (from?.specifier === VALIBOT) return call.arguments[1];
-  }
+  if (
+    ts.isIdentifier(root) &&
+    declarationOf(root) === undefined &&
+    specifierOf(root) === VALIBOT
+  )
+    return call.arguments[1];
   return ts.isPropertyAccessExpression(e) && !isFormatParse(e)
     ? call.arguments[0]
     : undefined;
+}
+
+/** Functions of the language that give what they got in another form. */
+export const KEEPS =
+  /^(?:String|Number|Boolean|structuredClone|(?:JSON|Object|Array|Promise|Buffer)\.\w+)$/;
+/** `f` for `f(…)` and `a.f` for `a.f(…)`, when both are of the language. */
+export function globalName(call: ts.CallExpression): string {
+  const e = unwrap(call.expression);
+  const root = ts.isPropertyAccessExpression(e) ? e.expression : e;
+  const isGlobal =
+    ts.isIdentifier(root) &&
+    declarationOf(root) === undefined &&
+    !specifierOf(root);
+  return isGlobal ? e.getText() : '';
 }
 
 /** The code in `node`, or all that runs after it. It runs only when the check

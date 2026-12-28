@@ -10,15 +10,15 @@ import {
   checkedBy,
   type Cover,
   coverOf,
+  globalName,
   isError,
   isFormatParse,
   isLog,
+  KEEPS,
   nameOf,
   outerOf,
   regionsOf,
 } from './checks';
-import { declarationOf } from './classify-provider';
-import { importOf } from './trace-client';
 import { historyOf, isAssignment, isEmpty } from './variables';
 
 /** They run a function again and give what it gave. */
@@ -43,9 +43,6 @@ const TOOL =
 /** The input of a tool: data already. */
 const INPUT = /^(?:input|args)$/;
 
-/** Functions of the language that give what they got in another form. */
-const KEEPS =
-  /^(?:String|Number|Boolean|structuredClone|(?:JSON|Object|Array|Promise|Buffer)\.\w+)$/;
 /** Methods that change a list, and give nothing of it. */
 const ADDS = /^(?:push|unshift|add|set|append)$/;
 /** Methods that say where something is in a text. */
@@ -91,17 +88,6 @@ interface Followed {
 
 /** How many steps the calls of one file may take together. */
 const stepsLeft = oncePer((_: ts.SourceFile) => ({ left: 2_000_000 }));
-
-/** `f` for `f(…)` and `a.f` for `a.f(…)`, when both are of the language. */
-function globalName(call: ts.CallExpression): string {
-  const e = unwrap(call.expression);
-  const root = ts.isPropertyAccessExpression(e) ? e.expression : e;
-  const isGlobal =
-    ts.isIdentifier(root) &&
-    declarationOf(root) === undefined &&
-    !importOf(call.getSourceFile(), root.text);
-  return isGlobal ? e.getText() : '';
-}
 
 const isWritten = (e: ts.Node): e is ts.ArrowFunction | ts.FunctionExpression =>
   ts.isArrowFunction(e) || ts.isFunctionExpression(e);

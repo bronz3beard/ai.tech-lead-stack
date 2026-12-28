@@ -36,15 +36,17 @@ const isScope = (n: ts.Node) =>
 
 /** Where a name is written that declares `id`: of a variable, a parameter or a
  * loop. */
-function writtenAt(id: ts.Identifier): ts.BindingName | undefined {
-  const d = declarationOf(id);
-  if (d !== null) return d?.name;
-  for (let n: ts.Node | undefined = id.parent; n; n = n.parent) {
-    const own = ownDeclarations(n).find((b) => namesIn(b).includes(id.text));
-    if (own) return own;
+export const writtenAt = oncePer(
+  (id: ts.Identifier): ts.BindingName | undefined => {
+    const d = declarationOf(id);
+    if (d !== null) return d?.name;
+    for (let n: ts.Node | undefined = id.parent; n; n = n.parent) {
+      const own = ownDeclarations(n).find((b) => namesIn(b).includes(id.text));
+      if (own) return own;
+    }
+    return undefined;
   }
-  return undefined;
-}
+);
 
 /** Where each variable of a file is read, and where it is set again. */
 const usesIn = oncePer((sf: ts.SourceFile) => {

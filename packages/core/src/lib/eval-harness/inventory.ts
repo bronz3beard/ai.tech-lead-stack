@@ -152,7 +152,7 @@ export async function buildInventory({
           ...sdk,
           provider: classifyProvider({ sf, call, candidates }),
           modelId: modelIdOf({ sf, call }),
-          ...detectSafeguards({ sf, call }),
+          ...detectSafeguards({ sf, call, sources: byFile }),
         },
       })),
       ...direct
@@ -162,7 +162,7 @@ export async function buildInventory({
             call,
             touchpoint: {
               ...facts,
-              ...detectSafeguards({ sf, call, options }),
+              ...detectSafeguards({ sf, call, options, sources: byFile }),
             },
           })
         ),

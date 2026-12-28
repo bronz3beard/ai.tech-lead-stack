@@ -9,6 +9,7 @@ import { lineOf, objectKeys } from './ast';
 import { contextBudget, type InputOptions } from './input-limits';
 import type { Touchpoint } from './inventory-schema';
 import { parseOfResult, RETRY_WRAPPERS } from './result-uses';
+import type { Sources } from './trace-client';
 
 type Evidence = Touchpoint['safeguardEvidence'][number];
 
@@ -87,17 +88,19 @@ export function detectSafeguards({
   sf,
   call,
   options = AI_SDK_INPUT,
+  sources,
 }: {
   sf: ts.SourceFile;
   call: ts.CallExpression;
   options?: InputOptions;
+  sources?: Sources;
 }): Pick<Touchpoint, 'hasRetry' | 'hasContextBudget' | 'safeguardEvidence'> {
   const keys = objectKeys(call.arguments[0]);
   const repair = REPAIR_KEYS.find((k) => keys.includes(k));
   const retry: Evidence | null = repair
     ? { safeguard: 'retry', form: repair, line: lineOf(sf, call) }
     : (retryWrapper(sf, call) ?? loopRetry(sf, call));
-  const evidence = [retry, contextBudget({ call, ...options })].filter(
+  const evidence = [retry, contextBudget({ call, sources, ...options })].filter(
     (e): e is Evidence => e !== null
   );
   return {
