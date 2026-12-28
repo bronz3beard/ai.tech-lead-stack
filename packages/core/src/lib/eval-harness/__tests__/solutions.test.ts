@@ -359,9 +359,41 @@ describe('the prompt check', () => {
     expect(verdict({ '.ai/skills/README.md': '# Skills\n' }).status).toBe(1);
   });
 
-  it('reads only SKILL.md in a skill folder', () => {
+  it('reads only SKILL.md in the folder of each skill', () => {
     const files = { [SKILL]: PROMPT, '.claude/skills/review/more.md': 'x' };
-    expect(verdict(files, '.claude/skills/review').status).toBe(0);
+    expect(verdict(files, '.claude/skills').status).toBe(0);
+    const second = { '.claude/skills/deploy/SKILL.md': 'Do it.\n' };
+    const { output } = verdict({ ...files, ...second }, '.claude/skills');
+    expect(output).toContain('.claude/skills/deploy/SKILL.md: name is missing');
+  });
+
+  it.each([
+    ['.claude/skills/x$(touch LIVE)/SKILL.md', true],
+    ['.claude/skills/x;touch LIVE;/SKILL.md', true],
+    ['.claude/skills/my skill/SKILL.md', true],
+    ['.ai/x$(touch LIVE)-skills/a.md', false],
+    ['.ai/my team-skills/a.md', false],
+  ])('never lets a shell read %s as a command', async (file, hasCommand) => {
+    const repo = { [file]: PROMPT, 'package.json': PKG };
+    const place = { class: 'prompt', file, line: 1 } as const;
+    const solution = solutionFor({ place, requirement: 'CL-TYPE' });
+    const row = { cls: 'prompt', requirement: 'CL-TYPE', file, repo } as const;
+    const built = paste(row, solution);
+    const command = JSON.parse(built['package.json']).scripts[
+      'validate:prompts'
+    ];
+    expect(command !== undefined).toBe(hasCommand);
+    expect(solution.files[1].code).not.toContain('LIVE');
+    if (!hasCommand) return;
+    expect(await gapsIn(built)).not.toContain(`${file} CL-TYPE`);
+    const run = `import { execSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+execSync(${JSON.stringify(command)});
+console.log(existsSync('LIVE'));`;
+    expect(runNode({ ...built, 'run.mjs': run }, 'run.mjs')).toEqual({
+      status: 0,
+      output: 'false\n',
+    });
   });
 });
 

@@ -630,7 +630,9 @@ eval or a run of the judge, the pasted files alone leave the gap open. The code
 is for TypeScript and JavaScript; for a place in another language the recipe
 says that there is no code yet. A path with a quote, a backslash, a line break
 or a sign that does not show gets no code in any language, because it could turn
-into code of its own.
+into code of its own. A command names a folder only when its name has nothing
+but letters, digits and `_ . / @ -`; for any other the recipe says what to add
+by hand.
 
 | Missing              | Place                    | What to build                                                                         |
 | -------------------- | ------------------------ | ------------------------------------------------------------------------------------- |

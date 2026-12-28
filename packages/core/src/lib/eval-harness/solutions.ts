@@ -9,6 +9,7 @@ import ts from 'typescript';
 
 import { MODELS } from '../ai/constants';
 import type { Touchpoint } from './inventory-schema';
+import { placeOf } from './prompt-names';
 import { isParsed } from './required-controls';
 
 export interface Solution {
@@ -64,32 +65,37 @@ const Answer = z.object({ replaceWithYourFields: z.string() });
 // Then take the comment off this check, and use only "answer" from here on:
 // const answer = Answer.parse(JSON.parse(run.stdout.toString()));`;
 
-const CHECK_PROMPTS = `import { readdirSync, readFileSync } from 'node:fs';
+const CHECK_PROMPTS = `import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 let checked = 0;
 let bad = 0;
-for (const folder of process.argv.slice(2)) {
-  const pages = readdirSync(folder).filter((f) => f.endsWith('.md') && f !== 'README.md');
-  // Other pages in a skill's folder are not prompts.
-  for (const name of pages.includes('SKILL.md') ? ['SKILL.md'] : pages) {
+for (const folder of process.argv.slice(2))
+  for (const name of readdirSync(folder)) {
+    // A skill is a folder with a SKILL.md. Its other pages are not prompts.
+    const skill = \`\${folder}/\${name}/SKILL.md\`;
+    const file = existsSync(skill) ? skill : \`\${folder}/\${name}\`;
+    if (!file.endsWith('.md') || name === 'README.md') continue;
     checked += 1;
-    const text = readFileSync(\`\${folder}/\${name}\`, 'utf8');
+    const text = readFileSync(file, 'utf8');
     const head = /^---\\r?\\n([^]*?)\\r?\\n---/.exec(text)?.[1] ?? '';
     for (const key of ['name', 'description'])
       if (!new RegExp(\`^\${key}:[ \\\\t]*["']*[^\\\\s"']\`, 'm').test(head)) {
-        console.error(\`\${folder}/\${name}: \${key} is missing\`);
+        console.error(\`\${file}: \${key} is missing\`);
         bad += 1;
       }
   }
-}
 if (checked === 0) console.error('No prompt was found: name their folder in package.json.');
 process.exitCode = bad > 0 || checked === 0 ? 1 : 0;`;
 
 /** A line for "scripts" in `package.json`. */
 const script = (key: string, command: string) => ({
   path: 'package.json',
-  code: `// In "scripts":\n"${key}": "${command}"`,
+  code: `// In "scripts":\n${JSON.stringify(key)}: ${JSON.stringify(command)}`,
 });
+
+/** A command and a workflow read such a path as itself. Any other one could
+ * start a program there, or be two paths. */
+const isPlain = (file: string) => /^(?!-)[\w./@-]+$/.test(file);
 
 /** A workflow that runs `steps`, the last one being the check. */
 const workflow = (...steps: string[]) => ({
@@ -432,13 +438,24 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
   'prompt CL-TYPE': {
     need: 'harness',
     title: 'Check the prompt files with a script',
-    files: ({ file }) => [
-      { path: 'scripts/validate-prompts.mjs', code: CHECK_PROMPTS },
-      script(
-        'validate:prompts',
-        `node scripts/validate-prompts.mjs ${path.posix.dirname(file)}`
-      ),
-    ],
+    files: ({ file }) => {
+      // Every skill has a folder of its own: the one that holds them all.
+      const { dir } = placeOf(file);
+      return [
+        { path: 'scripts/validate-prompts.mjs', code: CHECK_PROMPTS },
+        isPlain(dir)
+          ? script(
+              'validate:prompts',
+              `node scripts/validate-prompts.mjs ${dir}`
+            )
+          : {
+              path: 'package.json',
+              code: `// There is no command here: the name of the folder has a sign in it that a shell
+// may read as something else. Rename the folder, or add the script
+// "validate:prompts" yourself: node scripts/validate-prompts.mjs '<the folder>'`,
+            },
+      ];
+    },
     doneWhen:
       'Every folder with prompts is named in the command, and a prompt without a description makes it exit 1.',
   },
