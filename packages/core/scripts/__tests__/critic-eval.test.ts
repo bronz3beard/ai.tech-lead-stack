@@ -1,4 +1,11 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { JUDGE_MODEL, measureCritic } from '../critic-labels';
@@ -21,6 +28,9 @@ const CRITIQUE = JSON.stringify({
   passed: true,
   actionableFix: '',
 });
+
+/** A calibration file with no record yet: valid, and easy to recognise. */
+const OLD = '{"version":1,"records":[]}';
 
 const saved = process.env;
 let root: string;
@@ -112,6 +122,25 @@ it('--model with an unknown name stops: no call, nothing written', async () => {
   );
   expect(calls).toEqual([]);
   expect(existsSync(path.join(root, '.ai'))).toBe(false);
+});
+
+it('a run that breaks off keeps the old measurement', async () => {
+  await measureCritic(['--model', 'small:4b'], run);
+  const files = [
+    '.ai/judge-calibration.json',
+    'defect-library/critic-labels/small-4b.jsonl',
+  ];
+  for (const file of files) writeFileSync(path.join(root, file), OLD);
+  const answer = jest.mocked(fetch).getMockImplementation()!;
+  let asked = 0;
+  jest
+    .mocked(fetch)
+    .mockImplementation(async (...args) =>
+      ++asked < 4 ? answer(...args) : new Response('no', { status: 400 })
+    );
+  await expect(measureCritic(['--model', 'small:4b'], run)).rejects.toThrow();
+  expect(asked).toBe(4);
+  expect(files.map(read)).toEqual([OLD, OLD]);
 });
 
 it('with a key it asks the model the record names', async () => {
