@@ -131,5 +131,65 @@ public class ${name}
     'uses: actions/setup-dotnet@v6\nwith: { dotnet-version: 10.x } # the version of this project',
     `run: dotnet test${place.marker ? '' : ` ${testsOf(place)?.folder ?? 'tests'}`}`,
   ],
-  eval: () => '',
+  eval: (place) => {
+    const start = startOf(place);
+    if (typeof start === 'string') return start;
+    const name = `${pascal(place.name)}Eval`;
+    return [
+      {
+        path: `${start.folder}/${name}.cs`,
+        code: `${start.needs}// ${runWith(place, `dotnet test ${start.folder} -e RUN_EVALS=1 --filter ${name}`)}
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Xunit;
+${start.open}
+public class ${name}
+{
+    static Task<string> Answer(string question)
+    {
+        // Call the method that makes the model call here, in place of the line that stops:
+        // return ${place.name}.AskAsync(question);
+        throw new NotImplementedException("${NOT_WRITTEN}");
+    }
+
+    record Case(string Id, string Input, string[] Must, string[] MustNot);
+
+    /// <summary>Calls the real model, so a run of all tests leaves it out.</summary>
+    class EvalFactAttribute : FactAttribute
+    {
+        public EvalFactAttribute()
+        {
+            if (Environment.GetEnvironmentVariable("RUN_EVALS") != "1") Skip = "It runs with RUN_EVALS=1.";
+        }
+    }
+
+    [EvalFact]
+    public async Task KnownCases()
+    {
+        // Write your own cases in this file. The tests run in a folder below it:
+        var file = "${place.cases}";
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(folder.FullName, file)))
+            folder = folder.Parent ?? throw new FileNotFoundException(file);
+        var json = File.ReadAllText(Path.Combine(folder.FullName, file));
+        var cases = JsonSerializer.Deserialize<Case[]>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.True(cases?.Length >= 3 && cases.All(c => c.Must.Length > 0), "${TOO_FEW}");
+        var failed = new List<string>();
+        foreach (var c in cases)
+        {
+            var text = await Answer(c.Input);
+            bool Has(string word) => text.Contains(word, StringComparison.OrdinalIgnoreCase);
+            if (!c.Must.All(Has) || c.MustNot.Any(Has)) failed.Add($"FAIL {c.Id}: {text}");
+        }
+        Assert.True(failed.Count == 0, string.Join("\\n", failed));
+    }
+}
+`,
+      },
+    ];
+  },
 };
