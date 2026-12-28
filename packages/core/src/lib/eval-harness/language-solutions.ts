@@ -43,6 +43,9 @@ const KITS: Readonly<Record<string, Kit>> = {
 const kitOf = (file: string): Kit | undefined =>
   KITS[path.posix.extname(file).toLowerCase()];
 
+const isProjectFile = (file: string, { project, reads }: Kit) =>
+  project.test(path.posix.basename(file)) || reads?.test(file) === true;
+
 /** Whether the recipes for the calls in `files` read a file of the repository: one
  * of these in a language with code of its own, or a project file of that
  * language. */
@@ -50,12 +53,12 @@ export function readsFor(files: readonly string[]) {
   const calls = new Set(files.filter(kitOf));
   const kits = new Set([...calls].flatMap((file) => kitOf(file) ?? []));
   return (file: string) =>
-    calls.has(file) ||
-    [...kits].some(
-      ({ project, reads }) =>
-        project.test(path.posix.basename(file)) || reads?.test(file)
-    );
+    calls.has(file) || [...kits].some((kit) => isProjectFile(file, kit));
 }
+
+/** Whether the recipes for a call in another file read this one too. */
+export const isForAll = (file: string) =>
+  Object.values(KITS).some((kit) => isProjectFile(file, kit));
 
 const UNKNOWN_FOLDER = `The steps have to run in the folder of the project, beside its go.mod, pom.xml and the
 like. Is that not the first folder? Add to each "run": working-directory: "<its folder>".`;

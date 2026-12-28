@@ -222,6 +222,10 @@ async function summary(root: string, maxBytes: number) {
   });
 }
 
+/** What the code to build for these places takes from the project. */
+const projectOf = (root: string, places: readonly { file: string }[]) =>
+  readProjectFiles({ root, files: places.map((p) => p.file) });
+
 /** One touchpoint with its gaps, controls, checks, linked nodes and the code to
  * build for each missing check. */
 async function show({
@@ -238,8 +242,7 @@ async function show({
   );
   const view = touchpointView(graph, id);
   if (!view) return fail(2, `show: no touchpoint ${id} in the latest graph`);
-  const files = [view.touchpoint.file];
-  const project = await readProjectFiles({ root, files });
+  const project = await projectOf(root, [view.touchpoint]);
   printCapped({
     value: { ...view, solutions: solutionsOf({ graph, id, project }) },
     maxBytes,
@@ -399,7 +402,8 @@ async function mergeCommand(root: string, mode: string, kinds: Kinds) {
     process.stderr.write(`${f.file}: ${f.errors.join('; ')}\n`);
   if (r.failed.length)
     fail(1, 'merge: fix each failing file once, then run merge again');
-  const text = renderReport({ graph, kinds, passes: r });
+  const project = await projectOf(root, graph.touchpoints);
+  const text = renderReport({ graph, kinds, passes: r, project });
   const now = new Date(graph.generatedAt);
   const file = await orExit2(
     'merge',
@@ -455,9 +459,10 @@ if (command === 'inventory') {
   await orExit2('run', assertTlsFolder({ root, dir: out }));
   const graph = await runHarness({ root, mode, ladder, now });
   checkStack(graph);
+  const project = await projectOf(root, graph.touchpoints);
   const outputs = [
     ['graph', 'graph.json', `${JSON.stringify(graph, null, 2)}\n`],
-    ['report', 'report.md', renderReport({ graph, kinds })],
+    ['report', 'report.md', renderReport({ graph, kinds, project })],
   ] as const;
   for (const [label, name, text] of outputs) {
     const file = await orExit2('run', writeOutput({ root, now, name, text }));

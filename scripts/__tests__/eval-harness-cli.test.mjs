@@ -773,6 +773,36 @@ test('pass-wrap wraps <slug>.answer.txt so merge accepts it', () => {
   );
 });
 
+test('run and merge write the names of the project into the report', () => {
+  const dir = repo({
+    'web/package.json': '{"name":"web","scripts":{"test":"jest tests/"}}',
+    'web/src/chat.ts': fs.readFileSync(path.join(target, 'chat.ts'), 'utf8'),
+  });
+  const id = `web/src/${ID}`;
+  const full = ['--root', dir, '--model-class', 'large'];
+  assert.equal(run('run', ...full, '--now', NOW).status, 0);
+  const out = path.join(dir, '.tls/output/eval-harness/2026-12-14');
+  const recipes = () => {
+    const report = fs.readFileSync(path.join(out, 'report.md'), 'utf8');
+    // `merge` adds a section of its own further down.
+    const [text] = report.split('\n## Where AI is used\n');
+    return text.slice(text.indexOf('## How to build each one'));
+  };
+  const first = recipes();
+  assert.match(first, /working-directory: "web"/);
+  assert.match(first, /`npm test` runs only the tests in `tests\/`/);
+  const prompt = run('pass-prompt', id, ...full).stdout.trim();
+  const answer = prompt
+    .replace(/^prompt: /, '')
+    .replace(/\.prompt\.txt$/, '.answer.txt');
+  fs.writeFileSync(answer, '{"verdict": "unsure"}\n');
+  assert.equal(run('pass-wrap', id, ...full).status, 0);
+  fs.rmSync(path.join(out, 'report.md'));
+  const r = run('merge', ...full);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(recipes(), first);
+});
+
 // Every command that writes under .tls/ makes the ignore file when it is gone.
 test('pass-prompt and pass-wrap put back a missing .tls/.gitignore', () => {
   const { file } = freshPass();

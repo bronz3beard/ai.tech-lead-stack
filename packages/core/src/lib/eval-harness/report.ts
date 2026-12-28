@@ -22,6 +22,7 @@ import { unknownInputs } from './graph-joins';
 import type { GraphFile } from './graph-schema';
 import { type ModelPass, passTargets } from './model-pass';
 import { nameSpan, printable, withUnseen } from './printable';
+import type { ProjectFiles } from './project-files';
 import type { Gap } from './scoring';
 import { COVERAGE_TEXT, manifestText } from '../stack/stack';
 
@@ -493,13 +494,17 @@ export function renderReport({
   graph,
   kinds,
   passes,
+  project,
 }: {
   graph: GraphFile;
   /** Rung id → ladder kind. */
   kinds: ReadonlyMap<string, Kind>;
   passes?: Passes;
+  /** Read once for the files of all places: it names what stands in the code.
+   * Without it the recipes say in words what depends on the project. */
+  project?: ProjectFiles;
 }): string {
-  const { steps, link } = buildSteps(graph);
+  const { steps, link } = buildSteps(graph, project);
   const matrix = graph.touchpoints.map((t) => {
     const ids = [...new Set([...t.requirements.required, ...t.present])];
     const byKind = KINDS.map((kind) => {
