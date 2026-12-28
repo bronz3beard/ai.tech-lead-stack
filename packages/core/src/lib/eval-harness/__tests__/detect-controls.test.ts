@@ -395,9 +395,11 @@ describe('evalControls for prompts', () => {
         [path, parseSource({ path, text: `[${strings.join()}]` })],
       ]),
     };
-    const started = Date.now();
+    const started = process.cpuUsage();
     expect(evalControls({ ...input, graph })[0].attachedTo).toEqual([]);
-    expect(Date.now() - started).toBeLessThan(2_000);
+    const { user, system } = process.cpuUsage(started);
+    // Not the time on the clock: other programs may keep the machine busy.
+    expect((user + system) / 1000).toBeLessThan(2_000);
   });
 
   it.each([

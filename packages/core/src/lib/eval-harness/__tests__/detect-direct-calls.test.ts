@@ -534,7 +534,7 @@ describe('detectDirectCalls: tracing the client', () => {
   });
 
   it('stays fast on 1 MB of calls', () => {
-    const started = Date.now();
+    const started = process.cpuUsage();
     const files = { 'src/x.ts': `${lib} export const c = new OpenAI();` };
     const times = (text: string) => text.repeat(1_000_000 / text.length);
     const { calls } = detect({
@@ -549,6 +549,8 @@ describe('detectDirectCalls: tracing the client', () => {
     detect({
       'src/a.ts': `${lib} class A { c = new OpenAI(); f() { ${times('this.x=1;')} this.c.responses.create({}); } }`,
     });
-    expect(Date.now() - started).toBeLessThan(10_000);
+    const { user, system } = process.cpuUsage(started);
+    // Not the time on the clock: other programs may keep the machine busy.
+    expect((user + system) / 1000).toBeLessThan(10_000);
   }, 30_000);
 });
