@@ -1,0 +1,337 @@
+=== src/Shop/Asker.cs
+--- Shop.sln
+Microsoft Visual Studio Solution File, Format Version 12.00
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shop", "src\Shop\Shop.csproj", "{11111111-1111-1111-1111-111111111111}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shop.Tests", "tests\Shop.Tests\Shop.Tests.csproj", "{22222222-2222-2222-2222-222222222222}"
+EndProject
+--- src/Shop/Shop.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net9.0</TargetFramework></PropertyGroup>
+  <ItemGroup><PackageReference Include="OpenAI" Version="2.1.0" /></ItemGroup>
+</Project>
+--- tests/Shop.Tests/Shop.Tests.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net9.0</TargetFramework><IsPackable>false</IsPackable></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Moq" Version="4.20.72" />
+    <PackageReference Include="NUnit" Version="4.2.2" />
+  </ItemGroup>
+  <ItemGroup><ProjectReference Include="..\..\src\Shop\Shop.csproj" /></ItemGroup>
+</Project>
+--- src/Shop/Asker.cs
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using OpenAI.Chat;
+
+namespace Shop;
+
+public record Turn(string Role, string Text);
+
+public class Asker
+{
+    private readonly ChatClient _client;
+    private readonly ILogger<Asker>? _logger;
+
+    public Asker(ChatClient client, ILogger<Asker>? logger = null)
+    {
+        _client = client;
+        _logger = logger;
+    }
+
+    public async Task<string> AskAsync(string question, IReadOnlyList<Turn>? history = null, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(question);
+        var messages = new List<ChatMessage>();
+        if (history is not null)
+        {
+            messages.AddRange(history.Select(t => new UserChatMessage(t.Text)));
+        }
+        messages.Add(new UserChatMessage(question));
+        _logger?.LogInformation("Asking {Question}", question);
+        var res = await _client.CompleteChatAsync(messages, cancellationToken: ct);
+        return res.Value.Content[0].Text;
+    }
+}
+>>> eval tick: C#, an object that is made in the type of its field
+--- tests/Shop.Evals/AskerEvals.cs
+using System;
+using System.Threading.Tasks;
+using OpenAI.Chat;
+using Xunit;
+
+namespace Shop.Evals;
+
+public class AskerEvals
+{
+    private readonly Asker _asker = new(new ChatClient("gpt-4o", Environment.GetEnvironmentVariable("OPENAI_API_KEY")));
+
+    public static TheoryData<string, string> Cases => new()
+    {
+        { "What is the capital of France?", "Paris" },
+        { "What is the capital of Italy?", "Rome" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public async Task NamesTheCapital(string question, string want)
+    {
+        var answer = await _asker.AskAsync(question);
+        Assert.Contains(want, answer, StringComparison.OrdinalIgnoreCase);
+    }
+}
+>>> no eval tick: C#, the same of another class
+--- tests/Shop.Evals/AskerEvals.cs
+using System;
+using System.Threading.Tasks;
+using OpenAI.Chat;
+using Xunit;
+
+namespace Shop.Evals;
+
+public class AskerEvals
+{
+    private readonly Counter _asker = new(new ChatClient("gpt-4o", Environment.GetEnvironmentVariable("OPENAI_API_KEY")));
+
+    public static TheoryData<string, string> Cases => new()
+    {
+        { "What is the capital of France?", "Paris" },
+        { "What is the capital of Italy?", "Rome" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public async Task NamesTheCapital(string question, string want)
+    {
+        var answer = await _asker.AskAsync(question);
+        Assert.Contains(want, answer, StringComparison.OrdinalIgnoreCase);
+    }
+}
+=== lib/shop/asker.ex
+--- test/test_helper.exs
+ExUnit.start(exclude: [:eval])
+--- lib/shop/asker.ex
+defmodule Shop.Asker do
+  alias OpenaiEx.Chat
+
+  def ask(client, question) do
+    with {:ok, res} <- Chat.Completions.create(client, %{model: "gpt-4o", messages: [%{role: "user", content: question}]}) do
+      {:ok, get_in(res, ["choices", Access.at(0), "message", "content"])}
+    end
+  end
+end
+>>> eval tick: Elixir, a test with its question for a name
+--- test/evals/asker_eval_test.exs
+defmodule Shop.AskerEvalTest do
+  use ExUnit.Case, async: true
+  @moduletag :eval
+
+  for {question, want} <- [{"Capital of France? One word.", "Paris"}, {"Capital of Italy? One word.", "Rome"}] do
+    test question do
+      want = unquote(want)
+      client = OpenaiEx.new(System.fetch_env!("OPENAI_API_KEY"))
+      assert {:ok, ^want} = Shop.Asker.ask(client, unquote(question))
+    end
+  end
+end
+>>> no eval tick: Elixir, a function that is called test
+--- test/evals/asker_eval_test.exs
+defmodule Shop.AskerEvalTest do
+  use ExUnit.Case, async: true
+  @moduletag :eval
+
+  for {question, want} <- [{"Capital of France? One word.", "Paris"}, {"Capital of Italy? One word.", "Rome"}] do
+    def test(question) do
+      want = unquote(want)
+      client = OpenaiEx.new(System.fetch_env!("OPENAI_API_KEY"))
+      assert {:ok, ^want} = Shop.Asker.ask(client, unquote(question))
+    end
+  end
+end
+=== lib/asker.rb
+--- .rspec
+--require spec_helper
+--- spec/spec_helper.rb
+require "webmock/rspec"
+require "vcr"
+require_relative "../lib/asker"
+
+VCR.configure do |config|
+  config.cassette_library_dir = "spec/cassettes"
+  config.hook_into :webmock
+  config.configure_rspec_metadata!
+  config.filter_sensitive_data("<OPENAI_API_KEY>") { ENV["OPENAI_API_KEY"] }
+end
+
+RSpec.configure do |config|
+  config.filter_run_when_matching :focus
+  config.order = :random
+end
+--- lib/asker.rb
+require "openai"
+
+class Asker
+  def initialize(client: OpenAI::Client.new)
+    @client = client
+  end
+
+  def ask(question, history: [])
+    messages = history + [{ role: "user", content: question }]
+    response = @client.chat(parameters: { model: "gpt-4o", messages: messages })
+    response.dig("choices", 0, "message", "content")
+  end
+end
+>>> eval tick: Ruby, an eval that lets WebMock ask the model
+--- spec/evals/asker_eval_spec.rb
+RSpec.describe Asker, :eval do
+  let(:asker) { described_class.new }
+
+  before(:all) { WebMock.allow_net_connect! }
+
+  {
+    "What is the capital of France?" => "Paris",
+    "What is the capital of Italy?" => "Rome"
+  }.each do |question, want|
+    it "answers #{question}" do
+      expect(asker.ask(question)).to include(want)
+    end
+  end
+end
+>>> no eval tick: Ruby, an eval in which WebMock answers
+--- spec/evals/asker_eval_spec.rb
+RSpec.describe Asker, :eval do
+  let(:asker) { described_class.new }
+
+  before(:all) { WebMock.stub_request(:post, /openai/).to_return(body: answer) }
+
+  {
+    "What is the capital of France?" => "Paris",
+    "What is the capital of Italy?" => "Rome"
+  }.each do |question, want|
+    it "answers #{question}" do
+      expect(asker.ask(question)).to include(want)
+    end
+  end
+end
+=== app/Services/Tagger.php
+--- tests/Pest.php
+<?php
+
+uses(Tests\TestCase::class)->in('Feature');
+--- app/Services/Tagger.php
+<?php
+
+namespace App\Services;
+
+use OpenAI\Laravel\Facades\OpenAI;
+
+class Tagger
+{
+    public function tag(string $text, array $options = []): string
+    {
+        $response = OpenAI::chat()->create(array_merge([
+            'model' => 'gpt-4o-mini',
+            'messages' => [['role' => 'user', 'content' => $text]],
+        ], $options));
+
+        return trim($response->choices[0]->message->content);
+    }
+}
+>>> eval tick: PHP, a command of Laravel
+--- app/Console/Commands/EvalTagger.php
+<?php
+
+namespace App\Console\Commands;
+
+use App\Services\Tagger;
+use Illuminate\Console\Command;
+
+class EvalTagger extends Command
+{
+    protected $signature = 'eval:tagger';
+
+    private const CASES = [
+        'The match ended 2-1' => 'sport',
+        'Rates went up' => 'money',
+    ];
+
+    public function handle(Tagger $tagger): int
+    {
+        $rows = collect(self::CASES)->map(fn (string $want, string $text) => [
+            'text' => $text,
+            'want' => $want,
+            'got' => $got = $tagger->tag($text),
+            'pass' => $got === $want,
+        ]);
+        $this->table(['text', 'want', 'got', 'pass'], $rows);
+
+        return $rows->every('pass') ? self::SUCCESS : self::FAILURE;
+    }
+}
+>>> no eval tick: PHP, a class that nobody runs
+--- app/Console/Commands/EvalTagger.php
+<?php
+
+namespace App\Console\Commands;
+
+use App\Services\Tagger;
+use Illuminate\Console\Command;
+
+class EvalTagger extends Report
+{
+    protected $signature = 'eval:tagger';
+
+    private const CASES = [
+        'The match ended 2-1' => 'sport',
+        'Rates went up' => 'money',
+    ];
+
+    public function handle(Tagger $tagger): int
+    {
+        $rows = collect(self::CASES)->map(fn (string $want, string $text) => [
+            'text' => $text,
+            'want' => $want,
+            'got' => $got = $tagger->tag($text),
+            'pass' => $got === $want,
+        ]);
+        $this->table(['text', 'want', 'got', 'pass'], $rows);
+
+        return $rows->every('pass') ? self::SUCCESS : self::FAILURE;
+    }
+}
+>>> no eval tick: PHP, a command that only shows the tags
+--- app/Console/Commands/EvalTagger.php
+<?php
+
+namespace App\Console\Commands;
+
+use App\Services\Tagger;
+use Illuminate\Console\Command;
+
+class EvalTagger extends Command
+{
+    protected $signature = 'eval:tagger';
+
+    private const CASES = [
+        'The match ended 2-1' => 'sport',
+        'Rates went up' => 'money',
+    ];
+
+    public function handle(Tagger $tagger): int
+    {
+        $rows = collect(self::CASES)->map(fn (string $want, string $text) => [
+            'text' => $text,
+            'want' => $want,
+            'got' => $got = $tagger->tag($text),
+        ]);
+        $this->table(['text', 'want', 'got'], $rows);
+
+        return self::SUCCESS;
+    }
+}

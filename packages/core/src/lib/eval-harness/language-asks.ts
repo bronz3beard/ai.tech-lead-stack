@@ -408,8 +408,8 @@ function askingIn(unit: Unit, through: ReadonlyMap<string, string>) {
       if (opening(body, m.index) >= 0) isGiven = true;
       else if (made.get(from) === 'given') isFound = true;
       else if (made.has(from)) isMade = true;
-      // C#: `private readonly Asker _asker = new(client);`
-      else if (/\bnew\s*\(\s*$/.test(m[0]) && isOf(type, name)) isMade = true;
+      // C#: `private readonly Asker _asker = new(new Client());`
+      else if (/=\s*new\s*\(/.test(m[0]) && isOf(type, name)) isMade = true;
       else if (
         isOf(type, matchAt(/[$@]?(\w+)(?!\w|\s*[(.])/y, body, from)?.[1])
       )

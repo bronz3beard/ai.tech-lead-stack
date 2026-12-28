@@ -487,7 +487,8 @@ export const TEST_MARKS: Readonly<Record<string, RegExp>> = {
   php: /\bfunction\s+test\w*\s*\(|#\[\s*Test\b|^[ \t]*(?:it|test)\s*\(/m,
   swift: /\bfunc\s+test\w*\s*\(|@Test\b/,
   dart: /(?<![\w.])(?:test|testWidgets)\s*\(/,
-  elixir: /^[ \t]*(?:test|property)[ \t]+"/m,
+  // `for {question, want} <- cases do test question do …`
+  elixir: /^[ \t]*(?:test|property)[ \t]+(?:"|\w+[ \t]+do\b)/m,
   python: /^[ \t]*(?:async[ \t]+)?def test_\w*\(/m,
 };
 

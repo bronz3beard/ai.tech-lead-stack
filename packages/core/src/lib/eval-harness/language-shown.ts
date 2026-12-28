@@ -44,6 +44,8 @@ const MAX_NESTED = 20;
 /** They show what they are given. */
 const SHOWS =
   /^(?:(?:System\.(?:out|err)|Console(?:\.(?:Out|Error))?|\$?std(?:out|err)|STD(?:OUT|ERR)|fmt|io|IO|Kernel|\w*[lL]og(?:ger|s|ging)?|LOG(?:GER)?|os\.Std(?:out|err)|slog|Debug|Trace|tb?|this|self)\.)*(?:e?[pP]rint\w*!?|[pP]uts|pp?|Write(?:Line|String)?(?:Async)?|write(?:ln)?|echo|inspect|[iI]nfo\w*!?|[dD]ebug\w*!?|[wW]arn\w*!?|[tT]race\w*!?|(?<=[lL]og\w*\.)[eE]rror\w*|dbg!|[lL]og[f!]?|var_dump|var_export|print_r|dump|dd|NSLog)$/;
+/** The same in a command of Laravel or Symfony: `$this->table(…)`. */
+const SHOWS_IN_COMMAND = /^\$(?:this|output|io)\.(?:line|table|text|writeln)$/;
 /** The same without brackets, in Ruby and PHP. */
 const SHOWS_NEXT =
   /(?:^|[\s;{|>])(?:(?:\$?std(?:out|err)|STD(?:OUT|ERR))\.)?(?:puts|pp?|print|warn|echo)\s[^;]*_answer/i;
@@ -332,7 +334,7 @@ export function onlyShows({
     // One that holds an answer already is one by its name too.
     if (isWriter || (writer === ANSWER && !isOn)) return 'ends';
     if (isFirst) return WRITER.test(writer) ? 'ends' : 'judges';
-    if (SHOWS.test(c.path)) return 'ends';
+    if (SHOWS.test(c.path) || SHOWS_IN_COMMAND.test(c.path)) return 'ends';
     const functions = functionsOf(bare(c.name));
     if (functions.length > 0) {
       if (isOn && !isPiped) return 'judges';

@@ -488,6 +488,10 @@ function calledAtTop(code: string, called: RegExp) {
   return names;
 }
 const NO_EVAL = 'it is perhaps no eval';
+/** Ruby: here the library that answers for the net lets the calls through. */
+const ASKS_THE_NET = /\bWebMock\.(?:allow_net_connect|disable)!/g;
+/** Laravel and Symfony start these by their name: `php artisan eval:tagger`. */
+const COMMAND = /\bextends\s+Command\b/;
 /** A file that may be an eval, with what it does in any case. */
 interface EvalFile {
   /** Its name in the links, and the file it is in. */
@@ -538,7 +542,10 @@ function evalFile({
     if (!isSurelyNamedEval(file) || SERVES.test(code)) return NO_EVAL;
     if (isOff) return 'a part of it is switched off';
     // In Python the lines that run are known: `python-proofs.ts` reads those.
-    if ((isTest || language !== 'python') && STAND_IN_NAME.test(code))
+    if (
+      (isTest || language !== 'python') &&
+      STAND_IN_NAME.test(code.replace(ASKS_THE_NET, ''))
+    )
       return 'a name in it says that its model may be faked';
   };
   return {
@@ -547,7 +554,10 @@ function evalFile({
     language,
     unit,
     isTest,
-    isProgram: (program?.test(code) ?? false) || id.endsWith('/main.swift'),
+    isProgram:
+      (program?.test(code) ?? false) ||
+      id.endsWith('/main.swift') ||
+      (language === 'php' && COMMAND.test(code)),
     doubt: doubt(),
     top: program
       ? new Set()

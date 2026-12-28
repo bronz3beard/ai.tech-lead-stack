@@ -315,6 +315,9 @@ const COLLECTS: Record<string, { shows: string[]; judges: string[] }> = {
       "$b = ''; $b .= †; echo $b",
       'fwrite(STDERR, †)',
       'fputs(STDERR, †)',
+      '$this->line(†)',
+      '$io->text(†)',
+      '$output->writeln(†)',
     ],
     judges: [
       "$b = ''; $b .= †; assert($b === 'a')",
