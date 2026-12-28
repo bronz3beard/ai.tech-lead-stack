@@ -551,6 +551,35 @@ class Run:
 run = Run()
 run.collect(["Capital of France?"])
 print(run.score(["Paris"]))
+>>> eval tick: Python, a list of what is wrong in the rows of a function
+--- evals/run.py
+from app.core import summarize
+
+CASES = {"Capital of France?": "Paris"}
+
+def collect():
+    for question, want in CASES.items():
+        yield question, want, summarize(question)
+
+def main():
+    failed = [(q, got) for q, want, got in collect() if want not in got]
+    for row in failed:
+        print("FAIL", *row)
+    return 1 if failed else 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+>>> no eval tick: Python, rows that are asked for only with a condition
+--- evals/run.py
+import sys
+
+from app.core import summarize
+
+def collect():
+    return [summarize("Capital of France?")]
+
+rows = collect() if len(sys.argv) > 1 else []
+print(sum("Paris" in row for row in rows))
 === app/api.py
 --- app/__init__.py
 --- app/api.py

@@ -273,10 +273,18 @@ export function around(text: string, { piece, use, end }: Found) {
   }
   return { before, after, calls: [...calls] };
 }
+/** `a for a in` before a list. */
+const IN_LOOP = /\bfor\s[\w\s,()*]{1,300}\sin\s+$/;
 /** Whether a condition stands above or behind a use, in the line itself. */
 function mayStop(text: string, found: Found): boolean {
   const own = around(text, found);
-  return !own || mayNotRun(own);
+  if (!own) return true;
+  const { piece, use, end } = found;
+  const before = text.slice(Math.max(0, use.at - 310), use.at);
+  // `a for a in answers() if a`: it asks for what the list gives.
+  const isList = /\sin\s+$/.test(before.slice(-20)) && IN_LOOP.test(before);
+  const after = isList ? own.after.slice(piece.to - end) : own.after;
+  return mayNotRun({ ...own, after });
 }
 
 /** The names in a line without types (`withoutTypes`). */
