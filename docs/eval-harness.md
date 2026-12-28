@@ -236,17 +236,19 @@ its maker runs that model (`gpt-5`, `claude-opus-5-5`).
   JavaScript, by name from the address to the client and the model that get it.
   When a listed call asks it, it is a setting of that call; a call whose own
   model could not be read is then `dynamic`, with the provider of the address as
-  a candidate. It stays a touchpoint when no listed call comes to it, and when a
-  request that is not listed uses it too (a `fetch` of its `/api/chat`). When it
-  goes to code that is not followed (a container, an object of a class, an
-  `export let`) and a listed call may get it there, it stays a touchpoint, but
-  each check of it is `?`: `mayBeAskedIn` names the files to open, and "What I
-  could not see" has a line about it. In the other languages no client is
-  followed. There an address stays a touchpoint too, with `?` for each check
-  when a call in another file uses the SDK that this file imports and does not
-  call, or when a call has a base URL that the rules cannot read. A file with
-  the path of a request of its own (`/api/chat`) keeps its gaps in the second
-  case.
+  a candidate. A client that a class or an object keeps is followed to each file
+  that reads it there; when it is `private`, `protected` or `#x`, only its class
+  and the classes above and below it are read. The address stays a touchpoint
+  when no listed call comes to it, and when a request that is not listed uses it
+  too (a `fetch` of its `/api/chat`). When it goes to code that is not followed
+  (a container, a package, an `export let`) and a listed call may get it there,
+  it stays a touchpoint, but each check of it is `?`: `mayBeAskedIn` names the
+  files to open, and "What I could not see" has a line about it. In the other
+  languages no client is followed. There an address stays a touchpoint too, with
+  `?` for each check when a call in another file uses the SDK that this file
+  imports and does not call, or when a call has a base URL that the rules cannot
+  read. A file with the path of a request of its own (`/api/chat`) keeps its
+  gaps in the second case.
 - **A key name or a model id alone is not a touchpoint**: settings and setup
   code name them without calling a model. A model id written inside a call is
   its `modelId`.

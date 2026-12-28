@@ -93,7 +93,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Provider hosts',
-    'other providers’ hosts; a host built from parts or read from settings at run time; in a file with SDK calls, a raw call to a bare address that is local, of the same provider or held in a base-URL name (taken as the client’s address); a host without a path in a plain list, or under a path that starts like none of its own (`/docs`), in a file that has no path to call: taken for a list of hosts or a page; a request outside of a class that asks the client the class keeps, when a listed call inside asks it too; `?` for an address that goes to code that is not followed, when a listed call may get it there',
+    'other providers’ hosts; a host built from parts or read from settings at run time; in a file with SDK calls, a raw call to a bare address that is local, of the same provider or held in a base-URL name (taken as the client’s address); a host without a path in a plain list, or under a path that starts like none of its own (`/docs`), in a file that has no path to call: taken for a list of hosts or a page; `?` for an address that goes to code that is not followed, when a listed call may get it there',
     'a host in a setting, or alone in a message, that no code calls; outside TypeScript and JavaScript also one in a list that a call makes (`Set.of("api.openai.com")`) or that a function is asked about (`host.endswith("api.openai.com")`)',
   ],
   [

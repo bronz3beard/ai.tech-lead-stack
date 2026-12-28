@@ -136,6 +136,92 @@ describe('an address in another file than the call', () => {
   });
 });
 
+/** A class that asks the client it keeps in `field`, with `more` members. */
+const AI = (field: string, more = '') =>
+  `${CREATE}import { generateText } from 'ai';\nimport { URL } from './url';\nexport class Ai {\n  ${field} = createOpenAICompatible({ baseURL: URL });\n  ask(q) {\n    return generateText({ model: this.${field.split(' ').at(-1)}('m'), prompt: q });\n  }\n  ${more}\n}\n`;
+const KEPT = AI('local');
+const GET = 'get local() {\n    return this.#own;\n  }';
+/** Another file with an instance of the class. */
+const withAi = (code: string) =>
+  `import { Ai } from './ai';\nconst ai: Ai = new Ai();\n${code}\n`;
+const ASKS_AI = chat(
+  "ai.local('m')",
+  "import { Ai } from './ai';\nconst ai = new Ai();"
+);
+/** The client in an object that `code` exports; a listed call asks it. */
+const inObject = (code: string) =>
+  `${CREATE}import { generateText } from 'ai';\nimport { URL } from './url';\nconst local = createOpenAICompatible({ baseURL: URL });\nexport const ask = (q) => generateText({ model: local('m'), prompt: q });\n${code}\n`;
+/** A class that asks what the class below it keeps. */
+const BASE =
+  "import { generateText } from 'ai';\nexport class Base {\n  ask(q) {\n    return generateText({ model: this.local('m'), prompt: q });\n  }\n}\n";
+const BELOW = `${CREATE}import { Base } from './base';\nimport { URL } from './url';\nexport class Ai extends Base {\n  local = createOpenAICompatible({ baseURL: URL });\n}\n`;
+const urlInDoubt = (file: string) => [`src/url.ts#endpoint:1 unknown ${file}`];
+
+// prettier-ignore
+const KEPT_USED: [string, Files][] = [
+  ['a public field that only its class reads', { 'src/ai.ts': KEPT, 'src/main.ts': withAi("await ai.ask('q');") }],
+  ['a public field that a listed call reads', { 'src/ai.ts': KEPT, 'src/chat.ts': ASKS_AI }],
+  ['a field of the class itself, that is a type too', { 'src/ai.ts': AI('static local').replace('this.', 'Ai.'), 'src/main.ts': withAi("await ai.ask('q');") }],
+  ['a getter that a listed call reads', { 'src/ai.ts': AI('#own', GET), 'src/chat.ts': ASKS_AI }],
+  ['a method that a listed call uses', { 'src/ai.ts': AI('#own', 'get() {\n    return this.#own;\n  }'), 'src/chat.ts': ASKS_AI.replace('ai.local', 'ai.get()') }],
+  ['a private field of an object that is handed on', { 'src/ai.ts': AI('private local'), 'src/main.ts': withAi('register(ai);') }],
+  ['a protected field of an object that is handed on', { 'src/ai.ts': AI('protected local'), 'src/main.ts': withAi('register(ai);') }],
+  ['a private field that the constructor names', { 'src/ai.ts': KEPT.replace(/ {2}local = (.+);/, '  constructor(private local = $1) {}'), 'src/main.ts': withAi('register(ai);') }],
+  ['a public field that other code sets', { 'src/ai.ts': KEPT, 'src/main.ts': withAi('ai.local = undefined;') }],
+  ['a private field of an object that a package gets', { 'src/ai.ts': AI('private local'), 'src/main.ts': `import { serve } from 'served';\n${withAi('serve(ai).start();')}` }],
+  ['a public field below a class of a package', { 'src/ai.ts': KEPT.replace('Ai {', 'Ai extends EventEmitter {').replace('\n', "\nimport { EventEmitter } from 'node:events';\n") }],
+  ['a public field below a class of the language', { 'src/ai.ts': KEPT.replace('Ai {', 'Ai extends EventTarget {') }],
+  ['a field that the class above it in the same file reads', { 'src/ai.ts': BELOW.replace("import { Base } from './base';\n", BASE) }],
+  ['a field that the class above it reads', { 'src/base.ts': BASE, 'src/ai.ts': BELOW }],
+  ['a `#` field of a class that is handed on', { 'src/ai.ts': AI('#local'), 'src/main.ts': "import { Ai } from './ai';\nregister(Ai);\n" }],
+  ['a public field of a class with a method that is bound', { 'src/ai.ts': AI('local', 'constructor() {\n    this.ask = this.ask.bind(this);\n  }') }],
+  ['an object that only a listed call reads', { 'src/ai.ts': inObject('export const ai = { local };'), 'src/chat.ts': chat("ai.local('m')", "import { ai } from './ai';") }],
+  ['a function that only a listed call uses', { 'src/ai.ts': inObject('export const getLocal = () => local;'), 'src/chat.ts': chat("getLocal()('m')", "import { getLocal } from './ai';") }],
+];
+// prettier-ignore
+const KEPT_UNSURE: [string, Files, string][] = [
+  ['a public field that other code reads', { 'src/ai.ts': KEPT, 'src/main.ts': withAi('start(ai.local);') }, 'src/main.ts'],
+  ['a field that a constructor sets', { 'src/ai.ts': KEPT.replace(/ {2}local = (.+)/, '  constructor() {\n    this.local = $1\n  }'), 'src/main.ts': withAi('start(ai.local);') }, 'src/main.ts'],
+  ['a field of an object of the whole program', { 'src/ai.ts': `${KEPT}export const ai = new Ai();\n`, 'src/main.ts': "import { ai } from './ai';\nconst { local } = ai;\nstart(local);\n" }, 'src/main.ts'],
+  ['a field of the class itself', { 'src/ai.ts': AI('static local').replace('this.', 'Ai.'), 'src/main.ts': "import { Ai } from './ai';\nstart(Ai.local);\n" }, 'src/main.ts'],
+  ['a field that a class below it reads', { 'src/ai.ts': AI('protected local'), 'src/pic.ts': "import { Ai } from './ai';\nexport class Pic extends Ai {\n  draw() {\n    start(this.local);\n  }\n}\n" }, 'src/pic.ts'],
+  ['a method that a class below it uses', { 'src/ai.ts': AI('#own', 'get() {\n    return this.#own;\n  }'), 'src/pic.ts': "import { Ai } from './ai';\nexport class Pic extends Ai {\n  draw() {\n    start(super.get());\n  }\n}\n" }, 'src/pic.ts'],
+  ['a field of a class in a variable', { 'src/ai.ts': KEPT.replace('class Ai', 'const Ai = class'), 'src/main.ts': withAi('start(ai.local);') }, 'src/main.ts'],
+  ['a field of a class without a name', { 'src/ai.ts': KEPT.replace('class Ai', 'default class'), 'src/main.ts': withAi('start(ai.local);').replace('{ Ai }', 'Ai') }, 'src/main.ts'],
+  ['a field that is given to a method of the class', { 'src/ai.ts': AI('#local', 'go() {\n    this.use.call(this, this.#local);\n  }') }, 'src/ai.ts'],
+  ['a field that the class above it hands on', { 'src/base.ts': BASE.replace('  ask', '  go() {\n    start(this.local);\n  }\n  ask'), 'src/ai.ts': BELOW }, 'src/base.ts'],
+  ['a field below a class that is not found', { 'src/ai.ts': KEPT.replace('Ai {', "Ai extends withStart(Object) {") }, 'src/ai.ts'],
+  ['a field below a class with another name', { 'src/ai.ts': KEPT.replace('export class Ai {', 'const Base = withStart(Object);\nexport class Ai extends Base {') }, 'src/ai.ts'],
+  ['a getter that other code reads', { 'src/ai.ts': AI('#own', GET), 'src/main.ts': withAi('start(ai.local);') }, 'src/main.ts'],
+  ['a method that other code uses', { 'src/ai.ts': AI('private local', 'get() {\n    return this.local;\n  }'), 'src/main.ts': withAi('start(ai.get());') }, 'src/main.ts'],
+  ['a getter that makes it', { 'src/ai.ts': AI('#own', 'get local() {\n    return (this.#own ??= createOpenAICompatible({ baseURL: URL }));\n  }').replace(/#own = .+/, '#own;'), 'src/main.ts': withAi('start(ai.local);') }, 'src/main.ts'],
+  ['a private field that the class hands on', { 'src/ai.ts': AI('private local', 'start() {\n    const { local } = this;\n    start(local);\n  }') }, 'src/ai.ts'],
+  ['an object of the class that is handed on', { 'src/ai.ts': KEPT, 'src/main.ts': withAi('register(ai);') }, 'src/main.ts'],
+  ['an object that a framework gives to a constructor', { 'src/ai.ts': KEPT, 'src/pic.ts': "import { Ai } from './ai';\nexport class Pic {\n  constructor(private ai: Ai) {}\n  draw() {\n    start(this.ai.local);\n  }\n}\n" }, 'src/pic.ts'],
+  ['an object that a framework gives to a field', { 'src/ai.ts': KEPT, 'src/pic.ts': "import { Ai } from './ai';\nexport class Pic {\n  ai: Ai | undefined;\n  draw() {\n    start(this.ai?.local);\n  }\n}\n" }, 'src/pic.ts'],
+  ['a class that is handed on', { 'src/ai.ts': KEPT, 'src/main.ts': "import { Ai } from './ai';\nregister(Ai);\n" }, 'src/main.ts'],
+  ['an object that other code reads', { 'src/ai.ts': inObject('export const ai = { local };'), 'src/main.ts': "import { ai } from './ai';\nstart(ai.local);\n" }, 'src/main.ts'],
+  ['an object whose own method hands it on', { 'src/ai.ts': inObject('export const ai = { local, go() { start(this.local); } };') }, 'src/ai.ts'],
+  ['an object whose own function hands it on', { 'src/ai.ts': inObject('export const ai = { local, go: function () { start(this.local); } };') }, 'src/ai.ts'],
+  ['an object whose own getter gives it back', { 'src/ai.ts': inObject('export const ai = { local, get it() { return this.local; } };'), 'src/main.ts': "import { ai } from './ai';\nstart(ai.it);\n" }, 'src/main.ts'],
+  ['an object whose own method gives it back', { 'src/ai.ts': inObject('export const ai = { get() { return local; } };'), 'src/main.ts': "import { ai } from './ai';\nstart(ai.get());\n" }, 'src/main.ts'],
+  ['one of two names in an object', { 'src/ai.ts': inObject('export const ai = { a: local, b: local };'), 'src/main.ts': "import { ai } from './ai';\nstart(ai.a);\n", 'src/chat.ts': chat("ai.b('m')", "import { ai } from './ai';") }, 'src/main.ts'],
+  ['a function that other code uses', { 'src/ai.ts': inObject('export const getLocal = () => local;'), 'src/main.ts': "import { getLocal } from './ai';\nstart(getLocal());\n" }, 'src/main.ts'],
+  ['a function that calls itself', { 'src/ai.ts': inObject('export const tree = (c) => ({ c, below: tree(c) });\ntree(local);') }, 'src/ai.ts'],
+  ['a variable that is set later', { 'src/ai.ts': inObject('').replace('const local =', 'export let local;\nlocal ='), 'src/main.ts': "import { local } from './ai';\nstart(local);\n" }, 'src/main.ts'],
+];
+
+describe('a client that a class or an object keeps', () => {
+  it.each(KEPT_USED)('belongs to its calls: %s', async (_, files) => {
+    expect(await places({ 'src/url.ts': URL_FILE, ...files })).toEqual([]);
+  });
+
+  it.each(KEPT_UNSURE)('may be asked elsewhere: %s', async (_, files, file) => {
+    const found = await places({ 'src/url.ts': URL_FILE, ...files });
+    expect(found).toEqual(urlInDoubt(file));
+  });
+});
+
 const GO = (body: string, imports = '') =>
   `package main\n\nimport (\n\t"github.com/openai/openai-go/v3"\n${imports})\n\n${body}\n`;
 const GO_CLIENT = GO(
@@ -151,11 +237,36 @@ const PY_URL = `OLLAMA_URL = "${HOST}"\n`;
 const PY_UNREAD =
   'from openai import OpenAI\nimport settings\n\nclient = OpenAI(base_url=settings.OLLAMA_URL)\n\ndef ask(q):\n    return client.responses.create(model="m", input=q)\n';
 
+const RB_CALL =
+  'require "openai"\n\ndef ask(client, q)\n  client.chat(parameters: { model: "m", messages: q })\nend\n';
+const JAVA_CLIENT = `import com.openai.client.OpenAIClient;\nimport com.openai.client.okhttp.OpenAIOkHttpClient;\n\nclass Clients {\n  static OpenAIClient local() {\n    return OpenAIOkHttpClient.builder().baseUrl("${HOST}/v1").build();\n  }\n}\n`;
+const JAVA_CALL =
+  'import com.openai.client.OpenAIClient;\n\nclass Ask {\n  static Object ask(OpenAIClient client, Object params) {\n    return client.responses().create(params);\n  }\n}\n';
+const KT_CLIENT = `import com.openai.client.okhttp.OpenAIOkHttpClient\n\nval local = OpenAIOkHttpClient.builder().baseUrl("${HOST}/v1").build()\n`;
+const KT_CALL =
+  'import com.openai.client.OpenAIClient\n\nfun ask(client: OpenAIClient, params: Any) = client.responses().create(params)\n';
+const PHP_CLIENT = `<?php\n\nuse OpenAI\\Client;\n\nfunction local(): Client\n{\n    return OpenAI::factory()->withBaseUri('${HOST}/v1')->make();\n}\n`;
+const PHP_CALL =
+  "<?php\n\nuse OpenAI\\Client;\n\nfunction ask(Client $client, string $q)\n{\n    return $client->chat()->create(['model' => 'm', 'messages' => $q]);\n}\n";
+const CS_CLIENT = `using OpenAI;\nusing OpenAI.Chat;\n\nstatic class Clients {\n  public static ChatClient Local() => new ChatClient("m", key, new OpenAIClientOptions { Endpoint = new Uri("${HOST}/v1") });\n}\n`;
+const CS_CALL =
+  'using OpenAI.Chat;\n\nclass Ask {\n  public async Task<string> Run(ChatClient client, string q) {\n    var done = await client.CompleteChatAsync(new UserChatMessage(q));\n    return done.Value.Content[0].Text;\n  }\n}\n';
+const RS_CLIENT = `use async_openai::{config::OpenAIConfig, Client};\n\npub fn local() -> Client<OpenAIConfig> {\n    Client::with_config(OpenAIConfig::new().with_api_base("${HOST}/v1"))\n}\n`;
+const RS_CALL =
+  'use async_openai::{config::OpenAIConfig, Client};\n\npub async fn ask(client: &Client<OpenAIConfig>, request: Request) -> Answer {\n    client.chat().create(request).await.unwrap()\n}\n';
+
 // prettier-ignore
 const IN_OTHERS: Row[] = [
   ['Go: a client given to the call', { 'main.go': GO_CLIENT, 'digest/ask.go': GO_CALL }, ['main.go#endpoint:1 unknown digest/ask.go']],
   ['Python: a client given to the call', { 'client.py': PY_CLIENT, 'ask.py': PY_CALL }, ['client.py#endpoint:1 unknown ask.py']],
   ['Python: an address that the call reads from a setting', { 'settings.py': PY_URL, 'ask.py': PY_UNREAD }, ['settings.py#endpoint:1 unknown ask.py']],
+  ['Ruby: a client given to the call', { 'client.rb': `require "openai"\n\nCLIENT = OpenAI::Client.new(uri_base: "${HOST}/v1")\n`, 'ask.rb': RB_CALL }, ['client.rb#endpoint:1 unknown ask.rb']],
+  ['Ruby: an address that the call reads from a setting', { 'settings.rb': `OLLAMA_URL = "${HOST}"\n`, 'ask.rb': RB_CALL.replace('(client, q)', '(q)\n  client = OpenAI::Client.new(uri_base: OLLAMA_URL)') }, ['settings.rb#endpoint:1 unknown ask.rb']],
+  ['Java: a client given to the call', { 'Clients.java': JAVA_CLIENT, 'Ask.java': JAVA_CALL }, ['Clients.java#endpoint:1 unknown Ask.java']],
+  ['Kotlin: a client given to the call', { 'Clients.kt': KT_CLIENT, 'Ask.kt': KT_CALL }, ['Clients.kt#endpoint:1 unknown Ask.kt']],
+  ['PHP: a client given to the call', { 'src/clients.php': PHP_CLIENT, 'src/ask.php': PHP_CALL }, ['src/clients.php#endpoint:1 unknown src/ask.php']],
+  ['C#: a client given to the call', { 'Clients.cs': CS_CLIENT, 'Ask.cs': CS_CALL }, ['Clients.cs#endpoint:1 unknown Ask.cs']],
+  ['Rust: a client given to the call', { 'src/clients.rs': RS_CLIENT, 'src/ask.rs': RS_CALL }, ['src/clients.rs#endpoint:1 unknown src/ask.rs']],
   ['Python: a client with no call that is listed', { 'client.py': PY_CLIENT }, ['client.py#endpoint:1 gap']],
   ['Python: a client beside the call of another package', { 'client.py': PY_CLIENT, 'ask.py': 'import ollama\n\ndef ask(q):\n    return ollama.chat(model="m", messages=q)\n' }, ['client.py#endpoint:1 gap']],
   ['Python: a client beside a call in Go', { 'client.py': PY_CLIENT, 'ask.go': GO_CALL }, ['client.py#endpoint:1 gap']],

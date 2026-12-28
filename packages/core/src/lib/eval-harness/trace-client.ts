@@ -41,8 +41,9 @@ const NODE_MODULE =
   /^(?:node:.*|(?:assert|async_hooks|buffer|child_process|cluster|console|constants|crypto|dgram|diagnostics_channel|dns|domain|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|sys|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)(?:\/.*)?)$/;
 export const isOfNode = (specifier: string) => NODE_MODULE.test(specifier);
 
-type Exported = ts.Expression | ts.FunctionDeclaration;
-/** What a file exports by name: a `const`, a function or a default value. */
+type Exported = ts.Expression | ts.FunctionDeclaration | ts.ClassDeclaration;
+/** What a file exports by name: a `const`, a function, a class or a default
+ * value. */
 const exportsOf = oncePer((sf: ts.SourceFile) => {
   const out = new Map<string, Exported>();
   const add = (name: string, value: Exported | undefined) => {
@@ -53,7 +54,10 @@ const exportsOf = oncePer((sf: ts.SourceFile) => {
       ts.canHaveModifiers(st) && st.modifiers?.some((m) => m.kind === kind);
     if (ts.isExportAssignment(st) && !st.isExportEquals)
       add('default', st.expression);
-    if (ts.isFunctionDeclaration(st) && has(ts.SyntaxKind.ExportKeyword))
+    if (
+      (ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) &&
+      has(ts.SyntaxKind.ExportKeyword)
+    )
       add(
         has(ts.SyntaxKind.DefaultKeyword)
           ? 'default'
@@ -177,7 +181,7 @@ export function importedAs(from: Imported): Exported | undefined {
   return file && as ? exportOf(file, as.name, from.sources) : undefined;
 }
 const valueIn = (x: Exported | undefined) =>
-  x && ts.isFunctionDeclaration(x) ? undefined : x;
+  x && ts.isExpression(x) ? x : undefined;
 /** The value that an imported name stands for, when the file that a relative
  * import names exports it itself: no other file is looked at. */
 export function importedValue({ id, sources }: Imported) {
