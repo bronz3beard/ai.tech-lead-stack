@@ -159,8 +159,16 @@ export function importedFile({ id, sources }: Imported) {
   return specifier ? fileOf(id.getSourceFile(), specifier, sources) : undefined;
 }
 
-/** What a file exports by name, also when another one passes it on. */
+const found = oncePer((_: Sources) => new Map<string, Exported | undefined>());
+/** What a file exports by name, also when another one passes it on; looked up
+ * once, for many calls may use the same name. */
 function exportOf(first: ts.SourceFile, as: string, sources: Sources) {
+  const key = `${first.fileName} ${as}`;
+  const all = found(sources);
+  if (!all.has(key)) all.set(key, findExport(first, as, sources));
+  return all.get(key);
+}
+function findExport(first: ts.SourceFile, as: string, sources: Sources) {
   const seen = new Set<string>();
   const todo = [{ sf: first, name: as }];
   for (let next = todo.pop(); next; next = todo.pop()) {
