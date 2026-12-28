@@ -629,27 +629,28 @@ a reviewed code change.
 `solutions.ts` has a recipe for a missing check: the files to add or change with
 their code, the file and line of the place itself, and when it is done.
 `solutions.test.ts` puts each recipe into a small repository with that gap and
-scans it again: the gap has to be closed. Where the developer has to write a
-part, such as the fields of a schema, the check in a new test, the cases of an
-eval or a run of the judge, the pasted files alone leave the gap open. A new
-test or eval closes it only when its line `Not written yet` is gone. A recipe
-never replaces a model call: it gives a function and says which part of the
-developer's own call to change. The tests also check the types of the TypeScript
-that goes to the place itself, with its helper, and load the JavaScript with
-Node. The code is for TypeScript and JavaScript. A `.js` file may use `import`
-or `require`, so there a helper is a `.cjs` file, which both can load, and the
-recipe gives both forms of an import. In TypeScript the recipe says when an
-import needs the ending `.js`. A starting test for a `.js` or `.cjs` file ends
-in `.test.js`, which every runner finds, or in `.test.mjs` when the recipe also
-gives the runner. For a place in another language the recipe says that there is
-no code yet, and for a judge what to do. A path with a quote, a backslash, a
-line break, the start of a workflow expression or a sign that does not show gets
-no code in any language, because it could turn into code of its own. A command
-names a folder only when its name has nothing but letters and digits of any
-language and `_ . / @ -`; for any other the recipe says what to add by hand. In
-another language a file whose path has any other sign gets no test and no eval,
-and in ours one with a `#`, a `?` or a `%`, which no import can name, gets no
-eval, and no test either when that sign is in its own name.
+scans it again: the check has to be found then, and "could not tell" is not
+enough. Where the developer has to write a part, such as the fields of a schema,
+the check in a new test, the cases of an eval or a run of the judge, the pasted
+files alone leave the gap open. A new test or eval closes it only when its line
+`Not written yet` is gone. A recipe never replaces a model call: it gives a
+function and says which part of the developer's own call to change. The tests
+also check the types of the TypeScript that goes to the place itself, with its
+helper, and load the JavaScript with Node. The code is for TypeScript and
+JavaScript. A `.js` file may use `import` or `require`, so there a helper is a
+`.cjs` file, which both can load, and the recipe gives both forms of an import.
+In TypeScript the recipe says when an import needs the ending `.js`. A starting
+test for a `.js` or `.cjs` file ends in `.test.js`, which every runner finds, or
+in `.test.mjs` when the recipe also gives the runner. For a place in another
+language the recipe says that there is no code yet, and for a judge what to do.
+A path with a quote, a backslash, a line break, the start of a workflow
+expression or a sign that does not show gets no code in any language, because it
+could turn into code of its own. A command names a folder only when its name has
+nothing but letters and digits of any language and `_ . / @ -`; for any other
+the recipe says what to add by hand. In another language a file whose path has
+any other sign gets no test and no eval, and in ours one with a `#`, a `?` or a
+`%`, which no import can name, gets no eval, and no test either when that sign
+is in its own name.
 
 `solutionFor` can get the `package.json` files of the project. With them the
 pull request job runs in the folder of the package that holds the file, whose

@@ -33,7 +33,7 @@ const call = (body: string) =>
   `import { embed, embedMany, generateText, Output, streamObject, streamText } from 'ai';\nimport OpenAI from 'openai';\nimport { z } from 'zod';\nimport { createOpenAI } from '@ai-sdk/openai';\nconst client = new OpenAI({ baseURL: 'http://localhost:11434/v1' });\nconst local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });\nconst model = local('qwen3:8b');\nconst embedder = local.embedding('nomic-embed-text');\nexport async function f(system: string, prompt: string) {\n${body}\n}\n`;
 const SPAWNED = 'spawnSync(argv[0], argv.slice(1))';
 const agent = (body: string, run = SPAWNED) =>
-  `import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';\nimport { promisify } from 'node:util';\nimport { z } from 'zod';\nexport ${run.startsWith('await') ? 'async ' : ''}function f(q: string) {\nconst argv = ['codex', 'exec', q];\nconst run = ${run};\n${body}\n}\n`;
+  `import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';\nimport { promisify } from 'node:util';\nimport { z } from 'zod';\nexport ${run.startsWith('await') ? 'async ' : ''}function f(q: string) {\n${run.includes('argv') ? "const argv = ['codex', 'exec', q];\n" : ''}const run = ${run};\n${body}\n}\n`;
 const mcp = (body: string) =>
   `import { z } from 'zod';\nimport { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';\nimport { Server } from '@modelcontextprotocol/sdk/server/index.js';\nconst server = new Server({ name: 'x', version: '1' }, {});\nconst go = (p: unknown) => ({ content: [{ type: 'text' as const, text: String(p) }] });\nserver.setRequestHandler(CallToolRequestSchema, async (request) => {\n${body}\n});\n`;
 
@@ -61,11 +61,16 @@ const withOwn = (file: string) => (built: Files) => ({
   ...built,
   [file]: CALL(IMPORT(built[file])),
 });
-/** Takes the comment off the check a recipe leaves to the developer. */
-const withCheck = (built: Files) => ({
-  ...built,
-  [F]: built[F].replace(/^\/\/ (?=const |if |for |  return )/gm, ''),
-});
+/** Takes the comment off the check a recipe leaves to the developer, and gives on
+ * only what it let through, as the recipe asks. */
+const withCheck = (built: Files) => {
+  const text = built[F].replace(/^\/\/ (?=const |if |for |  return )/gm, '');
+  const [, checked] = /^const (answer|args|vectors?) = /m.exec(text)!;
+  return {
+    ...built,
+    [F]: text.replace(/return .*;(?=\n\}\n$)/, `return ${checked};`),
+  };
+};
 /** Takes the comment off the lines for one way to run a command. */
 const withRun = (way: string) => (built: Files) => ({
   ...built,
@@ -139,11 +144,11 @@ const AT_MODULE =
 const LIMITED: [TouchpointClass, string][] = [
   [
     'text-generation',
-    'return generateText({ model, system, prompt: <<prompt>> });',
+    'return generateText({ model, system: <<system>>, prompt: <<prompt>> });',
   ],
   [
     'text-generation',
-    "return streamText({ model, system, messages: <<[{ role: 'user', content: prompt }]>> });",
+    "return streamText({ model, system: <<system>>, messages: <<[{ role: 'user', content: prompt }]>> });",
   ],
   [
     'structured-output',
@@ -151,7 +156,7 @@ const LIMITED: [TouchpointClass, string][] = [
   ],
   [
     'tool-use',
-    'const { toolCalls } = await generateText({ model, tools: {}, system, prompt: <<prompt>> });\nreturn toolCalls;',
+    'const { toolCalls } = await generateText({ model, tools: {}, system: <<system>>, prompt: <<prompt>> });\nreturn toolCalls;',
   ],
   [
     'embedding',
@@ -212,7 +217,7 @@ const STREAMED =
   'const answer = streamText({ model, tools: {}, system, prompt });\nreturn answer.toUIMessageStreamResponse();';
 const unlimited = (own: string) => own.replace(/<<|>>/g, '');
 const limited = (own: string) =>
-  own.replace(/<<(.*)>>/, (_, value) => `fitToContext(${value}, 3000)`);
+  own.replace(/<<(.*?)>>/g, (_, value) => `fitToContext(${value}, 3000)`);
 /** The part of the package that the rows use; it is not installed here. */
 const OPENAI = `declare module 'openai' {
   type Message = { role: 'user' | 'system'; content: string };
@@ -369,7 +374,10 @@ const ROWS: Row[] = [
     repo: { [JS]: inJs(call(`${TEXT}\nreturn text;`)), 'package.json': PKG },
     body: (code) => inJs(call(`${code}\n${TEXT}\nreturn text;`)),
     written: withChange(JS, (text) =>
-      text.replace('prompt }', 'prompt: fitToContext(prompt, 3000) }')
+      text.replace(
+        'system, prompt }',
+        'system: fitToContext(system, 500), prompt: fitToContext(prompt, 3000) }'
+      )
     ),
   },
   {
@@ -600,21 +608,21 @@ it.each(ROWS)(
   'the recipe for $cls $requirement in $file closes its gap',
   async (row) => {
     const { cls, requirement, file, repo, written } = row;
-    expect(await gapsIn(repo)).toContain(`${file} ${requirement}`);
+    const verdictIn = (files: Files) => verdictOf(files, requirement, file);
+    expect(await verdictIn(repo)).toBe('missing');
     const place = (await graphOf(repo)).touchpoints.find(
       (t) => t.file === file
     )!;
     expect(place.class).toBe(cls);
     const pasted = paste(row, solutionFor({ place, requirement }));
-    if (written)
-      expect(await gapsIn(pasted)).toContain(`${file} ${requirement}`);
+    if (written) expect(await verdictIn(pasted)).toBe('missing');
     const built = written ? written(pasted) : pasted;
     expect(syntaxErrors(pasted)).toEqual([]);
     expect(syntaxErrors(built)).toEqual([]);
-    const left = await gapsIn(built);
-    expect(left).not.toContain(`${file} ${requirement}`);
+    // "It could not tell" is not enough: the scan has to see what was built.
+    expect(await verdictIn(built)).toBe('closed');
     const isNew = (gap: string) => !(gap.split(' ')[0] in repo);
-    expect(left.filter(isNew)).toEqual([]);
+    expect((await gapsIn(built)).filter(isNew)).toEqual([]);
   }
 );
 
