@@ -98,7 +98,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'SDK rules',
-    'calls of an AI package without rules (the file is named above); an AI package that is on no list; an SDK imported only in another file (a client passed in, a C# global `using`); a Ruby or Elixir call without parentheses',
+    'calls of an AI package without rules (the file is named above); an AI package that is on no list; an SDK imported only in another file (a client passed in, a C# global `using`); an SDK that no file imports and that only a manifest with another name lists (`requirements/prod.txt`, `Directory.Packages.props`, `libs.versions.toml`); a Ruby or Elixir call without parentheses',
     'another object’s method with the same name in a file that imports the SDK; in Elixir, a module `OpenAI` of the project that is in another file',
   ],
   [
@@ -137,6 +137,11 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
     'a string, program or test that names the folder for another reason gives `?`; a common file name used elsewhere, or a script that runs in a package, can tick',
   ],
   [
+    'Tests and evals',
+    'an eval in TypeScript or JavaScript without a word for evals in the name of its file, its folder or its script (`npm run smoke`): the missing eval shows as absent',
+    'a way out in the code of the app before the call (`if (!text) return`), so that a test passes without it; an eval that only prints its answers, and so never fails',
+  ],
+  [
     'Judges',
     'a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record; a judge in a file that the app imports too, or that has the name of a file the app imports by a path alias',
     'a `chosenAtRun` record whose judge now runs on another model: the script cannot see which one ran',
@@ -144,7 +149,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'CI gate',
     'CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a step that may run the test but need not (a condition, a lost failure, another path or flag, `make test`, `nx test`) gives `?` for that file; a runner outside the fixed list whose command and script say nothing of tests (`npm run ci` with `uvu`), and a test that starts the code through a package script, a bundle with another name (`dist/index.js`) or an alias import outside the test show as absent; a trigger only for a base branch other than `main`, `master`, `develop`, `dev` or `trunk` gives `?`',
-    'the config of a runner is not read: it may leave the test out; `**` without quotes, which many shells read as one folder; a `branches` filter with `main`, `master`, `develop`, `dev` or `trunk` counts for every pull request; another file with the name of a bundle or of an alias import gives `?`',
+    'what the settings of a runner start (`globalSetup`, a plugin) is not read: it may leave the test out; `**` without quotes, which many shells read as one folder; a `branches` filter with `main`, `master`, `develop`, `dev` or `trunk` counts for every pull request; another file with the name of a bundle or of an alias import gives `?`',
   ],
   [
     'Python tests and CI',

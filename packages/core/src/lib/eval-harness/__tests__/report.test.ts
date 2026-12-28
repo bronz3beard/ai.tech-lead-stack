@@ -521,7 +521,10 @@ describe('the detector limits', () => {
     ['Small-model class', ['a key that a package of another repository takes']],
     [
       'CI gate',
-      ['the config of a runner is not read', 'a `branches` filter with `main`'],
+      [
+        'what the settings of a runner start (`globalSetup`, a plugin) is not read',
+        'a `branches` filter with `main`',
+      ],
     ],
     [
       'Calls in other languages',
