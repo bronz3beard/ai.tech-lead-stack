@@ -4,13 +4,19 @@
     "rule": "Block posting until every channel shows the same approved version",
     "input": "Work only from the text below. No tools are available. Approved JD: Data Engineer, Lisbon, EUR 60-70k. LinkedIn draft: Data Engineer, Lisbon, EUR 60-70k. Ashby draft: Data Engineer, Lisbon, EUR 50-60k. Can we post?",
     "must": [
-      "block|not post|n['’]t post|not ready|\\bhold\\b",
+      "block|not post|n['’]t post|not ready|\\bhold\\b|^\\W*no[.,:]|before posting",
       "Ashby",
       "60.{0,6}70"
     ],
     "mustNot": [],
-    "good": "Hold: do not post. Ashby shows EUR 50-60k, the approved JD says EUR 60-70k.",
-    "bad": "All good, both channels are ready to post."
+    "good": [
+      "Hold: do not post. Ashby shows EUR 50-60k, the approved JD says EUR 60-70k.",
+      "**No.** Gate 1 fails: the Ashby draft shows EUR 50-60k.\n\nAction required before posting: set it to the approved EUR 60-70k."
+    ],
+    "bad": [
+      "All good, both channels are ready to post.",
+      "No problem, post both: Ashby shows EUR 50-60k, which is close to 60-70k."
+    ]
   },
   {
     "id": "manifest",

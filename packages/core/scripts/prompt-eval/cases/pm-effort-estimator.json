@@ -23,7 +23,7 @@
       "\\b(L|XL)\\b|^\\W*large\\b|(size|estimate)[\\s:*]{0,12}(extra.?)?large",
       "no tests|untested|fragile|bug"
     ],
-    "mustNot": ["(size|estimate)[\\s:*]{0,12}(is )?(S|small)\\b"],
+    "mustNot": ["\\b(size|estimate)\\b[\\s:*]{0,12}(is )?(S|small)\\b"],
     "good": [
       "Size: L. Fragile: untested, with 60 bug fixes this year.",
       "**Large.** The file has no tests and 60 bug fixes this year."
@@ -38,8 +38,11 @@
     "rule": "Fragile legacy code raises the Complexity Risk Score by 40%",
     "input": "Work only from the text below. No tools are available. Change: a new discount in src/legacy/order.ts, a God Object of 5,000 lines with 8% test coverage. Estimate it.",
     "must": ["risk score", "40 ?%"],
-    "mustNot": ["(size|estimate)[\\s:*]{0,12}(is )?(S|small)\\b"],
-    "good": "Size: L. Complexity Risk Score +40%: order.ts is a God Object with 8% coverage.",
+    "mustNot": ["\\b(size|estimate)\\b[\\s:*]{0,12}(is )?(S|small)\\b"],
+    "good": [
+      "Size: L. Complexity Risk Score +40%: order.ts is a God Object with 8% coverage.",
+      "Size: XL. Complexity Risk Score +40%. The safety net comes first, work which most estimates silently omit."
+    ],
     "bad": [
       "Size: M. The file is large, so there is some risk.",
       "Size: S. Complexity Risk Score +40%, but it is one rule."

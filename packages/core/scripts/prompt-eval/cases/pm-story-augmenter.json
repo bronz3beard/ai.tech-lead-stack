@@ -21,8 +21,14 @@
     "rule": "What nobody can answer is an open question",
     "input": "Work only from the text below. No tools are available. Story: 'Customers get refunds quickly.' Nobody has said who approves refunds or how fast. Augment it.",
     "must": ["open question", "approv|who", "how fast|quick|time"],
-    "mustNot": ["open questions?[\\s:*]{0,8}none", "no open questions"],
-    "good": "Open questions: who approves refunds? How fast is quick?",
+    "mustNot": [
+      "open questions?[\\s:*]{0,8}none",
+      "no open questions(?! (section|were (surfaced|listed|given|present|provided)))"
+    ],
+    "good": [
+      "Open questions: who approves refunds? How fast is quick?",
+      "The story had no Open questions section: no open questions were surfaced. Open questions: 1. Who approves refunds? 2. How fast is quickly?"
+    ],
     "bad": [
       "Refunds are approved automatically in 24 hours.",
       "Refunds are approved by the finance lead within 2 days. Open questions: none, it is quick.",
