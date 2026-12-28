@@ -13,7 +13,7 @@ import { closing, split } from './language-statements';
 const MAX_TEXT = 4_000;
 /** More of them no person wrote. */
 const MAX_USES = 3_000;
-const MAX_NAMES = 100;
+const MAX_NAMES = 200;
 /** An object of a class without a name; Java: `new Client() { … }`. */
 const NAMELESS =
   /\bnew\s+class\b|\bobject\s*:|\bnew\s+[\w.<>]+\s*\((?:[^()]|\([^()]*\))*\)\s*\{\s*(?:@|public\b)/;
@@ -123,7 +123,9 @@ export function whatIsHanded({
   );
   /** What a name stands for in a file: what it is set to, what a function of
    * that name gives back, or what a parameter gets. */
+  let searches = 0;
   const valuesIn = ({ body }: Unit, name: string): string[] => {
+    searches++;
     const find = (form: string) =>
       [...body.matchAll(new RegExp(form, 'g'))].slice(0, MAX_NAMES);
     const after = (m: RegExpMatchArray) => m.index! + m[0].length;
@@ -182,7 +184,7 @@ export function whatIsHanded({
       found.has(`${unit.file} ${name}`) ||
       IS_CONTEXT.test(name) ||
       !!through.get(unit.file)?.has(path) ||
-      (found.size < MAX_NAMES && valuesIn(unit, name).length > 0);
+      valuesIn(unit, name).length > 0;
     if (isFound) found.add(`${unit.file} ${name}`);
     return isFound;
   };
@@ -247,6 +249,6 @@ export function whatIsHanded({
   if ([...queue.values()].some((q) => split(q.value).some(isOwnText)))
     return 'its own';
   for (const { unit: by, value } of queue.values())
-    if (known.size > MAX_NAMES || holdsOwn(by, value)) return 'its own';
+    if (searches > MAX_NAMES || holdsOwn(by, value)) return 'its own';
   return isWritten ? 'written' : 'other';
 }
