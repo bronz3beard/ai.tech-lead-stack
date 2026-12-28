@@ -98,9 +98,10 @@ describe('runsOn', () => {
     ];
     for (const list of lists)
       for (const key of ['paths', 'paths-ignore', 'branches']) {
-        const started = Date.now();
+        const { user } = process.cpuUsage();
         when(`{ ${key}: [${list.join(',')}] }`, long);
-        expect(Date.now() - started).toBeLessThan(2_000);
+        // The time of this process, so that a busy machine does not count.
+        expect(process.cpuUsage().user - user).toBeLessThan(2_000_000);
       }
   }, 60_000);
 });
