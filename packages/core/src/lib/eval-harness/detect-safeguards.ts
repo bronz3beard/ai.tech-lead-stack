@@ -156,19 +156,24 @@ function callsBehind(
   return ts.isCallExpression(init) ? [init] : [];
 }
 
-/** Each call → the first shape check of its result inside a scope. */
+/** Each call → the first shape check of its result inside a scope, and the
+ * first `JSON.parse` or the like of it. */
 const parsesIn = oncePer((scope: ts.Node) => {
-  const out = new Map<ts.CallExpression, ts.CallExpression>();
-  const done = new Set<readonly ts.CallExpression[]>();
+  const kind = () => ({
+    out: new Map<ts.CallExpression, ts.CallExpression>(),
+    done: new Set<readonly ts.CallExpression[]>(),
+  });
+  const shape = kind();
+  const format = kind();
   const visit = (node: ts.Node): void => {
     if (ts.isFunctionLike(node)) return; // a callback is another scope
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
       ['parse', 'safeParse'].includes(node.expression.name.text) &&
-      !isFormatParse(node.expression) &&
       node.arguments[0]
     ) {
+      const { out, done } = isFormatParse(node.expression) ? format : shape;
       const calls = callsBehind(node.arguments[0]);
       // A `const` gives the same list each time.
       if (!done.has(calls))
@@ -178,7 +183,7 @@ const parsesIn = oncePer((scope: ts.Node) => {
     ts.forEachChild(node, visit);
   };
   visit(scope);
-  return out;
+  return { shape: shape.out, format: format.out };
 });
 
 /**
@@ -192,7 +197,16 @@ export const parseOfResult = ({
 }: {
   scope: ts.Node;
   call: ts.CallExpression;
-}): ts.CallExpression | null => parsesIn(scope).get(call) ?? null;
+}): ts.CallExpression | null => parsesIn(scope).shape.get(call) ?? null;
+
+/** The same for a call that only reads a format, such as `JSON.parse(x)`. */
+export const formatParseOfResult = ({
+  scope,
+  call,
+}: {
+  scope: ts.Node;
+  call: ts.CallExpression;
+}): ts.CallExpression | null => parsesIn(scope).format.get(call) ?? null;
 
 /**
  * (b) The nearest loop around the call, inside the same function, either has a

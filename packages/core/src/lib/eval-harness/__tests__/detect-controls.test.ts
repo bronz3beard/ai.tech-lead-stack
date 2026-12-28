@@ -443,3 +443,40 @@ describe('an agent command', () => {
     expect(found(body)).toEqual(expected);
   });
 });
+
+describe('generated text', () => {
+  /** The notes for the call on line 2. */
+  const found = (body: string) => {
+    const text = `async function go(model, q) {\n  const { text } = await generateText({ model, prompt: q });\n  ${body}\n}`;
+    const sf = parseSource({ path: 'a.ts', text });
+    const at = (file: string) => ({
+      id: `${file}#generateText:1`,
+      file,
+      line: 2,
+      callee: 'generateText',
+      class: 'text-generation' as TouchpointClass,
+      usesSchema: false,
+    });
+    return typeNotes({
+      touchpoints: [at('a.ts'), at('not-parsed.py')],
+      sources: new Map([[sf.fileName, sf]]),
+    }).map((n) => `${n.rung} ${n.state} ${n.evidence}`);
+  };
+  const NOTE = ['CL-TYPE unknown a.ts:2'];
+
+  it.each<[string, string, string[]]>([
+    ['only returned', 'return text;', NOTE],
+    ['given to another function', 'return read(text);', NOTE],
+    ['read as JSON', 'return JSON.parse(text);', []],
+    [
+      'read as JSON under a name',
+      "const t = text.trim();\n  return JSON.parse(t || '{}').id;",
+      [],
+    ],
+    ['read as YAML', 'return yaml.parse(text);', []],
+    ['another value read as JSON', 'JSON.parse(q);\n  return text;', NOTE],
+    ['checked', 'return S.parse(JSON.parse(text));', []],
+  ])('%s', (_label, body, expected) => {
+    expect(found(body)).toEqual(expected);
+  });
+});

@@ -5,7 +5,11 @@ import ts from 'typescript';
 import { callsOf, importsOf, lineOf, pathsIn, unwrap } from './ast';
 import { declarationOf } from './classify-provider';
 import { callAt } from './detect-direct-calls';
-import { enclosingFunction, parseOfResult } from './detect-safeguards';
+import {
+  enclosingFunction,
+  formatParseOfResult,
+  parseOfResult,
+} from './detect-safeguards';
 import { reaches, resolveImport } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
@@ -251,8 +255,15 @@ function resultCalls(sf: ts.SourceFile, t: Call): ts.CallExpression[] {
   return call ? [call] : [];
 }
 
-/** `CL-TYPE` is unknown for an agent command that no call here runs: its output
- * is read somewhere else, or through events. */
+/** The body of the function around a call, or the whole file. */
+function scopeOf(sf: ts.SourceFile, call: ts.CallExpression): ts.Node {
+  const fn = enclosingFunction(call);
+  return fn && 'body' in fn && fn.body ? fn.body : sf;
+}
+
+/** `CL-TYPE` is unknown for an agent command that no call here runs (its output
+ * is read somewhere else, or through events), and for generated text that is
+ * not parsed here: it may never be used as data. */
 export function typeNotes({
   touchpoints,
   sources,
@@ -262,8 +273,17 @@ export function typeNotes({
 }): Note[] {
   return touchpoints.flatMap((t) => {
     const sf = sources.get(t.file);
-    if (!sf || t.class !== 'agent-cli' || agentRuns(sf, t).length > 0)
-      return [];
+    if (!sf) return [];
+    const calls = resultCalls(sf, t);
+    const isParsedHere = calls.some((call) => {
+      const at = { scope: scopeOf(sf, call), call };
+      return parseOfResult(at) ?? formatParseOfResult(at);
+    });
+    const isOpen =
+      t.class === 'agent-cli'
+        ? calls.length === 0
+        : t.class === 'text-generation' && calls.length > 0 && !isParsedHere;
+    if (!isOpen) return [];
     const evidence = [`${t.file}:${t.line}`];
     return unknownNote({ touchpointId: t.id, rung: 'CL-TYPE', evidence });
   });
@@ -294,11 +314,9 @@ export function typeControls({
       return own('schema key at the call');
     const sf = sources.get(t.file);
     if (!sf) return [];
-    const parses = resultCalls(sf, t).map((call) => {
-      const fn = enclosingFunction(call);
-      const scope = fn && 'body' in fn && fn.body ? fn.body : sf;
-      return parseOfResult({ scope, call });
-    });
+    const parses = resultCalls(sf, t).map((call) =>
+      parseOfResult({ scope: scopeOf(sf, call), call })
+    );
     const [parse] = parses;
     if (!parse || parses.includes(null)) return [];
     if (!ts.isPropertyAccessExpression(parse.expression)) return [];

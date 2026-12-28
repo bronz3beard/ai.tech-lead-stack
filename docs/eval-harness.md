@@ -239,12 +239,14 @@ starting anything; an alias is matched by its last name. An MCP server's
 `CL-TYPE` is unknown when a function that takes the tool arguments was not
 found; one that reads them unchecked is always a gap. An agent command's
 `CL-TYPE` is unknown when no `spawnSync`, `execFileSync` or `execSync` in the
-same function runs it. A name in a comment is no evidence, and no evidence ever
-gives ✓. The matrix prints `?`, the score counts them as met, and the priority
-is a lower bound, so an unknown never raises a priority and never makes a ranked
-gap. Each touchpoint in `graph.json` lists them in `unknown`, also when its
-priority is exact. In another language the call facts (`usesTools`, `hasRetry`,
-…) are `false` because they were not read.
+same function runs it. A `text-generation` call's is unknown when its function
+neither checks the text nor reads it with `JSON.parse` or another format parser:
+the text may never be used as data. A name in a comment is no evidence, and no
+evidence ever gives ✓. The matrix prints `?`, the score counts them as met, and
+the priority is a lower bound, so an unknown never raises a priority and never
+makes a ranked gap. Each touchpoint in `graph.json` lists them in `unknown`,
+also when its priority is exact. In another language the call facts
+(`usesTools`, `hasRetry`, …) are `false` because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
