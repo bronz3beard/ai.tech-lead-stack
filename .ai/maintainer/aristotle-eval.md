@@ -23,7 +23,10 @@ judge is the first from another vendor. So a full run with a cloud tutor needs
 keys from two vendors, and a local tutor needs one. Without a judge, only the
 code checks run. For a local tutor, `.env` also needs `LOCAL_MODEL_NAME` and
 `LOCAL_MODEL_ENDPOINT`
-([Local Execution Tier](../../docs/configuration.md#local-execution-tier)).
+([Local Execution Tier](../../docs/configuration.md#local-execution-tier)). With
+`LOCAL_MODEL_CONTEXT_TOKENS` set too, the eval stops when a conversation or a
+judge prompt is longer than the local model reads, instead of grading a cut one.
+A judge whose answer does not fit is asked once more.
 
 ```bash
 # Every case once

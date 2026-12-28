@@ -10,6 +10,7 @@ jest.mock('../pricing', () => ({
 }));
 
 jest.mock('ai', () => ({
+  ...jest.requireActual('ai'),
   generateText: jest.fn(),
   Output: {
     object: jest.fn(),
@@ -137,6 +138,119 @@ describe('providers v2', () => {
 
     // Priced as the spare it was given (3 + 4 per million), not as Gemini Pro.
     expect(runner.getUsage().costUsd).toBeCloseTo(0.007, 6);
+  });
+
+  /** What the SDK throws when an answer does not fit the schema. */
+  const badShape = () =>
+    new aiModule.NoObjectGeneratedError({
+      message: 'No object generated: response did not match schema.',
+      response: { id: 'r', timestamp: new Date(0), modelId: 'b' },
+      usage: { inputTokens: 40, outputTokens: 2, totalTokens: 42 } as never,
+      finishReason: 'stop',
+    });
+  const twoModelRunner = () => {
+    const m = {} as aiModule.LanguageModel;
+    const models = { creator: 'a', critic: 'b', adjudicator: 'b' };
+    return buildRunner(m, m, m, models, m);
+  };
+
+  /** A reply without text: the SDK throws only when `output` is read. */
+  const noAnswer = () => ({
+    usage: { totalTokens: 42 },
+    get output() {
+      throw new aiModule.NoOutputGeneratedError();
+    },
+  });
+  const down = () => Object.assign(new Error('down'), { status: 503 });
+  const reply = () => ({
+    output: { score: 9, questions: [] },
+    usage: { totalTokens: 8 },
+  });
+
+  describe.each(['critique', 'interview'] as const)('%s', (role) => {
+    it('asks again after an answer that does not fit, and counts both', async () => {
+      const runner = twoModelRunner();
+      (aiModule.generateText as jest.Mock)
+        .mockRejectedValueOnce(badShape())
+        .mockResolvedValueOnce(reply());
+      await expect(runner[role]('prompt', 'system')).resolves.toBeDefined();
+      expect(runner.getUsage().tokens).toBe(50);
+    });
+
+    it('counts an answer without text once', async () => {
+      const runner = twoModelRunner();
+      (aiModule.generateText as jest.Mock)
+        .mockResolvedValueOnce(noAnswer())
+        .mockResolvedValueOnce(reply());
+      await runner[role]('prompt', 'system');
+      expect(runner.getUsage().tokens).toBe(50);
+    });
+
+    it('does the same for the spare critic', async () => {
+      const runner = twoModelRunner();
+      (aiModule.generateText as jest.Mock)
+        .mockRejectedValueOnce(down())
+        .mockRejectedValueOnce(badShape())
+        .mockResolvedValueOnce(reply());
+      await runner[role]('prompt', 'system');
+      expect(runner.getUsage().tokens).toBe(50);
+    });
+  });
+
+  describe('with a local model that reads 100 tokens', () => {
+    const saved = process.env;
+    beforeEach(() => {
+      process.env = {
+        ...saved,
+        LOCAL_MODEL_ENDPOINT: 'http://localhost:11434/v1',
+        LOCAL_MODEL_NAME: 'local:1b',
+        LOCAL_MODEL_CONTEXT_TOKENS: '100',
+      };
+    });
+    afterEach(() => {
+      process.env = saved;
+    });
+
+    const roles = ['generate', 'critique', 'adjudicate', 'interview'] as const;
+    it.each([...roles, 'summarizeHistory' as const])(
+      '%s refuses a longer input, and asks no model',
+      async (role) => {
+        const id = 'local:1b';
+        const models = { creator: id, critic: id, adjudicator: id };
+        const m = {} as aiModule.LanguageModel;
+        const none = undefined;
+        const runner = buildRunner(
+          ...([m, m, m, models, m, none, m, 'spare', m, id] as const)
+        );
+        await expect(runner[role]?.('x'.repeat(4000), 's')).rejects.toThrow(
+          'LOCAL_MODEL_CONTEXT_TOKENS'
+        );
+        expect(aiModule.generateText).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(roles)(
+      '%s refuses it for a local spare too, and never asks the spare',
+      async (role) => {
+        const main = { id: 'main' } as unknown as aiModule.LanguageModel;
+        const spare = { id: 'spare' } as unknown as aiModule.LanguageModel;
+        const id = 'local:1b';
+        const models = { creator: 'a', critic: 'b', adjudicator: 'b' };
+        const none = undefined;
+        const runner = buildRunner(
+          ...([main, main, main, models, spare, none, spare, id] as const),
+          ...([none, none, { fallbackCriticId: id }] as const)
+        );
+        (aiModule.generateText as jest.Mock).mockRejectedValueOnce(down());
+        await expect(runner[role]('x'.repeat(4000), 's')).rejects.toThrow(
+          'LOCAL_MODEL_CONTEXT_TOKENS'
+        );
+        expect(aiModule.generateText).toHaveBeenCalledTimes(1);
+        expect(aiModule.generateText).toHaveBeenCalledWith(
+          expect.objectContaining({ model: main })
+        );
+      }
+    );
   });
 
   it('buildRunner computes correct costUsd using deterministic fixture rates', async () => {
