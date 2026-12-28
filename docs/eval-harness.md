@@ -72,11 +72,15 @@ flowchart LR
     U --> P["prompt-evidence.ts<br/>code and tests that may check a prompt"] --> G
     I --> C["controls<br/>repo-meta, package-scripts, import-graph,<br/>python-imports, python-tests, python-ci,<br/>detect-controls, detect-gates, judge-calibration,<br/>not-written, collect-controls"]
     I --> G
-    C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts,<br/>solutions.ts + test-paths.ts"]
+    C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts"]
     S["sources.ts + retro-entries.ts<br/>audit findings, ai-impact, retro ledger"] --> G
     G --> J[("graph.json")]
-    J --> R["report.ts + gap-groups.ts, build-steps.ts<br/>report.md"]
+    J --> R["report.ts + gap-groups.ts,<br/>build-steps.ts + same-code.ts<br/>report.md"]
     J --> V["views.ts + cap.ts<br/>summary, show"]
+    K --> N["project-files.ts + git-ignored.ts<br/>the project files that a recipe needs"]
+    N --> B["solutions.ts + test-paths.ts,<br/>language-solutions.ts, kits<br/>the code to build"]
+    B --> R
+    B --> V
     V --> M["model-pass.ts<br/>pass-prompt, pass-wrap, merge"]
     M --> R
 ```
@@ -94,9 +98,9 @@ not converted: `summary`, `show` and the full-mode commands exit 2 and ask you
 to run `eval-harness run` again.
 
 `graph.json` and the report hold names from your project (files, functions,
-packages, scripts, models) and short pieces of your code, at most 120 characters
-each, that name a model or a command. In such a piece `…` stands for the text of
-what may be a secret, by the rules under
+classes, packages, scripts, models) and short pieces of your code, at most 120
+characters each, that name a model or a command. In such a piece `…` stands for
+the text of what may be a secret, by the rules under
 [Model passes](#model-passes-full-mode). A file that does not parse is named
 with "not JSON", or for YAML the error's code and line; no part of the file is
 copied.
@@ -841,27 +845,60 @@ enough.
 | Ruby     | RSpec          | -                                                                                                                            |
 | Rust     | `cargo test`   | the test and the eval of code in a program (`src/main.rs`, `src/bin/`), in a crate with no library, or without `Cargo.toml`  |
 
-`solutionFor` can get the `package.json` files of the project. With them the
-pull request job runs in the folder of the package that holds the file, whose
-name is written in quotes, and a package without a `test` script gets one. When
-that script runs only other tests, as in `node --test tests/`, or `mocha`, which
-looks only in `./test/` when nothing names a folder, the new test says in its
-first line to put it there. What a script runs is read by `test-runs.ts`, as for
-the gate. In a project that uses Next.js, a new file for a place under `pages/`
-says that it has to stand outside that folder, where every file becomes a page.
-In the other languages it gets the project files as `sources`, such as `go.mod`,
-and the job runs in the folder of the project. Without them the job says what to
-look up.
+### The names of your project
 
-It also takes the name of the call. The check of a stream waits for its whole
-answer, and says what to do in a function that gives the stream on. The report
-does not see a check there, so it goes on saying the same: that it is missing,
-or that it could not tell. The retry waits for the whole answer too, for a
-stream that nobody reads while it comes: what a reader has seen cannot be asked
-again. The check of a call that is asked again stands inside the callback of the
-retry, and both recipes say so. For a tool call in `streamText` the recipe
-repairs that one call with a second one, which has its own limit and retry, and
-for a tool call in a stream of another SDK it says in words what to do.
+The code is written for the project that holds the place: with its folders,
+packages, classes and test command. For that `project-files.ts` reads a few
+files each time you use `run`, `merge` or `show`:
+
+- every `package.json`;
+- for each language in the table above in which your code uses AI, its project
+  files: `pyproject.toml`, `setup.py`, `requirements.txt` or `Pipfile`;
+  `go.mod`; `pom.xml` or the Gradle files; the solution and the `.csproj`;
+  `composer.json`; `Gemfile`, `gems.rb` or a `.gemspec`; `Cargo.toml` and
+  `src/lib.rs`;
+- in those languages also the code file of the place, for its package or class.
+
+Four kinds of files stay closed: one with a name for secrets, such as
+`secrets.versions.toml`; one that git ignores, by the lists named under
+[Model passes](#model-passes-full-mode); one of more than 1 MB; and a link. The
+recipe then says in words what depends on such a file, such as the folder in
+which a job has to run. The files are read as they are now, so after a change to
+your project `show` can print other code than an older report.
+
+In TypeScript and JavaScript the pull request job runs in the folder of the
+package that holds the file, whose name is written in quotes, and a package
+without a `test` script gets one. When that script runs only other tests, as in
+`node --test tests/`, or `mocha`, which looks only in `./test/` when nothing
+names a folder, the new test says in its first line to put it there. What a
+script runs is read by `test-runs.ts`, as for the gate. In a project that uses
+Next.js, a new file for a place under `pages/` says that it has to stand outside
+that folder, where every file becomes a page. In the other languages the job
+runs in the folder of the project. When no project file is found, the job says
+what to look up.
+
+The report has each recipe once, with all the places it is for and the code for
+the first of them. `same-code.ts` compares the code that was written for each
+place: two places share a recipe only when their code is the same but for their
+own names, such as a path or a class. In doubt they do not. A place whose
+project has other tools gets a recipe of its own, with a number behind the title
+where nothing else tells the two apart. To see the code for a place that is not
+the first one, run `show <touchpointId> --max-bytes 20000`: the usual 8000 bytes
+can be too few for a place with several missing checks. `show` then leaves out
+code and says so under `truncated`.
+
+### What each recipe does
+
+A recipe also depends on how the model is called. The check of a stream waits
+for its whole answer, and says what to do in a function that gives the stream
+on. The report does not see a check there, so it goes on saying the same: that
+it is missing, or that it could not tell. The retry waits for the whole answer
+too, for a stream that nobody reads while it comes: what a reader has seen
+cannot be asked again. The check of a call that is asked again stands inside the
+callback of the retry, and both recipes say so. For a tool call in `streamText`
+the recipe repairs that one call with a second one, which has its own limit and
+retry, and for a tool call in a stream of another SDK it says in words what to
+do.
 
 The limit of an input names the system text of the call too: one that is not
 written in the code may be of any length, so with a limit on the input alone the
@@ -944,8 +981,8 @@ Then come:
 4. **How to build each one**: every recipe of [What to build](#what-to-build)
    that this repository needs, once, with all its places, the code for the first
    one and when it is done. The entries, the evals and the unknown checks link
-   to it. Two recipes with one title have the kind of place or the language
-   behind it.
+   to it. Recipes with one title have the kind of place or the language behind
+   it, and a number (`version 2`) when that is the same too.
 5. **Where AI is used**: one row per folder and touchpoint class, with the
    number of places, the checks they have, need, and could not be told, each
    with its number of places.
