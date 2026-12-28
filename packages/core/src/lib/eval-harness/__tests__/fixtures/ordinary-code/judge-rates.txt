@@ -1,0 +1,38 @@
+=== CL-JUDGE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q });
+--- evals/judge.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { summarise } from '../src/a';
+const { text } = await generateText({ model: openai('gpt-4o'), prompt: `Is this good? ${await summarise('x')}` });
+console.log(text);
+--- package.json
+{"scripts":{"eval":"tsx evals/judge.ts"}}
+--- .ai/judge-calibration.json
+{"version":1,"records":[{"judgeFile":"evals/judge.ts","modelId":"gpt-4o","labelsFile":"evals/labels.jsonl","measuredAt":"2026-12-20","guards":["src/a.ts"]}]}
+--- evals/labels.jsonl
+@@
+>>> gap: a judge that always says yes
+{"id":"1","human":true,"judge":true}
+{"id":"2","human":true,"judge":true}
+{"id":"3","human":false,"judge":true}
+>>> gap: a judge that always says no
+{"id":"1","human":true,"judge":false}
+{"id":"2","human":false,"judge":false}
+>>> gap: a judge that is right as often as a guess, with rates of 1/3 and 2/3
+{"id":"1","human":true,"judge":true}
+{"id":"2","human":true,"judge":false}
+{"id":"3","human":true,"judge":false}
+{"id":"4","human":false,"judge":true}
+{"id":"5","human":false,"judge":false}
+{"id":"6","human":false,"judge":false}
+>>> gap: a judge that says the opposite
+{"id":"1","human":true,"judge":false}
+{"id":"2","human":false,"judge":true}
+>>> met: a judge that misses some
+{"id":"1","human":true,"judge":true}
+{"id":"2","human":true,"judge":false}
+{"id":"3","human":false,"judge":false}

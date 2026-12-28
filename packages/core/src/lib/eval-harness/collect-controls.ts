@@ -37,8 +37,8 @@ import type { Touchpoint } from './inventory-schema';
 import {
   type CalibrationRecord,
   calibrationFor,
-  computeRates,
   judgeControl,
+  ratesIn,
 } from './judge-calibration';
 import { mcpArguments } from './mcp-arguments';
 import { isUnwritten } from './not-written';
@@ -178,8 +178,7 @@ function judgeNotes({
     });
 }
 
-/** P15 for a calibrated judge: TPR and TNR from its labels, only when both
- * human classes are present (otherwise one rate is undefined). */
+/** P15 for a calibrated judge: TPR and TNR from its labels. */
 function rateCheck(record: CalibrationRecord, meta: RepoMeta) {
   const rows = meta.labels.get(record.labelsFile);
   if (!rows)
@@ -187,16 +186,8 @@ function rateCheck(record: CalibrationRecord, meta: RepoMeta) {
       computed: false,
       detail: `labels ${record.labelsFile} not readable`,
     };
-  const { tpr, tnr, positives, negatives } = computeRates(rows);
-  if (positives === 0 || negatives === 0)
-    return {
-      computed: false,
-      detail: `${record.modelId}: labels need at least one human-positive and one human-negative row`,
-    };
-  return {
-    computed: true,
-    detail: `${record.modelId}: TPR ${tpr.toFixed(2)}, TNR ${tnr.toFixed(2)} (${positives} positive, ${negatives} negative)`,
-  };
+  const { computed, detail } = ratesIn(rows);
+  return { computed, detail: `${record.modelId}: ${detail}` };
 }
 
 /** `CL-JUDGE` controls and the P15/P21 checks, judge by judge. A judge's

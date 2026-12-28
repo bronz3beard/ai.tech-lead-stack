@@ -865,7 +865,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
       ];
     },
     doneWhen:
-      'A person has marked at least 20 real answers, good and bad. The judge has run and written its labels file (never write it by hand), and the day of that run is noted.',
+      'A person has marked at least 20 real answers, good and bad. The judge has run and written its labels file (never write it by hand), and the day of that run is noted. Its two rates, P15 in the report, add up to more than 1.',
   },
   'CL-GATE': {
     need: 'harness',

@@ -776,9 +776,12 @@ touchpoint only when all of these hold:
    `{ "id": string, "human": boolean, "judge": boolean }` rows with at least one
    human-positive and one human-negative row. The record holds no rates, so they
    cannot be typed in.
+4. TPR and TNR add up to more than 1. A guess gives 1, and so does a judge that
+   always says yes (TPR 1, TNR 0): that proves nothing.
 
 Otherwise the judge gives no control. The checks section has one P15 row per
-judge: its computed TPR and TNR, or why there are none
+judge: its computed TPR and TNR, with the words "That proves nothing" when they
+are no better than guessing, or why there are none
 (`model id not pinned in code`,
 `uncalibrated for <model id> (records exist for: …)`, or a labels file that is
 unreadable or lacks one of the two human classes). A touchpoint missing from the
@@ -1221,7 +1224,7 @@ anything.
 | LR3  | The mode comes from `--model-class`, else `LOCAL_MODEL_CLASS` from the environment, the stack's `.env`, then `~/.tech-lead-stack/.env`: `small` is `script-only`; `mid`, `large`, blank or unset is `full`; any other value exits 2. Script-only runs no model pass and refuses `pass-prompt`, `pass-wrap` and `merge`. |
 | LR4  | `summary` and `show` are byte-capped JSON; a pass prompt is fixed text, one finding and at most 4000 bytes of its code; at most five passes run.                                                                                                                                                                        |
 | LR5  | The script writes each prompt, binds the answer to it by SHA-256, validates it with a strict schema and allows one retry.                                                                                                                                                                                               |
-| LR6  | A judge counts only with a calibration record for its model id (literal, or `chosenAtRun`) that guards the touchpoint's file, and labels with both human classes from which TPR and TNR are computed; a same-model judge is reported.                                                                                   |
+| LR6  | A judge counts only with a calibration record for its model id (literal, or `chosenAtRun`) that guards the touchpoint's file, and labels with both human classes from which TPR and TNR are computed and add up to more than 1; a same-model judge is reported.                                                         |
 | LR7  | Touchpoints on local, possibly local or small models need `CL-TYPE` and the LR7 checks above.                                                                                                                                                                                                                           |
 | LR8  | On a local model, no repository content leaves the machine: the scripts make no network call, and the passes go to the model you run.                                                                                                                                                                                   |
 

@@ -156,7 +156,7 @@ const meta = (modelId: string): RepoMeta => ({
       'l.jsonl',
       [
         { id: '1', human: true, judge: true },
-        { id: '2', human: false, judge: true },
+        { id: '2', human: false, judge: false },
       ],
     ],
   ]),
@@ -225,13 +225,37 @@ describe('collectControls', () => {
         id: 'P15',
         subject: 'scripts/judge.ts#generateText:1',
         computed: true,
-        detail: 'm1: TPR 1.00, TNR 0.00 (1 positive, 1 negative)',
+        detail: 'm1: TPR 1.00, TNR 1.00 (1 positive, 1 negative)',
       },
       {
         id: 'P21',
         subject: `scripts/judge.ts#generateText:1 → ${chat}`,
         computed: true,
         detail: 'same-model judge (m1)',
+      },
+    ]);
+  });
+
+  it('says in P15 why a judge that always says yes proves nothing', () => {
+    const rows = [true, false].map((human) => ({
+      id: `${human}`,
+      human,
+      judge: true,
+    }));
+    const { controls, checks } = collectControls({
+      touchpoints: [tp('scripts/judge.ts', 'm1'), tp('src/chat.ts', 'm2')],
+      sources,
+      tests: [],
+      meta: { ...meta('m1'), labels: new Map([['l.jsonl', rows]]) },
+    });
+    expect(controls.some((c) => c.rung === 'CL-JUDGE')).toBe(false);
+    expect(checks).toEqual([
+      {
+        id: 'P15',
+        subject: 'scripts/judge.ts#generateText:1',
+        computed: true,
+        detail:
+          'm1: TPR 1.00, TNR 0.00 (1 positive, 1 negative). That proves nothing: together they are not more than 1, and a judge that always says yes gets 1',
       },
     ]);
   });

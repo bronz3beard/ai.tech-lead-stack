@@ -114,6 +114,12 @@ describe('judgeControl', () => {
       'labels need at least one human-positive and one human-negative row',
     ],
     [
+      'a judge that always says yes',
+      [record('model-a')],
+      [row('a', true, true), row('b', false, true)],
+      'TPR 1.00, TNR 0.00 (1 positive, 1 negative). That proves nothing: together they are not more than 1, and a judge that always says yes gets 1',
+    ],
+    [
       'missing labels',
       [record('model-a')],
       null,
