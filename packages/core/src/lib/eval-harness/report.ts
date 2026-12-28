@@ -1,13 +1,14 @@
 /**
  * `report.md` from `graph.json` by a fixed template (plan E2i, §6.5): the
- * first ten entries, the stack, a coverage matrix by ladder kind, judge checks,
- * and what the script could not see with the detector limits. Pure and deterministic. Script-only
+ * places by what they need, the first ten entries, the stack, a map by folder,
+ * a coverage matrix by ladder kind, judge checks, and what the script could not see with the detector limits. Pure and deterministic. Script-only
  * output holds no model text: model passes (E3) are merged later inside
  * `<!-- model:<touchpointId> -->` blocks only.
  */
 import {
   type Entry,
   entryView,
+  folderOf,
   gapEntries,
   needOf,
   topEntries,
@@ -200,12 +201,84 @@ function entryLines(entry: Entry, i: number): string[] {
   ];
 }
 
+type Place = GraphFile['touchpoints'][number];
+
+/** The ids of the checks the script could not see at a place. An unknown blast
+ * radius is not a check. */
+const unseenChecks = (place: Place) =>
+  place.unknown
+    .filter((u) => u !== 'blast')
+    .map((u) => u.replace(/^control:/, '').replace(/^lr7:/, 'LR7-'));
+
+/** How many places use AI, and how many of them lack what. */
+function usageLine({ touchpoints, gaps }: GraphFile): string {
+  const lacking = (need: 'eval' | 'harness') =>
+    new Set(
+      gaps
+        .filter((g) => needOf(g.requirement) === need)
+        .map((g) => g.touchpointId)
+    ).size;
+  const needs = (n: number, what: string) =>
+    `${n} ${n === 1 ? 'needs' : 'need'} ${what}`;
+  const n = touchpoints.length;
+  if (n === 0) return 'No place that uses AI was found.';
+  const unseen = touchpoints.filter((t) => unseenChecks(t).length > 0).length;
+  return `AI is used in ${n} ${n === 1 ? 'place' : 'places'}: ${needs(lacking('eval'), 'an eval')}, ${needs(lacking('harness'), 'a harness check')}, ${unseen} could not be told.`;
+}
+
+/** One row per folder and class: how many places, which checks they have, need,
+ * and could not be told, each with its number of places. */
+function usageRows(
+  graph: GraphFile,
+  kinds: ReadonlyMap<string, Kind>
+): string[][] {
+  const order = [...kinds.keys()];
+  const rank = (id: string) =>
+    order.includes(id) ? order.indexOf(id) : order.length;
+  const counted = (ids: readonly string[]) =>
+    [...new Set(ids)]
+      .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1))
+      .map((id) => `${id} ${ids.filter((x) => x === id).length}`)
+      .join(', ');
+  const groups = new Map<string, Place[]>();
+  for (const t of graph.touchpoints) {
+    const key = `${folderOf(t.file)}\n${t.class}`;
+    groups.set(key, [...(groups.get(key) ?? []), t]);
+  }
+  return [...groups]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([key, places]) => {
+      const [folder, cls] = key.split('\n');
+      const ids = new Set(places.map((t) => t.id));
+      const lacks = graph.gaps
+        .filter((g) => ids.has(g.touchpointId))
+        .map((g) => g.requirement);
+      const has = places.flatMap((t) => [
+        ...t.present,
+        ...t.requirements.lr7.filter((c) => c.met).map((c) => c.id),
+      ]);
+      const needs = (['harness', 'eval'] as const).flatMap((need) => {
+        const own = lacks.filter((id) => needOf(id) === need);
+        const name = need === 'eval' ? 'eval' : 'harness check';
+        return own.length ? [`${name}: ${counted(own)}`] : [];
+      });
+      return [
+        `\`${folder}\``,
+        cls,
+        String(places.length),
+        counted(has) || '·',
+        needs.join('; ') || '·',
+        counted(places.flatMap(unseenChecks)) || '·',
+      ];
+    });
+}
+
 /** The first ten entries, with a count of what they leave out. */
 function whatToBuild(graph: GraphFile): string[] {
   const gaps = graph.gaps.length;
   if (!gaps)
     return [
-      graph.touchpoints.some((t) => t.unknown.some((u) => u !== 'blast'))
+      graph.touchpoints.some((t) => unseenChecks(t).length > 0)
         ? 'No ranked gaps. Some controls are unknown (? in the matrix).'
         : 'No gaps.',
     ];
@@ -217,8 +290,6 @@ function whatToBuild(graph: GraphFile): string[] {
       ? `All ${gaps} gaps, in ${all} entries.`
       : `The first ${top.length} of ${all} entries, with ${shown} of ${gaps} gaps.`;
   return [
-    'A gap is a safety check that was not found at a place that uses AI. An **eval** is a set of known cases that shows whether the answers are still good. A **harness check** is code around the model, such as a schema, a test on every pull request or an input limit. One entry is one fix for every place it counts.',
-    '',
     ...top.flatMap(entryLines),
     '',
     `${count} [graph.json](graph.json) lists every gap one by one.`,
@@ -318,13 +389,17 @@ export function renderReport({
   return [
     '# eval-harness report',
     '',
-    `Generated ${graph.generatedAt} · mode ${graph.mode}`,
+    usageLine(graph),
+    '',
+    'An **eval** is a set of known cases that shows whether the answers are still good. A **harness check** is code around the model, such as a schema, a test on every pull request or an input limit. A place counts once under each need it has, and under "could not be told" when at least one of its checks may be there but was not proven. [Where AI is used](#where-ai-is-used) shows them by folder. Below, one entry is one fix for every place it counts.',
     '',
     '## What to build first',
     '',
     ...whatToBuild(graph),
     '',
     '## Stack',
+    '',
+    `Generated ${graph.generatedAt} · mode ${graph.mode}`,
     '',
     ...(graph.stack.length
       ? table(
@@ -343,6 +418,15 @@ export function renderReport({
           `Not parsed: ${unparsed.map((l) => l.label).join(', ')} (${unparsedFiles} files). Touchpoints there are found by fixed rules, and the controls marked ? are unknown, not absent.`,
         ]
       : []),
+    '',
+    '## Where AI is used',
+    '',
+    ...(graph.touchpoints.length
+      ? table(
+          ['Folder', 'Kind', 'Places', 'Has', 'Needs', 'Could not tell'],
+          usageRows(graph, kinds)
+        )
+      : [usageLine(graph)]),
     '',
     '## Coverage matrix',
     '',

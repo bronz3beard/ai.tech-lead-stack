@@ -23,6 +23,7 @@ const seed = JSON.parse(
 const ladder = path.join(target, 'ladder.json');
 fs.writeFileSync(ladder, JSON.stringify(seed));
 after(() => fs.rmSync(target, { recursive: true, force: true }));
+const NOW = '2026-12-14T09:30:00Z';
 
 /** Runs the wrapper from the stack root against the temp repo and ladder. */
 function run(...args) {
@@ -77,6 +78,15 @@ test('run names the stack on stderr and opens the report with it', () => {
   );
   assert.match(report, /^## Stack$/m);
   assert.match(report, /^Not parsed: Python \(2 files\)\./m);
+});
+
+test('run on code without AI says so, with no empty table for it', () => {
+  const dir = repo({ 'sum.ts': 'export const sum = 1 + 1;\n' });
+  assert.equal(run('run', '--root', dir, '--now', NOW).status, 0);
+  const file = '.tls/output/eval-harness/2026-12-14/report.md';
+  const report = fs.readFileSync(path.join(dir, file), 'utf8');
+  assert.equal(report.split('\n')[2], 'No place that uses AI was found.');
+  assert.match(report, /## Where AI is used\n\nNo place that uses AI/);
 });
 
 for (const command of ['inventory', 'run']) {
@@ -158,7 +168,6 @@ for (const [name, text] of [
 }
 
 // E2h: `run` writes graph.json under the dated output folder.
-const NOW = '2026-12-14T09:30:00Z';
 const graphFile = path.join(
   target,
   '.tls/output/eval-harness/2026-12-14/graph.json'

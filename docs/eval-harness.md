@@ -707,27 +707,33 @@ exists and to add to it.
 
 ## The report and the caps
 
-`report.md` is rendered from `graph.json` by a fixed template. It opens with
-**What to build first**: at most ten entries of three lines each. The first line
-says whether the places need an eval or a harness check, and gives the folder,
-the number of places, the priority and the effort. The second says what goes
-wrong and links to the first place; up to three more places, or handlers a
-detector found unchecked, follow, and the rest is counted. A path without a
-folder is in the folder of the entry. The third line is the fix. A line below
-says how many entries and gaps are shown of how many; `graph.json` lists every
-gap.
+`report.md` is rendered from `graph.json` by a fixed template. Its first line
+counts the places that use AI: "AI is used in n places: a need an eval, b need a
+harness check, c could not be told." A place counts once under each need it has,
+so a, b and c can add up to more than n; c is the number of places with at least
+one unknown check. Then **What to build first** has at most ten entries of three
+lines each. The first line of an entry says whether the places need an eval or a
+harness check, and gives the folder, the number of places, the priority and the
+effort. The second says what goes wrong and links to the first place; up to
+three more places, or handlers a detector found unchecked, follow, and the rest
+is counted. A path without a folder is in the folder of the entry. The third
+line is the fix. A line below says how many entries and gaps are shown of how
+many; `graph.json` lists every gap.
 
 Then come:
 
-1. **Stack**: a table of each discovered language with its files, manifests and
-   how it is read, then "Not parsed: <languages> (<n> files). Touchpoints there
-   are found by fixed rules, and the controls marked ? are unknown, not absent."
-   when any are.
-2. **Coverage matrix**: one row per touchpoint with its rungs grouped by ladder
+1. **Stack**: when and in which mode the report was made, and a table of each
+   discovered language with its files, manifests and how it is read, then "Not
+   parsed: <languages> (<n> files). Touchpoints there are found by fixed rules,
+   and the controls marked ? are unknown, not absent." when any are.
+2. **Where AI is used**: one row per folder and touchpoint class, with the
+   number of places, the checks they have, need, and could not be told, each
+   with its number of places.
+3. **Coverage matrix**: one row per touchpoint with its rungs grouped by ladder
    kind (✓ present, ✗ missing, ? unknown), its LR7 checks, unvetted rungs and
    priority.
-3. **Checks**: the judge checks (P15, P21).
-4. **What I could not see**: detector gaps, each language not parsed again (from
+4. **Checks**: the judge checks (P15, P21).
+5. **What I could not see**: detector gaps, each language not parsed again (from
    `couldNotSee`), known CI files other than GitHub Actions (named, not read),
    sources with their status and command or file, the ai-impact line and the
    detector-limits table. P16–P18 are listed there as not computed in v1.

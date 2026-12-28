@@ -119,6 +119,50 @@ describe('renderReport', () => {
     expect(top).toContain('The first 10 of 30 entries, with 10 of 30 gaps.');
   });
 
+  it('says in one line how many places need what, and maps them by folder', () => {
+    const at = (id: string, over: Parameters<typeof touchpoint>[0] = {}) =>
+      touchpoint({ id, file: `${id}.ts`, ...over });
+    const places = [
+      at('src/a'), // lacks an eval, a judge and a schema check
+      at('src/b'), // the same, and its gate is unknown
+      at('lib/c', { class: 'structured-output', blast: 0 }), // lacks a schema check
+      at('lib/d', { class: 'structured-output', blast: 0 }), // has it
+    ];
+    const mixed = buildGraph({
+      ...input,
+      touchpoints: places,
+      controls: [
+        { ...control('CL-GATE'), attachedTo: ['src/a'] },
+        { ...control('CL-TYPE'), attachedTo: ['lib/d'] },
+      ],
+      notes: [
+        {
+          touchpointId: 'src/b',
+          rung: 'CL-GATE',
+          state: 'unknown',
+          evidence: ['x.test.ts'],
+        },
+      ],
+    });
+    const text = renderReport({ graph: mixed, kinds });
+    expect(text.split('\n')[2]).toBe(
+      'AI is used in 4 places: 2 need an eval, 3 need a harness check, 1 could not be told.'
+    );
+    const map = text.slice(
+      text.indexOf('## Where AI is used'),
+      text.indexOf('## Coverage matrix')
+    );
+    expect(text.indexOf('## Stack')).toBeLessThan(text.indexOf(map));
+    expect(map.split('\n').filter((l) => l.startsWith('| `'))).toEqual([
+      '| `lib` | structured-output | 2 | CL-TYPE 1 | harness check: CL-TYPE 1 | · |',
+      '| `src` | text-generation | 2 | CL-GATE 1 | harness check: CL-TYPE 2; eval: CL-EVAL 2, CL-JUDGE 2 | CL-GATE 1 |',
+    ]);
+    const one = buildGraph({ ...input, controls: [] });
+    expect(renderReport({ graph: one, kinds }).split('\n')[2]).toBe(
+      'AI is used in 1 place: 1 needs an eval, 1 needs a harness check, 0 could not be told.'
+    );
+  });
+
   it('then shows the stack and names what is not parsed', () => {
     expect(graph.stack.map((l) => l.id)).toEqual([
       'python',
@@ -127,7 +171,7 @@ describe('renderReport', () => {
     ]);
     const stack = report.slice(
       report.indexOf('## Stack'),
-      report.indexOf('## Coverage matrix')
+      report.indexOf('## Where AI is used')
     );
     expect(stack).toContain('| Python | 2 | no manifest | SDK rules |');
     expect(stack).toContain('| Go | 0 | manifests: go.mod | SDK rules |');

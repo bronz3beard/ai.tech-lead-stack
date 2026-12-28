@@ -23,7 +23,7 @@ export interface Entry {
 
 /** The folder of a file. Every `SKILL.md` has a folder of its own, so skills
  * are grouped by the folder that holds those. */
-const folderOf = (file: string) => {
+export const folderOf = (file: string) => {
   const dir = path.posix.dirname(file);
   return path.posix.basename(file) === 'SKILL.md'
     ? path.posix.dirname(dir)
