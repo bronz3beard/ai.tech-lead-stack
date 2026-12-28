@@ -290,11 +290,12 @@ it names, or else for every file with the name of the program (`dist/server.mjs`
 may be built from `src/server/index.ts`), and for the files these import. An
 import that is not a relative path to a scanned file does the same, in the test
 or in a file on the way (`@/llm`, `@app/llm`, `src/llm`, `../dist/llm.js`): the
-settings of aliases are not read, so it may be every file with that last name. A
-module of Node and a package that a `package.json` lists are no such import. The
-same holds for a test file without one test that surely runs: all are skipped
-(`it.skip`, `xit`, `describe.skip`, `it.todo`, `{ skip: true }`), depend on a
-condition (`it.skipIf`, `if (key) it(…)`,
+settings of aliases are not read, so it may be every file with that last name.
+The name of a package of the repository may be every file in its folder when
+none there has that name. A module of Node and a package that a `package.json`
+lists are no such import. The same holds for a test file without one test that
+surely runs: all are skipped (`it.skip`, `xit`, `describe.skip`, `it.todo`,
+`{ skip: true }`), depend on a condition (`it.skipIf`, `if (key) it(…)`,
 `const live = key ? describe : describe.skip`) or have another name than `it`,
 `test`, `specify` or `Deno.test`. A file that a test mocks is no way from that
 test to the code behind it. When the whole file is replaced

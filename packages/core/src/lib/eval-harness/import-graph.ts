@@ -116,20 +116,36 @@ interface Repository {
 }
 /** The files that `specifier` may mean in the file `from`: the target of a
  * relative path, or every file with the last name of another one (`@/llm`,
- * `src/llm`, `../dist/llm.js`), because the settings of aliases are not read. A
- * module of Node and a package that a `package.json` lists are no files here. */
+ * `src/llm`, `../dist/llm.js`), because the settings of aliases are not read. For
+ * a package of the repository without such a file it is every file in there. A
+ * module of Node and another package that a `package.json` lists are no files
+ * here. */
 export function importTargets({ sources, manifests }: Repository) {
-  const own = new Set(manifests.map((m) => m.name));
+  const own = new Map(manifests.map((m) => [m.name, m.dir]));
   const installed = new Set(
     manifests.flatMap((m) => m.packages ?? []).filter((p) => !own.has(p))
   );
   const byName = filesByName(sources.keys());
+  const all = [...byName.values()].flat();
+  const inFolders = new Map<string, string[]>();
+  const filesIn = (dir: string) => {
+    const files =
+      inFolders.get(dir) ??
+      all.filter((f) => dir === '' || f.startsWith(`${dir}/`));
+    inFolders.set(dir, files);
+    return files;
+  };
   return (from: string, specifier: string): string[] => {
     const exact = resolveImport({ from, specifier, files: sources });
     if (exact) return [exact];
     const [name] = /^(?:@[^/]+\/)?[^/]*/.exec(specifier)!;
     if (NODE_MODULE.test(specifier) || installed.has(name)) return [];
-    const found = byName.get(programName(specifier.replace(/^#/, ''))) ?? [];
+    const named = byName.get(programName(specifier.replace(/^#/, ''))) ?? [];
+    const dir = own.get(name);
+    const inside = dir === undefined ? [] : filesIn(dir);
+    const found = named.some((f) => inside.includes(f))
+      ? named
+      : [...named, ...inside];
     return found.filter((f) => f !== from);
   };
 }
