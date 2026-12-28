@@ -364,6 +364,21 @@ describe('known limits', () => {
       'present evals/ask_test.go',
     ],
     [
+      'a function of a library that may end the test',
+      'CL-GATE',
+      {
+        [test]:
+          'package ask\n\nimport "example.org/keys"\n\nfunc TestAsk(t *testing.T) { keys.Need(t); Ask(fake, "q") }\n',
+      },
+      `present ${WF} ${test}`,
+    ],
+    [
+      'a way out before the call',
+      'CL-GATE',
+      { [test]: text.replace('{ Ask', '{ if key == "" { return }; Ask') },
+      `unknown ${WF} ${test}`,
+    ],
+    [
       'a target of make',
       'CL-GATE',
       { [test]: text },
@@ -401,6 +416,9 @@ describe('known limits', () => {
         'Evals in other languages',
       ])
     );
+    const row = DETECTOR_LIMITS.find((r) => r[0].startsWith('Checks in'));
+    expect(row?.[1]).toContain('a condition or a way out before the call');
+    expect(row?.[2]).toContain('a function of a library that ends a test');
   });
 });
 

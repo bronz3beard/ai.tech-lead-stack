@@ -112,8 +112,8 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Checks in other languages',
-    'a test that reaches the running program only through a file whose name and code do not show that it is for tests (the missing gate shows as absent); `make`, `rake` and other test tools, a container, a mark or a setting that may leave the test out, and a nested project that the outer one does not name give `?`',
-    'a test that uses the file of the call, but not the call; a setting that leaves tests out from outside the repository (a Maven parent or a Gradle plugin from a registry)',
+    'a test that reaches the running program only through a file whose name and code do not show that it is for tests (the missing gate shows as absent); `make`, `rake` and other test tools, a container, a mark or a setting that may leave the test out, a condition or a way out before the call, and a nested project that the outer one does not list give `?`',
+    'a test that uses the file of the call, but not the call; a setting that leaves tests out from outside the repository (a Maven parent or a Gradle plugin from a registry); a function of a library that ends a test before the call without a failure; a mark in the code that lets only one other test run (`fit`, `solo: true`) or asks for a newer system (`@available`)',
   ],
   [
     'Evals in other languages',
