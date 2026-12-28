@@ -40,6 +40,11 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
     'an array that is printed, not spawned',
   ],
   [
+    'MCP tools',
+    'a handler chosen from a map or built at run time gives `?`',
+    'another function with the same name may be read',
+  ],
+  [
     'Prompts',
     'prompt files outside the fixed globs',
     'a markdown file with `name` frontmatter that is not a prompt',

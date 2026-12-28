@@ -10,6 +10,7 @@ import { callAt } from './detect-direct-calls';
 import { isFormatParse } from './detect-safeguards';
 import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
+import { type Note, unknownNote } from './note';
 
 /** The properties that lead from a value to the arguments; none left: the
  * value is the arguments. */
@@ -270,8 +271,9 @@ export function traceArguments({
 }
 
 /** `CL-TYPE` for an MCP server when every function that takes the arguments
- * checks them. */
-export function mcpTypeControls({
+ * checks them. Else a note: the functions that read them unchecked, or, when
+ * there are none, those that were not found. */
+export function mcpArguments({
   touchpoints,
   sources,
   graph,
@@ -279,22 +281,32 @@ export function mcpTypeControls({
   touchpoints: readonly Touchpoint[];
   sources: ReadonlyMap<string, ts.SourceFile>;
   graph: ReadonlyMap<string, readonly string[]>;
-}): Control[] {
-  return touchpoints.flatMap((t): Control[] => {
+}): { controls: Control[]; notes: Note[] } {
+  const controls: Control[] = [];
+  const notes: Note[] = [];
+  for (const t of touchpoints) {
     const sf = sources.get(t.file);
-    if (t.class !== 'mcp-tool-surface' || !sf) return [];
+    if (t.class !== 'mcp-tool-surface' || !sf) continue;
     const call = callAt(sf, t);
-    if (!call) return [];
+    if (!call) continue;
     const { checked, read, lost } = traceArguments({ call, sources, graph });
-    if (checked.length === 0 || read.length > 0 || lost.length > 0) return [];
-    return [
-      {
+    const of = { touchpointId: t.id, rung: 'CL-TYPE' };
+    if (read.length > 0) notes.push({ ...of, state: 'absent', evidence: read });
+    else if (lost.length > 0 || checked.length === 0)
+      notes.push(
+        ...unknownNote({
+          ...of,
+          evidence: lost.length > 0 ? lost : [`${t.file}:${t.line}`],
+        })
+      );
+    else
+      controls.push({
         id: `CL-TYPE:${t.id}`,
         rung: 'CL-TYPE',
         file: t.file,
         evidence: `the arguments are checked in ${checked.join(', ')}`,
         attachedTo: [t.id],
-      },
-    ];
-  });
+      });
+  }
+  return { controls, notes };
 }

@@ -1,6 +1,12 @@
 import { callsOf, parseSource } from '../ast';
 import { importGraph } from '../import-graph';
-import { handlerOf, readArguments, traceArguments } from '../mcp-arguments';
+import {
+  handlerOf,
+  mcpArguments,
+  readArguments,
+  traceArguments,
+} from '../mcp-arguments';
+import { touchpoint } from './fixtures/inputs';
 
 /** What a callback does with the arguments of the tool call. */
 const reading = (callback: string) => {
@@ -182,5 +188,56 @@ describe('the handlers in other files', () => {
   it('does not take a file that the server does not import', () => {
     const { lost } = trace('(r) => save(1, r.params.arguments)', {});
     expect(lost).toEqual(['save']);
+  });
+});
+
+describe('what the checks and the notes say', () => {
+  // prettier-ignore
+  const files = {
+    'h.ts': 'export function save(args) {\n  return S.safeParse(args);\n}\nexport function load(args) {\n  return args.id;\n}\n',
+  };
+  const found = (callback: string) => {
+    const text = `import './h';\nserver.setRequestHandler(CallToolRequestSchema, ${callback});`;
+    const parsed = Object.entries({ 's.ts': text, ...files }).map(
+      ([path, code]) => parseSource({ path, text: code })
+    );
+    const { controls, notes } = mcpArguments({
+      touchpoints: [
+        touchpoint({
+          id: 't',
+          file: 's.ts',
+          line: 2,
+          callee: 'setRequestHandler',
+          class: 'mcp-tool-surface',
+        }),
+      ],
+      sources: new Map(parsed.map((sf) => [sf.fileName, sf])),
+      graph: importGraph(parsed),
+    });
+    return [
+      ...controls.map((c) => c.evidence),
+      ...notes.map((n) => `${n.rung} ${n.state}: ${n.evidence.join(', ')}`),
+    ];
+  };
+
+  it.each<[string, string, string]>([
+    [
+      'all checked',
+      'save(r.params.arguments)',
+      'the arguments are checked in save h.ts:1',
+    ],
+    [
+      'one unchecked',
+      '[save(r.params.arguments), load(r.params.arguments), gone(r.params.arguments)]',
+      'CL-TYPE absent: load h.ts:4',
+    ],
+    [
+      'one not found',
+      '[save(r.params.arguments), gone(r.params.arguments)]',
+      'CL-TYPE unknown: gone',
+    ],
+    ['no use at all', '1', 'CL-TYPE unknown: s.ts:2'],
+  ])('%s', (_label, body, expected) => {
+    expect(found(`(r) => ${body}`)).toEqual([expected]);
   });
 });

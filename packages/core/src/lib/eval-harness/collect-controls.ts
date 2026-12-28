@@ -30,7 +30,7 @@ import {
   computeRates,
   judgeControl,
 } from './judge-calibration';
-import { mcpTypeControls } from './mcp-arguments';
+import { mcpArguments } from './mcp-arguments';
 import { type Note, unknownNote } from './note';
 import type { Manifest } from './package-scripts';
 import type { PythonTests } from './python-tests';
@@ -216,6 +216,7 @@ export function collectControls({
   });
   const tested = new Set(testsFound.flatMap((c) => c.attachedTo));
   const judged = judgeResults({ touchpoints, meta, graph });
+  const mcp = mcpArguments({ touchpoints, sources, graph });
   const controls = [
     ...testsFound,
     ...evalControls({ touchpoints, graph, manifests, sources }),
@@ -223,7 +224,7 @@ export function collectControls({
       touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
       sources,
     }),
-    ...mcpTypeControls({ touchpoints, sources, graph }),
+    ...mcp.controls,
     ...promptTypeControls({ touchpoints, manifests, shellTexts }),
     ...hookControls({ touchpoints, hooks }),
     ...ciGateControls({
@@ -239,6 +240,7 @@ export function collectControls({
   const notes = [
     ...unreadCiNotes({ touchpoints, meta }),
     ...evalNotes({ touchpoints, manifests, sources }),
+    ...mcp.notes,
     ...callerBudgetNotes({ touchpoints, graph, sources }),
     ...checkProgramNotes({ touchpoints, ...meta, sources }),
     ...testNameNotes({ touchpoints, tests, sources, graph, ...meta }),
