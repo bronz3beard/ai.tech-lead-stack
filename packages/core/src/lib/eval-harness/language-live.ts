@@ -25,10 +25,10 @@ const CLIENT =
 /** Another address: that of a server of the test. */
 const ELSEWHERE = /ur[li]|server|double|\ballow\(|vcr|cassette/i;
 /** Whether a file may put something in the place of the real model. */
-const mayReplace = ({ lexed: { uncommented: text } }: Unit) =>
+export const mayReplace = ({ lexed: { uncommented: text } }: Unit) =>
   STAND_IN_NAME.test(text) || ELSEWHERE.test(text);
 /** Whether code is written for the library of a model. */
-const usesLibrary = (language: string, text: string) =>
+export const usesLibrary = (language: string, text: string) =>
   AI_RULES.some((r) => r.language === language && r.imports.test(text));
 
 interface Test {

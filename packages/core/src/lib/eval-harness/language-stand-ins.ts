@@ -21,6 +21,11 @@ const NAMELESS =
   /\bnew\s+class\b|\bobject\s*:|\bnew\s+[\w.<>]+\s*\((?:[^()]|\([^()]*\))*\)\s*\{\s*(?:@|public\b)/;
 /** They put something in the place of what the product looks up. */
 const PUTS = /\b(?:put_env|instance|bind|singleton|swap)(?=\s*\()/g;
+/** Words that name nothing. */
+const IS_WORD =
+  /^(?:new|await|async|try|const|true|false|nil|null|None|default|do|self|this)$/;
+/** `Ask(ctx, "Hello")`, `Ask(t.Context(), "Hello")` */
+const IS_CONTEXT = /^(?:ctx|context|t)$/;
 /** What makes an object of the type before it. */
 const MAKES = /^(?:new|default|INSTANCE|shared)$/;
 /** `asker`, `this.asker` and `@asker`, but not `other.asker`. */
@@ -96,7 +101,10 @@ const LAMBDA =
   /^(?:async\s+|static\s+|move\s+)*(?:func\b|function\b|fn\b|lambda\b|proc\b|->|\|[^|]*\||(?:\([^()]*\)|\w+)\s*(?:async\s*)?(?:[=-]>|\{)|\{)/;
 const DOES_MORE = /print|puts|write|echo|log|read|open|env|fetch/i;
 const saysText = (text: string) => /["'`]/.test(text) && !DOES_MORE.test(text);
-export function handsOwnObject({
+/** What a test or an eval hands to the code of the product: an object of its
+ * own, only what is written in it, or something else. */
+export type Handed = 'its own' | 'written' | 'other';
+export function whatIsHanded({
   units,
   through,
   isBeside,
@@ -107,7 +115,7 @@ export function handsOwnObject({
   through: ReadonlyMap<string, ReadonlyMap<string, string>>;
   /** Whether a file is there for tests or evals only. */
   isBeside: (file: string) => boolean;
-}): boolean {
+}): Handed {
   const types = new Set(
     units.flatMap(({ body }) =>
       [...body.matchAll(TYPES)].map((m) => (m[1] ?? m[2]).split('.').at(-1)!)
@@ -164,6 +172,19 @@ export function handsOwnObject({
     known.set(key, !!by);
     return !!by;
   };
+  /** Whether it is known what each name stands for, and none is a client. */
+  let isWritten = true;
+  const found = new Set<string>();
+  const isKnown = (unit: Unit, path: string) => {
+    const [name] = path.split(/\W/);
+    const isFound =
+      found.has(`${unit.file} ${name}`) ||
+      IS_CONTEXT.test(name) ||
+      !!through.get(unit.file)?.has(path) ||
+      (found.size < MAX_NAMES && valuesIn(unit, name).length > 0);
+    if (isFound) found.add(`${unit.file} ${name}`);
+    return isFound;
+  };
   /** Whether a value is or holds such an object as a whole: `q.text` is a part
    * of one. The names it stands on are looked up later. */
   const holdsOwn = (unit: Unit, value: string): boolean => {
@@ -176,15 +197,17 @@ export function handsOwnObject({
       const isLabel = /^(?::(?!:)|=(?![=>~]))/.test(text.slice(from, from + 2));
       // `[]Case{…}`: a list of cases.
       if (isLabel || /[\]<]\s*$/.test(text.slice(0, m.index))) continue;
+      if (IS_WORD.test(m[0])) continue;
       if (MAKES.test(names.at(-1)!)) names.pop();
       if (types.has(names.at(-1) ?? '')) {
         const end = /[({]/.test(text[from]) ? closing(text, from) + 1 : from;
         if (!/^\s*[?!]?\./.test(text.slice(end))) return true;
       } else if (names.length === 1) {
         const isOwn = looksUp(unit, names[0]);
+        isWritten &&= isOwn || isKnown(unit, m[0]);
         // What its own function gets is looked at in there.
         if (isOwn && text[from] === '(') word.lastIndex = closing(text, from);
-      }
+      } else isWritten &&= isKnown(unit, m[0]);
     }
     return false;
   };
@@ -212,14 +235,14 @@ export function handsOwnObject({
       new RegExp(`${own(name)}(?=\\s*[?!]*\\.)`, 'g')
     ))
       addAt(m.index + m[0].length);
-  if (uses > MAX_USES) return true;
+  if (uses > MAX_USES) return 'its own';
   const isOwnText = (arg: string) => {
     const value = arg.replace(/^\w+\s*(?::(?!:)|=(?![=>]))\s*/, '');
     return LAMBDA.test(value) && saysText(value);
   };
   if ([...queue.values()].some((q) => split(q.value).some(isOwnText)))
-    return true;
+    return 'its own';
   for (const { unit: by, value } of queue.values())
-    if (known.size > MAX_NAMES || holdsOwn(by, value)) return true;
-  return false;
+    if (known.size > MAX_NAMES || holdsOwn(by, value)) return 'its own';
+  return isWritten ? 'written' : 'other';
 }

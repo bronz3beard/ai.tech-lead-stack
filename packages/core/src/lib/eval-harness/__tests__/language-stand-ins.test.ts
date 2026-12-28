@@ -1,5 +1,5 @@
 import { linksOf, unitsOf } from '../language-links';
-import { handsOwnObject } from '../language-stand-ins';
+import { whatIsHanded } from '../language-stand-ins';
 import { timeOf } from './fixtures/time-of';
 
 const FILES = {
@@ -36,6 +36,6 @@ it.each<[keyof typeof FILES, string]>([
   const { through } = linksOf(units);
   const isBeside = (f: string) => f.includes('evals/');
   const own = units.filter((u) => isBeside(u.file));
-  const time = timeOf(() => handsOwnObject({ units: own, through, isBeside }));
+  const time = timeOf(() => whatIsHanded({ units: own, through, isBeside }));
   expect(time).toBeLessThan(8_000);
 });

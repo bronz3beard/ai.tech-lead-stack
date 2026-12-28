@@ -31,11 +31,11 @@ import {
   unitsOf,
   withoutTextBlocks,
 } from './language-links';
-import { asksRealModel } from './language-live';
+import { asksRealModel, mayReplace, usesLibrary } from './language-live';
 import { foldersAbove, isProjectFile, runsTest } from './language-runs';
 import { mayRunOne } from './language-singles';
 import { onlyShows } from './language-shown';
-import { handsOwnObject } from './language-stand-ins';
+import { whatIsHanded } from './language-stand-ins';
 import { type Helpers, helpersOf, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
 import { isUnwritten } from './not-written';
@@ -55,6 +55,8 @@ export interface Verdict {
   state: 'present' | 'absent' | 'unknown';
   evidence: string[];
 }
+/** Who asks for one AI call. */
+type Asks = ReturnType<ReturnType<typeof asksIn>>;
 /** An AI call, and all that a check of it may read. */
 interface Place {
   touchpoint: Pick<Touchpoint, 'id' | 'file' | 'line' | 'class'>;
@@ -330,6 +332,14 @@ function callsAt({
 /** Where the tests in the file of the call itself ask for it. */
 const inFile = ({ own, touchpoint: t }: Place, tests: Unit) =>
   callsAt({ own, line: t.line, tests });
+/** Whether a test surely comes to the call. */
+const comesTo = (p: Place, { unit, file }: Pick<Test, 'unit' | 'file'>) =>
+  file === p.touchpoint.file
+    ? waysIn({ ...unit, code: unit.lexed.code }, p.helpers).comesTo(
+        inFile(p, unit).filter((at) => !p.getsNothingAt(unit, at)),
+        true
+      )
+    : p.coming.has(unit.file);
 
 /** `CL-TEST` and `CL-GATE`: tests that use the call, and whether every pull
  * request runs one of them and fails with it. */
@@ -338,16 +348,7 @@ function testVerdicts(p: Place): Verdict[] {
   const using = tests.filter(({ unit, file }) =>
     file === t.file ? inFile(p, unit).length > 0 : users.has(unit.file)
   );
-  const sure = using.filter(
-    ({ unit, file, isSure }) =>
-      isSure &&
-      (file === t.file
-        ? waysIn({ ...unit, code: unit.lexed.code }, p.helpers).comesTo(
-            inFile(p, unit).filter((at) => !p.getsNothingAt(unit, at)),
-            true
-          )
-        : p.coming.has(unit.file))
-  );
+  const sure = using.filter((x) => x.isSure && comesTo(p, x));
   const verdict = verdictOn(t);
   const names = (list: readonly Test[]) => list.map((x) => x.file);
   const runs = ci.whole.flatMap((run) =>
@@ -847,8 +848,8 @@ export function languageVerdicts({
     );
     return [own, ...units];
   };
-  const handsOwn = once((file) =>
-    handsOwnObject({ units: nearOf(file), through, isBeside })
+  const handed = once((file) =>
+    whatIsHanded({ units: nearOf(file), through, isBeside })
   );
   /** Whether nothing in an eval may judge the answers it asks for. */
   const shows = (
@@ -871,13 +872,31 @@ export function languageVerdicts({
     asksRealModel({
       units: nearOf(file),
       textOf: (unit) => textOf.get(fileOf(unit)) ?? '',
-      handsOwn: () => handsOwn(file),
+      handsOwn: () => handed(file) === 'its own',
     })
   );
+  /** By language: whether nothing is put in the place of the model for all
+   * tests. */
+  const isAsIs = ({ unit }: Test) =>
+    !mayReplace(unit) && !usesLibrary(unit.language, unit.lexed.uncommented);
+  const isAsIsForAll = once((language) =>
+    testsOf(language)
+      .filter((x) => !x.holds || TEST_MAIN.test(x.unit.body))
+      .every(isAsIs)
+  );
+  /** Whether a test surely comes to the call and hands over no client. */
+  const handsNone = (p: Place, { asking }: Asks, x: Test) =>
+    (comesTo(p, x) ||
+      // Nobody can tell where a container takes its objects from.
+      (CONTAINER.test(x.unit.lexed.code) && asking.has(x.unit.file))) &&
+    handed(x.unit.file) === 'written' &&
+    isAsIs(x) &&
+    isAsIsForAll(x.unit.language);
   /** Tests that ask the real model for a call, and do not only show what it
    * answers. */
-  const liveTests = (p: Place, asked: readonly AskedAt[]) =>
-    p.tests.filter(({ unit, file, holds }) => {
+  const liveTests = (p: Place, asked: Asks) =>
+    p.tests.filter((x) => {
+      const { unit, file, holds } = x;
       const mayUse =
         file === p.touchpoint.file
           ? inFile(p, unit).length > 0
@@ -885,9 +904,12 @@ export function languageVerdicts({
             p.maybeUsers.has(unit.file) ||
             mentions(unit, p.own);
       if (!holds || isEval.has(file) || !mayUse) return false;
-      const asks = asked.filter((a) => a.file === unit.file);
+      const asks = asked.asks.filter((a) => a.file === unit.file);
       const { language } = unit;
-      return isLive(unit.file) && !shows({ id: unit.file, language }, asks);
+      return (
+        (isLive(unit.file) || handsNone(p, asked, x)) &&
+        !shows({ id: unit.file, language }, asks)
+      );
     });
   const evalFiles = [
     ...units
@@ -911,7 +933,7 @@ export function languageVerdicts({
     proves:
       e.language === 'python'
         ? pythonProves(e.id, { isEval: true })
-        : () => !handsOwn(e.id),
+        : () => handed(e.id) !== 'its own',
   }));
   const pythonTestFiles = [...pythonLinks.keys()].filter(
     (f) => isTestPath(f) && !isEval.has(f)
@@ -970,7 +992,7 @@ export function languageVerdicts({
         takes,
         isPlain: (f) => isPlain(`${language} ${f}`),
       };
-      const live = () => liveTests(place, asks!.asks).map((x) => x.file);
+      const live = () => liveTests(place, asks!).map((x) => x.file);
       return [...testVerdicts(place), evalOne(live)];
     });
 }
