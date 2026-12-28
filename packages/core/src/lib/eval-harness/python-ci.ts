@@ -84,8 +84,11 @@ function readCommand({
   if (c === '') return does('other');
   if (c === null) return does('unknown');
   c = c.replace(/^python[\d.]* -m /, '-m ').replace(/^pip3 /, 'pip ');
-  c = c.replace(/^(?:-m )?coverage run (?:-\S+ )*?-m /, '-m ');
-  const runner = /^(?:(?:-m )?(pytest|py\.test)|-m unittest)(?: |$)/.exec(c);
+  c = c.replace(/^(?:-m )?coverage run (?:-\S+ )*?(?=-m |manage\.py )/, '');
+  const runner =
+    /^(?:(?:-m )?(pytest|py\.test)|-m unittest|(?:python[\d.]* )?(?:\.\/)?(manage\.py) test)(?: |$)/.exec(
+      c
+    );
   if (runner && RUNS_NOTHING.test(c)) return does('other');
   if (runner) {
     const count = c.split(' ').length - runner[0].trim().split(' ').length;
@@ -93,9 +96,17 @@ function readCommand({
     const set = words.find((w) => w.startsWith(`${OPTIONS}=`));
     const more = wordsIn(set?.slice(OPTIONS.length + 1) ?? '');
     const isUnittest = !runner[1];
+    const isDjango = !!runner[2];
     return {
       kind: isUnittest ? 'unittest' : 'pytest',
-      runs: [{ isUnittest, dir, words: isUnittest ? own : [...more, ...own] }],
+      runs: [
+        {
+          isUnittest,
+          isDjango,
+          dir,
+          words: isUnittest ? own : [...more, ...own],
+        },
+      ],
     };
   }
   c = c.replace(/^-m /, '');

@@ -1,3 +1,4 @@
+import { pythonStep } from '../python-ci';
 import { settingsLeaveOut } from '../python-settings';
 import type { Files } from './fixtures/graph-of';
 import { stateOf } from './fixtures/state-of';
@@ -155,6 +156,60 @@ it('leaves a test in doubt when its settings were not read', () => {
   expect(
     settingsLeaveOut({ texts: [], unread: ['other/pytest.ini'] })(TEST).isOut
   ).toBe(false);
+});
+
+describe('a test in `chat/tests.py`', () => {
+  const isTaken = (command: string) => {
+    const [run] = pythonStep({ run: command, manifests: [] }).commands;
+    const leaveOut = settingsLeaveOut({ texts: [], unread: [] });
+    const { isOut, isTestOut } = leaveOut('chat/tests.py', run);
+    return !isOut && !isTestOut(['ChatTest', 'test_a']);
+  };
+  it.each([
+    'python manage.py test',
+    'python manage.py test chat',
+    'python manage.py test site_ ./chat/',
+    'python manage.py test chat.tests',
+    'python manage.py test chat.tests.ChatTest',
+    'python manage.py test chat.tests.ChatTest.test_a',
+    'python manage.py test -v 2 --parallel 4 --settings=site_.ci --noinput',
+    'python manage.py test --verbosity 2 --keepdb --parallel',
+    'python manage.py test --pattern "tests.py"',
+    'python -m unittest',
+    'python -m unittest chat/tests.py',
+    'python -m unittest chat.tests.ChatTest',
+    'pytest chat/tests.py',
+  ])('is one for %s', (command) => {
+    expect(isTaken(command)).toBe(true);
+  });
+  it.each([
+    'python manage.py test site_',
+    'python manage.py test chat.tests.OtherTest',
+    'python manage.py test chat/tests.py',
+    'python manage.py test --tag slow',
+    'python manage.py test --exclude-tag=slow',
+    'python manage.py test -k other',
+    'python manage.py test --testrunner site_.runner.Fast',
+    'python manage.py test -p "test_*.py"',
+    'python -m unittest chat',
+    'python -m unittest discover -p "test_*.py"',
+    'pytest',
+    'pytest chat',
+  ])('is none for %s', (command) => {
+    expect(isTaken(command)).toBe(false);
+  });
+});
+
+it('stays fast on many commands with many labels', () => {
+  const leaveOut = settingsLeaveOut({ texts: [], unread: [] });
+  const time = timeOf(() => {
+    for (let n = 0; n < 10; n++) {
+      const words = Array.from({ length: 240 }, (_, i) => `a${i}.b${n}.c.d`);
+      const run = { isUnittest: true, isDjango: true, dir: '', words };
+      for (let i = 0; i < 1_000; i++) leaveOut(`a${i}/tests.py`, run);
+    }
+  });
+  expect(time).toBeLessThan(4_000);
 });
 
 /** One megabyte of the same text. */

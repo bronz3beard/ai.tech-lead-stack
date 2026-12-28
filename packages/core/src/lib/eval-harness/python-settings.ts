@@ -11,6 +11,8 @@ import { globFits } from './globs';
 /** A command that runs Python tests. */
 export interface TestRun {
   isUnittest: boolean;
+  /** `manage.py test`: Django's runner, on top of `unittest`. */
+  isDjango?: boolean;
   /** The folder that it starts in; null when nobody can tell how it starts. */
   dir: string | null;
   /** Its words behind the name of the program. */
@@ -184,14 +186,38 @@ function readPytest(words: readonly string[], known: ReadonlySet<string>) {
   }
   return found;
 }
+/** What only Django's runner knows and leaves no test out, the second with a
+ * value: `--parallel 4`. */
+const DJANGO_FLAG =
+  /^(?:-[rd]|--(?:no-?input|keepdb|reverse|debug-(?:mode|sql)|pdb|timing|traceback|(?:no|force)-color|skip-checks|no-faulthandler))$/;
+const DJANGO_VALUE =
+  /^(?:-v\d?|--(?:verbosity|settings|pythonpath|durations|parallel|shuffle)(?:=.*)?)$/;
+/** `chat.tests.ChatTest`: a module, or a class or a test in one. */
+function modulesOf(place: string): string[] {
+  const parts = place.split('.');
+  return [0, 1, 2]
+    .map((n) => parts.length - n)
+    .filter((end) => end > 0)
+    .map((end) =>
+      [`${parts.slice(0, end).join('/')}.py`, ...parts.slice(end)].join('::')
+    );
+}
 /** `discover -s tests -p "test_*.py"`, `tests.test_ask` */
-function readUnittest(words: readonly string[]) {
+function readUnittest(words: readonly string[], isDjango = false) {
   const found = nothingLeftOut();
   const [isDiscover, rest] =
-    words[0] === 'discover' ? [true, words.slice(1)] : [false, words];
+    words[0] === 'discover' && !isDjango
+      ? [true, words.slice(1)]
+      : [false, words];
   const places: string[] = [];
   for (let i = 0; i < rest.length; i++) {
     const word = rest[i];
+    if (isDjango && DJANGO_FLAG.test(word)) continue;
+    if (isDjango && DJANGO_VALUE.test(word)) {
+      if (/[a-z]$/.test(word) && !word.includes('=') && !/^-/.test(rest[i + 1]))
+        i++;
+      continue;
+    }
     if (
       /^-(?:[vqfbc]+|-(?:verbose|quiet|failfast|buffer|catch|locals))$/.test(
         word
@@ -213,10 +239,14 @@ function readUnittest(words: readonly string[]) {
     found.paths.push(...places.slice(0, 1));
     found.names.push(...places.slice(1, 2));
   } else
-    for (const place of places)
-      found.paths.push(
-        /\/|\.py$/.test(place) ? place : `${place.replaceAll('.', '/')}.py`
-      );
+    for (const place of places) {
+      const isPath = /\/|\.py$|^\.+$/.test(place);
+      found.paths.push(...(isPath ? [place] : modulesOf(place)));
+      if (!isDjango) continue;
+      // It takes a folder, by its path or as a package, and no path of a file.
+      if (!isPath) found.paths.push(place.replaceAll('.', '/'));
+      found.isOpen ||= place.endsWith('.py');
+    }
   return found;
 }
 
@@ -238,7 +268,10 @@ function mayBe(pattern: string, file: string): boolean {
 }
 /** Whether a path is a file or a folder above it. */
 const isAbove = (own: string, file: string) =>
-  own === '.' || [own, `${own}/**`].some((p) => globFits(p, file) === true);
+  own === '.' ||
+  (/[^\w./-]/.test(own)
+    ? [own, `${own}/**`].some((p) => globFits(p, file) === true)
+    : file === own || file.startsWith(`${own}/`));
 const isBelow = (file: string, folder: string) =>
   folder === '.' || file.startsWith(`${folder}/`);
 /** `tests/test_a.py::TestA::test_b[1]` → the path, and `TestA::test_b`. */
@@ -300,7 +333,9 @@ export function settingsLeaveOut({
       commands.get(run) ??
       rulesOf(
         dir || '.',
-        isUnittest ? readUnittest(words) : readPytest(words, known)
+        isUnittest
+          ? readUnittest(words, run.isDjango)
+          : readPytest(words, known)
       );
     own.isOpen ||= dir === null;
     commands.set(run, own);
@@ -313,6 +348,9 @@ export function settingsLeaveOut({
     const own = run && readRun(run);
     const rules = own ? [...settings, own] : settings;
     const base = path.posix.basename(file);
+    const takes = (names: readonly string[]) =>
+      names.some((p) => globFits(p, base) === true);
+    const named = rules.filter((s) => s.names.length > 0);
     /** The paths in the command go before those in the settings. */
     const given = own?.places.filter((p) => isAbove(p.path, file)) ?? [];
     const isTaken = own?.places.length
@@ -330,14 +368,13 @@ export function settingsLeaveOut({
         !isTaken ||
         (!run?.isUnittest &&
           unread.some((s) => isBelow(file, path.posix.dirname(s)))) ||
-        rules.some(
-          (s) =>
-            s.isOpen ||
-            s.ignored.some((p) => mayBe(p, file)) ||
-            (s.names.length > 0 &&
-              !given.some((p) => p.path === file) &&
-              !s.names.some((p) => globFits(p, base) === true))
-        ),
+        rules.some((s) => s.isOpen || s.ignored.some((p) => mayBe(p, file))) ||
+        (!given.some((p) => p.path === file) &&
+          !(named.length > 0
+            ? named.every((s) => takes(s.names))
+            : takes(
+                run?.isUnittest ? ['test*.py'] : ['test_*.py', '*_test.py']
+              ))),
       isTestOut: (names) => {
         const name = names.join('::');
         const id = `/${file}::${name}`;
