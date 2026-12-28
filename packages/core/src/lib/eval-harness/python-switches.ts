@@ -18,8 +18,17 @@ import { namesIn, type Statement } from './python-uses';
 
 /** The settings behind a condition, and whether each has to be on for the call. */
 interface Switch {
+  /** The function that asks for it. */
+  of: string;
   settings: Settings;
   gives: Gives;
+}
+
+/** What comes behind a statement: whether it may lead to the call, and what the
+ * function may give there. */
+interface Behind {
+  leads: boolean;
+  returns: Line[];
 }
 
 /** Takes a setting away, or gives it nothing. */
@@ -27,6 +36,8 @@ const TURNS_OFF =
   /\b(?:delenv|pop|del|False|None)\b|["']\s*["']|["'](?:0|false|no|off)["']/i;
 
 const RETURNS = /^\s*return\b/;
+/** Does not run after the statement before it. */
+const ARM = /^(?:elif|else|except)$/;
 /** More in one line no person wrote. */
 const MAX_PARTS = 20;
 
@@ -60,9 +71,15 @@ export function pythonSwitches({
       ),
     };
   };
+  const returnsIn = oncePer(({ line, body }: Statement): Line[] =>
+    RETURNS.test(line.text)
+      ? [line]
+      : body.flatMap((s) => returnsIn(s)).slice(0, MAX_PARTS)
+  );
   /** The settings with which a function leaves before it asks the model. */
   const switchesIn = oncePer((part: Part): Switch[] => {
     const found: Switch[] = [];
+    const of = part.name;
     /** Of `return ask(q) if key else "off"`. */
     const readInline = ({ at, text }: Line) => {
       const [before = '', rest = ''] = cutAt(text, /\sif\s/) ?? [];
@@ -75,13 +92,26 @@ export function pythonSwitches({
       const settings = settingsOf(part, code, from);
       if (settings.size > 0 && doesLead !== isWay(part, other))
         found.push({
+          of,
           settings: turned(settings, doesLead),
           gives: givesOf(part, doesLead ? other : own),
         });
     };
+    const givenAt = oncePer((line: Line) => givesOf(part, line));
     /** Whether the call is behind these statements, not in one of them. */
-    const read = (body: readonly Statement[]): boolean => {
-      const last = body.findLastIndex((s) => leadsIn(part, [s]));
+    const read = (body: readonly Statement[], after: Behind): boolean => {
+      const behind: { all: Behind; notArms: Behind }[] = [];
+      let [next, notArms] = [after, after];
+      for (let i = body.length - 1; i >= 0; i--) {
+        const own = returnsIn(body[i]);
+        const isEnd = RETURNS.test(body[i].line.text);
+        behind[i] = { all: next, notArms };
+        next = {
+          leads: leadsIn(part, [body[i]]) || (!isEnd && next.leads),
+          returns: isEnd ? own : [...own, ...next.returns].slice(0, MAX_PARTS),
+        };
+        if (!ARM.test(body[i].word)) notArms = next;
+      }
       for (const [i, { word, line, body: inside }] of body.entries()) {
         const { at, text } = line;
         const code = CONDITION.exec(text)?.[1];
@@ -90,21 +120,24 @@ export function pythonSwitches({
         if (!code) readInline(line);
         if (settings && settings.size > 0) {
           const doesLead = leadsIn(part, inside);
-          const off = (doesLead ? body.slice(i + 1) : inside).find((s) =>
-            RETURNS.test(s.line.text)
-          );
-          if (doesLead !== last > i && (doesLead || off))
-            found.push({
-              settings: turned(settings, doesLead),
-              gives: givesOf(part, off?.line),
-            });
+          const { leads, returns } = behind[i].all;
+          const off = doesLead ? returns : inside.flatMap(returnsIn);
+          const gives = off.slice(0, MAX_PARTS).map(givenAt);
+          if (doesLead && gives.length === 0) gives.push(givesOf(part));
+          if (doesLead !== leads)
+            for (const g of gives)
+              found.push({
+                of,
+                settings: turned(settings, doesLead),
+                gives: g,
+              });
         }
-        if (word && !read(inside)) return false;
+        if (word && !read(inside, behind[i].notArms)) return false;
         if (isWay(part, line)) return false;
       }
       return true;
     };
-    read(bodyOf(part));
+    read(bodyOf(part), { leads: false, returns: [] });
     return found;
   });
 
@@ -155,6 +188,8 @@ export function pythonSwitches({
     const all = new Map(
       onTheWay
         .flatMap(switchesIn)
+        // What makes the client goes on without the setting: `return OpenAI(…)`
+        .filter((s) => s.gives.isPlain || !chain.includes(s.of))
         .map((s) => [JSON.stringify([...s.settings, s.gives.code]), s])
     );
     const open = [...all.values()].filter((s) => !own.some(isRightIn(s)));

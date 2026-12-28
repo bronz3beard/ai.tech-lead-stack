@@ -153,6 +153,8 @@ const MADE = /^\s*(?:self\s*\.\s*)?(\w+)\s*=\s*(\w+)\s*\(/;
 const HOLDS = /^\s*(?:self\s*\.\s*)?(\w+)\s*(?::[^=]*)?=(?!=)([\s\S]*)$/;
 const MAKER = /(?:^|\bor\b|\belse\b)\s*(?:\w+\.)*(\w+)\(/g;
 const MAX_MAKERS = 20;
+/** The method that gives the client: `self.client()` of `self.client().create(…)` */
+const GIVES_IT = /(\w+)\s{0,9}\([^()]{0,200}\)\s{0,9}$/;
 
 const has = (part: Part, pattern: RegExp) =>
   part.lines.some((l) => pattern.test(l.text));
@@ -522,8 +524,9 @@ export function pythonWays({
     const own = usesIn({ text, isSure: false, isOwn: () => true }).find(
       ({ root, chain }) => (chain.at(-1) ?? root) === last
     );
+    const [, from] = GIVES_IT.exec(text.slice(0, own?.at).slice(-300)) ?? [];
     const chain = own
-      ? [own.root || (own.owner ?? ''), ...own.chain].filter(Boolean)
+      ? [own.root || (own.owner ?? from ?? ''), ...own.chain].filter(Boolean)
       : callee.split('.');
     const holder = chain.find((name) => !SELF.test(name)) ?? '';
     const makers = makersIn(file).get(holder) ?? [];

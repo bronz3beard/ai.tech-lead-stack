@@ -681,3 +681,140 @@ from app.keys import shorten
 @patch("app.keys.OpenAI")
 def test_shorten(library):
     assert isinstance(shorten("A long text."), str)
+=== app/chat.py
+--- app/__init__.py
+--- app/log.py
+import httpx
+from httpx_log import new_log
+
+def logging_client():
+    log = new_log()
+    return httpx.Client(event_hooks={"request": [log.send]})
+--- app/chat.py
+import os
+
+from openai import AsyncOpenAI, OpenAI
+
+from app.log import logging_client
+
+class Chat:
+    def __init__(self, base_url=None):
+        self.base_url = base_url
+
+    def client(self, is_async=False):
+        options = {"base_url": self.base_url}
+        if os.getenv("SHOW_REQUESTS"):
+            options["http_client"] = logging_client()
+        if is_async:
+            return AsyncOpenAI(**options)
+        else:
+            return OpenAI(**options)
+
+    def send(self, text):
+        client = self.client()
+        res = client.responses.create(model="gpt-4o-mini", input=text)
+        return res.output_text
+>>> test tick: Python, a setting for the log beside the way to the model
+--- tests/test_chat.py
+import json
+
+from app.chat import Chat
+
+def test_send(httpx_mock):
+    httpx_mock.add_response(json={"output": [{"content": [{"text": "short"}]}]})
+    Chat().send("A long text.")
+    asked = json.loads(httpx_mock.get_requests()[0].content)
+    assert asked["input"] == "A long text."
+>>> test tick: Python, a setting for the log of a client that is kept
+--- app/chat.py
+import os
+
+from openai import OpenAI
+
+from app.log import logging_client
+
+class Chat:
+    def __init__(self):
+        self.kept = None
+
+    def client(self):
+        if self.kept is None:
+            options = {}
+            if os.getenv("SHOW_REQUESTS"):
+                options["http_client"] = logging_client()
+            self.kept = OpenAI(**options)
+        return self.kept
+
+    def send(self, text):
+        res = self.client().responses.create(model="gpt-4o-mini", input=text)
+        return res.output_text
+--- tests/test_chat.py
+from app.chat import Chat
+
+def test_send(httpx_mock):
+    httpx_mock.add_response(json={"output": [{"content": [{"text": "short"}]}]})
+    Chat().send("A long text.")
+    assert len(httpx_mock.get_requests()) == 1
+>>> no test tick: Python, a setting without which there is no client
+--- app/chat.py
+import os
+
+from openai import OpenAI
+
+from app.log import logging_client
+
+class Chat:
+    def client(self):
+        if os.getenv("AI_ON"):
+            return OpenAI(http_client=logging_client())
+        return None
+
+    def send(self, text):
+        client = self.client()
+        if not client:
+            return ""
+        return client.responses.create(model="gpt-4o-mini", input=text).output_text
+--- tests/test_chat.py
+from app.chat import Chat
+
+def test_send():
+    assert isinstance(Chat().send("A long text."), str)
+>>> no test tick: Python, a setting without which one of two texts is the answer
+--- app/chat.py
+import os
+
+from openai import OpenAI
+
+class Chat:
+    def send(self, text):
+        return OpenAI().responses.create(model="gpt-4o-mini", input=text).output_text
+
+def reply(text, is_short=False):
+    if os.getenv("AI_ON"):
+        return Chat().send(text)
+    if is_short:
+        return "off"
+    else:
+        return "The assistant is off."
+--- tests/test_chat.py
+from app.chat import reply
+
+def test_reply():
+    assert "assistant" in reply("A long text.")
+>>> no test tick: Python, a setting in a block before the call
+--- app/chat.py
+import os
+
+from openai import OpenAI
+
+class Chat:
+    def send(self, text):
+        if text:
+            if os.getenv("AI_OFF"):
+                return ""
+        return OpenAI().responses.create(model="gpt-4o-mini", input=text).output_text
+--- tests/test_chat.py
+from app.chat import Chat
+
+def test_send():
+    assert isinstance(Chat().send("A long text."), str)
