@@ -47,6 +47,12 @@ const THROWS =
 /** `text`, `text.trim()`, `text == null ? "" : text.strip()` */
 const SAME =
   /^(?:[\s\S]*(?:\?|:|\belse)\s)?[&*$@]*(\w+)(?:\s*[?!]?\.\s*\w+[?!]?(?:\(\s*\))?)*;?$/;
+const IS_ELSE = /^(?:else|elsif)\b/;
+/** `let a = if text.is_empty() {`, `else if (…) {`, `elsif …` */
+const TEST =
+  /(?:^|=\s*|\breturn\s+|\belse\s+|\bels)(if|unless)\b\s*([\s\S]*?)(?:\{\}|\bthen\b|,?\s*\bdo\b|$)/;
+const CHOOSES = /\b(?:when|cond|case|match|switch)\b/;
+const HAS_CHOICE = /\?(?![.\w])|&&|\|\||\?:|\b(?:if|unless|else|then|and|or)\b/;
 
 /** Whether a part of a condition holds for a value that is empty; null when
  * nobody can tell. */
@@ -133,13 +139,50 @@ function mayEnd({
   };
   for (let n = fn + 1; n < i; n++) {
     const { text, at: from, end, parent } = statements[n];
-    if (!outer.includes(parent) || outer.includes(n) || !isAbout(text))
-      continue;
+    if (!outer.includes(parent) || !isAbout(text)) continue;
+    const isAround = outer.includes(n);
     const c = conditionOf(code, n);
-    const own = [code.text.slice(from, end), ...(c?.branch ?? [])];
-    const leaves = own.some((x) => LEAVES.test(x) || THROWS.test(x));
-    if (c && leaves && maySay(c.test, c.isIf)) return true;
+    const other = c ? null : TEST.exec(text);
+    if (c || other) {
+      const isIf = c?.isIf ?? other?.[1] === 'if';
+      const test = c?.test ?? other?.[2] ?? '';
+      if (isAround) {
+        if (maySay(test, !isIf)) return true;
+        continue;
+      }
+      const isElse = outer.some(
+        (o) =>
+          o > n &&
+          statements[o].parent === parent &&
+          IS_ELSE.test(statements[o].text)
+      );
+      const own = [code.text.slice(from, end), ...(c?.branch ?? [])];
+      const leaves =
+        isElse || own.some((x) => LEAVES.test(x) || THROWS.test(x));
+      if (leaves && maySay(test, isIf)) return true;
+      continue;
+    }
+    // `for line in text.lines()`, `text?.let {`, `switch (text) {`, or an arm
+    // before that of the call: `text.isEmpty() -> ""`.
+    const isArm = /->|=>/.test(text) && CHOOSES.test(statements[parent].text);
+    if (isAround || isArm) return true;
   }
+  // A condition in the statement itself: `text.isEmpty() ? "" : ask(text)`.
+  const { at: from, end } = statements[i];
+  const start =
+    i === fn ? closing(code.text, code.text.indexOf('(', from)) + 1 : from;
+  const before = code.text.slice(start, at);
+  const c = conditionOf(code, i);
+  // `if (text.isEmpty()) return ask("Hello");`
+  const test = closing(before, before.indexOf('(')) + 1;
+  const isBehind = c && test < before.length;
+  if (isBehind && maySay(c.test, !c.isIf)) return true;
+  const own = isBehind ? before.slice(test) : before;
+  if (HAS_CHOICE.test(own) && isAbout(own)) return true;
+  const behind =
+    syntax === 'ruby' &&
+    /\s(if|unless)\s([\s\S]+)$/.exec(code.text.slice(at, end));
+  if (behind && maySay(behind[2], behind[1] !== 'if')) return true;
   // It hands the empty value on to a function that may end with it.
   const isSame = (value: string) => SAME.exec(value)?.[1] === name;
   return (

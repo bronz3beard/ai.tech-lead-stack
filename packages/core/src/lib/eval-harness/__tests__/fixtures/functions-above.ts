@@ -50,6 +50,21 @@ func TestReply(t *testing.T) {
 	answer, _ := Ask(c, text)
 	return answer
 }`,
+      'if around it': `func Reply(c openai.Client, text string) string {
+	answer := "none"
+	if text != "" {
+		answer, _ = Ask(c, text)
+	}
+	return answer
+}`,
+      'a loop over its lines': `func Reply(c openai.Client, text string) string {
+	var all []string
+	for _, line := range strings.Fields(text) {
+		answer, _ := Ask(c, line)
+		all = append(all, answer)
+	}
+	return strings.Join(all, "")
+}`,
     },
     goesOn: {
       'a default': `func Reply(c openai.Client, text string) string {
@@ -98,6 +113,17 @@ class AskerTest {
         if (text.isBlank()) return "";
         return ask(text);
     }`,
+      'a choice on one line': `    public String reply(String text) {
+        return text.isBlank() ? "" : ask(text);
+    }`,
+      'an else': `    public String reply(String text) {
+        if (text == null || text.isEmpty()) {
+            log.info("no text");
+        } else {
+            return ask(text);
+        }
+        return "";
+    }`,
     },
     goesOn: {
       'only a check that it is there': `    public String reply(String text) {
@@ -144,6 +170,11 @@ class AskerTest {
       'a check before it': `    fun reply(text: String): String {
         if (text.isBlank()) return ""
         return ask(text)
+    }`,
+      'a function of one line': `    fun reply(text: String) = if (text.isBlank()) "" else ask(text)`,
+      'a when': `    fun reply(text: String): String = when {
+        text.isEmpty() -> ""
+        else -> ask(text)
     }`,
     },
     goesOn: {
@@ -193,6 +224,17 @@ public class AskerTests
         if (string.IsNullOrWhiteSpace(text)) return "";
         return await AskAsync(text.Trim());
     }`,
+      'an if around it': `    public async Task<string> ReplyAsync(string text)
+    {
+        var answer = "";
+        if (!string.IsNullOrEmpty(text))
+        {
+            answer = await AskAsync(text);
+        }
+        return answer;
+    }`,
+      'a choice on one line': `    public async Task<string> ReplyAsync(string text) =>
+        text.Length == 0 ? "" : await AskAsync(text);`,
     },
     goesOn: {
       'a check of its length': `    public async Task<string> ReplyAsync(string text)
@@ -233,6 +275,19 @@ end
     return "" if text.empty?
 
     ask(text)
+  end`,
+      'a condition behind it': `  def reply(text)
+    ask(text) unless text.empty?
+  end`,
+      'a choice on one line': `  def reply(text)
+    text.strip.empty? ? "" : ask(text)
+  end`,
+      'an else': `  def reply(text)
+    if text.blank?
+      ""
+    else
+      ask(text)
+    end
   end`,
     },
     goesOn: {
@@ -290,6 +345,10 @@ class AskerTest extends TestCase
         }
         return $this->ask($text);
     }`,
+      'a choice on one line': `    public function reply(string $text): string
+    {
+        return $text !== '' ? $this->ask($text) : '';
+    }`,
     },
     goesOn: {
       'a log': `    public function reply(string $text): string
@@ -330,6 +389,23 @@ async fn replies() {
         return Ok(String::new());
     }
     ask(client, text).await
+}`,
+      'an else': `pub async fn reply(client: &Client, text: &str) -> Result<String, Error> {
+    if text.is_empty() {
+        Ok(String::new())
+    } else {
+        ask(client, text).await
+    }
+}`,
+      'a value of an if': `pub async fn reply(client: &Client, text: &str) -> Result<String, Error> {
+    let answer = if text.trim().is_empty() { String::new() } else { ask(client, text).await? };
+    Ok(answer)
+}`,
+      'a match': `pub async fn reply(client: &Client, text: &str) -> Result<String, Error> {
+    match text {
+        "" => Ok(String::new()),
+        _ => ask(client, text).await,
+    }
 }`,
     },
     goesOn: {
@@ -373,6 +449,9 @@ final class AskerTests: XCTestCase {
         guard !text.isEmpty else { return "" }
         return try await ask(text)
     }`,
+      'a choice on one line': `    func reply(to text: String) async throws -> String {
+        return text.isEmpty ? "" : try await ask(text)
+    }`,
     },
     goesOn: {
       'a print': `    func reply(to text: String) async throws -> String {
@@ -412,6 +491,7 @@ void main() {
     if (text.isEmpty) return '';
     return ask(text);
   }`,
+      'a choice on one line': `  Future<String> reply(String text) async => text.isEmpty ? '' : await ask(text);`,
     },
     goesOn: {
       'a check of the length': `  Future<String> reply(String text) async {
@@ -446,6 +526,26 @@ end
       'a check before it': `  def reply(text) do
     if text == "", do: raise(ArgumentError)
     ask(text)
+  end`,
+      'an else on one line': `  def reply(text) do
+    if text == "", do: "", else: ask(text)
+  end`,
+      'a case': `  def reply(text) do
+    case String.trim(text) do
+      "" -> ""
+      own -> ask(own)
+    end
+  end`,
+      'a cond': `  def reply(text) do
+    cond do
+      String.length(text) == 0 -> ""
+      true -> ask(text)
+    end
+  end`,
+      'a with': `  def reply(text) do
+    with {:ok, own} <- checked(text) do
+      ask(own)
+    end
   end`,
     },
     goesOn: {
