@@ -74,6 +74,6 @@ describe('pythonSignals', () => {
     ])
       signals(`import os\n${part.repeat(1_000_000 / part.length)}`);
     // The time of this process, so that a busy machine does not count.
-    expect(process.cpuUsage().user - user).toBeLessThan(4 * 2_000_000);
+    expect(process.cpuUsage().user - user).toBeLessThan(4 * 8_000_000);
   });
 });

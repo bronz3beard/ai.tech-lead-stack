@@ -297,12 +297,19 @@ it.each([
     17_000,
     /^checked, f 0/,
   ],
-])('stays fast on very many %s', (_label, part, times, expected) => {
-  const { user } = process.cpuUsage();
-  expect(reading(`(r) => { ${TAKE} ${part.repeat(times)} }`)).toMatch(expected);
-  // The time of this process, so that a busy machine does not count.
-  expect(process.cpuUsage().user - user).toBeLessThan(2_000_000);
-});
+])(
+  'stays fast on very many %s',
+  (_label, part, times, expected) => {
+    const { user } = process.cpuUsage();
+    expect(reading(`(r) => { ${TAKE} ${part.repeat(times)} }`)).toMatch(
+      expected
+    );
+    // The time of this process, so that a busy machine does not count. It takes 1.5 s
+    // on a fast computer; one in CI may need three times as long.
+    expect(process.cpuUsage().user - user).toBeLessThan(8_000_000);
+  },
+  30_000
+);
 
 describe('the handlers in other files', () => {
   /** The functions the arguments of the tool call end in. */

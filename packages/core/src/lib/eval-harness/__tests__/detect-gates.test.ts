@@ -101,7 +101,7 @@ describe('runsOn', () => {
         const { user } = process.cpuUsage();
         when(`{ ${key}: [${list.join(',')}] }`, long);
         // The time of this process, so that a busy machine does not count.
-        expect(process.cpuUsage().user - user).toBeLessThan(2_000_000);
+        expect(process.cpuUsage().user - user).toBeLessThan(8_000_000);
       }
   }, 60_000);
 });

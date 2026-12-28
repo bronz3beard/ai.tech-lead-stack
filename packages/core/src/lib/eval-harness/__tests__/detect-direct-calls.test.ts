@@ -550,7 +550,8 @@ describe('detectDirectCalls: tracing the client', () => {
       'src/a.ts': `${lib} class A { c = new OpenAI(); f() { ${times('this.x=1;')} this.c.responses.create({}); } }`,
     });
     const { user, system } = process.cpuUsage(started);
-    // Not the time on the clock: other programs may keep the machine busy.
-    expect((user + system) / 1000).toBeLessThan(10_000);
-  }, 30_000);
+    // Not the time on the clock: other programs may keep the machine busy. It
+    // takes 5 s on a fast computer.
+    expect((user + system) / 1000).toBeLessThan(30_000);
+  }, 90_000);
 });

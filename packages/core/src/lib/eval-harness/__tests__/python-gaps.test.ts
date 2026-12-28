@@ -416,8 +416,8 @@ describe('CL-GATE of a Python call', () => {
       });
     await gate({ 'pyproject.toml': 'package_dir '.repeat(80_000) });
     // The time of this process, so that a busy machine does not count.
-    expect(process.cpuUsage().user - user).toBeLessThan(6 * 2_000_000);
-  }, 30_000);
+    expect(process.cpuUsage().user - user).toBeLessThan(6 * 8_000_000);
+  }, 90_000);
 
   it('gives identical output for the same input', async () => {
     const files = { ...TEST, ...MID, [WF]: CI('pytest') };

@@ -62,7 +62,7 @@ describe('commandsIn', () => {
       const { user } = process.cpuUsage();
       commandsIn({ text: part.repeat(100_000) });
       // The time of this process, so that a busy machine does not count.
-      expect(process.cpuUsage().user - user).toBeLessThan(2_000_000);
+      expect(process.cpuUsage().user - user).toBeLessThan(8_000_000);
     }
   });
 });

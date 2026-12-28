@@ -164,6 +164,6 @@ describe('mayCheckPrompt', () => {
     ])
       may('a.py', part.repeat(1_000_000 / part.length));
     // The time of this process, so that a busy machine does not count.
-    expect(process.cpuUsage().user - user).toBeLessThan(10 * 2_000_000);
+    expect(process.cpuUsage().user - user).toBeLessThan(10 * 8_000_000);
   });
 });

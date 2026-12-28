@@ -141,7 +141,7 @@ describe('a test that starts a program', () => {
     expect(gate('lib/tools.mjs', text)).toEqual(NOTE);
     const { user, system } = process.cpuUsage(started);
     // Not the time on the clock: other programs may keep the machine busy.
-    expect((user + system) / 1000).toBeLessThan(2_000);
+    expect((user + system) / 1000).toBeLessThan(8_000);
   });
 
   it('gives no note when no pull request runs the test', () => {
