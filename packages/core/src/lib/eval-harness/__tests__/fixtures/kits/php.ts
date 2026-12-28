@@ -115,7 +115,7 @@ ${READ}    file_put_contents('answer.txt', $data['status']);
       holds: [
         '// 1. Load the code to test:\n// use Shop\\Ai\\OrderAsk;\n',
         'final class OrderAskTest extends TestCase',
-        'phpunit tests\n        working-directory: services/api',
+        'phpunit tests\n        working-directory: "services/api"',
         '// Run it in services/api with: php evals/src--Ai--OrderAsk-74bdee85.php\n',
       ],
     },

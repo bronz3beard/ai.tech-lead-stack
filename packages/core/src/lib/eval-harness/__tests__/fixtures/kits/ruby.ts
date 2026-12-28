@@ -100,7 +100,7 @@ end
       holds: [
         '# require_relative "../lib/shop/my-ask"\n',
         'RSpec.describe "my-ask"',
-        'bundle exec rspec\n        working-directory: services/api',
+        'bundle exec rspec\n        working-directory: "services/api"',
         'Run it in services/api with: bundle exec ruby evals/lib_shop_my_ask_a49abe30_eval.rb',
         'JSON.load_file("evals/lib--shop--my-ask-a49abe30.json")',
       ],

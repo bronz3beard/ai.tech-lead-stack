@@ -840,7 +840,9 @@ looks only in `./test/` when nothing names a folder, the new test says in its
 first line to put it there. What a script runs is read by `test-runs.ts`, as for
 the gate. In a project that uses Next.js, a new file for a place under `pages/`
 says that it has to stand outside that folder, where every file becomes a page.
-Without them the job says what to look up.
+In the other languages it gets the project files as `sources`, such as `go.mod`,
+and the job runs in the folder of the project. Without them the job says what to
+look up.
 
 It also takes the name of the call. The check of a stream waits for its whole
 answer, and says what to do in a function that gives the stream on. The report

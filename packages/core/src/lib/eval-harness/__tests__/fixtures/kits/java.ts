@@ -149,7 +149,7 @@ public class Ask {
       holds: [
         '\npackage com.example.shop.ai;\n',
         'class OrderAskTest {',
-        '- run: mvn -B test\n        working-directory: services/shop',
+        '- run: mvn -B test\n        working-directory: "services/shop"',
         '// Run it in services/shop with: RUN_EVALS=1 mvn test -Dtest=OrderAskEval -pl core -am',
         'new File("../evals/core--src--main--java--com--example--shop--ai--OrderAsk-670db51c.json")',
       ],

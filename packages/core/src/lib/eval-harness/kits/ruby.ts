@@ -54,11 +54,14 @@ end
 `,
     },
   ],
-  ci: () => [
-    'uses: ruby/setup-ruby@v1\nwith: { ruby-version: ruby } # the newest one, or the version of this project',
-    'run: bundle install # needs rspec in the Gemfile: bundle add rspec',
-    'run: bundle exec rspec',
-  ],
+  ci: () => ({
+    setup:
+      'ruby/setup-ruby@v1\nwith: { ruby-version: ruby } # the newest one, or the version of this project',
+    steps: [
+      'bundle install # needs rspec in the Gemfile: bundle add rspec',
+      'bundle exec rspec',
+    ],
+  }),
   eval: (place) => {
     const path = `evals/${snake(place.evalName)}_eval.rb`;
     return [

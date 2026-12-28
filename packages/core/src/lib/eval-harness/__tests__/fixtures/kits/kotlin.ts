@@ -130,7 +130,7 @@ fun ask(prompt: String): String {
         '\npackage com.example.shop.ai;\n',
         '// String text = Order_askKt.ask(',
         '// Java cannot call a suspend function',
-        '- run: mvn -B test\n        working-directory: app',
+        '- run: mvn -B test\n        working-directory: "app"',
         'Run it in app with: RUN_EVALS=1 mvn test -Dtest=OrderAskEval\n',
       ],
     },

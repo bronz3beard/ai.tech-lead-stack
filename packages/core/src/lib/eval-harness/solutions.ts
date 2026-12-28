@@ -9,7 +9,14 @@ import ts from 'typescript';
 
 import { MODELS } from '../ai/constants';
 import type { Touchpoint } from './inventory-schema';
-import { evalName, isPlain, NO_CODE } from './kits/kit';
+import {
+  evalName,
+  isPlain,
+  jsonFile,
+  newFile,
+  NO_CODE,
+  workflow,
+} from './kits/kit';
 import { languageFiles } from './language-solutions';
 import { NOT_WRITTEN } from './not-written';
 import { placeOf } from './prompt-names';
@@ -179,18 +186,6 @@ for (const folder of process.argv.slice(2))
 if (checked === 0) console.error('No prompt was found: name their folder in package.json.');
 process.exitCode = bad > 0 || checked === 0 ? 1 : 0;`;
 
-/** A file that the project may have already: its first line says so. */
-const newFile = (path: string, code: string) => ({
-  path,
-  code: `${path.endsWith('.yml') ? '#' : '//'} If this file exists, keep it and add only what is missing.\n${code}`,
-});
-
-/** A list that a person fills in. */
-const jsonFile = (path: string, code: string) => ({
-  path,
-  code: `// If this file exists, keep it and add to it. Take this line out: JSON has no comments.\n${code}`,
-});
-
 /** A line for "scripts" in the `package.json` of a folder. */
 const script = ({
   key,
@@ -206,40 +201,6 @@ const script = ({
   path: path.posix.join(folder, 'package.json'),
   code: `// ${where}:\n${JSON.stringify(key)}: ${JSON.stringify(command)}`,
 });
-
-/** A workflow that runs `steps` in `folder`, the last one being the check. A step
- * goes in as it is, so a path in it has to be plain. Its name is not `ci.yml`,
- * which a project may have for something else. */
-function workflow({
-  steps,
-  folder = '',
-  note,
-}: {
-  steps: readonly string[];
-  folder?: string;
-  note?: string;
-}) {
-  const notes = [
-    'Another workflow runs on pull requests already? Add only the last step to it.',
-    '"npm" is an example: use your own package manager.',
-    ...(note ? [note] : []),
-  ];
-  // Without quotes YAML reads a folder such as `null` or `@acme` as something else.
-  const at = folder
-    ? `\n        working-directory: ${JSON.stringify(folder)}`
-    : '';
-  return newFile(
-    '.github/workflows/ai-checks.yml',
-    `# ${notes.join('\n').replaceAll('\n', '\n# ')}
-on: pull_request
-jobs:
-  checks:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-${steps.map((step) => `      - run: ${step}${at}`).join('\n')}`
-  );
-}
 
 /** The name a file in `dir` imports `file` by. JavaScript run by Node needs the
  * ending; TypeScript leaves it out, because Jest and some bundlers find no
@@ -309,6 +270,7 @@ it('gives the right result with a fake model', async () => {
   throw new Error('${NOT_WRITTEN}');
 });`;
 
+const NPM = '"npm" is an example: use your own package manager.';
 const UNKNOWN_PACKAGE = `The steps have to run where the package.json with your "test" script is. Is that not the
 first folder? Add to both: working-directory: "<its folder>". No "test" script? Add one.`;
 
@@ -820,6 +782,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
     files: () => [
       workflow({
         steps: ['npm run validate:prompts # or your own check script'],
+        notes: [NPM],
       }),
     ],
     doneWhen: 'A broken prompt turns a pull request red.',
@@ -909,7 +872,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
         workflow({
           steps: ['npm ci', 'npm test'],
           folder: own?.folder,
-          note: own ? undefined : UNKNOWN_PACKAGE,
+          notes: own ? [NPM] : [NPM, UNKNOWN_PACKAGE],
         }),
       ];
     },

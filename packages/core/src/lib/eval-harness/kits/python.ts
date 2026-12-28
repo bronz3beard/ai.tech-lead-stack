@@ -91,11 +91,13 @@ def test_${snake(name)}():
 `,
     },
   ],
-  ci: (place) => [
-    'uses: actions/setup-python@v6\nwith: { python-version: 3.x }',
-    `run: pip install ${packagesOf(place)} pytest # or how this project installs its packages`,
-    `run: ${run(place.file, 'pytest')}`,
-  ],
+  ci: (place) => ({
+    setup: 'actions/setup-python@v6\nwith: { python-version: 3.x }',
+    steps: [
+      `pip install ${packagesOf(place)} pytest # or how this project installs its packages`,
+      run(place.file, 'pytest'),
+    ],
+  }),
   eval: (place) => [
     {
       path: `evals/eval_${snake(place.evalName)}.py`,

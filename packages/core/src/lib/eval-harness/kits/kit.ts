@@ -9,6 +9,7 @@ import path from 'node:path';
 
 import type { Touchpoint } from '../inventory-schema';
 import { type Unit, unitsOf } from '../language-links';
+import { commentMark } from '../lex';
 
 /** Files to add, from the folder of the project. */
 export type Files = { path: string; code: string }[];
@@ -33,6 +34,14 @@ export interface KitPlace {
   /** What it declares, and its text without comments; null when that is not at
    * hand. For its package: `packageOf`. */
   unit: Unit | null;
+}
+
+/** What a pull request runs. */
+export interface Job {
+  /** The action that installs the language, with its options below it. */
+  setup?: string;
+  /** Commands, the last one being the check. */
+  steps: readonly string[];
 }
 
 /** The code of one language. In the code for the call itself, the input is called
@@ -61,8 +70,8 @@ export interface Kit {
   names?: (place: KitPlace) => string[];
   /** A starting test, or why there can be no code: the steps follow it. */
   test: (place: KitPlace) => Files | string;
-  /** The steps of a workflow, the last one runs the tests. */
-  ci: (place: KitPlace) => string[];
+  /** Runs the tests on a pull request. */
+  ci: (place: KitPlace) => Job;
   /** The program or the test that runs the cases, or why there can be none; ''
    * when the steps say it all. It stops with `TOO_FEW`, names each case that
    * failed, and exits with 1 then. */
@@ -223,28 +232,53 @@ export const kitPlace = ({
   };
 };
 
-/** A workflow that runs `steps` in `folder`, the last one being the check. */
+/** A file that the project may have already: its first line says so. In PHP that
+ * line follows the opening tag: what stands before it is printed. */
+export const newFile = (path: string, code: string) => ({
+  path,
+  code: code.replace(
+    /^(?:<\?php\n\n)?/,
+    (tag) =>
+      `${tag}${path.endsWith('.yml') ? '#' : commentMark(path)} If this file exists, keep it and add only what is missing.\n`
+  ),
+});
+
+/** A list that a person fills in. */
+export const jsonFile = (path: string, code: string) => ({
+  path,
+  code: `// If this file exists, keep it and add to it. Take this line out: JSON has no comments.\n${code}`,
+});
+
+/** A workflow that runs `steps` in `folder`, the last one being the check. A step
+ * goes in as it is, so a path in it has to be plain. Its name is not `ci.yml`,
+ * which a project may have for something else. */
 export function workflow({
+  setup,
   steps,
   folder = '',
-}: {
-  steps: readonly string[];
-  folder?: string;
-}) {
-  const lines = steps.map((step) => {
-    const isRun = step.startsWith('run:') && folder !== '';
-    const all = isRun ? `${step}\nworking-directory: ${folder}` : step;
-    return `      - ${all.replaceAll('\n', '\n        ')}`;
-  });
-  return {
-    path: '.github/workflows/ci.yml',
-    code: `# Already have a workflow for pull requests? Add only the last step to it.
+  notes = [],
+}: Job & { folder?: string; notes?: readonly string[] }) {
+  const all = [
+    'Another workflow runs on pull requests already? Add only the last step to it.',
+    ...notes,
+  ];
+  // Without quotes YAML reads a folder such as `null` or `@acme` as something else.
+  const at = folder
+    ? `\n        working-directory: ${JSON.stringify(folder)}`
+    : '';
+  const lines = [
+    ...(setup ? [`uses: ${setup.replaceAll('\n', '\n        ')}`] : []),
+    ...steps.map((step) => `run: ${step}${at}`),
+  ];
+  return newFile(
+    '.github/workflows/ai-checks.yml',
+    `# ${all.join('\n').replaceAll('\n', '\n# ')}
 on: pull_request
 jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-${lines.join('\n')}`,
-  };
+${lines.map((line) => `      - ${line}`).join('\n')}`
+  );
 }

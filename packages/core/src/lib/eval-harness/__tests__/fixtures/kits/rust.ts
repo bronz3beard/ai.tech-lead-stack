@@ -107,7 +107,7 @@ pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
       eval: 'crates/api/examples/src_ai_mod_c92933ff_eval.rs',
       holds: [
         '// use api::ai::Asker;\n',
-        'cargo test\n        working-directory: crates/api',
+        'cargo test\n        working-directory: "crates/api"',
         '// Run it in crates/api with: cargo run --example src_ai_mod_c92933ff_eval\n',
         'read_to_string("evals/src--ai--mod-c92933ff.json")',
       ],

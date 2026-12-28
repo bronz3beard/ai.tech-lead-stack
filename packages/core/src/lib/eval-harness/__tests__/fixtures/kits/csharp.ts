@@ -154,7 +154,7 @@ public static class Ask
         '// Needs xunit (tried with 2.9).\n',
         '\n// using Shop.Orders;\n',
         'public class OrderAskTests\n',
-        '- run: dotnet test\n        working-directory: api',
+        '- run: dotnet test\n        working-directory: "api"',
         '// Run it in api with: dotnet test test/Shop.UnitTests -e RUN_EVALS=1 --filter OrderAskEval\n',
       ],
     },

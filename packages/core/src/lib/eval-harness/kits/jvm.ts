@@ -100,10 +100,15 @@ class ${name} {
   ];
 };
 
-const ci: Kit['ci'] = ({ marker }) => [
-  'uses: actions/setup-java@v6\nwith: { distribution: temurin, java-version: 21 } # the version of this project',
-  `run: ${marker === 'pom.xml' ? 'mvn -B test' : `./gradlew test${marker ? '' : ' # with Maven: mvn -B test'}`}`,
-];
+const ci: Kit['ci'] = ({ marker }) => ({
+  setup:
+    'actions/setup-java@v6\nwith: { distribution: temurin, java-version: 21 } # the version of this project',
+  steps: [
+    marker === 'pom.xml'
+      ? 'mvn -B test'
+      : `./gradlew test${marker ? '' : ' # with Maven: mvn -B test'}`,
+  ],
+});
 
 /** One class of a module. Gradle does not see a change in the cases, so it has
  * to be told to run again; without its flag, Maven stops at the first module

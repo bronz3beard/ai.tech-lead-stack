@@ -10,8 +10,10 @@ import {
   codeAtCall,
   type Files,
   isPlain,
+  jsonFile,
   type Kit,
   kitPlace,
+  newFile,
   NO_CODE,
   projectOf,
   workflow,
@@ -37,6 +39,9 @@ const KITS: Readonly<Record<string, Kit>> = {
   '.rb': ruby,
   '.rs': rust,
 };
+
+const UNKNOWN_FOLDER = `The steps have to run in the folder of the project, beside its go.mod, pom.xml and the
+like. Is that not the first folder? Add to each "run": working-directory: "<its folder>".`;
 
 /** What names files of the project in its code and in its command. */
 const NAMES_FILES: readonly string[] = ['CL-GATE', 'CL-EVAL'];
@@ -122,7 +127,7 @@ export function languageFiles({
   const filesOf = (part: Files | string = '') =>
     typeof part === 'string'
       ? atPlace(comment(part ? `${part}\n${steps}` : steps))
-      : part.map((f) => ({ ...f, path: inProject(f.path) }));
+      : part.map((f) => newFile(inProject(f.path), f.code));
   // `$`, `#`, `?>` or a space mean something in one of these languages, or in the
   // shell that gets the command.
   const names = [file, place.file, ...(kit?.names?.(place) ?? [])];
@@ -131,11 +136,15 @@ export function languageFiles({
   if (kit && requirement === 'CL-GATE')
     return [
       ...filesOf(kit.test(place)),
-      workflow({ steps: kit.ci(place), folder }),
+      workflow({
+        ...kit.ci(place),
+        folder,
+        notes: sources.length > 0 ? [] : [UNKNOWN_FOLDER],
+      }),
     ];
   if (requirement === 'CL-EVAL')
     return [
-      { path: inProject(place.cases), code: CASES },
+      jsonFile(inProject(place.cases), CASES),
       ...filesOf(kit?.eval(place)),
     ];
   const code = kit && codeAtCall({ kit, cls, requirement, comment });

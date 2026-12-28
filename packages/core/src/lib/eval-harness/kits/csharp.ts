@@ -154,10 +154,13 @@ public class ${name}
       },
     ];
   },
-  ci: (place) => [
-    'uses: actions/setup-dotnet@v6\nwith: { dotnet-version: 10.x } # the version of this project',
-    `run: dotnet test${place.marker ? solutionOf(place) : ` ${testsOf(place)?.folder ?? 'tests'}`}`,
-  ],
+  ci: (place) => ({
+    setup:
+      'actions/setup-dotnet@v6\nwith: { dotnet-version: 10.x } # the version of this project',
+    steps: [
+      `dotnet test${place.marker ? solutionOf(place) : ` ${testsOf(place)?.folder ?? 'tests'}`}`,
+    ],
+  }),
   eval: (place) => {
     const start = startOf(place);
     if (typeof start === 'string') return start;

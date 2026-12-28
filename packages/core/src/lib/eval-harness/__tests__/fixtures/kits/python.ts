@@ -126,7 +126,7 @@ ${indented('    ', CALL)}    # AFTER
         '- run: pip install . pytest # or',
         // Without it, setuptools takes evals/ for a second package and stops.
         '# [tool.setuptools.packages.find]\n# include = ["app*"]\n',
-        'pytest\n        working-directory: services/api',
+        'pytest\n        working-directory: "services/api"',
         'Run it in services/api with: python -m evals.eval_app_ask_ee470481',
       ],
     },

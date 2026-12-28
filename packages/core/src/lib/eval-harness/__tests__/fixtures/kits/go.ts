@@ -145,7 +145,7 @@ func Ask(prompt string) (string, error) {
       holds: [
         'package ask\n',
         'func TestAskAll(',
-        '- run: go test ./...\n        working-directory: services/api',
+        '- run: go test ./...\n        working-directory: "services/api"',
         '// Run it in services/api with: go run ./evals/my-ask--ask_all-1b82aeba\n',
         '\t// ask "example.com/shop/my-ask"\n',
         '\t// return ask.Ask(question)\n',

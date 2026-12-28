@@ -73,10 +73,10 @@ func Test${pascal(name)}(t *testing.T) {
         ]
       : `Put the test in ${path.posix.basename(file, '.go')}_test.go, in the same folder and the same package.`;
   },
-  ci: () => [
-    'uses: actions/setup-go@v6\nwith: { go-version: stable }',
-    'run: go test ./...',
-  ],
+  ci: () => ({
+    setup: 'actions/setup-go@v6\nwith: { go-version: stable }',
+    steps: ['go test ./...'],
+  }),
   eval: (place) => {
     const own = packageLine(place);
     const from = packageOf(place);

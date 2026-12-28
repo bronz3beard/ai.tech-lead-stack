@@ -84,7 +84,7 @@ fn gives_the_right_result() {
 `,
       },
     ]),
-  ci: () => ['run: cargo test'],
+  ci: () => ({ steps: ['cargo test'] }),
   eval: (place) => {
     const example = `${snake(place.evalName)}_eval`;
     return ifLibrary(place, () => [

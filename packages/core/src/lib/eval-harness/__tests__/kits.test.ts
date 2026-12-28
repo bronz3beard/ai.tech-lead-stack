@@ -1,3 +1,5 @@
+import { parse as parseYaml } from 'yaml';
+
 import { evalName, kitPlace, packageOf, pascal, snake } from '../kits/kit';
 import { commentMark, lex } from '../lex';
 import { solutionFor } from '../solutions';
@@ -49,6 +51,18 @@ const filesFor = ({
 const codeIn = (file: string, text: string) =>
   lex({ file, text }).uncommented.trim();
 
+/** The first line of a file to add. PHP prints all that is before its tag. */
+const firstLine = (code: string) =>
+  code.replace(/^<\?php\n\n/, '').split('\n')[0];
+
+/** The list in a file of cases, once its first line is taken out as it says. */
+function casesIn(code: string) {
+  expect(firstLine(code)).toMatch(
+    /^\/\/ If this file exists, .* Take this line out/
+  );
+  return JSON.parse(code.slice(code.indexOf('\n')));
+}
+
 describe.each(['app/ask.swift', 'lib/ask.dart', 'lib/ask.ex', 'src/ask.lua'])(
   '%s, a language with no code of its own',
   (file) => {
@@ -65,8 +79,8 @@ describe.each(['app/ask.swift', 'lib/ask.dart', 'lib/ask.ex', 'src/ask.lua'])(
       const [cases, step] = filesFor({ file, requirement: 'CL-EVAL' });
       expect(cases.path).toBe(`evals/${evalName(file)}.json`);
       expect(step.code).toContain(cases.path);
-      expect(JSON.parse(cases.code)).toHaveLength(3);
-      for (const c of JSON.parse(cases.code)) expect(c.must).toHaveLength(1);
+      expect(casesIn(cases.code)).toHaveLength(3);
+      for (const c of casesIn(cases.code)) expect(c.must).toHaveLength(1);
     });
   }
 );
@@ -267,7 +281,12 @@ describe.each(LANGUAGES)(
           else expect(code).toContain('Not written yet');
         if (program.path !== `${file}:1`)
           expect(program.code).toContain('at least 3 cases');
-        expect(JSON.parse(cases.code)).toHaveLength(3);
+        expect(casesIn(cases.code)).toHaveLength(3);
+        for (const { path, code } of [test, program])
+          if (path !== `${file}:1`)
+            expect(firstLine(code)).toBe(
+              `${commentMark(file)} If this file exists, keep it and add only what is missing.`
+            );
         const all = [test, ...checks, cases, program, ...more];
         const text = all.map((f) => f.code).join('\n');
         for (const part of holds) expect(text).toContain(part);
@@ -408,6 +427,50 @@ describe('a name that a command could read as something else', () => {
     });
     expect(test.path).toBe('tests/A.Tests/AskTests.cs');
     expect(workflow.code).toMatch(/run: dotnet test$/m);
+  });
+});
+
+describe('the pull request job in another language', () => {
+  const jobOf = (file: string, repo?: Files) => {
+    const place = { class: 'text-generation', file, line: 1 } as const;
+    const sources = repo && sourcesIn(repo);
+    const job = solutionFor({
+      place,
+      requirement: 'CL-GATE',
+      sources,
+    }).files.at(-1)!;
+    // Not `ci.yml`, which a project may have for something else.
+    expect(job.path).toBe('.github/workflows/ai-checks.yml');
+    expect(firstLine(job.code)).toMatch(/^# If this file exists, keep it/);
+    return job.code;
+  };
+
+  it.each([
+    ['svc', 'app/ask.py', 'pyproject.toml'],
+    ['svc', 'ask/ask.go', 'go.mod'],
+    ['svc', 'src/main/java/Ask.java', 'pom.xml'],
+    ['svc', 'src/main/kotlin/Ask.kt', 'settings.gradle.kts'],
+    ['svc', 'src/Ask.cs', 'Shop.sln'],
+    ['svc', 'lib/ask.rb', 'Gemfile'],
+    ['svc', 'src/Ask.php', 'composer.json'],
+    ['svc', 'src/ask.rs', 'Cargo.toml'],
+    // Without quotes YAML reads both as something else.
+    ['null', 'app/ask.py', 'pyproject.toml'],
+    ['@acme', 'src/Ask.php', 'composer.json'],
+  ])('runs its commands in %s, for %s beside %s', (folder, own, project) => {
+    const file = `${folder}/${own}`;
+    const code = jobOf(file, { [file]: '', [`${folder}/${project}`]: '' });
+    const [checkout, ...steps] = parseYaml(code).jobs.checks.steps;
+    expect(checkout.uses).toMatch(/^actions\/checkout@v\d+$/);
+    expect(steps.at(-1).run).toMatch(/\w/);
+    // GitHub refuses a folder for a step that runs an action.
+    for (const step of steps)
+      expect(step['working-directory']).toBe(step.run ? folder : undefined);
+    expect(code).not.toContain('# The steps have to run');
+  });
+
+  it('says what it does not know when nobody gives it the project files', () => {
+    expect(jobOf('svc/app/ask.py')).toMatch(/^# .*working-directory: "/m);
   });
 });
 

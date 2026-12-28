@@ -77,10 +77,12 @@ final class ${pascal(place.name)}Test extends TestCase
 `,
     },
   ],
-  ci: () => [
-    'run: composer install # needs phpunit: composer require --dev phpunit/phpunit',
-    'run: vendor/bin/phpunit tests',
-  ],
+  ci: () => ({
+    steps: [
+      'composer install # needs phpunit: composer require --dev phpunit/phpunit',
+      'vendor/bin/phpunit tests',
+    ],
+  }),
   eval: (place) => [
     {
       path: `evals/${place.evalName}.php`,
