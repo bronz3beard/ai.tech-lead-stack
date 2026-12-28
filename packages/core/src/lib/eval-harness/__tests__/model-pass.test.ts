@@ -199,9 +199,9 @@ describe('codeAround', () => {
   });
 
   it('is quick on a very long line that is almost an address', () => {
-    const start = Date.now();
+    const { user } = process.cpuUsage();
     codeAround({ text: 'a.'.repeat(1_000_000), line: 1, file });
-    expect(Date.now() - start).toBeLessThan(1000);
+    expect(process.cpuUsage().user - user).toBeLessThan(1_000_000);
   });
 
   it('cuts one very long line at the byte cap, never inside a character', () => {

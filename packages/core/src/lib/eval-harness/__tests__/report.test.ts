@@ -342,7 +342,7 @@ describe('renderReport', () => {
       '| [`src/x.ts:1`](../../../../src/x.ts#L1) | text-generation | [Add an eval for this call](#add-an-eval-for-this-call) (`CL-EVAL`); [Measure a judge against answers a person has marked](#measure-a-judge-against-answers-a-person-has-marked) (`CL-JUDGE`) |'
     );
     expect(rows[12]).toBe(
-      '| [`p/0.md:1`](../../../../p/0.md#L1) | prompt | [Add an eval for this prompt](#add-an-eval-for-this-prompt) (`CL-EVAL`) | `evals/all.mjs` |'
+      '| [`p/0.md:1`](../../../../p/0.md#L1) | prompt | [Add an eval script whose entry file names this prompt file and checks reference cases](#add-an-eval-script-whose-entry-file-names-this-prompt-file-and-checks-reference-cases) (`CL-EVAL`) | `evals/all.mjs` |'
     );
     expect(section).toContain('**Not found** at 12 places');
     expect(section).toContain('**Not proven** at 1 place');
@@ -637,7 +637,8 @@ describe('renderReport with model passes (full mode)', () => {
 
     it('adds no tag, no comment end, no code span and no line', () => {
       const marks = (text: string) => text.match(/[<>`]|\n(?:#+ )?/g);
-      expect(marks(reportFor(odd))).toEqual(marks(reportFor('src')));
+      // A quote in a path gets no code either, so both reports have the same parts.
+      expect(marks(reportFor(odd))).toEqual(marks(reportFor("it's")));
     });
 
     it('stands in no prose, where a picture, a link or bold text would show', () => {

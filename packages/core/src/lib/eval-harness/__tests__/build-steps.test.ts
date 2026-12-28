@@ -89,11 +89,14 @@ describe('buildSteps', () => {
     expect(own[0].heading).not.toBe(own[1].heading);
   });
 
-  it('tells apart two recipes with one title by their kind', () => {
-    const title = 'Refuse an input the model cannot read whole';
+  it('tells apart two recipes with one title by kind and language', () => {
+    const title = 'Test this file on every pull request';
     expect(
       steps.map((s) => s.heading).filter((h) => h.startsWith(title))
-    ).toEqual([`${title} (text-generation)`, `${title} (embedding)`]);
+    ).toEqual([
+      `${title} (mcp-tool-surface, text-generation, embedding, TypeScript/JavaScript)`,
+      `${title} (mcp-tool-surface, .go)`,
+    ]);
   });
 });
 
@@ -135,7 +138,9 @@ describe('the report', () => {
     expect(text).toMatch(/`s\/one\.ts:7`:\n\n```ts\n[^]+\n```\n/);
     expect(text).toContain('Done when: A call with a wrong type');
     const prompts = report.slice(
-      report.indexOf('### Add an eval for this prompt')
+      report.indexOf(
+        '### Add an eval script whose entry file names this prompt file and checks reference cases'
+      )
     );
     expect(prompts).toContain('Missing at `p`: `b.md:1`; `q`: `SKILL.md:1`.');
     expect(prompts).toContain('Not proven at `p`: `a.md:1`.');

@@ -405,12 +405,13 @@ describe('a very long line', () => {
     'aA1',
   ])('of %s is quick', (part) => {
     const line = part.repeat(Math.ceil(100_000 / part.length));
-    const start = Date.now();
+    // Processor time: a busy machine makes the clock no measure.
+    const { user } = process.cpuUsage();
     findSecrets(line);
     blankSecrets(line);
     blankSecrets(`-----BEGIN PRIVATE KEY-----${line}`);
     blankSecrets(`token = "${line}`);
     blankSecrets(line, 'a.yml');
-    expect(Date.now() - start).toBeLessThan(500);
+    expect(process.cpuUsage().user - user).toBeLessThan(500_000);
   });
 });
