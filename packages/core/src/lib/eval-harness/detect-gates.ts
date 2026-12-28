@@ -90,6 +90,7 @@ const workflowSchema = z.looseObject({
             z.looseObject({
               run: z.string().optional(),
               uses: z.string().optional(),
+              with: z.unknown().optional(),
               shell: z.string().optional(),
               if: z.unknown().optional(),
               'continue-on-error': z.unknown().optional(),
@@ -125,8 +126,31 @@ const triggerSchema = z
 const message = (error: unknown) => parseProblem(error).join('\n');
 
 /** Actions that set up a job, upload files or scan code: they run no tests. */
-const KNOWN_ACTIONS =
-  /^(?:actions\/(?:checkout|cache|setup-[\w-]+|(?:upload|download)-artifact)|github\/codeql-action\/[\w-]+|astral-sh\/(?:setup-uv|ruff-action)|snok\/install-poetry|pnpm\/action-setup|codecov\/codecov-action)(?:\/[\w-]+)?@/;
+const KNOWN_ACTIONS = new RegExp(
+  `^(?:${[
+    'actions/(?:checkout|cache|setup-[\\w-]+|(?:upload|download)-artifact)',
+    'github/codeql-action/[\\w-]+',
+    'astral-sh/(?:setup-uv|ruff-action)',
+    'snok/install-poetry',
+    'pnpm/action-setup',
+    'codecov/codecov-action',
+    'ruby/setup-ruby',
+    'shivammathur/setup-php',
+    'ramsey/composer-install',
+    'dtolnay/rust-toolchain',
+    'actions-rust-lang/setup-rust-toolchain',
+    'Swatinem/rust-cache',
+    'gradle/actions/(?:setup-gradle|wrapper-validation)',
+    'erlef/setup-beam',
+    'dart-lang/setup-dart',
+    'subosito/flutter-action',
+    'swift-actions/setup-swift',
+    'golangci/golangci-lint-action',
+  ].join('|')})(?:/[\\w-]+)?@`
+);
+/** An older `setup-gradle` also runs the tasks in its `arguments`. */
+const hasArguments = ({ with: inputs }: { with?: unknown }) =>
+  typeof inputs === 'object' && inputs !== null && 'arguments' in inputs;
 /** They stop at the first failure; `bash {0}` does not. */
 const SHELLS = /^(?:bash|sh)(?:$| (?:.{0,99} )?-\w{0,9}e)/;
 /** Triggers that also check a pull request. */
@@ -264,7 +288,9 @@ export function parseWorkflow({
         ? [
             ...jobList.flatMap((job) => job.uses ?? []),
             ...steps.flatMap((s) =>
-              s.uses && !KNOWN_ACTIONS.test(s.uses) ? [s.uses] : []
+              s.uses && (!KNOWN_ACTIONS.test(s.uses) || hasArguments(s))
+                ? [s.uses]
+                : []
             ),
             ...steps.flatMap((s) =>
               !SHELLS.test(s.shell) ? [`shell ${s.shell}`] : []
