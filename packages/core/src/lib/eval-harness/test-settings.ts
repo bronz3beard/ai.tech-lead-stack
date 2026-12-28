@@ -241,6 +241,8 @@ interface Takes {
   (file: string): boolean;
   /** The settings themselves. */
   settings?: readonly ts.SourceFile[];
+  /** They say themselves which files they take. */
+  isChosen?: boolean;
 }
 const NOT_SURE: Takes = () => false;
 
@@ -303,7 +305,7 @@ function readSettings({
   const below = (from: string, text: string) =>
     under(from, text.replace(/^<rootDir>\/?/, './')) ?? '..';
   const start = at[0] ? below(dir, at[0].texts![0] ?? '..') : dir;
-  return (file) => {
+  const takesIt: Takes = (file) => {
     const isIn = (folder: string) =>
       /^\.?$/.test(folder) || file.startsWith(`${folder}/`);
     const fits = (by: Kind['takes'], key: string, pattern: string) =>
@@ -323,6 +325,7 @@ function readSettings({
       left.every((l) => l.texts!.every((t) => fits(leaves, l.key, t) === false))
     );
   };
+  return Object.assign(takesIt, { isChosen: taken.length > 0 });
 }
 
 /** The settings of a runner that is started in the folder `at`, with those that
@@ -376,10 +379,13 @@ export function settingsOf({
     const isOpen = kind.others.some((k) =>
       new RegExp(`\\b${k}\\b`).test(sf.text)
     );
-    const taken = kind.usual
+    const taken: Takes = kind.usual
       ? readSettings({ kind, settings: sf, dir, sources })
       : () => !isOpen;
-    return Object.assign((file: string) => taken(file), { settings: [sf] });
+    return Object.assign((file: string) => taken(file), {
+      settings: [sf],
+      isChosen: taken.isChosen,
+    });
   };
   const find = ({ name, at, given }: Parameters<SettingsOf>[0]): Takes => {
     const kind = KINDS[name];
@@ -393,6 +399,7 @@ export function settingsOf({
     const every = (some: readonly Takes[]): Takes =>
       Object.assign((file: string) => some.every((takes) => takes(file)), {
         settings: some.flatMap((takes) => takes.settings ?? []),
+        isChosen: some.every((takes) => takes.isChosen),
       });
     if (given.length > 0) return every(given.map((g) => inFile(under(at, g))));
     if (!kind) return () => true;

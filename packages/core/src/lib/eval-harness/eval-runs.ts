@@ -146,18 +146,23 @@ function runReader({
     }
     for (const runner of runners) {
       const { paths, isUnclear, configs } = runner.tests;
+      // `--config vitest.eval.config.ts` with `include: ['evals/**/*.eval.ts']`
+      const isChosen =
+        paths.length === 0 && configs.length > 0 && !!runner.takes?.isChosen;
       const named = [
         ...tests.filter(
           (file) => paths.length === 0 || namesTest({ runner, file }) !== false
         ),
         ...[...sources.keys()].filter(
-          (f) => isGiven(runner, f) && !tests.includes(f)
+          (f) =>
+            (isGiven(runner, f) || (isChosen && runner.takes!(f))) &&
+            !tests.includes(f)
         ),
       ].filter((file) => takes(runner, file) !== 'no');
       for (const file of named) {
         const sf = sources.get(file);
         const isRun =
-          paths.length > 0 &&
+          (paths.length > 0 || isChosen) &&
           takes(runner, file) === 'yes' &&
           (!sf ||
             hasTest(sf) ||
@@ -166,7 +171,8 @@ function runReader({
         if (isRun && runner.takes?.settings)
           settingsOf.set(file, runner.takes.settings);
       }
-      isOpen ||= isUnclear || configs.length > 0 || named.length === 0;
+      isOpen ||=
+        isUnclear || (configs.length > 0 && !isChosen) || named.length === 0;
     }
     return {
       entries: [...entries].sort(),
