@@ -1,0 +1,39 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- src/a.test.ts
+import { ask } from './a';
+it('asks', () => { expect(ask('x')).toBeDefined(); });
+--- package.json
+{"name":"shop","scripts":{"test":"jest"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: @@
+>>> met: pnpm has the short name of npm
+pnpm t
+>>> met: and the other one
+pnpm tst
+>>> met: in every package
+pnpm -r t
+>>> met: in one package
+pnpm --filter shop tst
+>>> met: with a word for the script
+pnpm t --ci
+>>> met: the script t, which has the tests
+pnpm run t
+--- package.json
+{"scripts":{"t":"jest","test":"echo none"}}
+>>> gap: the script test, which has none
+pnpm t
+--- package.json
+{"scripts":{"t":"jest","test":"echo none"}}
+>>> met: yarn has no short name, and runs the script t
+yarn t
+--- package.json
+{"scripts":{"t":"jest","test":"echo none"}}

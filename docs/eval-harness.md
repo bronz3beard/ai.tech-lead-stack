@@ -441,10 +441,11 @@ there; or something named after tests is run by a program outside the fixed list
 `paths-ignore`, `branches`, `types`) are read too: a workflow that a change of
 the file never starts is no gate, and one that may not start leaves it unknown.
 A command in a comment or in a text (`echo "npm test"`), and one that only
-installs or lists (`npm install jest`, `jest --listTests`), runs nothing. A
-`validate*`, `lint*` or `check*` script may also run a TypeScript or JavaScript
-program, directly or through `.sh` files that may call each other. Such a file
-counts when a command runs it, by its name or with a shell (`bash`, `sh`, `zsh`,
+installs or lists (`npm install jest`, `jest --listTests`), runs nothing. `t`
+and `tst` without `run` are the script `test` for npm and pnpm. A `validate*`,
+`lint*` or `check*` script may also run a TypeScript or JavaScript program,
+directly or through `.sh` files that may call each other. Such a file counts
+when a command runs it, by its name or with a shell (`bash`, `sh`, `zsh`,
 `source`), also behind a setting (`A=b`), `timeout 60`, `npx`, `dotenv --`,
 `xargs` and the like, and in the commands of `concurrently` and `bash -c`; one
 that is only named or read (`echo "bash x.sh"`, `shellcheck x.sh`,
