@@ -840,9 +840,11 @@ JUnit 4 tests of a project stop running beside JUnit 5, unless the project files
 show that there are none. What a language has no code for is told in steps, as a
 comment in that language, and an eval also gets its cases file,
 `evals/<name>.json`, which is the same everywhere (`language-solutions.ts`). A
-test or an eval that has the words `Not written yet` counts as not there in
-these languages too (`not-written.ts`): a line without its comment mark is not
-enough.
+test or an eval that stops with the words `Not written yet`
+(`raise NotImplementedError("Not written yet")`, `panic("Not written yet")`)
+counts as not there in these languages too (`not-written.ts`): taking the
+comment mark off the other lines is not enough. The same words in a comment or
+in a text of the program itself change nothing.
 
 | Language | Test tool      | Told in steps                                                                                                                |
 | -------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------- |

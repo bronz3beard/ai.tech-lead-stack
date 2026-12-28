@@ -17,6 +17,7 @@ import {
 import { commentMark, lex } from '../lex';
 import { solutionFor } from '../solutions';
 import { type Files, graphOf } from './fixtures/graph-of';
+import { isStop } from './fixtures/open-line';
 import { csharp } from './fixtures/kits/csharp';
 import { go } from './fixtures/kits/go';
 import { java } from './fixtures/kits/java';
@@ -385,6 +386,17 @@ describe.each(LANGUAGES)('$language: $file', ({ file, code, ...rows }) => {
     for (const step of [repo, built, done])
       states.push(await stateOf({ repo: step, file, requirement }));
     expect(states).toEqual(['gap', 'could not tell', 'present']);
+  });
+
+  it('stops at each open line with a word that ends a program', () => {
+    const repo: Files = { ...rows.project, [file]: code };
+    const open = ['CL-GATE', 'CL-EVAL', 'LR7-retry'].map((requirement) =>
+      Object.values(paste({ repo, file, requirement }))
+        .flatMap((text) => text.split('\n'))
+        .filter((line) => line.includes(STOPS))
+    );
+    expect(open.map((lines) => lines.length)).toEqual([1, 1, 1]);
+    for (const [line] of open) expect(isStop(line)).toBe(true);
   });
 
   it('names the packages it needs and the versions they were tried with', () => {

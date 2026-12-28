@@ -13,6 +13,7 @@ import { commentMark, lex } from '../lex';
 import { CODE_FILE, type Manifest } from '../package-scripts';
 import { type Solution, solutionFor } from '../solutions';
 import { type Files, graphOf } from './fixtures/graph-of';
+import { isStop } from './fixtures/open-line';
 import { stateOf } from './fixtures/state-of';
 import { typeErrors } from './fixtures/type-errors';
 
@@ -2440,6 +2441,16 @@ it.each([
     expect(program.code).toContain(`\n// Run it with: npm run ${key}`);
   }
 );
+
+it('stops at each open line with a word that ends a program', () => {
+  const open = ROWS.flatMap(({ cls, requirement, file }) =>
+    solutionFor({ place: { class: cls, file, line: 1 }, requirement })
+      .files.flatMap((f) => f.code.split('\n'))
+      .filter((line) => line.includes('Not written yet'))
+  );
+  expect(open.length).toBeGreaterThan(10);
+  expect(open.filter((line) => !isStop(line))).toEqual([]);
+});
 
 it('checks an answer the same way in every kind of model call', () => {
   const place = { class: 'structured-output', file: F, line: 1 } as const;
