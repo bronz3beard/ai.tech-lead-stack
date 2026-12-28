@@ -785,7 +785,9 @@ end in a fixed order and each cut is recorded in `truncated`. `summary` cuts
 entries of `top`; `sources` and the counts always stay: `gapCount`, `entryCount`
 and `evalsToAdd`, the gaps that are in no entry. `show` cuts `retroEntries`,
 `findings`, `controls`, `checks`, `notes`, `solutions`, then `gaps`: the code to
-build without its gap helps nobody. The skill asks for 20,000 bytes per place.
+build without its gap helps nobody. The skill asks for 20,000 bytes only in the
+step before a build, which needs the `solutions`; the check of the first entries
+takes the default of 8,000.
 
 ## Model passes (full mode)
 
