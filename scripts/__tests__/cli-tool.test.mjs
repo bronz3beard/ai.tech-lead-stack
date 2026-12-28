@@ -6,7 +6,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NPM_TOOLS } from '../../packages/core/src/install/rtk-run.mjs';
-import { SHIPPED_SCRIPTS } from '../stage-npm-package.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const tsx = path.join(root, 'packages/core/node_modules/.bin/tsx');
@@ -28,6 +27,21 @@ describe('tech-lead-stack tool <name>', () => {
     assert.ok(!run.stderr.includes('Unknown command "tool"'), run.stderr);
     assert.strictEqual(run.status, 0, run.stderr);
     assert.match(run.stdout, /^\| a \| 2026-12-28 \(1 week\) \|/m);
+  });
+
+  it('runs the built eval-harness program, which writes a report', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-tool-eval-'));
+    fs.writeFileSync(
+      path.join(dir, 'chat.ts'),
+      "import { generateText } from 'ai';\nexport const go = (model) => generateText({ model });\n"
+    );
+    const args = ['--root', dir, '--model-class', 'small'];
+    const run = cli(['tool', 'eval-harness', 'run', ...args]);
+    const report = run.stdout.match(/^report: (.+)$/m)?.[1];
+    const text = report && fs.readFileSync(report, 'utf8');
+    fs.rmSync(dir, { recursive: true });
+    assert.strictEqual(run.status, 0, run.stderr);
+    assert.match(text, /chat\.ts#generateText:1/);
   });
 
   it('passes the exit code of the script on', () => {
@@ -74,7 +88,7 @@ describe('tech-lead-stack tool <name>', () => {
     fs.rmSync(dir, { recursive: true });
     assert.deepStrictEqual(
       [run.status, run.stdout, run.stderr],
-      [2, '', 'This install has no scripts/check-story.mjs.\n']
+      [2, '', 'This install has no check-story.mjs in scripts/ or dist/.\n']
     );
   });
 
@@ -84,16 +98,26 @@ describe('tech-lead-stack tool <name>', () => {
       assert.deepStrictEqual([run.status, run.stdout], [2, '']);
       assert.match(
         run.stderr,
-        /^Give one of these tools: ai-impact-baseline, check-slice, check-story, delivery-forecast, slice-baseline\.$/m
+        /^Give one of these tools: ai-impact-baseline, check-slice, check-story, delivery-forecast, eval-harness, slice-baseline\.$/m
       );
     }
   });
 
   it('lists only scripts that the package ships, and tells the help about it', () => {
-    for (const file of Object.values(NPM_TOOLS)) {
-      assert.ok(SHIPPED_SCRIPTS.includes(file), `${file} is not staged`);
-      assert.ok(fs.existsSync(path.join(root, 'scripts', file)), file);
-    }
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-tool-stage-'));
+    const stage = path.join(root, 'scripts/stage-npm-package.mjs');
+    const staged = spawnSync(process.execPath, [stage, out], {
+      encoding: 'utf8',
+    });
+    const missing = Object.values(NPM_TOOLS).filter(
+      (file) =>
+        !['scripts', 'dist'].some((dir) =>
+          fs.existsSync(path.join(out, dir, file))
+        )
+    );
+    fs.rmSync(out, { recursive: true });
+    assert.strictEqual(staged.status, 0, staged.stderr);
+    assert.deepStrictEqual(missing, [], 'not staged');
     assert.match(cli(['help']).stdout, /^ {2}tool <name> {2,}Run a script/m);
   });
 });

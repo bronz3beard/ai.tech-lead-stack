@@ -189,6 +189,9 @@
       "npx markdownlint-cli --fix",
       "npx prettier --write"
     ],
+    ".ai/{pm,hr}-skills/*.md": [
+      "bash scripts/validate-skills.sh"
+    ],
     "scripts/*": [
       "bash scripts/validate-scripts.sh"
     ],

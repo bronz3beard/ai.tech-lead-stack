@@ -165,6 +165,97 @@ describe('staging the built bundle', () => {
       fs.rmSync(empty, { recursive: true, force: true });
     }
   });
+
+  it('ships the eval-harness program, which writes a report from the package alone', () => {
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-npm-'));
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-npm-go-'));
+    try {
+      const node = (args) =>
+        spawnSync(process.execPath, args, { encoding: 'utf8', cwd: project });
+      const staged = node([STAGE_SCRIPT, out]);
+      assert.strictEqual(staged.status, 0, staged.stderr);
+      const program = path.join(out, 'dist/eval-harness.mjs');
+      // TypeScript is inside the file, so its licence notice must be too.
+      assert.match(
+        fs.readFileSync(program, 'utf8'),
+        /Copyright \(c\) Microsoft Corporation/
+      );
+      // Its licence and notices ship beside it, as the typescript package has them.
+      const { dependencies, files } = JSON.parse(
+        fs.readFileSync(path.join(out, 'package.json'), 'utf8')
+      );
+      assert.ok(files.includes('third-party'), `files: ${files}`);
+      for (const file of ['LICENSE.txt', 'ThirdPartyNoticeText.txt'])
+        assert.strictEqual(
+          fs.readFileSync(
+            path.join(out, 'third-party/typescript', file),
+            'utf8'
+          ),
+          fs.readFileSync(
+            path.join(REPO_ROOT, 'packages/core/node_modules/typescript', file),
+            'utf8'
+          )
+        );
+      assert.ok(!dependencies.typescript, 'typescript would be downloaded');
+      // What `npm install` would put next to the package.
+      fs.mkdirSync(path.join(out, 'node_modules'));
+      for (const name of ['zod', 'yaml', 'dotenv']) {
+        assert.ok(dependencies[name], `${name} is not a dependency`);
+        fs.symlinkSync(
+          path.join(REPO_ROOT, 'packages/core/node_modules', name),
+          path.join(out, 'node_modules', name)
+        );
+      }
+
+      fs.writeFileSync(path.join(project, 'go.mod'), 'module example.com/a\n');
+      fs.writeFileSync(
+        path.join(project, 'chat.go'),
+        'package main\n\nimport "github.com/openai/openai-go"\n\nfunc ask(client openai.Client) {\n\tclient.Chat.Completions.New(nil, openai.ChatCompletionNewParams{})\n}\n'
+      );
+      const run = node([program, 'run', '--model-class', 'small']);
+      assert.strictEqual(run.status, 0, run.stderr);
+      const report = run.stdout.match(/^report: (.+)$/m)?.[1];
+      assert.match(fs.readFileSync(report, 'utf8'), /chat\.go/);
+    } finally {
+      fs.rmSync(out, { recursive: true, force: true });
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('staging with a missing build', () => {
+  it('says how to build the missing file and leaves the output folder alone', () => {
+    // A copy of the repository's layout that holds only what is checked first.
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-npm-root-'));
+    const out = path.join(root, 'out');
+    const put = (file, text) => {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), text);
+    };
+    try {
+      for (const file of [
+        'scripts/stage-npm-package.mjs',
+        'scripts/lib/is-main.mjs',
+      ])
+        put(file, fs.readFileSync(path.join(REPO_ROOT, file), 'utf8'));
+      put('packages/core/package.json', JSON.stringify(CORE_PACKAGE));
+      put('packages/core/dist/mcp-server.mjs', '');
+      put('out/keep.txt', 'an earlier package');
+      const run = spawnSync(
+        process.execPath,
+        [path.join(root, 'scripts/stage-npm-package.mjs'), out],
+        { encoding: 'utf8' }
+      );
+      assert.strictEqual(run.status, 1);
+      assert.match(
+        run.stderr,
+        /dist\/eval-harness\.mjs is missing\. Run: pnpm run mcp:build$/m
+      );
+      assert.deepStrictEqual(fs.readdirSync(out), ['keep.txt']);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('buildManifest', () => {

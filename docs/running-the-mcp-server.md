@@ -130,7 +130,9 @@ This bundles [`packages/core/src/cli/main.ts`](../packages/core/src/cli/main.ts)
 (the MCP server plus CLI commands such as `init`, `doctor`, `uninstall` and
 `continuity`) into
 [`packages/core/dist/mcp-server.mjs`](../packages/core/dist/mcp-server.mjs); the
-root `dist/mcp-server.mjs` is a one-line loader for it.
+root `dist/mcp-server.mjs` is a one-line loader for it. It also builds
+[`packages/core/dist/eval-harness.mjs`](../packages/core/dist/eval-harness.mjs),
+the program of the `eval-harness` skill, which the npm package ships.
 
 **Where it reads skills from.** Started from a clone, the server reads the skill
 sources under `.ai/` and serves an edit without a restart. The npm package

@@ -45,4 +45,18 @@ describe('eval-harness skill and launcher text', () => {
     expect(skill).toContain('Tech-Stack Discovery (MANDATORY)');
     expect(skill).toMatch(/`4`\s+no\s+code\s+file/);
   });
+
+  it('runs from an npm install, also when ./.ai/rtk-run is missing or old', () => {
+    const text = skill.replace(/\s+/g, ' ');
+    expect(text).not.toMatch(/cloned stack/);
+    expect(text).toContain(
+      '`npx -y tech-lead-stack@latest tool eval-harness …`'
+    );
+    // An old ./.ai/rtk-run refuses the tool with this message; only init
+    // writes a new one, so the user must be told.
+    const refusal = 'not in the npm package';
+    expect(read('packages/core/src/install/rtk-run.mjs')).toContain(refusal);
+    expect(text).toContain(`"${refusal}"`);
+    expect(text).toContain('`npx -y tech-lead-stack@latest init`');
+  });
 });

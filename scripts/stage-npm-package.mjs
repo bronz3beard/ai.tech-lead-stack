@@ -21,6 +21,7 @@ import { isMain } from './lib/is-main.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CORE = path.join(ROOT, 'packages/core');
 const BUNDLE = path.join(CORE, 'dist/mcp-server.mjs');
+const EVAL_HARNESS = path.join(CORE, 'dist/eval-harness.mjs');
 
 export const PUBLISHED_NAME = 'tech-lead-stack';
 
@@ -29,6 +30,7 @@ export const PUBLISHED_NAME = 'tech-lead-stack';
 const BUNDLED_PATHS = [
   '.ai/policies',
   '.ai/hooks',
+  '.ai/control-ladder.json',
   '.ai/skills.graph.json',
   '.ai/agent-surfaces.json',
   '.agents/workflows',
@@ -55,6 +57,11 @@ export const SHIPPED_SCRIPTS = [
 // Files outside scripts/ that a shipped script imports, kept at the same path
 // so its import works from the package as it does from a clone.
 export const SHIPPED_IMPORTS = ['packages/core/src/lib/tls-files.js'];
+
+// TypeScript's code is inside dist/eval-harness.mjs, so its licence and notices
+// ship with it, copied from the same installed package.
+const TYPESCRIPT_NOTICES = ['LICENSE.txt', 'ThirdPartyNoticeText.txt'];
+const NOTICES_DIR = 'third-party';
 
 const packageName = (specifier) =>
   specifier
@@ -112,14 +119,18 @@ export function buildManifest({ corePackage, runtimeDependencies }) {
     engines: corePackage.engines,
     type: 'module',
     bin: { [PUBLISHED_NAME]: 'dist/mcp-server.mjs' },
-    files: ['dist', '.ai', '.agents', 'hooks', 'scripts', ...SHIPPED_IMPORTS],
+    files: ['dist', '.ai', '.agents', 'hooks', 'scripts', NOTICES_DIR].concat(
+      SHIPPED_IMPORTS
+    ),
     dependencies,
   };
 }
 
 function stage(outDir) {
-  if (!fs.existsSync(BUNDLE)) {
-    throw new Error(`${BUNDLE} is missing. Run: pnpm run mcp:build`);
+  for (const file of [BUNDLE, EVAL_HARNESS]) {
+    if (!fs.existsSync(file)) {
+      throw new Error(`${file} is missing. Run: pnpm run mcp:build`);
+    }
   }
   const corePackage = JSON.parse(
     fs.readFileSync(path.join(CORE, 'package.json'), 'utf8')
@@ -130,6 +141,15 @@ function stage(outDir) {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(outDir, 'dist'), { recursive: true });
   fs.copyFileSync(BUNDLE, path.join(outDir, 'dist/mcp-server.mjs'));
+  fs.copyFileSync(EVAL_HARNESS, path.join(outDir, 'dist/eval-harness.mjs'));
+  const notices = path.join(outDir, NOTICES_DIR, 'typescript');
+  fs.mkdirSync(notices, { recursive: true });
+  for (const file of TYPESCRIPT_NOTICES) {
+    fs.copyFileSync(
+      path.join(CORE, 'node_modules/typescript', file),
+      path.join(notices, file)
+    );
+  }
   for (const entry of BUNDLED_PATHS) {
     fs.cpSync(path.join(ROOT, entry), path.join(outDir, entry), {
       recursive: true,

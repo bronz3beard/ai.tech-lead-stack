@@ -220,8 +220,11 @@ for other skills to read. Git ignores .tls/ through its own .gitignore, so it st
 <path> checks one. A missing file means that audit has not run. /tls:eval-harness reads these files to rank the gaps
 it finds around AI calls. Bring this up only if I ask about audit output.
 Stack tools: ./.ai/rtk-run runs the stack's script tools in a clone itself and in projects linked to it (install.sh). In
-a project set up with npm init it runs the five tools the npm package ships; for any other it prints a link to the
+a project set up with npm init it runs the six tools the npm package ships; for any other it prints a link to the
 switch guide and exits 2. That is expected, not a broken setup: tell me the tool needs a clone and give me the link.
+If one of those six (ai-impact-baseline, check-slice, check-story, delivery-forecast, eval-harness, slice-baseline) says
+it needs a clone, the project's ./.ai/rtk-run is from an older version: tell me to run npx -y tech-lead-stack@latest init
+in that project again.
 Handovers (optional, NOT needed for setup): /tls:project-status, /tls:project-resume, /tls:handover-prepare and
 /tls:handover-resume let me switch between local and cloud agents or models halfway through a task, and pick work up in
 a fresh session from records instead of chat memory. They keep one record per work item in a private GitHub repository I

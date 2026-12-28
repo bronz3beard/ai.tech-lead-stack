@@ -13,7 +13,7 @@ description: >
   audits' findings by file, scores each gap with fixed weights and recommends
   the lowest active control-ladder rung that closes it. Rules rank, not a model.
   Writes only under .tls/output/eval-harness/.
-cost: ~2000 tokens
+cost: ~2100 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Everyday engineering
@@ -99,10 +99,17 @@ step. Phase 0 below comes first.
   its controls marked `?` in the report are unknown, not absent, so they have no
   ranked gap. Python's `CL-GATE` alone can be absent (`✗`) and ranked. Never
   fill that in by reading its code.
-- If `scripts/eval-harness.sh` is absent from the stack (the npm package ships
-  some scripts, but not this one), say "eval-harness needs a cloned stack (its
-  script is not in the npm package)" and stop before running anything. Never
-  build an inventory by hand instead.
+- **Command:** every step below uses `./.ai/rtk-run run eval-harness …`, which
+  works in a project set up from npm or from a clone. In two cases, use
+  `npx -y tech-lead-stack@latest tool eval-harness …` for every step instead. It
+  is the same script:
+  - `./.ai/rtk-run` does not exist.
+  - `./.ai/rtk-run` answers "not in the npm package". That file is from an older
+    version; the script did not run, so do not stop there. Tell the user that
+    `npx -y tech-lead-stack@latest init`, run in the project, updates it. Never
+    run `init` yourself.
+- If the `npx` command fails too, show its message and stop. Never build an
+  inventory by hand instead.
 
 ## Phase 1: Run
 

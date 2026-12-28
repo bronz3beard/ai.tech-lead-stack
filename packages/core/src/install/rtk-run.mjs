@@ -15,11 +15,14 @@ export const SWITCH_DOC = 'docs/switch-to-npm.md#run-stack-tools-from-a-clone';
 
 // The stack tools that the npm package can run, and the script of each in the
 // package's scripts/ folder (scripts/stage-npm-package.mjs copies them there).
+// eval-harness is built instead, by packages/core/scripts/build-mcp-server.mjs,
+// and is in the package's dist/ folder.
 export const NPM_TOOLS = {
   'ai-impact-baseline': 'ai-impact-baseline.mjs',
   'check-slice': 'check-slice.mjs',
   'check-story': 'check-story.mjs',
   'delivery-forecast': 'delivery-forecast.mjs',
+  'eval-harness': 'eval-harness.mjs',
   'slice-baseline': 'slice-baseline.mjs',
 };
 
