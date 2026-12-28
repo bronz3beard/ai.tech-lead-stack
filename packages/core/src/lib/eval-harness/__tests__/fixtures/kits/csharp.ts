@@ -223,6 +223,19 @@ public static class Ask
       ],
     },
     {
+      // With two such files in one folder, dotnet asks which one is meant.
+      file: 'Ask.cs',
+      code: 'namespace App;\n\npublic static class Ask { }\n',
+      project: { 'Shop.sln': '', 'App.csproj': '' },
+      test: 'tests/App.Tests/AskTests.cs',
+      eval: 'tests/App.Tests/AskEval.cs',
+      holds: [
+        '- run: dotnet test Shop.sln',
+        '//   dotnet sln Shop.sln add tests/App.Tests\n',
+        'with: dotnet test tests/App.Tests -e',
+      ],
+    },
+    {
       file: 'Ask.cs',
       code: 'public static class Ask { }\n',
       project: { 'App.csproj': '' },

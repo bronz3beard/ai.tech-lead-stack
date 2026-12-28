@@ -15,6 +15,13 @@ import {
 const TESTS =
   /(?:(?:^|[\W_])(?:[Uu]nit|[Ii]ntegration)?[Tt]|(?:Unit|Integration)?T)ests?$/;
 
+/** The solution, when `dotnet` asks which file of the folder is meant. */
+const solutionOf = ({ marker, sources }: KitPlace) =>
+  sources.filter(({ file }) => /^[^/]+\.(?:slnx?|csproj)$/.test(file)).length >
+  1
+    ? ` ${marker}`
+    : '';
+
 /** The project files that a project file refers to. */
 const referencesOf = ({ file, text }: { file: string; text: string }) =>
   [...text.matchAll(/<ProjectReference\s[^>]*?\bInclude="([^"]+)"/g)].map((m) =>
@@ -23,7 +30,8 @@ const referencesOf = ({ file, text }: { file: string; text: string }) =>
 
 /** The project that holds the tests of a file, and the commands that make it
  * when there is none; null when the project of the file is not known. */
-function testsOf({ file, sources, folder: root, marker }: KitPlace) {
+function testsOf(place: KitPlace) {
+  const { file, sources, folder: root, marker } = place;
   const projects = sources
     .filter((s) => s.file.endsWith('.csproj'))
     .map((s) => ({ ...path.posix.parse(s.file), ...s }));
@@ -43,7 +51,7 @@ function testsOf({ file, sources, folder: root, marker }: KitPlace) {
   const make = [
     `dotnet new xunit -o ${folder}`,
     `dotnet add ${folder} reference ${own.dir || '.'}`,
-    ...(marker ? [`dotnet sln add ${folder}`] : []),
+    ...(marker ? [`dotnet sln${solutionOf(place)} add ${folder}`] : []),
     // A project takes every .cs file below its folder.
     ...(own.dir
       ? []
@@ -139,7 +147,7 @@ public class ${name}
   },
   ci: (place) => [
     'uses: actions/setup-dotnet@v6\nwith: { dotnet-version: 10.x } # the version of this project',
-    `run: dotnet test${place.marker ? '' : ` ${testsOf(place)?.folder ?? 'tests'}`}`,
+    `run: dotnet test${place.marker ? solutionOf(place) : ` ${testsOf(place)?.folder ?? 'tests'}`}`,
   ],
   eval: (place) => {
     const start = startOf(place);
