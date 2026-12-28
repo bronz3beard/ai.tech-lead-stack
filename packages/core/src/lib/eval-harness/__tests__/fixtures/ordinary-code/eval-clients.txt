@@ -1,0 +1,28 @@
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- src/lib/client.ts
+export const ask = (q: string) => fetch('/api/summarise', { method: 'POST', body: q });
+--- src/lib/size.ts
+export const size = (q: string) => q.length;
+--- package.json
+{"scripts":{"build":"tsc","eval":"tsx scripts/eval.ts"}}
+--- scripts/eval.ts
+@@
+>>> unknown: it asks the app with the app's own client
+import { ask } from '../src/lib/client';
+console.log(await ask('x'));
+>>> unknown: that client by an alias
+import { ask } from '@/lib/client';
+console.log(await ask('x'));
+>>> gap: another file by an alias
+import { size } from '@/lib/size';
+console.log(size('x'));
+>>> gap: only the types of a client
+import type { Server } from 'node:http';
+import type { AxiosInstance } from 'axios';
+import { size } from '../src/lib/size';
+const parts: { server?: Server; client?: AxiosInstance } = {};
+console.log(size('x'), parts);

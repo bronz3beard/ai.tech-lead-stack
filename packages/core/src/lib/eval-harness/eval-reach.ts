@@ -5,11 +5,11 @@
  */
 import ts from 'typescript';
 
-import { importsOf, oncePer, requiresOf, unwrap } from './ast';
+import { oncePer, unwrap } from './ast';
 import { bindingOf, literalText } from './classify-provider';
 import { AGENT_CLIS } from './detect-other';
-import { codeImportsOf, resolveImport } from './import-graph';
-import { programRun } from './package-scripts';
+import { codeImportsOf, importTargets, resolveImport } from './import-graph';
+import { type Manifest, programRun } from './package-scripts';
 import { commandsIn, programOf, RUNS_NO_OTHER } from './shell-commands';
 import { type Mocks, namedBy } from './test-mocks';
 import { specifierOf } from './trace-client';
@@ -111,7 +111,7 @@ interface Started {
 /** The programs that a file starts, by their names, and whether it starts an
  * agent; null when it may run something that has no name here. */
 const startedBy = oncePer((sf: ts.SourceFile): Started | null => {
-  const used = [...importsOf(sf).map((i) => i.specifier), ...requiresOf(sf)];
+  const used = codeImportsOf(sf);
   if (used.some((u) => ASKS.test(u)) || LOADS.test(sf.text)) return null;
   const starts = used.some((u) => CHILD_PROCESS.test(u));
   const programs: string[] = [];
@@ -167,13 +167,16 @@ export interface Reach {
  * start or name. */
 export function reachIn({
   sources = new Map(),
+  manifests,
   mocks,
 }: {
+  manifests: readonly Manifest[];
   sources?: ReadonlyMap<string, ts.SourceFile>;
   mocks?: ReadonlyMap<string, Mocks>;
 }): (files: readonly string[]) => Reach {
   const fileAt = (from: string, specifier: string) =>
     resolveImport({ from, specifier, files: sources });
+  const targets = importTargets({ sources, manifests });
   const read = (from: string) => {
     const sf = sources.get(from);
     const started = sf && startedBy(sf);
@@ -186,7 +189,7 @@ export function reachIn({
       .flatMap((f) => f ?? [])
       .filter(isLeft);
     const imports = codeImportsOf(sf)
-      .flatMap((s) => fileAt(from, s) ?? [])
+      .flatMap((s) => targets(from, s))
       .filter(isLeft);
     return {
       isOpen: programs.includes(null),
