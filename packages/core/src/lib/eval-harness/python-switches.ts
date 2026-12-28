@@ -7,6 +7,7 @@ import type { Line } from './python-blocks';
 import type { Gives, pythonClaims } from './python-claims';
 import { CONDITION, type pythonFilled } from './python-filled';
 import type { pythonGuards } from './python-guards';
+import { cutAt } from './python-nothing';
 import { oncePer, type Part, type pythonParts } from './python-parts';
 import {
   type productSettings,
@@ -62,6 +63,22 @@ export function pythonSwitches({
   /** The settings with which a function leaves before it asks the model. */
   const switchesIn = oncePer((part: Part): Switch[] => {
     const found: Switch[] = [];
+    /** Of `return ask(q) if key else "off"`. */
+    const readInline = ({ at, text }: Line) => {
+      const [before = '', rest = ''] = cutAt(text, /\sif\s/) ?? [];
+      const [code, after = ''] = cutAt(rest, /\selse\s/) ?? [];
+      if (!code) return;
+      const from = at + text.length - rest.length;
+      const other = { at: at + text.length - after.length, text: after };
+      const own = { at, text: before };
+      const doesLead = isWay(part, own);
+      const settings = settingsOf(part, code, from);
+      if (settings.size > 0 && doesLead !== isWay(part, other))
+        found.push({
+          settings: turned(settings, doesLead),
+          gives: givesOf(part, doesLead ? other : own),
+        });
+    };
     /** Whether the call is behind these statements, not in one of them. */
     const read = (body: readonly Statement[]): boolean => {
       const last = body.findLastIndex((s) => leadsIn(part, [s]));
@@ -70,6 +87,7 @@ export function pythonSwitches({
         const code = CONDITION.exec(text)?.[1];
         const settings =
           code && settingsOf(part, code, at + text.indexOf(code));
+        if (!code) readInline(line);
         if (settings && settings.size > 0) {
           const doesLead = leadsIn(part, inside);
           const off = (doesLead ? body.slice(i + 1) : inside).find((s) =>

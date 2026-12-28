@@ -1,9 +1,10 @@
 /**
- * The settings of a Python product behind some code, as in `if not key:`
- * after `key = os.getenv("KEY")`: the names that a test can set, and whether
+ * The settings of a Python product behind some code, as in `if not self.key:`
+ * after `self.key = os.getenv("KEY")`: the names that a test can set, and whether
  * each has to be on for the code to be true. Pure.
  */
 import { CONDITION, type pythonFilled } from './python-filled';
+import { SELF } from './python-follow';
 import { cutAt } from './python-nothing';
 import type { Part, pythonParts } from './python-parts';
 import { namesIn, type Statement, type Use } from './python-uses';
@@ -20,7 +21,7 @@ const HANDED = /(?<=\w)(?<!\bbool)\([^()]*$/;
 const IS_NOT = /^\s*not\b|\bis\s+None\b|!=|\bnot\s+in\b/;
 /** `len(text) > settings.MAX` does not ask whether something is on. */
 const IS_SIZE = /[<>]/;
-const GIVES = /^\s*(?:return\b|(\w+)\s*=(?!=))([\s\S]*)$/;
+const GIVES = /^\s*(?:return\b|((?:self\s*\.\s*)?\w+)\s*=(?!=))([\s\S]*)$/;
 const NOTHING = /^(?:None|False|""|''|\[\s*\]|\{\s*\}|)$/;
 const NONE: Settings = new Map();
 /** A longer way to a setting, or more of them behind a name, no person wrote. */
@@ -53,8 +54,8 @@ export function productSettings({
   };
 
   const known = new Map<Part, Map<string, Settings>>();
-  /** What is behind the names that a function gives something, and what it
-   * returns (`return`). */
+  /** What is behind the names that a function gives something, its members
+   * (`self.key`) and what it returns (`return`). */
   const givenIn = (part: Part, depth: number): Map<string, Settings> => {
     const before = known.get(part);
     if (before) return before;
@@ -88,9 +89,29 @@ export function productSettings({
     read(bodyOf(part), NONE);
     return found;
   };
+  const members = new Map<Part, Map<string, Settings>>();
+  /** What is behind the members and methods of a class. */
+  const membersOf = (part: Part, depth: number): Map<string, Settings> => {
+    const before = members.get(part);
+    if (before) return before;
+    const found = new Map<string, Settings>();
+    members.set(part, found);
+    for (const p of [...names.familyOf(part)].flatMap(names.allInside))
+      if (p.kind === 'def')
+        for (const [name, settings] of givenIn(p, depth)) {
+          const member =
+            name === 'return' ? p.name : /^self\.(\w+)$/.exec(name)?.[1];
+          if (member) addTo(found, member, settings);
+        }
+    return found;
+  };
   /** What is behind a name that is not that of a setting itself. */
   const behind = (part: Part, use: Use, depth: number): Settings => {
     const { root, chain, isCalled } = use;
+    if (SELF.test(root)) {
+      const around = names.classAround(part);
+      return (around && membersOf(around, depth).get(chain[0])) ?? NONE;
+    }
     const own = givenIn(part, depth).get(root);
     if (own) return chain.length === 0 ? own : NONE;
     const { parts, chain: rest } = names.partsFor(part, use);
@@ -111,6 +132,15 @@ export function productSettings({
     if (depth > MAX_DEPTH) return NONE;
     const go = (text: string, from: number) =>
       settingsOf(part, text, at + from, depth + 1);
+    const asked = cutAt(code, /\sif\s/);
+    const other = asked && cutAt(asked[1], /\selse\s/);
+    if (other) {
+      // `OpenAI() if key else None`
+      const isTrue = NOTHING.test(other[1].trim());
+      return isTrue || NOTHING.test(asked[0].trim())
+        ? turned(go(other[0], code.length - asked[1].length), isTrue)
+        : NONE;
+    }
     const sides = cutAt(code, /\s(?:and|or)\s/);
     if (sides)
       return new Map([

@@ -492,6 +492,27 @@ def shorten(text):
     if len(text) > settings.MAX_LENGTH:
         return "too long"
     return ask(text)
+>>> no test tick: Python, a key in a member that may not be there
+--- tests/test_keys.py
+from app.keys import Writer
+
+def test_write():
+    assert isinstance(Writer().write("A long text."), str)
+>>> no test tick: Python, a client in a member that may not be there
+--- tests/test_keys.py
+from app.keys import Writer
+
+def test_draw():
+    assert isinstance(Writer().draw("A long text."), str)
+>>> test tick: Python, a client that the test gives this member
+--- tests/test_keys.py
+from unittest.mock import Mock, patch
+
+from app.keys import Writer
+
+@patch("app.keys.OpenAI")
+def test_draw(library):
+    assert isinstance(Writer(client=Mock()).draw("A long text."), str)
 >>> no test tick: Python, a key in the settings of a member
 --- tests/test_keys.py
 from types import SimpleNamespace
@@ -500,6 +521,12 @@ from app.keys import Reader
 
 def test_read(options):
     assert isinstance(Reader(options).read("A long text."), str)
+>>> no test tick: Python, a property that says whether there is a key
+--- tests/test_keys.py
+from app.keys import Reader
+
+def test_look(options):
+    assert isinstance(Reader(options).look("A long text."), str)
 >>> no test tick: Python, a function that says whether there is a key
 --- tests/test_keys.py
 from app.keys import title
@@ -532,6 +559,12 @@ from app.keys import draft
 def test_draft(library, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test")
     assert isinstance(draft("A long text."), str)
+>>> no test tick: Python, a key in the line of the call
+--- tests/test_keys.py
+from app.keys import label
+
+def test_label():
+    assert isinstance(label("A long text."), str)
 >>> no test tick: Python, a key that is looked for in the environment
 --- tests/test_keys.py
 from app.keys import tag
