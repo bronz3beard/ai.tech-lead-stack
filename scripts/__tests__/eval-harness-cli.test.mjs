@@ -24,6 +24,9 @@ const seed = JSON.parse(
 const ladder = path.join(target, 'ladder.json');
 fs.writeFileSync(ladder, JSON.stringify(seed));
 after(() => fs.rmSync(target, { recursive: true, force: true }));
+// An empty home folder: the CLI must not read the lists of whoever runs this.
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'eh-home-'));
+after(() => fs.rmSync(home, { recursive: true, force: true }));
 const NOW = '2026-12-14T09:30:00Z';
 
 /** Runs the wrapper from the stack root against the temp repo and ladder. */
@@ -32,7 +35,7 @@ function run(...args) {
   return spawnSync('bash', ['scripts/eval-harness.sh', ...args, ...own], {
     cwd: repoRoot,
     encoding: 'utf8',
-    env: { PATH: process.env.PATH, HOME: process.env.HOME },
+    env: { PATH: process.env.PATH, HOME: home },
   });
 }
 
@@ -480,6 +483,18 @@ export const go = (prompt) =>
     ])
       assert.ok(out.includes('chat.ts') && !out.includes(SECRET), out);
   }
+});
+
+test('pass-prompt does not show a file that the list in your home folder ignores', () => {
+  const list = path.join(home, '.config/git/ignore');
+  fs.mkdirSync(path.dirname(list), { recursive: true });
+  fs.writeFileSync(list, 'chat.ts\n');
+  try {
+    assert.match(promptFor({ 'chat.ts': CALL }, ID), /git ignores it/);
+  } finally {
+    fs.rmSync(list);
+  }
+  assert.doesNotMatch(promptFor({ 'chat.ts': CALL }, ID), /git ignores it/);
 });
 
 test('summary names the places for the model step in full mode', () => {

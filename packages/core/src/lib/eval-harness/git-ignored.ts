@@ -1,11 +1,12 @@
 /**
  * Whether git ignores a file. The scripts here start no program, so this reads
- * the ignore lists itself: the private list of the clone and every
- * `.gitignore` from the top of the repository down to the file. In doubt the
- * file counts as ignored. A list named in the user's own git settings is not
- * read. Async reads only.
+ * the ignore lists itself: the user's list in the home folder, the private list
+ * of the clone and every `.gitignore` from the top of the repository down to the
+ * file. In doubt the file counts as ignored. Not read: a list that the user's
+ * git settings or `XDG_CONFIG_HOME` put somewhere else. Async reads only.
  */
-import { lstat, readFile } from 'node:fs/promises';
+import { lstat, readFile, realpath } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 
 interface Rule {
@@ -85,21 +86,32 @@ export async function gitIgnores({
   /** Repo-relative. */
   file: string;
 }): Promise<boolean> {
-  const top = await topOf(path.resolve(root));
-  const names = path.relative(top, path.resolve(root, file)).split(path.sep);
-  const rulesOf = (text: string) => text.split('\n').flatMap(ruleOf);
-  const lists = [{ depth: 0, rules: rulesOf(await privateList(top)) }];
+  // The lists above a linked folder are those above the folder it leads to.
+  const from = await realpath(root);
+  const top = await topOf(from);
+  const names = path.relative(top, path.join(from, file)).split(path.sep);
+  // As git does, without a byte order mark: it would be part of the first rule.
+  const rulesOf = (text: string) =>
+    text
+      .replace(/^\uFEFF/, '')
+      .split('\n')
+      .flatMap(ruleOf);
+  const users = await textOf(path.join(os.homedir(), '.config/git/ignore'));
+  const lists = [users, await privateList(top)].map((text) => ({
+    depth: 0,
+    rules: rulesOf(text),
+  }));
   for (let depth = 0; depth < names.length; depth++) {
     const list = path.join(top, ...names.slice(0, depth), '.gitignore');
     lists.push({ depth, rules: rulesOf(await textOf(list)) });
     const isFolder = depth < names.length - 1;
     // The last rule that fits decides.
     const last = lists
-      .flatMap(({ depth: from, rules }) =>
+      .flatMap(({ depth: first, rules }) =>
         rules.filter(
           (r) =>
             (isFolder || !r.folderOnly) &&
-            fits(names.slice(from, depth + 1), r.parts)
+            fits(names.slice(first, depth + 1), r.parts)
         )
       )
       .at(-1);

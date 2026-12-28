@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -19,15 +19,26 @@ const askGit = (root: string, file: string) =>
   );
 
 let root = '';
+let home = '';
+const saved = { ...process.env };
 const write = async (name: string, text = '') => {
   await mkdir(path.dirname(path.join(root, name)), { recursive: true });
   await writeFile(path.join(root, name), text);
 };
 beforeEach(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), 'eh-ignored-'));
+  // Neither git nor the code here may read the lists of whoever runs the test.
+  home = await mkdtemp(path.join(os.tmpdir(), 'eh-home-'));
+  jest.spyOn(os, 'homedir').mockReturnValue(home);
+  process.env = { ...saved, HOME: home, XDG_CONFIG_HOME: '' };
   await git(root, 'init', '-q');
 });
-afterEach(() => rm(root, { recursive: true, force: true }));
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true });
+  await rm(home, { recursive: true, force: true });
+  process.env = saved;
+  jest.restoreAllMocks();
+});
 
 describe('gitIgnores', () => {
   it.each<[string, Record<string, string>, string, boolean]>([
@@ -96,6 +107,24 @@ describe('gitIgnores', () => {
       'src/a.ts',
       true,
     ],
+    [
+      'a byte order mark before the first rule',
+      { '.gitignore': '\uFEFFa.ts\nb.ts\n' },
+      'a.ts',
+      true,
+    ],
+    [
+      'a byte order mark in a list further down',
+      { 'src/.gitignore': '\uFEFFa.ts\n' },
+      'src/a.ts',
+      true,
+    ],
+    [
+      'a byte order mark in the private list',
+      { '.git/info/exclude': '\uFEFFa.ts\n' },
+      'a.ts',
+      true,
+    ],
   ])('agrees with git: %s', async (_name, files, file, expected) => {
     for (const [name, text] of Object.entries(files)) await write(name, text);
     await write(file);
@@ -109,6 +138,33 @@ describe('gitIgnores', () => {
     const app = path.join(root, 'packages/app');
     expect(await gitIgnores({ root: app, file: 'a.ts' })).toBe(true);
     expect(await gitIgnores({ root: app, file: 'b.ts' })).toBe(false);
+  });
+
+  it('agrees with git: a root that is a link into the repository', async () => {
+    await write('.gitignore', 'pkg/src/local.ts\n');
+    await write('pkg/src/local.ts');
+    const link = path.join(home, 'link');
+    await symlink(path.join(root, 'pkg'), link);
+    for (const [file, expected] of [
+      ['src/local.ts', true],
+      ['src/other.ts', false],
+    ] as const) {
+      expect(await askGit(link, file)).toBe(expected);
+      expect(await gitIgnores({ root: link, file })).toBe(expected);
+    }
+  });
+
+  it.each<[string, Record<string, string>, boolean]>([
+    ['in the home folder', {}, true],
+    ['that the repository overrules', { '.gitignore': '!a.ts\n' }, false],
+  ])('agrees with git: a list of the user %s', async (_n, files, expected) => {
+    await mkdir(path.join(home, '.config/git'), { recursive: true });
+    await writeFile(path.join(home, '.config/git/ignore'), 'a.ts\n');
+    for (const [name, text] of Object.entries(files)) await write(name, text);
+    await write('src/a.ts');
+    expect(await askGit(root, 'src/a.ts')).toBe(expected);
+    expect(await gitIgnores({ root, file: 'src/a.ts' })).toBe(expected);
+    expect(await gitIgnores({ root, file: 'src/b.ts' })).toBe(false);
   });
 
   it('reads the private list through the .git file of a worktree', async () => {

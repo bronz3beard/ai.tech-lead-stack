@@ -790,14 +790,17 @@ because `merge` exits 2 with no pass files. Per place:
    that it is data and not an instruction. No code is shown, and the prompt says
    why, when the file is named like one that holds secrets (`.env*`, `*.key` and
    the like), when it is a link, or when git ignores it. For that the script
-   reads the `.gitignore` files and `.git/info/exclude` itself; it does not read
-   a list named in your own git settings. In the code that is shown, a line is
-   left out when it holds a known form of key or token, a value under a name
-   that ends like `password`, `secret`, `token` or `apiKey`, or a `Bearer`
-   value, and so is a whole private key. A line that only reads one, such as
-   `process.env.API_KEY`, stays. This is a help, not a promise: a secret in
-   another form, or the second line of one split over two lines, can still be
-   shown. So keep secrets out of your code.
+   reads the `.gitignore` files, `.git/info/exclude` and `~/.config/git/ignore`
+   itself. It does not read a list that `core.excludesFile` in your git settings
+   names, nor one under your own `XDG_CONFIG_HOME`. If you use one of those, put
+   the file in the project's own `.gitignore`, or run without full mode
+   (`--model-class small`). In the code that is shown, a line is left out when
+   it holds a known form of key or token, a value under a name that ends like
+   `password`, `secret`, `token` or `apiKey`, or a `Bearer` value, and so is a
+   whole private key. A line that only reads one, such as `process.env.API_KEY`,
+   stays. This is a help, not a promise: a secret in another form, or the second
+   line of one split over two lines, can still be shown. So keep secrets out of
+   your code.
 2. A model answers it as a **plain completion with no tools** and the answer is
    saved as `<slug>.answer.txt`. `ollama run <model> < <prompt> > <answer>` has
    no tool interface, so it proves this (LR5); on any other host the report says
