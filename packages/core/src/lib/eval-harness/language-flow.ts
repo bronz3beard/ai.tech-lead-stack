@@ -1,9 +1,11 @@
 /**
  * What happens around one model call in a language that is not parsed: is the
- * input limited, are tools and a fixed shape asked for at once? `present` needs
- * a listed proof, `absent` needs that nothing in reach looks like the check,
- * everything else is `unknown`, with the place to open. Pure.
+ * input limited, is the answer checked, are tools and a fixed shape asked for
+ * at once? `present` needs a listed proof, `absent` needs that nothing in reach
+ * looks like the check, everything else is `unknown`, with the place to open.
+ * Pure.
  */
+import { ANSWER, follow, type Followed } from './language-answer';
 import {
   around,
   assignmentIn,
@@ -227,6 +229,8 @@ function toOpen(p: Place, i: number): string {
   );
   return other?.file ?? here(p, i);
 }
+const asOwn = (text: string, call: Call | undefined) =>
+  call ? text.slice(0, call.from) + ANSWER + text.slice(call.close + 1) : text;
 const found = (p: Place, i: number): FlowAnswer => ({
   state: 'present',
   evidence: here(p, i),
@@ -239,6 +243,26 @@ const unsure = (evidence: string): FlowAnswer => ({
   state: 'unknown',
   evidence,
 });
+
+function answerOf(p: Place, f: Followed): FlowAnswer {
+  const { at, options, sites } = p;
+  const shape = shapeOf(options);
+  if (f.proof !== undefined) return found(p, f.proof);
+  if (shape === 'fixed')
+    return options.isMixed ? unsure(here(p, at)) : found(p, at);
+  if (f.maybe !== undefined || f.read === undefined)
+    return unsure(toOpen(p, f.maybe ?? f.passed ?? at));
+  if (shape === 'unseen' || options.isGiven) return unsure(toOpen(p, at));
+  if (f.leaves) {
+    if (sites.length === 0 && f.kind === 'free') return unsure(here(p, f.read));
+    const other = sites.find((s) => {
+      const own = asOwn(s.code.statements[s.at].text, s.call);
+      return follow({ ...s, own, gives: 'data' }).maybe !== undefined;
+    });
+    if (other) return unsure(other.where);
+  }
+  return none(p, f.read);
+}
 
 /** Limits in a declaration that a framework holds the input to, and options
  * that make the service or the library cut the input. */
@@ -323,15 +347,19 @@ export function flowOf(q: FlowQuery): Flow {
   ) {
     const open = unsure(`${source.file}:${lineOf(code, at)}`);
     return {
+      'CL-TYPE': open,
       'LR7-context-budget': open,
       'LR7-schema-tools': open,
     };
   }
   const { text, at: start, end } = statements[at];
+  const calls = callsIn(text, code);
+  const call = isWeb
+    ? calls.filter((c) => SENDS.test(c.path)).at(-1)
+    : calls.find((c) => c.name.startsWith(lastName(callee)));
   let { bracket } = place;
   if (isWeb) {
-    const sent = callsIn(text, code).filter((c) => SENDS.test(c.path));
-    const name = new RegExp(`(?<!\\w)${sent.at(-1)!.name}\\s*\\(`);
+    const name = new RegExp(`(?<!\\w)${call!.name}\\s*\\(`);
     bracket = all.indexOf('(', start + all.slice(start, end).search(name));
   }
   const from = bracket < 0 ? start : bracket + 1;
@@ -347,7 +375,15 @@ export function flowOf(q: FlowQuery): Flow {
     ...{ file, name, at, fn, from, to, options, sites, uses },
     isSession,
   };
+  const f = follow({
+    code,
+    fn,
+    at,
+    own: asOwn(text, call),
+    gives: isWeb ? 'reply' : 'text',
+  });
   return {
+    'CL-TYPE': answerOf(p, f),
     'LR7-context-budget': budgetOf(p),
     'LR7-schema-tools': toolsOf(p),
   };
