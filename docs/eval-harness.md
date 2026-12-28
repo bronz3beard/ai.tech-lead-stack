@@ -708,19 +708,29 @@ exists and to add to it.
 ## The report and the caps
 
 `report.md` is rendered from `graph.json` by a fixed template. It opens with
-**Stack**: a table of each discovered language with its files, manifests and how
-it is read, then "Not parsed: <languages> (<n> files). Touchpoints there are
-found by fixed rules, and the controls marked ? are unknown, not absent." when
-any are. Then (1) a coverage matrix, one row per touchpoint with its rungs
-grouped by ladder kind (✓ present, ✗ missing, ? unknown), its LR7 checks,
-unvetted rungs and priority; (2) the ranked gaps, each with the file and line of
-its touchpoint (its `evidence` in `graph.json` also lists what a detector found
-missing, such as the MCP handlers that read their arguments unchecked); (3) the
-judge checks (P15, P21); (4) what the script could not see: detector gaps, each
-language not parsed again (from `couldNotSee`), known CI files other than GitHub
-Actions (named, not read), sources with their status and command or file, the
-ai-impact line and the detector-limits table. P16–P18 are listed there as not
-computed in v1.
+**What to build first**: at most ten entries of three lines each. The first line
+says whether the places need an eval or a harness check, and gives the folder,
+the number of places, the priority and the effort. The second says what goes
+wrong and links to the first place; up to three more places, or handlers a
+detector found unchecked, follow, and the rest is counted. A path without a
+folder is in the folder of the entry. The third line is the fix. A line below
+says how many entries and gaps are shown of how many; `graph.json` lists every
+gap.
+
+Then come:
+
+1. **Stack**: a table of each discovered language with its files, manifests and
+   how it is read, then "Not parsed: <languages> (<n> files). Touchpoints there
+   are found by fixed rules, and the controls marked ? are unknown, not absent."
+   when any are.
+2. **Coverage matrix**: one row per touchpoint with its rungs grouped by ladder
+   kind (✓ present, ✗ missing, ? unknown), its LR7 checks, unvetted rungs and
+   priority.
+3. **Checks**: the judge checks (P15, P21).
+4. **What I could not see**: detector gaps, each language not parsed again (from
+   `couldNotSee`), known CI files other than GitHub Actions (named, not read),
+   sources with their status and command or file, the ai-impact line and the
+   detector-limits table. P16–P18 are listed there as not computed in v1.
 
 `summary` and `show` are byte-capped for a model's context: N bytes is at most N
 tokens on any tokenizer. When the JSON is too big, whole lists are cut from the
@@ -754,7 +764,7 @@ marker; the file name and the SHA-256 match the script's prompt; the touchpoint
 is one of the five. The first invalid result for a file fails the merge (exit 1,
 nothing merged, counted in `passes/attempts.json`); a second invalid result
 drops that file. Valid passes appear in `report.md` under "Model wording (full
-mode)", each inside a `<!-- model:<touchpointId> -->` block; the gap rows keep
+mode)", each inside a `<!-- model:<touchpointId> -->` block; the entries keep
 the template text.
 
 ## Local models

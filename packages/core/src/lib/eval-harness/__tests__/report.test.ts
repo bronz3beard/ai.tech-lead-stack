@@ -65,9 +65,14 @@ const kinds = new Map([
   ['CL-HUMAN', 'human'],
 ] as const);
 const report = renderReport({ graph, kinds });
-const gapRows = report
-  .split('\n')
-  .filter((l) => l.startsWith(`| 1 |`) || l.startsWith(`| 2 |`));
+/** The numbered entries of a report, three lines each. */
+const entriesOf = (text: string) => {
+  const lines = text.slice(0, text.indexOf('\n## Stack')).split('\n');
+  return lines.flatMap((line, i) =>
+    /^\d+\. /.test(line) ? [lines.slice(i, i + 3)] : []
+  );
+};
+const entries = entriesOf(report);
 
 describe('priorityText', () => {
   it('prints a lower bound with its unknown inputs, an exact value bare', () => {
@@ -84,7 +89,37 @@ describe('priorityText', () => {
 });
 
 describe('renderReport', () => {
-  it('opens with the stack and names what is not parsed', () => {
+  it('opens with at most ten entries, on one screen, and counts the rest', () => {
+    const places = Array.from({ length: 30 }, (_, i) =>
+      touchpoint({
+        id: `packages/some-service/src/features/area-${i}/server/tools.ts#mcp-tools:1`,
+        file: `packages/some-service/src/features/area-${i}/server/tools.ts`,
+        line: 120 + i,
+        class: 'mcp-tool-surface',
+      })
+    );
+    const many = buildGraph({
+      ...input,
+      touchpoints: places,
+      controls: [
+        { ...control('CL-GATE'), attachedTo: places.map((t) => t.id) },
+      ],
+      notes: places.map((t) => ({
+        touchpointId: t.id,
+        rung: 'CL-TYPE',
+        state: 'absent' as const,
+        evidence: [1, 2, 3, 4, 5].map((n) => `handleTool${n} ${t.file}:${n}`),
+      })),
+    });
+    const text = renderReport({ graph: many, kinds });
+    const top = text.slice(0, text.indexOf('## Stack'));
+    expect(entriesOf(text)).toHaveLength(10);
+    expect(top.split('\n').length).toBeLessThanOrEqual(45);
+    expect(Buffer.byteLength(top)).toBeLessThanOrEqual(6000);
+    expect(top).toContain('The first 10 of 30 entries, with 10 of 30 gaps.');
+  });
+
+  it('then shows the stack and names what is not parsed', () => {
     expect(graph.stack.map((l) => l.id)).toEqual([
       'python',
       'typescript-javascript',
@@ -92,7 +127,7 @@ describe('renderReport', () => {
     ]);
     const stack = report.slice(
       report.indexOf('## Stack'),
-      report.indexOf('## 1.')
+      report.indexOf('## Coverage matrix')
     );
     expect(stack).toContain('| Python | 2 | no manifest | SDK rules |');
     expect(stack).toContain('| Go | 0 | manifests: go.mod | SDK rules |');
@@ -109,24 +144,73 @@ describe('renderReport', () => {
   });
 
   it('shows every gap with its failure mode, cheapest control and effort', () => {
-    expect(gapRows).toHaveLength(2);
+    expect(entries).toHaveLength(2);
     for (const g of graph.gaps) {
-      const line = gapRows.find((l) => l.includes(`| ${g.requirement} |`));
-      expect(line).toContain(g.failureMode);
-      expect(line).toContain(g.cheapestControl);
-      expect(line).toContain(`| ${g.effort} |`);
-      expect(line).toContain(`| ${chat.file}:${chat.line} |`);
+      const [head, why, fix] = entries.find((e) =>
+        e[0].includes(`\`${g.requirement}\``)
+      )!;
+      expect(head).toContain('in `src` · 1 place');
+      expect(head).toContain(
+        g.effort === 'S' ? 'small effort' : 'large effort'
+      );
+      expect(why).toContain(g.failureMode);
+      expect(why).toContain(
+        `[\`chat.ts:${chat.line}\`](../../../../${chat.file}#L${chat.line})`
+      );
+      expect(fix).toContain(g.cheapestControl);
     }
-    expect(gapRows.find((l) => l.includes('CL-JUDGE'))).toContain(
+    const [gate, judge] = ['CL-GATE', 'CL-JUDGE'].map((id) =>
+      entries.find((e) => e[0].includes(id))!
+    );
+    expect(gate[0]).toContain('Needs a harness check');
+    expect(judge[0]).toContain('Needs an eval');
+    expect(judge[1]).toContain(
       'Open-ended text has no single reference output'
+    );
+    expect(report).toContain(
+      'All 2 gaps, in 2 entries. [graph.json](graph.json) lists every gap'
     );
   });
 
-  it('prints a lower-bound priority with its unknown inputs, never bare', () => {
-    expect(report).not.toMatch(/\| 6 \|/);
-    expect(
-      gapRows.every((l) => l.includes('≥ 6 (unknown: exposure:clean-code)'))
-    ).toBe(true);
+  it('links a file whose folders have brackets or spaces', () => {
+    const odd = touchpoint({ file: 'app/(chat)/[id]/my page.ts', line: 7 });
+    const text = renderReport({
+      graph: buildGraph({ ...input, touchpoints: [odd], controls: [] }),
+      kinds,
+    });
+    expect(text).toContain(
+      '[`my page.ts:7`](../../../../app/%28chat%29/%5Bid%5D/my%20page.ts#L7)'
+    );
+  });
+
+  it('leaves the folder out only for a file right in it', () => {
+    const server = touchpoint({ class: 'mcp-tool-surface' });
+    const evidence = ['a src/a.ts:1', 'b src/lib/b.ts:2', 'c lib/src/c.ts:3'];
+    const text = renderReport({
+      graph: buildGraph({
+        ...input,
+        touchpoints: [server],
+        controls: [],
+        notes: [
+          {
+            touchpointId: server.id,
+            rung: 'CL-TYPE',
+            state: 'absent',
+            evidence,
+          },
+        ],
+      }),
+      kinds,
+    });
+    expect(text).toContain(
+      ', `a a.ts:1`, `b src/lib/b.ts:2`, `c lib/src/c.ts:3`.'
+    );
+  });
+
+  it('prints a lower-bound priority as one, and its unknown inputs in the matrix', () => {
+    expect(report).not.toMatch(/priority 6\b|\| 6 \|/);
+    expect(entries.every(([head]) => head.includes('priority ≥ 6'))).toBe(true);
+    expect(report).toContain('| ≥ 6 (unknown: exposure:clean-code) |');
   });
 
   it('marks rungs by kind in the coverage matrix', () => {
@@ -254,7 +338,7 @@ describe('renderReport with model passes (full mode)', () => {
     failureMode: 'Model wording.',
   };
 
-  it('puts a merged pass only inside its model markers, after the template rows', () => {
+  it('puts a merged pass only inside its model markers, after the template text', () => {
     const text = renderReport({
       graph,
       kinds,
@@ -267,7 +351,7 @@ describe('renderReport with model passes (full mode)', () => {
     expect(block).toContain('Model wording.');
     expect(text.split('Model wording.')).toHaveLength(2);
     expect(text).toContain('cannot see whether the agent host used tools');
-    expect(gapRows.every((row) => text.includes(row))).toBe(true);
+    expect(entriesOf(text)).toEqual(entries);
   });
 
   it('lists passes dropped after one retry and keeps their template text', () => {

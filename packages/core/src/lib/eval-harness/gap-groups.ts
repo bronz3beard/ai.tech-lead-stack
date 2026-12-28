@@ -66,7 +66,12 @@ export function gapEntries(graph: GraphFile): Entry[] {
 export const topEntries = (graph: GraphFile): Entry[] =>
   gapEntries(graph).slice(0, MAX_ENTRIES);
 
-/** What `summary` prints for one entry. */
+/** An eval shows whether the answers are still good; every other check is code
+ * around the model. */
+export const needOf = (requirement: string): 'eval' | 'harness' =>
+  ['CL-EVAL', 'CL-JUDGE'].includes(requirement) ? 'eval' : 'harness';
+
+/** One entry in short, for `summary` and the report. */
 export function entryView({ gaps, ...group }: Entry) {
   const [first] = gaps;
   const evidence = gaps.flatMap((g) => g.evidence);
