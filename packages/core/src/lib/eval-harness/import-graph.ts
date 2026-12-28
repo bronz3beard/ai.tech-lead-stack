@@ -26,27 +26,25 @@ const TS_FOR: Record<string, string[]> = {
   '.cjs': ['.cts'],
 };
 
+interface Named {
+  from: string;
+  specifier: string;
+}
 /** The files of the repository, and which of them the names of its own packages
- * stand for: `@acme/ai`. */
+ * (`@acme/ai`) and path aliases (`@/llm`) stand for. */
 type Files = Pick<ReadonlySet<string>, 'has'> & {
-  named?: ReadonlyMap<string, string>;
+  named?: (at: Named) => string | null;
 };
 
-/** The scanned file that a relative specifier or the name of an own package
- * points at, else null. */
+/** The scanned file that a relative specifier, the name of an own package or a
+ * path alias points at, else null. */
 export function resolveImport({
   from,
   specifier,
   files,
-}: {
-  from: string;
-  specifier: string;
-  files: Files;
-}): string | null {
-  if (!/^\.\.?(?:\/|$)/.test(specifier)) {
-    const own = files.named?.get(specifier);
-    return own !== undefined && files.has(own) ? own : null;
-  }
+}: Named & { files: Files }): string | null {
+  if (!/^\.\.?(?:\/|$)/.test(specifier))
+    return files.named?.({ from, specifier }) ?? null;
   const base = path.posix.join(path.posix.dirname(from), specifier);
   if (base.startsWith('../')) return null;
   const ext = path.posix.extname(base);
@@ -66,8 +64,44 @@ export function resolveImport({
   return candidates.find((c) => files.has(c)) ?? null;
 }
 
-/** Tells `files` what the names of the packages in the repository stand for. A
- * name that two of them have stands for nothing. */
+/** What `*` stands for in the alias `@/*`; null for one that does not fit. */
+function restOf(alias: string, specifier: string): string | null {
+  const [before, after] = alias.split('*');
+  if (after === undefined) return specifier === alias ? '' : null;
+  const end = specifier.length - after.length;
+  const isFit = specifier.startsWith(before) && specifier.endsWith(after);
+  return isFit && end >= before.length
+    ? specifier.slice(before.length, end)
+    : null;
+}
+/** Finds what a path alias stands for: those of the nearest folder count, and of
+ * more than one that fits the longest. */
+function aliasesOf(files: Files, manifests: readonly Manifest[]) {
+  const nearest = manifests
+    .filter((m) => m.aliases)
+    .sort((a, b) => b.dir.length - a.dir.length)
+    .map(({ dir, aliases = {} }) => ({
+      isOver: (file: string) => dir === '' || file.startsWith(`${dir}/`),
+      all: Object.entries(aliases).sort(
+        ([a], [b]) => b.split('*')[0].length - a.split('*')[0].length
+      ),
+    }));
+  return ({ from, specifier }: Named): string | null => {
+    for (const [alias, to] of nearest.find((n) => n.isOver(from))?.all ?? []) {
+      const rest = restOf(alias, specifier);
+      if (rest === null) continue;
+      const found = to.flatMap((place) => {
+        const own = `./${place.replace('*', () => rest)}`;
+        return resolveImport({ from: '', specifier: own, files }) ?? [];
+      });
+      return found[0] ?? null;
+    }
+    return null;
+  };
+}
+
+/** Tells `files` what the names of the packages in the repository and their path
+ * aliases stand for. A name that two packages have stands for nothing. */
 export function withPackages<F extends Files>(
   files: F,
   manifests: readonly Manifest[]
@@ -86,7 +120,10 @@ export function withPackages<F extends Files>(
     else named.delete(name);
     known.add(name);
   }
-  return Object.assign(files, { named });
+  const aliased = aliasesOf(files, manifests);
+  return Object.assign(files, {
+    named: (at: Named) => named.get(at.specifier) ?? aliased(at),
+  });
 }
 
 /** What a file imports or requires to run: a type is gone before the program
@@ -159,9 +196,9 @@ interface Repository {
   sources: ReadonlyMap<string, ts.SourceFile>;
   manifests: readonly Manifest[];
 }
-/** The files that `specifier` may mean in the file `from`: the target of a
- * relative path, or every file with the last name of another one (`@/llm`,
- * `src/llm`, `../dist/llm.js`), because the settings of aliases are not read. For
+/** The files that `specifier` may mean in the file `from`: the one that it
+ * surely stands for, else every file with its last name (`@/llm` without a `paths`
+ * in a `tsconfig.json`, `src/llm`, `../dist/llm.js`). For
  * a package of the repository without such a file it is every file in there. A
  * module of Node and another package that a `package.json` lists are no files
  * here. */

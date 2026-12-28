@@ -9,6 +9,7 @@
 import { access, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 
+import ts from 'typescript';
 import { z } from 'zod';
 
 import { inSkippedDir } from '../stack/scan';
@@ -31,6 +32,7 @@ import {
   PLACE,
   programFiles,
   shellFiles,
+  under,
 } from './package-scripts';
 import { parseProblem } from './parse-problem';
 import { readIfPresent } from './sources';
@@ -165,6 +167,43 @@ async function readShell(root: string, file: string): Promise<string> {
     throw new Error('a link out of the repository');
   if (!(await stat(real)).isFile()) throw new Error('not a plain file');
   return readFile(real, 'utf8');
+}
+
+const tsconfigSchema = z.looseObject({
+  extends: z.unknown().optional(),
+  compilerOptions: z
+    .looseObject({
+      baseUrl: z.string().optional(),
+      paths: z.record(z.string(), z.array(z.string())).optional(),
+    })
+    .optional(),
+});
+/** The `paths` of the `tsconfig.json` in a folder, or of a file of the repository
+ * that it extends; nothing when there is no such file. */
+async function aliasesIn(root: string, dir: string) {
+  let file = path.posix.join(dir, 'tsconfig.json');
+  // No settings are put together from more files.
+  for (let left = 5; left > 0; left -= 1) {
+    const text = await readShell(root, file).catch(() => null);
+    if (text === null) break;
+    const { config } = ts.parseConfigFileTextToJson(file, text);
+    const { data } = tsconfigSchema.safeParse(config);
+    const { paths, baseUrl = '.' } = data?.compilerOptions ?? {};
+    const at = path.posix.join(path.posix.dirname(file), baseUrl);
+    if (paths)
+      return Object.fromEntries(
+        Object.entries(paths).map(([name, to]) => [
+          name,
+          to.flatMap((place) => under(at, place) ?? []),
+        ])
+      );
+    const base = data?.extends;
+    if (typeof base !== 'string' || !base.startsWith('.')) return {};
+    file = path.posix
+      .join(path.posix.dirname(file), base)
+      .replace(/(?<!\.json)$/, '.json');
+  }
+  return undefined;
 }
 
 /** Each file's text. A file that is not there is skipped; one that cannot be
@@ -312,6 +351,10 @@ export async function readRepoMeta({
     files: read,
   });
   problems.push(...notRead);
+  for (const manifest of manifests) {
+    const aliases = await aliasesIn(root, manifest.dir);
+    if (aliases) manifest.aliases = aliases;
+  }
   const hookFiles = await filesIn(root, '.ai/hooks', /\.json$/);
   const hooks = (await texts({ root, files: hookFiles, problems })).map(
     parseHook

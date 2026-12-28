@@ -1,0 +1,84 @@
+=== src/lib/summarize.ts
+--- package.json
+{ "name": "app", "scripts": { "test": "vitest run", "eval": "tsx evals/run.ts" }, "dependencies": { "openai": "^6.0.0" } }
+--- tsconfig.json
+{
+  // The usual alias.
+  "compilerOptions": { "strict": true, "paths": { "@/*": ["./src/*"] } },
+}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci
+      - run: npm test
+--- src/lib/openai.ts
+import OpenAI from 'openai';
+export const client = new OpenAI();
+--- src/lib/summarize.ts
+import { client } from '@/lib/openai';
+export async function summarize(text: string) {
+  if (!text) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- src/server.ts
+import http from 'node:http';
+import { summarize } from '@/lib/summarize';
+http.createServer(async (_req, res) => res.end(await summarize('news'))).listen(3000);
+--- test/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from '@/lib/summarize';
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+it('gives the answer on', async () => {
+  expect(await summarize('news')).toBe('ok');
+});
+>>> tick: the test and the client come by an alias
+>>> tick: the alias is in a file that the settings extend
+--- tsconfig.json
+{ "extends": "./config/base", "include": ["src"] }
+--- config/base.json
+{ "compilerOptions": { "baseUrl": "..", "paths": { "@/*": ["generated/*", "src/*"], "*": ["types/*"] } } }
+>>> no tick: the test ends before the call
+--- test/summarize.test.ts
+import { expect, it } from 'vitest';
+import { summarize } from '@/lib/summarize';
+it('gives nothing for nothing', async () => {
+  expect(await summarize('')).toBe('');
+});
+>>> gap: the test replaces the function
+--- test/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from '@/lib/summarize';
+vi.mock('@/lib/summarize', () => ({ summarize: async () => 'ok' }));
+it('gives the answer on', async () => {
+  expect(await summarize('news')).toBe('ok');
+});
+>>> eval tick: the eval asks by an alias
+--- evals/run.ts
+import { summarize } from '@/lib/summarize';
+for (const [text, want] of [['The date is 4 May.', 'May'], ['We grew 3%.', '3%']])
+  if (!(await summarize(text)).includes(want)) process.exitCode = 1;
+>>> eval gap: the alias of another package
+--- package.json
+{ "name": "app", "scripts": { "eval": "tsx quality/evals/run.ts" }, "dependencies": { "openai": "^6.0.0" } }
+--- quality/package.json
+{ "name": "quality" }
+--- quality/tsconfig.json
+{ "compilerOptions": { "paths": { "@/*": ["./fakes/*"] } } }
+--- quality/fakes/lib/summarize.ts
+export const summarize = async (text: string) => text;
+--- quality/evals/run.ts
+import { summarize } from '@/lib/summarize';
+for (const [text, want] of [['The date is 4 May.', 'May'], ['We grew 3%.', '3%']])
+  if (!(await summarize(text)).includes(want)) process.exitCode = 1;

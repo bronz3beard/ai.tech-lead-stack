@@ -31,6 +31,9 @@ export interface Manifest {
   /** What others import from it → the one file that this stands for:
    * `@acme/ai` → `src/index.ts`. */
   entries?: Readonly<Record<string, string>>;
+  /** The path aliases of the `tsconfig.json` beside it, and the places that each
+   * may stand for: `@/*` → `src/*`. None without such a file. */
+  aliases?: Readonly<Record<string, readonly string[]>>;
   /** The settings of a test runner in it, by the name of the runner. */
   settings?: Readonly<Record<string, unknown>>;
 }
