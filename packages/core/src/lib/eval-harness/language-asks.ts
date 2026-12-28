@@ -725,13 +725,17 @@ export function asksIn({
       const { lead, given, stops } = step;
       const key = [lead.file, lead.type, lead.name].join(' ');
       const before = seen.get(key);
-      // One way to the call that does not end is enough.
-      if (before)
-        before.stops = before.stops.filter((a) =>
+      if (before) {
+        // One way to the call that does not end is enough.
+        step.stops = before.stops.filter((a) =>
           stops.some((b) => a.index === b.index && a.kind === b.kind)
         );
-      if (before && (before.given.length === 0 || given.length > 0)) return;
-      if (before) step.stops = before.stops;
+        const isFreer = before.given.length > 0 && given.length === 0;
+        if (!isFreer && step.stops.length === before.stops.length) return;
+        // What asks for it may come to the call now.
+        if (!isFreer)
+          Object.assign(step, { given: before.given, way: before.way });
+      }
       seen.set(key, step);
       queue.push(step);
     };
@@ -742,7 +746,7 @@ export function asksIn({
       getsNothing({ code: codeIn(unit), at, name: first?.name ?? '', stops });
     for (const step of queue) {
       const { lead, given, way: before, stops } = step;
-      if (queue.length > MAX_LEADS)
+      if (seen.size > MAX_LEADS)
         return { asking, coming: new Set<string>(), asks, getsNothingAt };
       const files = new Set([lead.file, ...(users.get(lead.file) ?? [])]);
       const makers = lead.type ? makersOf(lead, files) : [];

@@ -714,3 +714,76 @@ final class Rules {
     }
   }
 }
+=== ask/ask.go
+--- go.mod
+module example.org/shop
+--- ask/ask.go
+package ask
+
+import (
+	"context"
+
+	"github.com/openai/openai-go"
+)
+
+func Ask(ctx context.Context, client openai.Client, question string) (string, error) {
+	res, err := client.Responses.New(ctx, openai.Params{Input: question})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+
+func Greet(ctx context.Context, client openai.Client) (string, error) {
+	return greeting(ctx, client)
+}
+
+func greeting(ctx context.Context, client openai.Client) (string, error) {
+	return Ask(ctx, client, "Say hello")
+}
+
+func Reply(ctx context.Context, client openai.Client, message string) (string, error) {
+	if message == "" {
+		return Greet(ctx, client)
+	}
+	return Ask(ctx, client, message)
+}
+
+func Short(ctx context.Context, client openai.Client, message string) (string, error) {
+	if message == "" {
+		return "", nil
+	}
+	return Reply(ctx, client, message)
+}
+>>> test tick: Go, an empty text that is asked in another way
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+
+	"github.com/openai/openai-go"
+)
+
+func TestReplyGreets(t *testing.T) {
+	got, err := Reply(t.Context(), openai.NewClient(answering(t, "Hello")), "")
+	if err != nil || got != "Hello" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}
+>>> no test tick: Go, an empty text that ends before each of the ways
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+
+	"github.com/openai/openai-go"
+)
+
+func TestShortIsQuiet(t *testing.T) {
+	got, err := Short(t.Context(), openai.NewClient(answering(t, "Hello")), "")
+	if err != nil || got != "" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}
