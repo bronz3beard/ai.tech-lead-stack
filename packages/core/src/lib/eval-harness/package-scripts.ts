@@ -14,7 +14,8 @@ export interface Manifest {
   scripts: Record<string, string>;
 }
 
-const CODE_FILE = /\.(?:ts|tsx|mts|cts|js|mjs|cjs)$/;
+/** A JavaScript or TypeScript file. */
+export const CODE_FILE = /\.(?:ts|tsx|mts|cts|js|mjs|cjs)$/;
 const SEPARATORS = new Set(['&&', '||', ';', '|']);
 
 /** A repo-relative path for `file` under `dir`, or null above the root. */

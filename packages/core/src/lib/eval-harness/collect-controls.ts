@@ -239,7 +239,7 @@ export function collectControls({
     ...evalNotes({ touchpoints, manifests, sources }),
     ...callerBudgetNotes({ touchpoints, graph, sources }),
     ...checkProgramNotes({ touchpoints, ...meta, sources }),
-    ...testNameNotes({ touchpoints, tests, sources, ...meta }),
+    ...testNameNotes({ touchpoints, tests, sources, graph, ...meta }),
   ];
   return { touchpoints, controls, checks: judged.checks, notes };
 }

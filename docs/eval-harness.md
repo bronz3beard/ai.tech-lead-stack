@@ -229,12 +229,15 @@ CI, a workflow that does not parse, an action outside the known ones), a missing
 through a `.sh` file. When that program names the prompt or its folder, a
 missing `CL-TYPE` is unknown, and so is a missing `CL-GATE` when a pull request
 runs the script: naming a folder does not prove a check. A test that names the
-prompt or its folder in one path does the same. A name in a comment is no
-evidence, and no evidence ever gives ✓. The matrix prints `?`, the score counts
-them as met, and the priority is a lower bound, so an unknown never raises a
-priority and never makes a ranked gap. Each touchpoint in `graph.json` lists
-them in `unknown`, also when its priority is exact. In another language the call
-facts (`usesTools`, `hasRetry`, …) are `false` because they were not read.
+prompt or its folder in one path does the same. A test that imports
+`child_process` may start the code it names: when a pull request runs that test,
+a missing `CL-GATE` is unknown for the file at the path it names and for the
+files that one imports. A name in a comment is no evidence, and no evidence ever
+gives ✓. The matrix prints `?`, the score counts them as met, and the priority
+is a lower bound, so an unknown never raises a priority and never makes a ranked
+gap. Each touchpoint in `graph.json` lists them in `unknown`, also when its
+priority is exact. In another language the call facts (`usesTools`, `hasRetry`,
+…) are `false` because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that

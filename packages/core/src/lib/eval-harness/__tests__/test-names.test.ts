@@ -1,5 +1,6 @@
 import { parseSource } from '../ast';
 import { parseWorkflow } from '../detect-gates';
+import { importGraph } from '../import-graph';
 import { testNameNotes } from '../test-names';
 
 const CI = 'on: pull_request\njobs:\n  t:\n    steps:\n      - run: npm test\n';
@@ -7,25 +8,27 @@ const CI = 'on: pull_request\njobs:\n  t:\n    steps:\n      - run: npm test\n';
 /** The notes for `touchpoint` from the test files in `tests`. */
 const notes = ({
   tests,
+  code = {},
   touchpoint = { id: 'a', file: '.ai/skills/a.md', class: 'prompt' as const },
   ci = CI,
 }: {
   tests: Record<string, string>;
+  code?: Record<string, string>;
   touchpoint?: Parameters<typeof testNameNotes>[0]['touchpoints'][number];
   ci?: string;
-}) =>
-  testNameNotes({
+}) => {
+  const files = Object.entries({ ...tests, ...code }).map(([path, text]) =>
+    parseSource({ path, text })
+  );
+  return testNameNotes({
     touchpoints: [touchpoint],
     tests: Object.keys(tests),
-    sources: new Map(
-      Object.entries(tests).map(([path, text]) => [
-        path,
-        parseSource({ path, text }),
-      ])
-    ),
+    sources: new Map(files.map((sf) => [sf.fileName, sf])),
+    graph: importGraph(files),
     workflows: [parseWorkflow({ file: 'ci.yml', text: ci })],
     manifests: [{ dir: '', scripts: { test: 'jest' } }],
   }).map((n) => `${n.rung} ${n.state} ${n.evidence}`);
+};
 
 describe('a test that names a prompt folder', () => {
   const BOTH = ['CL-TYPE unknown a.test.ts', 'CL-GATE unknown a.test.ts'];
@@ -46,5 +49,72 @@ describe('a test that names a prompt folder', () => {
       CI.replace('test', 'ci'),
     ])
       expect(notes({ tests, ci })).toEqual(BOTH.slice(0, 1));
+  });
+});
+
+describe('a test that starts a program', () => {
+  const STARTS = "import { spawnSync } from 'node:child_process';\n";
+  const code = {
+    'src/server/index.ts': "import '../tools';",
+    'src/tools.ts': '',
+    'lib/tools.mjs': '',
+  };
+  const gate = (file: string, text: string, ci?: string) =>
+    notes({
+      tests: { 'test/a.test.ts': text },
+      code,
+      touchpoint: { id: 't', file, class: 'mcp-tool-surface' },
+      ci,
+    });
+  const NOTE = ['CL-GATE unknown test/a.test.ts'];
+
+  it.each<[string, string, string, string[]]>([
+    [
+      'what the program imports',
+      'src/tools.ts',
+      "run('src/server/index.ts')",
+      NOTE,
+    ],
+    [
+      'the file itself, from the root',
+      'lib/tools.mjs',
+      "run('node', 'lib/tools.mjs')",
+      NOTE,
+    ],
+    ['that file only', 'src/tools.ts', "run('node', 'lib/tools.mjs')", []],
+    [
+      'a file from its own folder',
+      'lib/tools.mjs',
+      "join(dir, '..', 'lib', 'tools.mjs')",
+      NOTE,
+    ],
+    [
+      'that one only',
+      'src/tools.ts',
+      "join(dir, '..', 'lib', 'tools.mjs')",
+      [],
+    ],
+    ['another program', 'src/server/index.ts', "run('dist/other.mjs')", []],
+    [
+      'a bundle named by its folder alone',
+      'src/server/index.ts',
+      "run('dist/index.js')",
+      [],
+    ],
+  ])('%s', (_label, file, text, expected) => {
+    expect(gate(file, STARTS + text)).toEqual(expected);
+  });
+
+  it('takes a required child_process, and nothing without one', () => {
+    const text = "run('src/server/index.ts');";
+    const start = "const { spawn } = require('child_process');\n";
+    expect(gate('src/server/index.ts', start + text)).toEqual(NOTE);
+    expect(gate('src/server/index.ts', text)).toEqual([]);
+  });
+
+  it('gives no note when no pull request runs the test', () => {
+    const push = CI.replace('pull_request', 'push');
+    const text = `${STARTS}run('src/server/index.ts');`;
+    expect(gate('src/server/index.ts', text, push)).toEqual([]);
   });
 });

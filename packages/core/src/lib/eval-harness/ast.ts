@@ -97,6 +97,18 @@ export const importsOf = oncePer((sf: ts.SourceFile) => {
   return out;
 });
 
+/** The targets of `require('<literal>')`, in source order. */
+export const requiresOf = (sf: ts.SourceFile): string[] =>
+  callsOf(sf).flatMap(({ callee, receiver, node }) => {
+    const [target] = node.arguments;
+    return callee === 'require' &&
+      receiver === null &&
+      target &&
+      ts.isStringLiteralLike(target)
+      ? [target.text]
+      : [];
+  });
+
 /** `x` without `await`, parentheses, `as …`, `satisfies …` and `!`. */
 export function unwrap(e: ts.Expression): ts.Expression {
   return ts.isAwaitExpression(e) ||
