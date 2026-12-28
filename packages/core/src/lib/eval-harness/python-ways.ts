@@ -13,7 +13,7 @@ import type { Block, Line } from './python-blocks';
 import { pythonCalled } from './python-called';
 import { pythonClaims } from './python-claims';
 import { pythonFilled } from './python-filled';
-import { type Followed, pythonFollow } from './python-follow';
+import { type Followed, pythonFollow, SELF } from './python-follow';
 import { pythonGiven } from './python-given';
 import { pythonGuards } from './python-guards';
 import { productSettings } from './python-product-settings';
@@ -135,6 +135,11 @@ const PREFIX = /\b(?:url_)?prefix\s{0,9}=\s{0,9}[a-zA-Z]?(?=["'])/;
 
 /** `self.asker = Asker(…)` */
 const MADE = /^\s*(?:self\s*\.\s*)?(\w+)\s*=\s*(\w+)\s*\(/;
+
+/** `self.client = client or OpenAI(…)`; more of them no person wrote. */
+const HOLDS = /^\s*(?:self\s*\.\s*)?(\w+)\s*(?::[^=]*)?=(?!=)([\s\S]*)$/;
+const MAKER = /(?:^|\bor\b|\belse\b)\s*(?:\w+\.)*(\w+)\(/g;
+const MAX_MAKERS = 20;
 
 const has = (part: Part, pattern: RegExp) =>
   part.lines.some((l) => pattern.test(l.text));
@@ -455,16 +460,30 @@ export function pythonWays({
     return byLine;
   });
 
-  /** How the product asks the model: `client`, `responses`, `create`. */
+  /** What makes the things in a file: `OpenAI` for `client = OpenAI()`. */
+  const makersIn = oncePer((file: string) => {
+    const by = new Map<string, string[]>();
+    for (const block of files.get(file)!.blocks)
+      for (const { text } of block.lines) {
+        const [, name, value] = HOLDS.exec(text) ?? [];
+        for (const [, maker] of name ? value.matchAll(MAKER) : [])
+          addTo(by, name, maker);
+      }
+    return by;
+  });
+  /** How the product asks the model: `OpenAI`, `client`, `responses`, `create`. */
   const chainOf = oncePer(({ file, line, callee = '' }: Call): string[] => {
     const last = callee.split('.').at(-1)!;
     const text = statementsIn(file).get(line)?.line.text ?? '';
     const own = usesIn({ text, isSure: false, isOwn: () => true }).find(
       ({ root, chain }) => (chain.at(-1) ?? root) === last
     );
-    return own
+    const chain = own
       ? [own.root || (own.owner ?? ''), ...own.chain].filter(Boolean)
       : callee.split('.');
+    const holder = chain.find((name) => !SELF.test(name)) ?? '';
+    const makers = makersIn(file).get(holder) ?? [];
+    return [...makers.slice(0, MAX_MAKERS), ...chain];
   });
 
   /** What runs before each test of a class. */

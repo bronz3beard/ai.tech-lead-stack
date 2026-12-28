@@ -400,6 +400,16 @@ from app.greet import greet
 def test_greet(library):
     assert greet("Hello") == "Hi!"
     library.return_value.responses.create.assert_not_called()
+>>> no test tick: Python, a test that wants nothing of the library
+--- tests/test_greet.py
+from unittest.mock import patch
+
+from app.greet import greet
+
+@patch("app.greet.OpenAI")
+def test_greet(library):
+    assert greet("Hello") == "Hi!"
+    library.assert_not_called()
 === app/keys.py
 --- app/__init__.py
 --- app/search.py
