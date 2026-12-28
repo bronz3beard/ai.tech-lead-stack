@@ -152,9 +152,27 @@ describe('a request that the test wants to be refused', () => {
     ],
     ["const again = () => again(app.request('/ask'));", false],
     ["await app.request('/ask');", false],
+    [
+      "const r = await POST(new Request('http://a/ask')); expect(r.ok).toBe(false);",
+      true,
+    ],
+    [
+      "const r = await POST(new Request('http://a/ask')); expect(r.ok).toBe(true);",
+      false,
+    ],
+    ["const r = await post('x'); expect(r.ok).toBe(false);", false],
+    ["const r = await app.request('/ask'); expect(r.status).toBe(429);", false],
+    [
+      "const r = await app.request('/ask'); expect(r.status).toBe(400);\ncreate.rejects(new Error('down'));",
+      false,
+    ],
+    [
+      "const r = await app.request('/ask'); expect(r.status).toBe(400);\nawait assert.rejects(ask(''));",
+      true,
+    ],
   ])('%s', (text, wanted) => {
     const sf = parseSource({ path: 'a.test.ts', text });
-    const call = callsOf(sf).find((c) => /^(?:post|request)$/.test(c.callee));
+    const call = callsOf(sf).find((c) => /^(?:post|request)$/i.test(c.callee));
     const made = callsOf(sf).find((c) => c.receiver === 'app') ?? call;
     expect(isRefused(made!.node)).toBe(wanted);
   });

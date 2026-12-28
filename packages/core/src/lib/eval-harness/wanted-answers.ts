@@ -51,9 +51,9 @@ const IS_PART = /^(?:toContain|toMatch|includes?|match|contains?)$/;
 const FAILS = /^(?:rejects|throws|toThrow(?:Error)?)$/;
 /** They throw for a value that does not fit: `Input.parse(body)`. */
 const CHECKS = /^(?:parse(?:Async)?|(?:assert|validate|ensure)[A-Z]?\w*)$/;
-/** A test that lets the model itself fail. */
+/** Tests that let the model itself fail. */
 const lets = oncePer((sf: ts.SourceFile) =>
-  /\bthrow\b|Promise\.reject|mockReject/.test(sf.text)
+  /\bthrow\b|Promise\.reject|mockReject|(?<!assert)\.rejects\(/.test(sf.text)
 );
 const IS: Readonly<Record<string, Value>> = {
   toBeUndefined: undefined,
@@ -214,11 +214,21 @@ export function isUnasked(call: ts.CallExpression, name: string): boolean {
   });
 }
 
-/** `400`: the code says no before it asks the model. */
+/** `400`: the code says no before it asks the model. With 429 the model may be
+ * the one that says so. */
 const isRefusal = (v: Value | undefined) =>
-  typeof v === 'number' && v >= 400 && v < 500;
-const numberIn = (e: ts.Expression | undefined): Value =>
-  e && ts.isNumericLiteral(e) ? Number(e.text) : UNKNOWN;
+  v === false || (typeof v === 'number' && v >= 400 && v < 500 && v !== 429);
+const plainIn = (e: ts.Expression | undefined): Value => {
+  if (e && ts.isNumericLiteral(e)) return Number(e.text);
+  const text = e?.getText();
+  return text === 'true' || text === 'false' ? text === 'true' : UNKNOWN;
+};
+/** `app.request('/ask')`, `POST(new Request(…))`: its answer has a status. */
+const isRequest = (call: ts.CallExpression) =>
+  /^(?:request|fetch)$/.test(lastName(call)) ||
+  call.arguments.some(
+    (a) => ts.isNewExpression(a) && /Request$/.test(a.expression.getText())
+  );
 /** So many uses of one helper are read. */
 const MAX_USES = 200;
 
@@ -235,7 +245,8 @@ function callsAround(e: ts.Node): ts.CallExpression[] {
     .slice(0, MAX_USES)
     .flatMap(({ parent }) => (ts.isCallExpression(parent) ? [parent] : []));
 }
-/** Whether the test says that every answer to a request is a refusal. */
+/** Whether the test says that every answer to a request is a refusal. When a
+ * test of the file lets the model fail, that one asks it. */
 export const isRefused = oncePer((request: ts.CallExpression): boolean => {
   const seen = new Set<ts.Node>();
   const look = (call: ts.CallExpression): boolean => {
@@ -246,13 +257,14 @@ export const isRefused = oncePer((request: ts.CallExpression): boolean => {
     const said: Value[] = [];
     for (let e: ts.Node = whole; e !== call; e = (e as Chained).expression)
       if (ts.isCallExpression(e) && lastName(e) === 'expect')
-        said.push(numberIn(e.arguments[0]));
-    for (const { part, value } of wantedOf(whole, numberIn))
-      if (/^status(?:Code)?$/.test(part ?? '')) said.push(value);
+        said.push(plainIn(e.arguments[0]));
+    for (const { part = '', value, isFalsy } of wantedOf(whole, plainIn))
+      if (part === 'ok' && isRequest(call)) said.push(isFalsy ? false : value);
+      else if (/^status(?:Code)?$/.test(part)) said.push(value);
     const known = said.filter((v) => v !== UNKNOWN);
     if (known.length > 0) return known.every(isRefusal);
     const others = callsAround(whole);
     return others.length > 0 && others.every(look);
   };
-  return look(request);
+  return !lets(request.getSourceFile()) && look(request);
 });
