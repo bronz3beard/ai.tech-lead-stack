@@ -1,0 +1,178 @@
+=== app/core.py
+--- app/__init__.py
+--- app/core.py
+from openai import OpenAI
+
+client = OpenAI()
+
+def summarize(text):
+    require_text(text)
+    res = client.responses.create(model="gpt-4o-mini", input=text)
+    return res.output_text
+
+def require_text(text):
+    if not text:
+        raise ValueError("no text")
+>>> no test tick: Python, a helper of a kit that asks for a key
+--- tests/test_core.py
+from acme_testkit import needs_key
+
+from app.core import summarize
+
+def test_text():
+    needs_key("OPENAI_API_KEY")
+    assert summarize("A long text.")
+>>> no test tick: Python, a helper of a kit that gives a key or leaves
+--- tests/test_core.py
+import acme_testkit as kit
+
+from app.core import summarize
+
+def test_text():
+    key = kit.require_env("OPENAI_API_KEY")
+    assert key
+    assert summarize("A long text.")
+>>> no test tick: Python, a decorator of a kit
+--- tests/test_core.py
+from acme_testkit.marks import requires_openai
+
+from app.core import summarize
+
+@requires_openai
+def test_text():
+    assert summarize("A long text.")
+>>> no test tick: Python, a mark for slow tests of a library
+--- tests/test_core.py
+from transformers.testing_utils import slow
+
+from app.core import summarize
+
+@slow
+def test_text():
+    assert summarize("A long text.")
+>>> no test tick: Python, a fixture of a plugin that asks for a key
+--- tests/test_core.py
+from app.core import summarize
+
+def test_text(require_openai_key):
+    assert summarize("A long text.")
+>>> no test tick: Python, a named fixture of a plugin
+--- tests/test_core.py
+import pytest
+
+from app.core import summarize
+
+pytestmark = pytest.mark.usefixtures("needs_network")
+
+def test_text():
+    assert summarize("A long text.")
+>>> no test tick: Python, a fixture for all tests that asks a kit
+--- tests/conftest.py
+import pytest
+from acme_testkit import skip_unless_online
+
+@pytest.fixture(autouse=True)
+def online():
+    skip_unless_online()
+--- tests/test_core.py
+from app.core import summarize
+
+def test_text():
+    assert summarize("A long text.")
+>>> no test tick: Python, a class of a kit
+--- tests/test_core.py
+import unittest
+
+from acme_testkit import RequiresNetwork
+
+from app.core import summarize
+
+class TestCore(RequiresNetwork, unittest.TestCase):
+    def test_text(self):
+        self.assertTrue(summarize("A long text."))
+>>> no test tick: Python, a helper that skips with the exception
+--- tests/keys.py
+import os
+
+import pytest
+
+def key():
+    if "OPENAI_API_KEY" not in os.environ:
+        raise pytest.skip.Exception("no key")
+--- tests/test_core.py
+from app.core import summarize
+from tests.keys import key
+
+def test_text():
+    key()
+    assert summarize("A long text.")
+>>> test tick: Python, functions of libraries that ask for nothing
+--- tests/test_core.py
+import asyncio
+from unittest.mock import patch
+
+import nest_asyncio
+import respx
+import torch
+from dotenv import load_dotenv
+from freezegun import freeze_time
+
+from app.core import summarize
+
+load_dotenv()
+
+@freeze_time("2026-01-01")
+@respx.mock
+def test_text():
+    nest_asyncio.apply()
+    torch.manual_seed(0)
+    asyncio.run(asyncio.sleep(0))
+    with patch("app.core.client"):
+        assert summarize("A long text.")
+>>> test tick: Python, a helper of the tests that fails without a key
+--- tests/keys.py
+import os
+
+def require_key():
+    assert os.environ["OPENAI_API_KEY"]
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import require_text, summarize
+from tests.keys import require_key
+
+def test_text():
+    require_key()
+    require_text("A long text.")
+    with patch("app.core.client"):
+        assert summarize("A long text.")
+>>> test tick: Python, a fixture of the tests with such a name
+--- tests/conftest.py
+import pytest
+
+@pytest.fixture
+def needs_text():
+    return "A long text."
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+def test_text(needs_text, monkeypatch, tmp_path):
+    with patch("app.core.client"):
+        assert summarize(needs_text)
+>>> test tick: Python, a decorated test beside one that surely runs
+--- tests/test_core.py
+from unittest.mock import patch
+
+from acme_testkit import requires_openai
+
+from app.core import summarize
+
+@requires_openai
+def test_live():
+    assert summarize("A long text.")
+
+def test_text():
+    with patch("app.core.client"):
+        assert summarize("A long text.")

@@ -12,6 +12,7 @@ import {
   blocksOf,
   classesOf,
   has,
+  type Line,
   stringsIn,
   testsIn,
 } from './python-blocks';
@@ -35,14 +36,14 @@ import {
 import { isOpenLine } from './python-open';
 import { type ReadFile } from './python-parts';
 import { settingsLeaveOut, type TestRun } from './python-settings';
-import type { Mode } from './python-uses';
+import { type Mode, withoutTypes } from './python-uses';
 import { type Call, pythonWays } from './python-ways';
 import { isEvalFile, isTestPath, STAND_IN_NAME } from './walk';
 
 /** `@unittest.skipIf(…)`, `pytest.skip(…)`, `pytest.mark.xfail`, a mark with no
  * name to read, …; not a parameter `skip=0`. */
 const MAY_SKIP =
-  /\bskip(?:if|If|Unless|Test)?\s{0,9}\(|\bSkipTest\b|\bimportorskip\b|\bxfail\b|\bexpectedFailure\b|\bmark\s{0,9}\.\s{0,9}skip|\bpytest\s{0,9}\.\s{0,9}mark\b(?!\s{0,9}\.)|^\s*@[\w.]{0,200}skip|\bpytest_ignore_collect\b/i;
+  /\bskip(?:if|If|Unless|Test)?\s{0,9}\(|\bskip\s{0,9}\.\s{0,9}Exception\b|\braise\s{1,9}[\w.]{0,200}Skipped\b|\bpytest\s{0,9}\.\s{0,9}exit\s{0,9}\(|\bSkipTest\b|\bimportorskip\b|\bxfail\b|\bexpectedFailure\b|\bmark\s{0,9}\.\s{0,9}skip|\bpytest\s{0,9}\.\s{0,9}mark\b(?!\s{0,9}\.)|^\s*@[\w.]{0,200}skip|\bpytest_ignore_collect\b/i;
 /** `from unittest import skip as later` */
 const RENAMES_SKIP =
   /\b(?:skip\w{0,20}|expectedFailure|xfail|importorskip)[ \t]{1,9}as\b/i;
@@ -50,7 +51,13 @@ const RENAMES_SKIP =
 const IS_OFF = /\b(?:mark|unittest)\s{0,9}\.\s{0,9}skip\b|^\s*@skip\b/;
 /** Leaves the test from inside: `pytest.skip("no key")`, not a mark. */
 const SKIPS =
-  /^(?!\s*@)(?![\s\S]*\bmark\b)[\s\S]*(?:\bskip(?:Test)?\s{0,9}\(|\bSkipTest\b|\bimportorskip\b)/;
+  /^(?!\s*@)(?![\s\S]*\bmark\b)[\s\S]*(?:\bskip(?:Test)?\s{0,9}(?:\(|\.\s{0,9}Exception\b)|\bSkipTest\b|\bimportorskip\b)/;
+/** What a kit calls something that may leave a test out: `@requires_openai`,
+ * `needs_key()`. Its code is not here to read. */
+const ASKS_FOR =
+  /^(?:(?:[Ss]kip|[Rr]equire|[Nn]eed|[Oo]nly|[Uu]nless)s?(?:_\w+|[A-Z]\w*)?|slow|depends)$/;
+const MAY_ASK = /skip|require|need|only|unless|slow|depends/i;
+const DEF = /^\s*(?:async\s+)?def\s/;
 /** A class or a file that says it holds no tests. */
 const NO_TEST = /^\s*__test__\b/;
 /** Gives a recorded answer, or one from a server of the test. */
@@ -64,6 +71,10 @@ const FOR_ALL = /^(?:pytest_\w+|set_?[uU]p_?(?:[mM]odule|function)?)$/;
 /** `import pytest`, `from unittest.mock import patch`: help for tests. */
 const FOR_TESTS = /^[ \t]*(?:from|import)[ \t]+(?:pytest|unittest|mock)\b/m;
 
+const FIXTURE = /^\s*@[^(]*\bfixture\b/;
+const FIXTURES = /\b(?:usefixtures|getfixturevalue)\b/;
+/** `kit.requires_openai` */
+const CHAIN = /(?<![.\w])[A-Za-z_]\w*(?:\s{0,9}\.\s{0,9}\w+){0,20}/g;
 /** `client.responses.create(` */
 const CALLED = /\b\w+(?:\s{0,9}\.\s{0,9}\w+){0,20}(?=\s{0,9}\()/g;
 
@@ -227,14 +238,54 @@ export function pythonProofs({
    * another one there that does. */
   const leadingTo = (does: (node: string) => boolean) =>
     reachedFrom({ graph: users, from: inTests.filter(does) });
-  const skipping = leadingTo((n) => isLineAt(n, MAY_SKIP));
-  const leaving = leadingTo((n) => isLineAt(n, SKIPS));
+  /** Whether a line uses something of another package, or a fixture of a
+   * plugin, that says that it asks for something. */
+  const asksKit = (node: string, line: Line): boolean => {
+    if (!MAY_ASK.test(line.text) && !FIXTURES.test(line.text)) return false;
+    const file = fileOf(node);
+    const { bound, lexed } = read.get(file)!;
+    const isKnown = (name: string) =>
+      [file, ...loadedFor(file)].some((f) => names.lines.has(nameIn(f, name)));
+    const texts = stringsIn(lexed, line).map((t) => t.text);
+    const isTest = /#test/.test(node) || isLineAt(node, FIXTURE);
+    if (DEF.test(line.text) && isTest) {
+      const cases = linesAt(node)
+        .filter((l) => /\bparametrize\b/.test(l.text))
+        .flatMap((l) => stringsIn(lexed, l).slice(0, 1))
+        .flatMap((t) => t.text.match(/\w+/g) ?? []);
+      texts.push(
+        ...withoutTypes(line.text).parameters.filter((p) => !cases.includes(p))
+      );
+    } else if (!FIXTURES.test(line.text)) texts.length = 0;
+    if (texts.some((name) => ASKS_FOR.test(name) && !isKnown(name)))
+      return true;
+    return [...line.text.matchAll(CHAIN)].some(([chain]) => {
+      const all = chain.split(/\s*\.\s*/);
+      const from = bound.find((b) => b.local === all[0]);
+      return (
+        ASKS_FOR.test(all.at(-1)!) &&
+        from?.to.length === 0 &&
+        !/^(?:pytest|unittest|mock|mark)$/.test(all[0])
+      );
+    });
+  };
+  const skipping = leadingTo((n) =>
+    linesAt(n).some((l) => MAY_SKIP.test(l.text) || asksKit(n, l))
+  );
+  const leaving = leadingTo((n) =>
+    linesAt(n).some(
+      (l) =>
+        SKIPS.test(l.text) ||
+        (!/^\s*(?:@|(?:async\s+)?def\b)/.test(l.text) && asksKit(n, l))
+    )
+  );
   const unfinished = leadingTo((n) =>
     linesAt(n).some((l) => isOpenLine(read.get(fileOf(n))!.lexed, l))
   );
   const noTests = leadingTo((n) => isLineAt(n, NO_TEST));
-  const dropping = leadingTo((n) =>
-    linesAt(n).some((l) => mayLeaveOut(l, MAY_SKIP))
+  const doesAskKit = (n: string) => linesAt(n).some((l) => asksKit(n, l));
+  const dropping = leadingTo(
+    (n) => linesAt(n).some((l) => mayLeaveOut(l, MAY_SKIP)) || doesAskKit(n)
   );
   const replacing = oncePerKey((to) =>
     leadingTo((n) =>
@@ -314,7 +365,8 @@ export function pythonProofs({
           ),
         maySkip: MAY_SKIP,
       });
-      const isOpen = names.maybe.get(node)!.some((n) => dropping.has(n));
+      const isOpen =
+        doesAskKit(node) || names.maybe.get(node)!.some((n) => dropping.has(n));
       return { node, at: { file: from, block }, by: isOpen ? null : by, gives };
     });
   });
