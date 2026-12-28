@@ -5,6 +5,7 @@ const CALL = `var params = ChatCompletionCreateParams.builder().model("qwen3:8b"
 `;
 const FILE = 'core/src/main/java/shop/Ask.java';
 const TEST = 'core/src/test/java/shop/AskTest.java';
+const EVAL = 'core/src/test/java/shop/AskEval.java';
 
 export const java: KitRows = {
   language: 'java',
@@ -49,7 +50,14 @@ public class Ask {
         'if (!text.contains("ok")) fail(text);',
       ],
     ],
-    'CL-EVAL': [],
+    'CL-EVAL': [
+      [EVAL, '// return Ask.ask(', 'return Ask.ask('],
+      [
+        EVAL,
+        '        throw new UnsupportedOperationException("Not written yet");\n',
+        '',
+      ],
+    ],
     'CL-TYPE': [
       [
         FILE,
@@ -99,13 +107,18 @@ public class Ask {
       code: 'package shop;\n\npublic class Ask {}\n',
       project: { 'settings.gradle.kts': '', 'core/build.gradle.kts': '' },
       test: TEST,
-      eval: `${FILE}:1`,
+      eval: EVAL,
       holds: [
         '\npackage shop;\n',
         'class AskTest {',
         '// String text = Ask.ask(',
         'actions/setup-java@v6',
         '- run: ./gradlew test',
+        '// Run it with: RUN_EVALS=1 ./gradlew :core:test --tests AskEval --rerun\n',
+        'class AskEval {',
+        '// return Ask.ask(',
+        // From the folder of the module, where the tests run.
+        'new File("../evals/Ask.json")',
       ],
     },
     {
@@ -117,21 +130,25 @@ public class Ask {
         'services/shop/core/pom.xml': '',
       },
       test: 'services/shop/core/src/test/java/com/example/shop/ai/OrderAskTest.java',
-      eval: 'services/shop/core/src/main/java/com/example/shop/ai/OrderAsk.java:1',
+      eval: 'services/shop/core/src/test/java/com/example/shop/ai/OrderAskEval.java',
       holds: [
         '\npackage com.example.shop.ai;\n',
         'class OrderAskTest {',
         '- run: mvn -B test\n        working-directory: services/shop',
+        '// Run it in services/shop with: RUN_EVALS=1 mvn test -Dtest=OrderAskEval -pl core -am',
+        'new File("../evals/OrderAsk.json")',
       ],
     },
     {
       file: 'src/main/java/Ask.java',
       code: 'public class Ask {}\n',
       test: 'src/test/java/AskTest.java',
-      eval: 'src/main/java/Ask.java:1',
+      eval: 'src/test/java/AskEval.java',
       holds: [
         '\nimport static',
         '- run: ./gradlew test # with Maven: mvn -B test',
+        ' ./gradlew test --tests AskEval --rerun\n// or, with Maven: RUN_EVALS=1 mvn test -Dtest=AskEval\n',
+        'new File("evals/Ask.json")',
       ],
     },
     {

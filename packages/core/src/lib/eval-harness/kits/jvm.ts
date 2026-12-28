@@ -1,6 +1,14 @@
 import path from 'node:path';
 
-import { type Kit, type KitPlace, NOT_WRITTEN, packageOf, pascal } from './kit';
+import {
+  type Kit,
+  type KitPlace,
+  NOT_WRITTEN,
+  packageOf,
+  pascal,
+  runWith,
+  TOO_FEW,
+} from './kit';
 
 /** The folder of a module, and where its tests go: beside its code, in the same
  * package. Null when the file is not where Gradle and Maven look for code, or
@@ -51,6 +59,87 @@ const ci: Kit['ci'] = ({ marker }) => [
   `run: ${marker === 'pom.xml' ? 'mvn -B test' : `./gradlew test${marker ? '' : ' # with Maven: mvn -B test'}`}`,
 ];
 
+/** One class of a module. Gradle does not see a change in the cases, so it has
+ * to be told to run again; without its flag, Maven stops at the first module
+ * that has no such class. */
+function runOne({
+  place,
+  module,
+  name,
+}: {
+  place: KitPlace;
+  module: string;
+  name: string;
+}) {
+  const others =
+    module && ` -pl ${module} -am -Dsurefire.failIfNoSpecifiedTests=false`;
+  const maven = `RUN_EVALS=1 mvn test -Dtest=${name}${others}`;
+  const task = module && `:${module.replaceAll('/', ':')}:`;
+  const gradle = `RUN_EVALS=1 ./gradlew ${task}test --tests ${name} --rerun`;
+  if (place.marker === 'pom.xml') return maven;
+  return place.marker ? gradle : `${gradle}\n// or, with Maven: ${maven}`;
+}
+
+const evalOf: Kit['eval'] = (place) => {
+  const at = moduleOf(place);
+  if (!at) return NO_MODULE;
+  const name = `${pascal(place.name)}Eval`;
+  // Both tools run the tests of a module in its folder.
+  const cases = path.posix.relative(at.module, place.cases);
+  return [
+    {
+      path: `${at.tests}/${name}.java`,
+      code: `// Needs org.junit.jupiter:junit-jupiter (tried with 5.14 and 6.1), in Gradle useJUnitPlatform(),
+// and com.fasterxml.jackson.core:jackson-databind (tried with 2.21).
+// ${runWith(place, runOne({ place, module: at.module, name }))}
+${at.own && `package ${at.own};\n\n`}import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+
+/** Calls the real model, so a run of all tests leaves it out. */
+@EnabledIfEnvironmentVariable(named = "RUN_EVALS", matches = "1")
+class ${name} {
+    static String answer(String question) throws Exception {
+        // 1. Call the method that makes the model call, in place of the line that stops:
+        // return ${place.name}.ask(question);
+        throw new UnsupportedOperationException("${NOT_WRITTEN}");
+    }
+
+    @TestFactory
+    List<DynamicTest> cases() throws Exception {
+        List<DynamicTest> tests = new ArrayList<>();
+        boolean enough = true;
+        // 2. Write your own cases in this file:
+        for (JsonNode c : new ObjectMapper().readTree(new File("${cases}"))) {
+            enough &= !c.get("must").isEmpty();
+            String id = c.get("id").asText();
+            tests.add(DynamicTest.dynamicTest(id, () -> {
+                String text = answer(c.get("input").asText()).toLowerCase();
+                List<String> wrong = new ArrayList<>();
+                for (JsonNode word : c.get("must"))
+                    if (!text.contains(word.asText().toLowerCase())) wrong.add("missing: " + word);
+                for (JsonNode word : c.get("mustNot"))
+                    if (text.contains(word.asText().toLowerCase())) wrong.add("not allowed: " + word);
+                assertEquals(List.of(), wrong, id + ": " + text);
+            }));
+        }
+        assertTrue(enough && tests.size() >= 3, "${TOO_FEW}");
+        return tests;
+    }
+}
+`,
+    },
+  ];
+};
+
 export const java: Kit = {
   project: /^(?:pom\.xml|(?:settings|build)\.gradle(?:\.kts)?)$/,
   outermost: true,
@@ -89,5 +178,5 @@ if (prompt.length() > maxTokens * 4)
 }`,
   test,
   ci,
-  eval: () => '',
+  eval: evalOf,
 };

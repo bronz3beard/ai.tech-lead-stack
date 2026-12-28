@@ -56,9 +56,9 @@ export interface Kit {
   test: (place: KitPlace) => Files | string;
   /** The steps of a workflow, the last one runs the tests. */
   ci: (place: KitPlace) => string[];
-  /** The program that runs the cases, or why there can be none; '' when the
-   * steps say it all. It stops with `TOO_FEW`,
-   * prints PASS or FAIL for each case, and exits with 1 when one failed. */
+  /** The program or the test that runs the cases, or why there can be none; ''
+   * when the steps say it all. It stops with `TOO_FEW`, names each case that
+   * failed, and exits with 1 then. */
   eval: (place: KitPlace) => Files | string;
 }
 
