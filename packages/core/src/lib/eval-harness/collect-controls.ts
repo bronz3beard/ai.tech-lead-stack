@@ -58,6 +58,7 @@ import type { PythonTests } from './python-tests';
 import type { RepoMeta } from './repo-meta';
 import { isParsed } from './required-controls';
 import { hasOpenLine, hasTest, isOpen } from './test-files';
+import { withSetups } from './runner-setups';
 import { mocksOf } from './test-mocks';
 import { testNameNotes } from './test-names';
 import { settingsOf, type SettingsOf } from './test-settings';
@@ -370,6 +371,12 @@ export function collectControls({
   });
   const evals = evalRuns(repository);
   const mocks = mocksOf({ ...repository, tests, graph });
+  const mocksInEvals = withSetups({
+    runs: evals.flatMap((run) => [...(run.settings ?? [])]),
+    mocks,
+    graph,
+    sources,
+  });
   // A file that a person still has to write proves nothing, so for the tests, evals
   // and judges it is not there. With a written test beside the open line it may prove
   // something: surely when that line is in another test, which alone is left out.
@@ -458,7 +465,14 @@ export function collectControls({
     // A test that its tool may leave out is no proof, but a pull request may run
     // it, so the gates look at it too.
     ...testsFound.filter(({ file }) => !file || isTaken(file)),
-    ...evalControls({ touchpoints, evals, mocks, idle, judges, ...proof }),
+    ...evalControls({
+      touchpoints,
+      evals,
+      mocks: mocksInEvals,
+      idle,
+      judges,
+      ...proof,
+    }),
     ...typeControls({
       touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
       sources,
@@ -491,7 +505,7 @@ export function collectControls({
         ...repository,
       }),
       sources: written,
-      mocks,
+      mocks: mocksInEvals,
       users: usersOf(imported),
       idle,
       judges,

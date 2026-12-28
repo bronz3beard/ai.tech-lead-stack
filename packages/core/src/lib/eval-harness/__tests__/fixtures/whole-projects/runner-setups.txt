@@ -1,0 +1,144 @@
+=== src/summarize.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "eval": "vitest run evals" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" }
+}
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- evals/summarize.test.ts
+import { expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+it('gives the answer', async () => {
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
+>>> eval tick: an eval without settings
+>>> no eval tick: a setup file that starts a server of msw from another file
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { setupFiles: ['./test/setup.ts'] } });
+--- test/setup.ts
+import { afterAll, beforeAll } from 'vitest';
+import { server } from './server';
+
+beforeAll(() => server.listen());
+afterAll(() => server.close());
+--- test/server.ts
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+
+export const server = setupServer(
+  http.post('https://api.openai.com/v1/chat/completions', () => HttpResponse.json({ choices: [] }))
+);
+>>> no eval tick: one setup file, not in a list
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { setupFiles: 'test/setup.ts' } });
+--- test/setup.ts
+import { afterAll, beforeAll } from 'vitest';
+import { server } from './server';
+
+beforeAll(() => server.listen());
+afterAll(() => server.close());
+--- test/server.ts
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+
+export const server = setupServer(
+  http.post('https://api.openai.com/v1/chat/completions', () => HttpResponse.json({ choices: [] }))
+);
+>>> eval tick: a setup file that changes nothing
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { setupFiles: ['./test/setup.ts'] } });
+--- test/setup.ts
+import { expect } from 'vitest';
+import { toFit } from './fits';
+
+expect.extend({ toFit });
+--- test/fits.ts
+export const toFit = (a: string) => ({ pass: a.length < 80, message: () => 'too long' });
+>>> eval tick: a global setup that only makes a folder
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { globalSetup: './test/global.ts' } });
+--- test/global.ts
+import { mkdirSync } from 'node:fs';
+
+export default () => mkdirSync('results', { recursive: true });
+>>> eval tick: settings of their own for the evals
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "eval": "vitest run evals --config vitest.evals.config.ts" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" }
+}
+--- vitest.evals.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { include: ['evals/**/*.test.ts'], testTimeout: 60000 } });
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { setupFiles: ['./test/setup.ts'] } });
+--- test/setup.ts
+import { afterAll, beforeAll } from 'vitest';
+import { server } from './server';
+
+beforeAll(() => server.listen());
+afterAll(() => server.close());
+--- test/server.ts
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+
+export const server = setupServer(
+  http.post('https://api.openai.com/v1/chat/completions', () => HttpResponse.json({ choices: [] }))
+);
+>>> no eval tick: jest with a setup file in its package.json
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "eval": "jest evals" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" },
+  "jest": { "setupFilesAfterEnv": ["<rootDir>/test/setup.ts"] }
+}
+--- test/setup.ts
+import { server } from './server';
+
+beforeAll(() => server.listen());
+afterAll(() => server.close());
+--- test/server.ts
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+
+export const server = setupServer(
+  http.post('https://api.openai.com/v1/chat/completions', () => HttpResponse.json({ choices: [] }))
+);
+--- evals/summarize.test.ts
+import { summarize } from '../src/summarize';
+
+test('gives the answer', async () => {
+  expect(await summarize('The launch date is 4 May.')).toContain('May');
+});
