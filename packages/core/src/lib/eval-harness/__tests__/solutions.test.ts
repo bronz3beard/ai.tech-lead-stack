@@ -264,12 +264,18 @@ const withScripts = (manifest: string, code: string) => {
   return JSON.stringify(pkg);
 };
 
-/** The repository after a developer has put the recipe in. */
-const paste = ({ repo, file, body }: Row, solution: Solution): Files => {
+/** The repository after a developer has put the recipe in, and kept each file
+ * that was there, as its first line asks. */
+const paste = (
+  { repo, file, body }: Pick<Row, 'repo' | 'file' | 'body'>,
+  solution: Solution
+): Files => {
   const built = { ...repo };
   for (const { path: to, code } of solution.files)
     if (body && to.startsWith(`${file}:`)) built[file] = body(code);
-    else built[to] = to === 'package.json' ? withScripts(repo[to], code) : code;
+    else if (to === 'package.json') built[to] = withScripts(repo[to], code);
+    else if (repo[to] === undefined) built[to] = code;
+    else expect(code.split('\n')[0]).toContain('If this file exists, keep it');
   return built;
 };
 
@@ -327,6 +333,63 @@ it.each(ROWS)(
     expect(await gapsIn(built)).not.toContain(`${file} ${requirement}`);
   }
 );
+
+describe('in a project that has files of its own', () => {
+  const place = { class: 'text-generation', file: F, line: 1 } as const;
+  const own = {
+    [F]: POSTED,
+    'src/f.test.ts':
+      "import { f } from './f';\nit('answers', () => f('', ''));\n",
+    '.github/workflows/ci.yml':
+      'on: push\njobs:\n  deploy:\n    runs-on: x\n    steps:\n      - run: ./deploy.sh\n',
+    'package.json': PKG,
+  };
+
+  it('keeps the test and the workflow that are there', async () => {
+    const solution = solutionFor({ place, requirement: 'CL-GATE' });
+    const built = paste({ repo: own, file: F }, solution);
+    expect(built).toMatchObject(own);
+    expect(await gapsIn(built)).not.toContain(`${F} CL-GATE`);
+  });
+
+  it.each([
+    ['src/a/client.ts', 'src/b/client.ts'],
+    ['.claude/skills/review/SKILL.md', '.ai/skills/review.md'],
+  ])('keeps the eval of %s when %s gets one', async (...files) => {
+    const cls = files[0].endsWith('.md') ? 'prompt' : 'text-generation';
+    const text = cls === 'prompt' ? PROMPT : call(`${TEXT}\nreturn text;`);
+    let repo: Files = { 'package.json': PKG };
+    for (const file of files) repo[file] = text;
+    const missing = files.map((file) => `${file} CL-EVAL`);
+    expect(await gapsIn(repo)).toEqual(expect.arrayContaining(missing));
+    for (const file of files) {
+      const at = { class: cls, file, line: 1 } as const;
+      const solution = solutionFor({ place: at, requirement: 'CL-EVAL' });
+      const program = solution.files.find((f) => f.path.endsWith('.mts'))!;
+      const written =
+        cls === 'prompt'
+          ? withPrompt(program.path, file)
+          : withImport(program.path);
+      repo = written(paste({ repo, file }, solution));
+    }
+    const left = await gapsIn(repo);
+    expect(left.filter((gap) => missing.includes(gap))).toEqual([]);
+  });
+
+  it.each([
+    'text-generation LR7-context-budget',
+    'text-generation LR7-retry',
+    'prompt CL-TYPE',
+    'prompt CL-GATE',
+  ])('says to keep a file that %s shares with another place', (pair) => {
+    const [cls, requirement] = pair.split(' ');
+    const at = { ...place, class: cls as TouchpointClass };
+    const [shared] = solutionFor({ place: at, requirement }).files;
+    expect(shared.code.split('\n')[0]).toMatch(
+      /^(?:\/\/|#) If this file exists, keep it and add only what is missing\.$/
+    );
+  });
+});
 
 describe('the prompt check', () => {
   const verdict = (files: Files, folder = '.ai/skills') => {

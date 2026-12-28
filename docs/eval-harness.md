@@ -635,7 +635,9 @@ but letters, digits and `_ . / @ -`; for any other the recipe says what to add
 by hand.
 
 An eval has the name of the whole path of its file (`src/a/client.ts` gives
-`src-a-client`), so two places never share one.
+`src-a-client`, `src/b/client.ts` another one), and the pull request job is in
+`ai-checks.yml`, so a recipe replaces no file. Where one may exist, its first
+line says to keep it and add what is missing.
 
 | Missing              | Place                    | What to build                                                                         |
 | -------------------- | ------------------------ | ------------------------------------------------------------------------------------- |

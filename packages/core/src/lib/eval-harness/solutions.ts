@@ -87,20 +87,36 @@ for (const folder of process.argv.slice(2))
 if (checked === 0) console.error('No prompt was found: name their folder in package.json.');
 process.exitCode = bad > 0 || checked === 0 ? 1 : 0;`;
 
+/** A file that the project may have already: its first line says so. */
+const newFile = (path: string, code: string) => ({
+  path,
+  code: `${path.endsWith('.yml') ? '#' : '//'} If this file exists, keep it and add only what is missing.\n${code}`,
+});
+
 /** A line for "scripts" in `package.json`. */
-const script = (key: string, command: string) => ({
+const script = ({
+  key,
+  command,
+  where = 'In "scripts"',
+}: {
+  key: string;
+  command: string;
+  where?: string;
+}) => ({
   path: 'package.json',
-  code: `// In "scripts":\n${JSON.stringify(key)}: ${JSON.stringify(command)}`,
+  code: `// ${where}:\n${JSON.stringify(key)}: ${JSON.stringify(command)}`,
 });
 
 /** A command and a workflow read such a path as itself. Any other one could
  * start a program there, or be two paths. */
 const isPlain = (file: string) => /^(?!-)[\w./@-]+$/.test(file);
 
-/** A workflow that runs `steps`, the last one being the check. */
-const workflow = (...steps: string[]) => ({
-  path: '.github/workflows/ci.yml',
-  code: `# Already have a workflow for pull requests? Add only the last line to its steps.
+/** A workflow that runs `steps`, the last one being the check. Its name is not
+ * `ci.yml`, which a project may have for something else. */
+const workflow = (...steps: string[]) =>
+  newFile(
+    '.github/workflows/ai-checks.yml',
+    `# Another workflow runs on pull requests already? Add only the last line to its steps.
 # "npm" is an example: use your own package manager.
 on: pull_request
 jobs:
@@ -108,8 +124,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-${steps.map((step) => `      - ${step}`).join('\n')}`,
-});
+${steps.map((step) => `      - ${step}`).join('\n')}`
+  );
 
 /** The name a file in `dir` imports `file` by: TypeScript leaves the ending out,
  * JavaScript run by Node needs it. */
@@ -150,12 +166,12 @@ function helperFor({
     module: ts.ModuleKind.ESNext,
   };
   return {
-    file: {
-      path: helper,
-      code: ext.includes('ts')
+    file: newFile(
+      helper,
+      ext.includes('ts')
         ? code
-        : ts.transpileModule(code, { compilerOptions: options }).outputText,
-    },
+        : ts.transpileModule(code, { compilerOptions: options }).outputText
+    ),
     from: importName(dir, helper),
   };
 }
@@ -445,12 +461,14 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
       // Every skill has a folder of its own: the one that holds them all.
       const { dir } = placeOf(file);
       return [
-        { path: 'scripts/validate-prompts.mjs', code: CHECK_PROMPTS },
+        newFile('scripts/validate-prompts.mjs', CHECK_PROMPTS),
         isPlain(dir)
-          ? script(
-              'validate:prompts',
-              `node scripts/validate-prompts.mjs ${dir}`
-            )
+          ? script({
+              key: 'validate:prompts',
+              command: `node scripts/validate-prompts.mjs ${dir}`,
+              where:
+                'In "scripts". If this key exists, add only the folder to its command',
+            })
           : {
               path: 'package.json',
               code: `// There is no command here: the name of the folder has a sign in it that a shell
@@ -478,8 +496,8 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
       const name = evalName(file);
       return [
         { path: `evals/${name}.json`, code: PROMPT_CASES },
-        { path: `evals/${name}.mts`, code: promptEval(file, name) },
-        script(`${name}:eval`, `node evals/${name}.mts`),
+        newFile(`evals/${name}.mts`, promptEval(file, name)),
+        script({ key: `${name}:eval`, command: `node evals/${name}.mts` }),
       ];
     },
     doneWhen: EVAL_DONE,
@@ -490,12 +508,9 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
     files: ({ file }) => {
       const name = evalName(file);
       return [
-        {
-          path: `evals/${name}.mts`,
-          code: codeEval(importName('evals', file)),
-        },
+        newFile(`evals/${name}.mts`, codeEval(importName('evals', file))),
         // Unlike Node, tsx also follows imports without an ending.
-        script(`${name}:eval`, `npx tsx evals/${name}.mts`),
+        script({ key: `${name}:eval`, command: `npx tsx evals/${name}.mts` }),
       ];
     },
     doneWhen: EVAL_DONE,
@@ -507,7 +522,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
       { path: 'evals/judge.mts', code: JUDGE },
       { path: 'evals/judge-answers.json', code: MARKED_ANSWERS },
       { path: '.ai/judge-calibration.json', code: judgeRecord(file) },
-      script('judge:eval', 'node evals/judge.mts'),
+      script({ key: 'judge:eval', command: 'node evals/judge.mts' }),
     ],
     doneWhen:
       'A person has marked at least 20 real answers, good and bad. The judge has run and written evals/judge-labels.jsonl (never write it by hand), and measuredAt has the day of that run. The report shows how often they agree.',
@@ -518,10 +533,10 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
     files: ({ file }) => {
       const { dir, name, ext } = path.posix.parse(file);
       return [
-        {
-          path: path.posix.join(dir, `${name}.test${ext}`),
-          code: startingTest(importName(dir, file)),
-        },
+        newFile(
+          path.posix.join(dir, `${name}.test${ext}`),
+          startingTest(importName(dir, file))
+        ),
         workflow('run: npm ci', 'run: npm test'),
       ];
     },
