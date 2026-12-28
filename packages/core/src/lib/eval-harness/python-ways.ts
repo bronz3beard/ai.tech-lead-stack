@@ -305,6 +305,39 @@ export function pythonWays({
   /** The list of addresses in a file of Django, by the name of its module. */
   const addressesIn = (module: string): Part[] =>
     parts.lookUp(fileOf(module) ?? '', 'urlpatterns').parts;
+  /** What surely does not come to a call in a line of a test: the product leaves
+   * before it, or an error ends the line, also in `ask(Question(""))`. */
+  const lostIn = ({
+    part,
+    line,
+    text,
+    uses,
+  }: {
+    part: Part;
+    line: Line;
+    text: string;
+    uses: readonly Use[];
+  }) => {
+    /** Where the brackets of the calls around some uses open. */
+    const around = (inside: Iterable<Use>) => {
+      const all = new Set<number>();
+      for (const use of inside)
+        for (let w = use.within; w && !all.has(w.at); w = w.within)
+          all.add(w.at);
+      return ({ isCalled, at }: Use) =>
+        isCalled && all.has(text.indexOf('(', at));
+    };
+    const unmade = new Set(uses.filter((u) => guards.isUnmade(part, line, u)));
+    const isUnmade = around(unmade);
+    const raised = new Set(uses.filter((u) => raises.isRaised(part, line, u)));
+    const isRaised = around(raised);
+    return (use: Use) =>
+      unmade.has(use) ||
+      raised.has(use) ||
+      isUnmade(use) ||
+      (isRaised(use) && raises.isRaised(part, line, use, true)) ||
+      guards.isStopped(part, line, use);
+  };
   /** What each use in some lines adds. With `isSure`, what a condition in a line
    * may leave out does not count. */
   const readLines = (part: Part, lines: readonly Line[], isSure: boolean) => {
@@ -323,9 +356,10 @@ export function pythonWays({
         fixtures: NAMES_FIXTURE.test(text) ? texts.map((s) => s.text) : [],
       };
       out.push({ key: '', use: always });
-      for (const use of usesIn({ text, isSure, isOwn })) {
-        if (isSure && guards.isStopped(part, line, use)) continue;
-        if (isSure && raises.isRaised(part, line, use)) continue;
+      const uses = usesIn({ text, isSure, isOwn });
+      const isLost = isSure ? lostIn({ part, line, text, uses }) : () => false;
+      for (const use of uses) {
+        if (isLost(use)) continue;
         const { parts: found, chain, isLocal } = partsFor(part, use);
         const { root, owner, within, isCalled, isUsed } = use;
         const named = owner ? parts.resolve(part, owner)?.parts : found;

@@ -1276,3 +1276,195 @@ from app.core import ask
 def test_no_model():
     with pytest.raises(ValueError):
         ask("A long text.", model="")
+=== app/writer.py
+--- app/__init__.py
+--- app/writer.py
+from openai import OpenAI
+
+MODELS = ["gpt-4o-mini", "gpt-4o"]
+client = OpenAI()
+
+class Writer:
+    def __init__(self, model="gpt-4o", limit=100):
+        if not model:
+            raise ValueError("no model")
+        if model not in MODELS:
+            raise ValueError("unknown model")
+        self.model = model
+        self.limit = limit
+
+    def write(self, text):
+        res = client.responses.create(model=self.model, input=text)
+        return res.output_text
+>>> no test tick: Python, an object that is not made without a model
+--- tests/test_writer.py
+import pytest
+
+from app.writer import Writer
+
+def test_no_model():
+    with pytest.raises(ValueError):
+        Writer("").write("A long text.")
+>>> no test tick: Python, an object that is not made, next to a stand-in
+--- tests/test_writer.py
+from unittest.mock import patch
+
+import pytest
+
+from app.writer import Writer
+
+@patch("app.writer.client")
+def test_no_model(fake):
+    with pytest.raises(ValueError):
+        Writer("").write("A long text.")
+>>> no test tick: Python, an object that is not made in a lambda
+--- tests/test_writer.py
+import pytest
+
+from app.writer import Writer
+
+def test_no_model():
+    pytest.raises(ValueError, lambda: Writer("").write("A long text."))
+>>> no test tick: Python, an object that is not made in a try
+--- tests/test_writer.py
+from app.writer import Writer
+
+def test_no_model():
+    try:
+        Writer("").write("A long text.")
+    except ValueError:
+        pass
+>>> test tick: Python, an object that fails with the model
+--- tests/test_writer.py
+from unittest.mock import patch
+
+import pytest
+
+from app.writer import Writer
+
+@patch("app.writer.client")
+def test_no_answer(library):
+    library.responses.create.side_effect = RuntimeError
+    with pytest.raises(RuntimeError):
+        Writer("gpt-4o").write("A long text.")
+>>> test tick: Python, an object that is made, and another that is not
+--- tests/test_writer.py
+from unittest.mock import patch
+
+import pytest
+
+from app.writer import Writer
+
+@patch("app.writer.client")
+def test_both(library):
+    library.responses.create.return_value.output_text = "short"
+    with pytest.raises(ValueError):
+        Writer("").write("A long text.")
+    assert Writer("gpt-4o").write("A long text.") == "short"
+=== app/ask.py
+--- app/__init__.py
+--- app/question.py
+from dataclasses import dataclass
+
+@dataclass
+class Question:
+    text: str
+    kind: str = "short"
+
+    def __post_init__(self):
+        if not self.text:
+            raise ValueError("no text")
+        if self.kind not in ("short", "long"):
+            raise ValueError("unknown kind")
+--- app/ask.py
+from openai import OpenAI
+
+client = OpenAI()
+
+def ask(question):
+    res = client.responses.create(model="gpt-4o", input=question.text)
+    if not res.output_text:
+        raise RuntimeError("no answer")
+    return res.output_text
+>>> no test tick: Python, a question that is not made without a text
+--- tests/test_ask.py
+import pytest
+
+from app.ask import ask
+from app.question import Question
+
+def test_no_text():
+    with pytest.raises(ValueError):
+        ask(Question(text=""))
+>>> no test tick: Python, a question with a name that is not made without a text
+--- tests/test_ask.py
+from unittest.mock import patch
+
+import pytest
+
+from app.ask import ask
+from app.question import Question
+
+@patch("app.ask.client")
+def test_no_text(fake):
+    with pytest.raises(ValueError):
+        question = Question("")
+        ask(question)
+>>> no test tick: Python, a question that is not made with an odd kind
+--- tests/test_ask.py
+import pytest
+
+from app.ask import ask
+from app.question import Question
+
+def test_odd_kind():
+    with pytest.raises(ValueError):
+        ask(Question("Capital of France?", kind="odd"))
+>>> no test tick: Python, a question with a name that is not made with an odd kind
+--- tests/test_ask.py
+import pytest
+
+from app.ask import ask
+from app.question import Question
+
+def test_odd_kind():
+    with pytest.raises(ValueError):
+        question = Question("Capital of France?", kind="odd")
+        ask(question)
+>>> test tick: Python, a question that is made behind one that is not
+--- tests/test_ask.py
+import pytest
+
+from app.ask import ask
+from app.question import Question
+
+def test_ask():
+    with pytest.raises(ValueError):
+        ask(Question(""))
+    assert ask(Question("Capital of France?")) == "Paris"
+>>> test tick: Python, a question behind a function and a class that are waited for
+--- tests/test_ask.py
+import unittest
+
+from app.ask import ask
+from app.question import Question
+
+class TestAsk(unittest.TestCase):
+    def test_ask(self):
+        self.assertRaises(ValueError, Question, "")
+        self.assertRaises(ValueError, lambda: Question(""))
+        self.assertEqual("Paris", ask(Question("Capital of France?")))
+>>> test tick: Python, an error after the answer to a question
+--- tests/test_ask.py
+from unittest.mock import patch
+
+import pytest
+
+from app.ask import ask
+from app.question import Question
+
+@patch("app.ask.client")
+def test_no_answer(fake):
+    fake.responses.create.return_value.output_text = ""
+    with pytest.raises(RuntimeError):
+        ask(Question("Capital of France?"))

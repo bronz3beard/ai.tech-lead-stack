@@ -360,6 +360,46 @@ export function pythonGuards({
     return all.get(key)!;
   };
 
+  /** The same for a class of data, which looks at its values when it is made. */
+  const endOfFields = (part: Part, values: Values) => {
+    const [looks] = names.memberOf(part, '__post_init__');
+    const own = [...values].map(([name, v]) => [`self.${name}`, v] as const);
+    return looks ? endOf(looks, new Map(own)) : null;
+  };
+  const isWaited = ({ isCalled, within }: Use) =>
+    !isCalled && WAITS.test(within?.name ?? '');
+  /** The functions that a call in a test runs, or that wait for an error. */
+  const runBy = (part: Part, use: Use): Part[] =>
+    use.isCalled || isWaited(use)
+      ? calledAs(part, [use.root, ...use.chain].join('.'))
+      : [];
+  /** How they end with the values that they get there. */
+  const endsFor = ({
+    part,
+    line,
+    use,
+    all,
+  }: {
+    part: Part;
+    line: Line;
+    use: Use;
+    all: readonly Part[];
+  }): ReturnType<typeof endOf>[] => {
+    const text = all.length > 0 ? filled(part, line) : '';
+    if (!text || text.length > MAX_TEXT) return [null];
+    const code = text.slice(use.at);
+    const valuesFor = readCall(
+      isWaited(use) ? code.replace(/[,)]/, '(') : code,
+      readIn(part).valueOf,
+      (own) => madeIn(part, own)
+    );
+    const replaced = replacedIn(part);
+    return all.map((p) => {
+      const values = new Map([...valuesFor(p), ...replaced]);
+      return p.kind === 'class' ? endOfFields(p, values) : endOf(p, values);
+    });
+  };
+
   return {
     doesLead,
     isWay,
@@ -367,23 +407,15 @@ export function pythonGuards({
     /** Whether a call in a test gives only values with which the product leaves
      * before an AI call. */
     isStopped: (part: Part, line: Line, use: Use): boolean => {
-      const isWaited = !use.isCalled && WAITS.test(use.within?.name ?? '');
-      if (!use.isCalled && !isWaited) return false;
-      const all = calledAs(part, [use.root, ...use.chain].join('.')).filter(
-        (p) => leads.has(nodeOf(p))
-      );
-      if (all.length === 0) return false;
-      const text = filled(part, line);
-      if (text.length > MAX_TEXT) return false;
-      const code = text.slice(use.at);
-      const valuesFor = readCall(
-        isWaited ? code.replace(/[,)]/, '(') : code,
-        readIn(part).valueOf,
-        (own) => madeIn(part, own)
-      );
-      const replaced = replacedIn(part);
-      return all.every(
-        (p) => endOf(p, new Map([...valuesFor(p), ...replaced])) !== null
+      const all = runBy(part, use).filter((p) => leads.has(nodeOf(p)));
+      return endsFor({ part, line, use, all }).every((end) => end !== null);
+    },
+    /** Whether it makes no object with them, because of an error. */
+    isUnmade: (part: Part, line: Line, use: Use): boolean => {
+      const all = runBy(part, use);
+      return (
+        all.every((p) => p.kind === 'class' || p.name === '__init__') &&
+        endsFor({ part, line, use, all }).every((end) => end === 'error')
       );
     },
     /** Whether a function that gets such a request turns it down. */

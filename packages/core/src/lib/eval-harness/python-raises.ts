@@ -86,6 +86,10 @@ export function pythonRaises({
       }
     };
     if (part.kind === 'def') read(bodyOf(part), false);
+    // A class of data looks at its values when it is made.
+    if (part.kind === 'class')
+      for (const p of names.memberOf(part, '__post_init__').slice(0, 1))
+        read(bodyOf(p), false);
     return found;
   };
   /** The places in a test where it waits for errors. */
@@ -124,8 +128,9 @@ export function pythonRaises({
     })
   );
   return {
-    /** Whether a call in a test ends with such an error. */
-    isRaised: (part: Part, line: Line, use: Use): boolean => {
+    /** Whether a call in a test ends with such an error. With `isInside`, one
+     * of its arguments does. */
+    isRaised: (part: Part, line: Line, use: Use, isInside = false): boolean => {
       if (line.text.length > MAX_TEXT) return false;
       const at = line.at + use.at;
       const errors = use.isCalled
@@ -137,7 +142,7 @@ export function pythonRaises({
         all.length > 0 &&
         all.every(
           ({ before, after }) =>
-            errors.some((e) => before.has(e)) &&
+            (isInside || errors.some((e) => before.has(e))) &&
             !errors.some((e) => after.has(e))
         )
       );
