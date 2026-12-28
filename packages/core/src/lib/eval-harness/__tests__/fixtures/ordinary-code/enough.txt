@@ -1,0 +1,39 @@
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+const model = openai('gpt-4o-mini');
+const FEWEST = 20;
+export async function ask(docs: { text: string }[], limits: { size: number }) {
+@@
+}
+>>> gap: ends when there are too few, by a number
+if (docs.length < 20) throw new Error('too few');
+for (const { text } of docs) await generateText({ model, prompt: text });
+>>> gap: ends when there are too few, by a name, the other way round
+if (FEWEST > docs.length) throw new Error('too few');
+for (const { text } of docs) await generateText({ model, prompt: text });
+>>> gap: ends when there are too few, in a block and beside another condition
+if (docs.length <= 20 || docs.length - FEWEST < 3) {
+  throw new Error('too few');
+}
+for (const { text } of docs) await generateText({ model, prompt: text });
+>>> gap: ends when one is there twice
+if (new Set(docs.map((d) => d.text)).size < docs.length) throw new Error('twice');
+for (const { text } of docs) await generateText({ model, prompt: text });
+>>> unknown: ends when there are too many
+if (docs.length > 20) throw new Error('too many');
+for (const { text } of docs) await generateText({ model, prompt: text });
+>>> unknown: calls only when there are few
+if (docs.length < 20) return generateText({ model, prompt: docs[0].text });
+throw new Error('too many');
+>>> unknown: ends when there are not few
+if (!(docs.length < 20)) throw new Error('too many');
+for (const { text } of docs) await generateText({ model, prompt: text });
+>>> unknown: the other way out sends it
+if (docs.length < 20) throw new Error('too few');
+else if (docs.length > 90) return null;
+for (const { text } of docs) await generateText({ model, prompt: text });
+>>> unknown: ends when there are more than a size that is given
+if (limits.size < docs.length) throw new Error('too many');
+for (const { text } of docs) await generateText({ model, prompt: text });

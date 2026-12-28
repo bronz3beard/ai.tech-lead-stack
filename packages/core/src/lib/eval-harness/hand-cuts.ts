@@ -364,6 +364,16 @@ export const givesBack = oncePer((fn: ts.FunctionLikeDeclaration) => {
 export const isPlainNew = (e: ts.NewExpression) =>
   PLAIN_CLASS.test(e.expression.getText());
 
+/** `new Set(ids).size < ids.length` asks whether one is there twice. */
+const asksDoubles = ({ left, right }: ts.BinaryExpression) =>
+  [left, right].some(
+    (e) =>
+      ts.isPropertyAccessExpression(e) &&
+      e.name.text === 'size' &&
+      ts.isNewExpression(e.expression) &&
+      e.expression.expression.getText() === 'Set'
+  );
+
 /** What a condition does about a size that is too big: leaves the function, by
  * that `if`, or something that is not known to help. */
 export type Bound = ts.IfStatement | 'unclear';
@@ -392,7 +402,7 @@ export function boundBy(size: ts.Node, steps = 3): Bound | null {
   }
   if (ts.isCallExpression(p) && p.expression !== e)
     return GUARD.test(nameOf(p.expression)) ? 'unclear' : null;
-  if (!isRelation(p) || isAny(p)) return null;
+  if (!isRelation(p) || isAny(p) || asksDoubles(p)) return null;
   let isOver = (p.left === e) === p.operatorToken.getText().startsWith('>');
   let isWhole = true;
   let all = outerOf(p);
