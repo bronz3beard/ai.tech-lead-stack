@@ -1,0 +1,254 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx vitest run
+--- src/app.ts
+import express from 'express';
+import { ask } from './a';
+export const app = express();
+app.get('/health', (_req, res) => { res.send('ok'); });
+app.post('/ask', async (req, res) => { res.json(await ask(req.body.q)); });
+app.get('/ask/:id', async (req, res) => { res.json(await ask(req.params.id)); });
+--- src/app.test.ts
+import request from 'supertest';
+import { app } from './app';
+@@
+>>> met: the route with the call
+it('asks', async () => { await request(app).post('/ask').send({ q: 'x' }).expect(200); });
+>>> met: a route with a parameter
+it('asks', async () => { await request(app).get('/ask/12?long=1').expect(200); });
+>>> met: a parameter that the test puts in
+const id = String(Date.now());
+it('asks', async () => { await request(app).get(`/ask/${id}`).expect(200); });
+>>> met: a path in a constant
+const PATH = '/ask';
+it('asks', async () => { await request(app).post(PATH).expect(200); });
+>>> met: an agent that keeps its cookies
+const agent = request.agent(app);
+it('asks', async () => { await agent.post('/ask/').expect(200); });
+>>> unknown: another route
+it('is well', async () => { await request(app).get('/health').expect(200); });
+>>> unknown: a route that is not there
+it('finds nothing', async () => { await request(app).get('/nothing').expect(404); });
+>>> unknown: another method
+it('finds nothing', async () => { await request(app).put('/ask').expect(404); });
+>>> unknown: a longer path
+it('finds nothing', async () => { await request(app).get('/ask/12/more').expect(404); });
+>>> unknown: a path that cannot be read
+it.each(['/health', '/nothing'])('answers %s', async (at) => { await request(app).get(at); });
+>>> unknown: the app is only started
+it('starts', () => { app.listen(0).close(); });
+>>> met: a server that the test starts
+const server = app.listen(0);
+it('asks', async () => {
+  await fetch(`http://localhost:${server.address().port}/ask`, { method: 'POST', body: 'x' });
+});
+>>> unknown: a server that the test starts, asked for something else
+const server = app.listen(0);
+it('is well', async () => {
+  await fetch(`http://localhost:${server.address().port}/health`);
+});
+>>> unknown: the method is left out
+const server = app.listen(0);
+it('finds nothing', async () => {
+  await fetch(`http://localhost:${server.address().port}/ask`);
+});
+>>> met: beside another request
+it('is well', async () => { await request(app).get('/health').expect(200); });
+it('asks', async () => { await request(app).post('/ask').expect(200); });
+
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx vitest run
+--- src/app.ts
+import express, { Router } from 'express';
+import { ask } from './a';
+import { health } from './health';
+const router = Router();
+router.post('/', async (req, res) => { res.json(await ask(req.body.q)); });
+export function makeApp() {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/ask', router);
+  app.use('/api', health);
+  return app;
+}
+--- src/health.ts
+import { Router } from 'express';
+export const health = Router();
+health.get('/health', (_req, res) => { res.send('ok'); });
+--- src/app.test.ts
+import request from 'supertest';
+import { makeApp } from './app';
+@@
+>>> met: a router below a path
+it('asks', async () => { await request(makeApp()).post('/api/ask').expect(200); });
+>>> unknown: another router
+it('is well', async () => { await request(makeApp()).get('/api/health').expect(200); });
+>>> unknown: without the path of the router
+it('finds nothing', async () => { await request(makeApp()).post('/').expect(404); });
+>>> met: routes inside a function
+it('asks', async () => { await request(makeApp()).post('/ask').expect(200); });
+--- src/app.ts
+import express from 'express';
+import { ask } from './a';
+export function makeApp() {
+  const app = express();
+  app.get('/health', (_req, res) => { res.send('ok'); });
+  app.route('/ask').get((_req, res) => { res.send('?'); }).post(async (req, res) => { res.json(await ask(req.body.q)); });
+  return app;
+}
+>>> unknown: another route inside a function
+it('is well', async () => { await request(makeApp()).get('/health').expect(200); });
+--- src/app.ts
+import express from 'express';
+import { ask } from './a';
+export function makeApp() {
+  const app = express();
+  app.get('/health', (_req, res) => { res.send('ok'); });
+  app.route('/ask').get((_req, res) => { res.send('?'); }).post(async (req, res) => { res.json(await ask(req.body.q)); });
+  return app;
+}
+>>> unknown: the other method of the same path
+it('asks what', async () => { await request(makeApp()).get('/ask').expect(200); });
+--- src/app.ts
+import express from 'express';
+import { ask } from './a';
+export function makeApp() {
+  const app = express();
+  app.route('/ask').get((_req, res) => { res.send('?'); }).post(async (req, res) => { res.json(await ask(req.body.q)); });
+  return app;
+}
+>>> met: a function that puts the routes on the app
+it('asks', async () => { await request(makeApp()).post('/ask').expect(200); });
+--- src/app.ts
+import express from 'express';
+import { addRoutes } from './routes';
+export function makeApp() {
+  const app = express();
+  addRoutes(app);
+  return app;
+}
+--- src/routes.ts
+import type { Express } from 'express';
+import { ask } from './a';
+export const addRoutes = (app: Express) => {
+  app.post('/ask', async (req, res) => { res.json(await ask(req.body.q)); });
+};
+>>> unknown: something before all other routes, only below its path
+it('is well', async () => { await request(makeApp()).get('/health').expect(200); });
+--- src/app.ts
+import express from 'express';
+import { ask } from './a';
+export function makeApp() {
+  const app = express();
+  app.use('/ask', async (req, res) => { res.json(await ask(req.body.q)); });
+  app.get('/health', (_req, res) => { res.send('ok'); });
+  return app;
+}
+
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx vitest run
+--- src/routes.ts
+import type { FastifyInstance } from 'fastify';
+import { ask } from './a';
+export async function routes(app: FastifyInstance) {
+  app.get('/health', async () => 'ok');
+  app.post<{ Body: string }>('/ask', { schema: {} }, async (req) => ask(req.body));
+  app.route({ method: 'GET', url: '/last', handler: async () => ask('last') });
+}
+--- src/app.ts
+import Fastify from 'fastify';
+import { routes } from './routes';
+export const app = Fastify();
+app.register(routes, { prefix: '/v1' });
+--- src/app.test.ts
+import { app } from './app';
+@@
+>>> met: inject with the whole request
+it('asks', async () => { await app.inject({ method: 'POST', url: '/v1/ask', payload: 'x' }); });
+>>> met: inject with only the path
+it('asks', async () => { await app.inject('/v1/last'); });
+>>> unknown: inject for another route
+it('is well', async () => { await app.inject('/v1/health'); });
+>>> unknown: inject with another method
+it('finds nothing', async () => { await app.inject({ url: '/v1/ask' }); });
+>>> unknown: inject without the prefix
+it('finds nothing', async () => { await app.inject({ method: 'POST', url: '/ask' }); });
+>>> unknown: a prefix that cannot be read
+it('asks', async () => { await app.inject({ method: 'POST', url: '/ask' }); });
+--- src/app.ts
+import Fastify from 'fastify';
+import { routes } from './routes';
+export const app = Fastify();
+app.register(routes, { prefix: process.env.PREFIX });
+
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- package.json
+{"scripts":{"eval":"tsx evals/run.ts"}}
+--- src/app.ts
+import { Hono } from 'hono';
+import { ask } from './a';
+const chat = new Hono().post('/ask', async (c) => c.json(await ask('x'))).get('/health', (c) => c.text('ok'));
+export const app = new Hono();
+app.route('/api', chat);
+--- evals/run.ts
+import { app } from '../src/app';
+@@
+>>> met: a request to the app
+console.log(await app.request('/api/ask', { method: 'POST' }));
+>>> met: a request that is made first
+const req = new Request('http://localhost/api/ask', { method: 'POST', body: 'x' });
+console.log(await app.fetch(req));
+>>> unknown: a request without its method
+console.log(await app.request('/api/ask'));
+>>> unknown: a request for another route
+console.log(await app.request('/api/health'));
+>>> met: a helper makes the request
+import { post } from './post';
+console.log(await post('x'));
+--- evals/post.ts
+import { app } from '../src/app';
+export const post = (body: string) => app.request('/api/ask', { method: 'POST', body });
+>>> unknown: a server that reads the address itself
+import { server } from '../src/server';
+server.listen(3000);
+console.log(await fetch('http://localhost:3000/health'));
+--- src/server.ts
+import { createServer } from 'node:http';
+import { ask } from './a';
+export const server = createServer(async (req, res) => {
+  if (req.url === '/ask') res.end(JSON.stringify(await ask('x')));
+  else res.end('ok');
+});

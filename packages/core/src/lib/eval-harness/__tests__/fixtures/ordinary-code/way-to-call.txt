@@ -70,7 +70,7 @@ import { ask } from './a';
 export const TOOLS = [{ name: 'ask', run: ask }];
 >>> met: by a route of the app
 import { app } from '../src/app';
-console.log(await app.request('/ask'));
+console.log(await app.request('/ask', { method: 'POST' }));
 --- src/app.ts
 import { Hono } from 'hono';
 import { ask } from './a';

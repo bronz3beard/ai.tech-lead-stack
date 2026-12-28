@@ -6,8 +6,9 @@
  */
 import ts from 'typescript';
 
-import { oncePer } from './ast';
+import { callsOf, oncePer } from './ast';
 import { bindingOf, declaredAs } from './classify-provider';
+import { type Around, requestOf, type Route, routesAround } from './routes';
 import { isSkip, lastName, namesOf, runsCode } from './test-files';
 
 /** A part of a module that a file uses. */
@@ -15,6 +16,8 @@ export interface Use {
   specifier: string;
   /** Its exported name; `*` for all, empty when the module is only loaded. */
   name: string;
+  /** What has to be asked for first. */
+  around?: Around;
 }
 
 /** The names in `root` that stand for a value: not where one is given, nor in a
@@ -370,7 +373,8 @@ function reader(
       const { text: specifier } = from;
       out.push({ specifier, name: '' });
       for (const { name, node } of parts)
-        if (isUsed(node)) out.push({ specifier, name });
+        if (isUsed(node))
+          out.push({ specifier, name, around: routesAround(node, sf) });
     };
     const visit = (node: ts.Node): void => {
       if (ts.isImportDeclaration(node)) {
@@ -398,7 +402,15 @@ function reader(
     return out;
   });
 
-  return { isRun, sureUses, membersAsked };
+  /** What a file surely asks an app for when it is loaded. */
+  const requests = oncePer((sf: ts.SourceFile): Route[] =>
+    callsOf(sf).flatMap(({ node }) => {
+      const asked = requestOf(node);
+      return asked && isRun(node) ? [asked] : [];
+    })
+  );
+
+  return { isRun, sureUses, membersAsked, requests };
 }
 /** For a test or an eval: what it hands to a kit or to a helper runs. */
 export const ofCheck = reader(callsItsValues);

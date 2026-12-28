@@ -12,6 +12,14 @@ import { declaredAs } from './classify-provider';
 import { reaches, resolveImport } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import {
+  areAsked,
+  type Around,
+  joined,
+  requestOf,
+  type Route,
+  routesAround,
+} from './routes';
+import {
   givenIn,
   firstName,
   loadsModule,
@@ -172,17 +180,24 @@ function membersAround(node: ts.Node, part: ts.Node): string[] {
   return out;
 }
 
-/** What a part names: parts of its own file and of others, and members. */
+/** What a part names: parts of its own file and of others, members, and what it
+ * asks an app for. */
 interface Named {
-  value: { part: ts.Node } | { use: Use } | { member: string };
+  value:
+    { part: ts.Node } | { use: Use } | { member: string } | { request: Route };
   /** The members around it. */
   within: string[];
+  around: Around;
 }
 const namedIn = oncePer((part: ts.Node): Named[] => {
   const { names } = partsIn(part.getSourceFile());
   const out: Named[] = [];
   const add = (value: Named['value'], n: ts.Node) =>
-    out.push({ value, within: membersAround(n, part) });
+    out.push({
+      value,
+      within: membersAround(n, part),
+      around: routesAround(n, part),
+    });
   /** `llm.ask`, for a whole module `llm`. */
   const addParts = (specifier: string, e: ts.Node) => {
     for (const { name } of partsOf(e)) add({ use: { specifier, name } }, e);
@@ -200,6 +215,8 @@ const namedIn = oncePer((part: ts.Node): Named[] => {
     if (specifier !== null) addParts(specifier, n);
     const member = memberAsked(n);
     if (member !== null) add({ member }, n);
+    const request = ts.isCallExpression(n) ? requestOf(n) : null;
+    if (request) add({ request }, n);
     ts.forEachChild(n, visit);
   };
   visit(part);
@@ -207,12 +224,12 @@ const namedIn = oncePer((part: ts.Node): Named[] => {
 });
 
 /** Each part of a file → the other statements that name it, for they may give it
- * more to run: `app.post('/ask', …)`. */
+ * more to run: `app.post('/ask', …)`; not those that give it to an app. */
 const statementsOn = oncePer((sf: ts.SourceFile) => {
   const out = new Map<ts.Node, ts.Statement[]>();
   for (const st of partsIn(sf).others)
-    for (const { value } of namedIn(st))
-      if ('part' in value)
+    for (const { value, around } of namedIn(st))
+      if ('part' in value && !around.isGiven)
         out.set(value.part, [...(out.get(value.part) ?? []), st]);
   return out;
 });
@@ -228,10 +245,12 @@ type Sources = ReadonlyMap<string, ts.SourceFile>;
 /** What some code runs. */
 interface Ways {
   /** The files that it loads, and the parts of files that it uses. */
-  seen: ReadonlySet<string | ts.Node>;
-  /** The members that it asks for. */
-  asked: ReadonlySet<string>;
+  seen: ReadonlyMap<string | ts.Node, unknown>;
+  /** Whether it runs what is in a part that it uses. */
+  isAsked: (node: ts.Node, part: ts.Node) => boolean;
 }
+/** No real part of an app is below more paths. */
+const MAX_BASES = 10;
 /** Follows files, and parts of files, to all that they use. */
 function followIn(sources: Sources) {
   // Many tests go the same ways, so each is looked up once.
@@ -255,22 +274,33 @@ function followIn(sources: Sources) {
     /** A file that is used also runs what it runs when it is loaded. */
     isLoaded?: boolean;
   }): Ways => {
-    const seen = new Set(start);
+    /** The paths that an app has each of them below. */
+    const seen = new Map<string | ts.Node, Set<string | null>>();
+    const todo: { next: string | ts.Node; base: string | null }[] = [];
+    const see = (next: string | ts.Node, base: string | null = '') => {
+      const bases = seen.get(next) ?? new Set();
+      if (bases.has(base) || bases.size === MAX_BASES) return;
+      seen.set(next, bases.add(base));
+      todo.push({ next, base });
+    };
     const done = new Set<string>();
-    const use = (from: string, wanted: Use): void => {
+    const use = (from: string, wanted: Use, base: string | null): void => {
       const target = targetOf(from, wanted);
-      if (!target || without.has(target.file) || done.has(target.key)) return;
-      const { file, name, key } = target;
+      if (!target || without.has(target.file)) return;
+      const { file, name } = target;
+      const key = `${target.key} ${base}`;
+      if (done.has(key)) return;
       done.add(key);
-      seen.add(file);
+      see(file);
       if (name === '') return;
       const { exported, givenOn } = partsIn(sources.get(file)!);
       const own = exported.get(name) ?? exported.get(WHOLE);
       const found = name === '*' ? [...exported.values()] : own ? [own] : [];
       for (const value of found)
-        if (isPart(value)) seen.add(value);
-        else use(file, { name: '*', ...value });
-      if (!own) for (const specifier of givenOn) use(file, { specifier, name });
+        if (isPart(value)) see(value, base);
+        else use(file, { name: '*', ...value }, base);
+      if (!own)
+        for (const specifier of givenOn) use(file, { specifier, name }, base);
     };
 
     const asked = new Set<string>();
@@ -290,27 +320,65 @@ function followIn(sources: Sources) {
       for (const goOn of ready) goOn();
     };
 
-    // The set grows while it is read.
-    for (const next of seen)
+    const requests: Route[] = [];
+    const waitingRoutes = new Set<() => boolean>();
+    /** Goes on below the path of `around` once its routes are asked for. */
+    const onceAsked = (
+      { routes, base: own }: Around,
+      base: string | null,
+      goOn: (base: string | null) => void
+    ) => {
+      const tryIt = () => {
+        const isReady = areAsked({ routes, base, requests });
+        if (isReady) goOn(joined(base, own));
+        return isReady;
+      };
+      if (!tryIt()) waitingRoutes.add(tryIt);
+    };
+    const askFor = (request: Route) => {
+      const { method, path } = request;
+      if (requests.some((r) => r.method === method && r.path === path)) return;
+      requests.push(request);
+      // What goes on may ask for more, and then tries the others itself.
+      for (const tryIt of [...waitingRoutes])
+        if (waitingRoutes.delete(tryIt) && !tryIt()) waitingRoutes.add(tryIt);
+    };
+
+    for (const next of start) see(next);
+    // The list grows while it is read.
+    for (const { next, base } of todo)
       if (typeof next === 'string') {
         const sf = sources.get(next)!;
         if (!isLoaded) continue;
-        const { sureUses, membersAsked } = next === start[0] ? ofCheck : ofCode;
-        for (const used of sureUses(sf)) use(next, used);
-        for (const member of membersAsked(sf)) ask(member);
+        const code = next === start[0] ? ofCheck : ofCode;
+        for (const used of code.sureUses(sf))
+          if (used.around)
+            onceAsked(used.around, '', (below) => use(next, used, below));
+          else use(next, used, '');
+        for (const member of code.membersAsked(sf)) ask(member);
+        for (const request of code.requests(sf)) askFor(request);
       } else {
         const sf = next.getSourceFile();
-        const take = ({ value }: Named) => {
-          if ('part' in value) seen.add(value.part);
-          else if ('use' in value) use(sf.fileName, value.use);
-          else ask(value.member);
+        const take = ({ value }: Named, below: string | null) => {
+          if ('part' in value) see(value.part, below);
+          else if ('use' in value) use(sf.fileName, value.use, below);
+          else if ('member' in value) ask(value.member);
+          else askFor(value.request);
         };
         for (const named of namedIn(next))
-          if (named.within.length === 0) take(named);
-          else once(named.within, () => take(named));
-        for (const st of statementsOn(sf).get(next) ?? []) seen.add(st);
+          once(named.within, () =>
+            onceAsked(named.around, base, (below) => take(named, below))
+          );
+        for (const st of statementsOn(sf).get(next) ?? []) see(st, base);
       }
-    return { seen, asked };
+    return {
+      seen,
+      isAsked: (node, part) =>
+        membersAround(node, part).every((m) => asked.has(m)) &&
+        [...(seen.get(part) ?? [])].some((base) =>
+          areAsked({ ...routesAround(node, part), base, requests })
+        ),
+    };
   };
 }
 
@@ -337,7 +405,7 @@ export function surelyRuns({
       p === ANY_REQUEST || MODEL_PACKAGE.test(p) || !!sdkOf(p);
     if ([...packages].some(isModel)) return true;
     const { seen } = follow({ start: [call], isLoaded: false });
-    return [...seen].some((used) =>
+    return [...seen.keys()].some((used) =>
       typeof used === 'string'
         ? some.has(used)
         : namedIn(used).some(
@@ -357,9 +425,9 @@ export function surelyRuns({
   }): ((to: Place) => boolean) => {
     const without = mocks?.some;
     const isRead = sources.has(from);
-    const { seen, asked } = follow({ start: isRead ? [from] : [], without });
+    const { seen, isAsked } = follow({ start: isRead ? [from] : [], without });
     const parts = new Map<string, ts.Node[]>();
-    for (const part of seen) {
+    for (const part of seen.keys()) {
       if (typeof part === 'string') continue;
       const { fileName } = part.getSourceFile();
       const before = parts.get(fileName);
@@ -378,10 +446,7 @@ export function surelyRuns({
       const isRunIn = (part: ts.Node) =>
         calls.length === 0 ||
         calls.some(
-          (c) =>
-            part.pos <= c.pos &&
-            c.end <= part.end &&
-            membersAround(c, part).every((m) => asked.has(m))
+          (c) => part.pos <= c.pos && c.end <= part.end && isAsked(c, part)
         );
       // It runs when its file is loaded, or in a part that is used.
       const isReached =
