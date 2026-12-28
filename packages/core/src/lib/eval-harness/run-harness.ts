@@ -13,6 +13,7 @@ import { assertTlsFolder, readTlsFile, writeTlsFile } from '../tls-files';
 import { TLS_OUTPUT } from '../tls-output';
 import { collectControls } from './collect-controls';
 import { unreadOptions } from './detect-direct-calls';
+import { unreadOutputs } from './detect-sdk-calls';
 import { buildGraph } from './graph';
 import { RETRO_SOURCE } from './graph-joins';
 import {
@@ -126,6 +127,7 @@ export async function runHarness({
           !python.mayReach(f)
       )
   );
+  const calls = { touchpoints: inventory.touchpoints, sources };
   return buildGraph({
     generatedAt: now.toISOString(),
     inventory,
@@ -135,10 +137,7 @@ export async function runHarness({
     findings: findings.findings,
     aiImpact: aiImpact.summary,
     retroEntries: retro.entries,
-    unreadOptions: unreadOptions({
-      touchpoints: inventory.touchpoints,
-      sources,
-    }),
+    unreadOptions: new Set([...unreadOptions(calls), ...unreadOutputs(calls)]),
     unseenPrompts: new Set(
       walked.prompts.filter((p) => meta.manifests.length === 0 || mayCheck(p))
     ),

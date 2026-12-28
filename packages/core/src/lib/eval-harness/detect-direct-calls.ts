@@ -106,7 +106,7 @@ export function callAt(
 const MEDIA = new Set(['text', 'image', 'audio', 'video']);
 /** What an output option asks for: plain text or media, JSON of any shape, a
  * schema, or something the script cannot read. */
-type Shape = 'none' | 'json' | 'schema' | 'unread';
+export type Shape = 'none' | 'json' | 'schema' | 'unread';
 
 /** A choice between two: what both ask for, else the weaker of two shapes. */
 function either(a: Shape, b: Shape): Shape {
@@ -130,9 +130,35 @@ const SCHEMA_HELPERS = new Set([
   'jsonSchema',
 ]);
 
+/** The shape an option gives: JSON of any shape when it is not there. */
+export function shapedBy(e: ts.Expression | undefined, key: string): Shape {
+  const { value, seen } = findOption(e, key);
+  if (value) return 'schema';
+  return seen ? 'json' : 'unread';
+}
+
+/** The helpers of the AI SDK's `Output` that fix a shape, and the option that
+ * holds it. */
+const SHAPED_BY = new Map([
+  ['object', 'schema'],
+  ['array', 'element'],
+  ['choice', 'options'],
+]);
+
+/** `Output.object({ schema })` and the like, also as `ai.Output`; `null` for
+ * another call. */
+function helperShape({ expression: f, arguments: [arg] }: ts.CallExpression) {
+  if (!ts.isPropertyAccessExpression(f)) return null;
+  if (!/^(?:\w+\.)?Output$/.test(f.expression.getText())) return null;
+  const key = SHAPED_BY.get(f.name.text);
+  if (key) return shapedBy(arg, key);
+  if (f.name.text === 'json') return 'json';
+  return f.name.text === 'text' ? 'none' : 'unread';
+}
+
 /** `left`: how many values are still read, so that a `const` that names itself
  * ends. */
-function shapeOf(
+export function shapeOf(
   e: ts.Expression,
   isSchema: boolean,
   budget = { left: 200 }
@@ -160,6 +186,8 @@ function shapeOf(
     return isSchema && bindingOf(x) === undefined ? 'schema' : 'unread';
   }
   if (ts.isCallExpression(x)) {
+    const helper = helperShape(x);
+    if (helper) return helper;
     const f = x.expression;
     const name = ts.isPropertyAccessExpression(f) ? f.name : f;
     // Any other function may give nothing, or JSON of any shape.

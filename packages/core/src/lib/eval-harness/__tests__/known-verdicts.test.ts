@@ -36,6 +36,11 @@ const LOCAL =
   "import { createOpenAI } from '@ai-sdk/openai';\nexport const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });\n";
 const call = (body: string) =>
   `import { generateText } from 'ai';\nimport { writeFile } from 'node:fs/promises';\nexport async function go(model, q, S) {\n${body}\n}\n`;
+/** A call that asks for `output` and reads its answer. */
+const shaped = (output: string) =>
+  call(
+    `  const { output } = await generateText({ model, prompt: q, output: ${output} });\n  return output.id;`
+  );
 const JUDGE = call(
   "  const { text } = await generateText({ model, prompt: q });\n  await writeFile('labels.jsonl', text);"
 );
@@ -260,6 +265,12 @@ const CASES: Case[] = [
   ['D8', 'a field of the data is looked at before the check', { 'b.ts': text("  const data = JSON.parse(text);\n  if (data.error) return null;\n  return S.parse(data);") }, 'b.ts', 'CL-TYPE', 'unknown'],
   ['D8', 'a failed check gives the text itself', { 'b.ts': text("  try {\n    return S.parse(JSON.parse(text));\n  } catch {\n    return text;\n  }") }, 'b.ts', 'CL-TYPE', 'unknown'],
   ['D8', 'only the count of tokens is checked', { 'b.ts': text("  S.parse(usage);\n  return text;") }, 'b.ts', 'CL-TYPE', 'unknown'],
+  ['D8', 'JSON of any shape is asked for', { 'b.ts': shaped('Output.json()') }, 'b.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'JSON of any shape is asked for, then checked', { 'b.ts': shaped('Output.json()').replace('output.id', 'S.parse(output)') }, 'b.ts', 'CL-TYPE', 'met'],
+  ['D8', 'an object with a schema is asked for', { 'b.ts': shaped('Output.object({ schema: S })') }, 'b.ts', 'CL-TYPE', 'met'],
+  ['D8', 'the kind of output is passed in', { 'b.ts': shaped('S.output') }, 'b.ts', 'CL-TYPE', 'unknown'],
+  ['D8', 'tools and an output that is passed in', { 'a.ts': LOCAL, 'b.ts': shaped('S.output, tools: { q }') }, 'b.ts', 'LR7-schema-tools', 'unknown'],
+  ['D8', 'an object is asked for without a schema', { 'b.ts': shaped("'no-schema'").replaceAll('generateText', 'generateObject').replaceAll('output }', 'object: output }') }, 'b.ts', 'CL-TYPE', 'gap'],
   ['D8', 'an agent runs here, output checked in one branch only', { 'a.ts': agent(`${RUN}  if (q) S.parse(JSON.parse(r.stdout));\n  return JSON.parse(r.stdout);`) }, 'a.ts', 'CL-TYPE', 'gap'],
   ['D8', 'an agent runs here, only its exit code is checked', { 'a.ts': agent(`${RUN}  S.parse(r.status);\n  return JSON.parse(r.stdout);`) }, 'a.ts', 'CL-TYPE', 'gap'],
   ['D8', 'an agent is started, only its process is checked', { 'a.ts': named("  const c = spawn('claude', ['-p', q]);\n  return S.parse(c.pid);") }, 'a.ts', 'CL-TYPE', 'unknown'],
