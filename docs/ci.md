@@ -81,6 +81,21 @@ say and must not say, one good answer and one bad one. The test shows that the
 good answer passes and the bad one fails, so it needs no model and no key. It
 does not show how a model answers.
 
+## Run the evals with a key, with Ollama, or not at all
+
+An eval sends the cases to a real model. It is optional, and CI does not run it.
+[`packages/core/scripts/eval-model.ts`](../packages/core/scripts/eval-model.ts)
+chooses the model:
+
+| On this computer                       | What happens                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| An API key is set                      | The cloud model is used, and Ollama is never called. This costs money.   |
+| No key, Ollama has a model loaded      | A warning, then the loaded model with the most parameters. This is free. |
+| No key, and no such model or no Ollama | Two warnings. Nothing is measured, and that is not an error.             |
+
+It respects `OLLAMA_HOST`, tells the toolbox the address, name and context
+length of the local model for that one run, and never prints a key.
+
 ## Pro-Tip: The "Profile Locked" Error
 
 If you get an error that the browser profile is "already in use," close your

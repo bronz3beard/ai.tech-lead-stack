@@ -1,4 +1,8 @@
-/** The local Ollama models an eval can run on, strongest first. */
+/**
+ * Which model an eval runs on: a cloud model with a key, else the strongest
+ * model in Ollama on this computer. Neither a key nor Ollama is required: with
+ * none of them there is a warning and no run.
+ */
 import { spawnSync } from 'node:child_process';
 
 /** Runs `ollama <args>`; null when it is missing, not running or failed. */
@@ -36,3 +40,58 @@ export function strongest(run: Ollama): { name: string; size: string }[] {
     .sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1))
     .map(({ name, size }) => ({ name, size }));
 }
+
+const isLoaded = (run: Ollama, name: string) =>
+  rows(run(['ps'])).some(([n]) => n === name);
+
+const address = () => {
+  const host = process.env.OLLAMA_HOST?.trim() || 'localhost';
+  // Like Ollama itself: a host without a scheme and a port gets its own port.
+  const url = /^https?:\/\//.test(host)
+    ? host
+    : `http://${/:\d+$/.test(host) ? host : `${host}:11434`}`;
+  return `${url.replace('0.0.0.0', 'localhost').replace(/\/+$/, '')}/v1`;
+};
+
+/** The model to use, or null when there is none. For a local one it also sets
+ * the settings the rest of the toolbox reads, for this process only. */
+export function evalModel({
+  cloud,
+  keys,
+  run = ollama,
+  say = console.warn,
+}: {
+  /** The first cloud model that has a key. */
+  cloud?: string;
+  /** Names of the keys that would give one. */
+  keys: string;
+  run?: Ollama;
+  say?: (line: string) => void;
+}): { id: string; isLocal: boolean } | null {
+  if (cloud) return { id: cloud, isLocal: false };
+  say(`Warning: no API key is set (${keys}). Trying a model in Ollama.`);
+  for (const { name, size } of strongest(run)) {
+    if (!isLoaded(run, name)) continue;
+    say(`Using ${name} (${size} parameters) in Ollama.`);
+    process.env.LOCAL_MODEL_ENDPOINT = address();
+    process.env.LOCAL_MODEL_NAME = name;
+    const context = rows(run(['ps']))
+      .find(([n]) => n === name)
+      ?.find((c) => /^\d{4,}$/.test(c));
+    if (context) process.env.LOCAL_MODEL_CONTEXT_TOKENS = context;
+    return { id: name, isLocal: true };
+  }
+  say(
+    'Warning: no model could be used, so nothing was measured. That is fine: this check is optional.'
+  );
+  return null;
+}
+
+/** Thinking off where the model allows it: an eval needs the answer only. */
+export const quickAnswer = {
+  openai: {
+    reasoningEffort: 'none',
+    forceReasoning: true,
+    systemMessageMode: 'system',
+  },
+} as const;
