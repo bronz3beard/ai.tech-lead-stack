@@ -60,15 +60,8 @@ const rust = (crate: string) =>
  * its own with that name, or give it to another one. */
 const ELIXIR_OPENAI =
   /^(?![\s\S]*?(?:\balias[ \t]+[\w.]+\.(?:OpenAI\b|\{[^}]{0,500}\bOpenAI\b)|\bas:[ \t]*OpenAI\b|\bdefmodule[ \t]+OpenAI\b))[\s\S]*?(?<![\w.])OpenAI\.[a-z]/;
-/** By their full name, or after `alias OpenaiEx.Chat`. */
-const OPENAI_EX = ['Chat.Completions', 'Responses', 'Embeddings'].flatMap(
-  (name) => [
-    `${name}.create(`,
-    `${name}.create!(`,
-    `OpenaiEx.${name}.create(`,
-    `OpenaiEx.${name}.create!(`,
-  ]
-);
+const OPENAI_EX = ['Chat.Completions', 'Responses', 'Embeddings'];
+const creates = (module: string) => [`${module}.create(`, `${module}.create!(`];
 
 const DOTNET_OPENAI = [
   '.CompleteChat*(',
@@ -107,7 +100,9 @@ const ROWS: readonly Row[] = [
   ['jvm', 'dev.langchain4j:langchain4j-ollama', 'ollama', local, jvm('dev.langchain4j.model.ollama'), ['.chat(']],
   ['jvm', 'dev.langchain4j:langchain4j-open-ai', 'openai', cloud, jvm('dev.langchain4j.model.openai'), ['.chat(']],
   // `.response(` also fetches an answer that is there already, so it is left out.
-  ['jvm', 'com.aallam.openai:openai-client', 'openai', cloud, jvm('com.aallam.openai'), ['.chatCompletion(', '.chatCompletions(', '.createChatCompletion(', '.streamChatCompletions(', '.createResponse(', '.streamResponses(', '.embeddings(', '.createEmbeddings(']],
+  ['jvm', 'com.aallam.openai:openai-client', 'openai', cloud, jvm('com.aallam.openai'), ['.chatCompletion(', '.chatCompletions(', '.createChatCompletion(', '.streamChatCompletions(', '.createResponse(', '.streamResponses(', '.createEmbeddings(']],
+  // Other clients have an `embeddings(` too, such as one for a vector store.
+  ['jvm', 'com.aallam.openai:openai-client', 'openai', cloud, /^[ \t]*import[ \t]+com\.aallam\.openai\.(?:client|api\.embedding)\./m, ['.embeddings(']],
   ['dotnet', 'OpenAI', 'openai', cloud, dotnet('OpenAI'), DOTNET_OPENAI],
   ['dotnet', 'Azure.AI.OpenAI', 'openai', cloud, dotnet('Azure.AI.OpenAI'), DOTNET_OPENAI],
   ['dotnet', 'Anthropic', 'anthropic', cloud, dotnet('Anthropic'), ['.Messages.Create*(']],
@@ -124,7 +119,9 @@ const ROWS: readonly Row[] = [
   ['swift', 'github.com/MacPaw/OpenAI', 'openai', cloud, /^[ \t]*(?:@\w+[ \t]+)?import[ \t]+(?:(?:struct|class|enum|protocol)[ \t]+)?OpenAI\b/m, ['.chats(', '.chatsStream(', '.responses.createResponse*(', '.embeddings(']],
   ['dart', 'dart_openai', 'openai', cloud, /^[ \t]*import[ \t]+["']package:dart_openai\//m, ['.chat.create*(', '.responses.create*(', '.embedding.create(']],
   ['elixir', 'openai', 'openai', cloud, ELIXIR_OPENAI, ['OpenAI.chat_completion(', 'OpenAI.completions(', 'OpenAI.embeddings(']],
-  ['elixir', 'openai_ex', 'openai', cloud, /(?<![\w.])OpenaiEx\b/, OPENAI_EX],
+  ['elixir', 'openai_ex', 'openai', cloud, /(?<![\w."])OpenaiEx\b/, OPENAI_EX.flatMap((name) => creates(`OpenaiEx.${name}`))],
+  // The short name only after its own alias: a project has a `Responses` too.
+  ...OPENAI_EX.map((name): Row => ['elixir', 'openai_ex', 'openai', cloud, new RegExp(`^[ \\t]*alias[ \\t]+OpenaiEx\\.(?:\\{[^}]{0,500}\\b)?${name.split('.')[0]}\\b`, 'm'), creates(name)]),
   ['rust', 'ollama-rs', 'ollama', local, rust('ollama_rs'), ['.generate*(', '.send_chat_messages*(']],
 ];
 

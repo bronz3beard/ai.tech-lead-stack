@@ -514,6 +514,49 @@ anthropic.Anthropic().beta.messages.batches.create(requests=r)
     });
   });
 
+  it.each<[string, string, string, string[]]>([
+    [
+      'a `Responses` of the project, next to a string with the name',
+      'alias Shop.Surveys.Responses\n@provider "OpenaiEx"\n',
+      'Responses.create(a)\n',
+      [],
+    ],
+    [
+      'a `Responses` of the project, next to another module of openai_ex',
+      'alias OpenaiEx.Chat\nalias Shop.Surveys.Responses\n',
+      'Responses.create(a)\n',
+      ['openai_ex'],
+    ],
+    [
+      'a method of something else, next to a message of openai-kotlin',
+      'import com.aallam.openai.api.chat.ChatMessage\n',
+      'store.embeddings(q)\n',
+      ['com.aallam.openai:openai-client'],
+    ],
+  ])('takes for no call: %s', (_, top, call, unmatched) => {
+    const file = top.startsWith('import') ? 'A.kt' : 'a.ex';
+    expect(detectUnparsed({ file, text: top + call })).toEqual({
+      touchpoints: [],
+      unmatched,
+    });
+  });
+  it.each([
+    [
+      'A.kt',
+      'import com.aallam.openai.api.embedding.EmbeddingRequest\nai.embeddings(EmbeddingRequest(m, q))\n',
+      'embeddings',
+    ],
+    [
+      'a.ex',
+      'alias OpenaiEx.{\n  Chat,\n  Responses\n}\nResponses.create(ai, r)\n',
+      'Responses.create',
+    ],
+  ])('names a package once that has a call in %s', (file, text, callee) => {
+    const { touchpoints, unmatched } = detectUnparsed({ file, text });
+    expect(touchpoints.map((t) => t.callee)).toEqual([callee]);
+    expect(unmatched).toEqual([]);
+  });
+
   it('gives one call claimed by two SDKs both providers as candidates', () => {
     const text = `import dev.langchain4j.model.ollama.OllamaChatModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
