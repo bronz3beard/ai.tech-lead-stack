@@ -10,6 +10,7 @@ jest.mock('../pricing', () => ({
 }));
 
 jest.mock('ai', () => ({
+  ...jest.requireActual('ai'),
   generateText: jest.fn(),
   Output: {
     object: jest.fn(),
@@ -137,6 +138,30 @@ describe('providers v2', () => {
 
     // Priced as the spare it was given (3 + 4 per million), not as Gemini Pro.
     expect(runner.getUsage().costUsd).toBeCloseTo(0.007, 6);
+  });
+
+  /** What the SDK throws when an answer does not fit the schema. */
+  const badShape = () =>
+    new aiModule.NoObjectGeneratedError({
+      message: 'No object generated: response did not match schema.',
+      response: { id: 'r', timestamp: new Date(0), modelId: 'b' },
+      usage: { inputTokens: 40, outputTokens: 2, totalTokens: 42 } as never,
+      finishReason: 'stop',
+    });
+  const twoModelRunner = () => {
+    const m = {} as aiModule.LanguageModel;
+    const models = { creator: 'a', critic: 'b', adjudicator: 'b' };
+    return buildRunner(m, m, m, models);
+  };
+
+  it('asks the critic again when its first answer does not fit', async () => {
+    (aiModule.generateText as jest.Mock)
+      .mockRejectedValueOnce(badShape())
+      .mockResolvedValueOnce({ output: { score: 9 } });
+
+    const critique = await twoModelRunner().critique('prompt', 'system');
+
+    expect(critique.score).toBe(9);
   });
 
   it('buildRunner computes correct costUsd using deterministic fixture rates', async () => {

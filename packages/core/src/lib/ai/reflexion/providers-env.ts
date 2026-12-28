@@ -4,6 +4,7 @@ import {
   type LanguageModel,
   type LanguageModelUsage,
 } from 'ai';
+import { withRetry } from '../call-guards';
 import {
   estimatePrefixTokens,
   GEMINI_CACHE_MIN_TOKENS,
@@ -294,12 +295,15 @@ export function buildRunner(
     async critique(prompt, system) {
       try {
         const opts = formatCacheOptions(system, prompt, models.critic);
-        const { output, usage } = await generateText({
-          model: critic,
-          output: Output.object({ schema: CritiqueSchema }),
-          ...opts,
+        const output = await withRetry(async () => {
+          const result = await generateText({
+            model: critic,
+            output: Output.object({ schema: CritiqueSchema }),
+            ...opts,
+          });
+          addUsage(result.usage, models.critic);
+          return result.output;
         });
-        addUsage(usage, models.critic);
         return output;
       } catch (error) {
         if (isHardApiFailure(error) && fallbackCritic) {
@@ -327,12 +331,15 @@ export function buildRunner(
           }
 
           const opts = formatCacheOptions(system, prompt, safeCriticId);
-          const { output, usage } = await generateText({
-            model: safeCriticModel,
-            output: Output.object({ schema: CritiqueSchema }),
-            ...opts,
+          const output = await withRetry(async () => {
+            const result = await generateText({
+              model: safeCriticModel,
+              output: Output.object({ schema: CritiqueSchema }),
+              ...opts,
+            });
+            addUsage(result.usage, safeCriticId);
+            return result.output;
           });
-          addUsage(usage, safeCriticId);
           return output;
         }
         throw error;

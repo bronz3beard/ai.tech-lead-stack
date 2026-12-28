@@ -13,6 +13,7 @@ import { runnerFromEnv } from '../providers-env';
 import type { ReflexionStateV2 } from '../schema';
 
 jest.mock('ai', () => ({
+  ...jest.requireActual('ai'),
   generateText: jest.fn(),
   Output: { object: jest.fn() },
 }));
