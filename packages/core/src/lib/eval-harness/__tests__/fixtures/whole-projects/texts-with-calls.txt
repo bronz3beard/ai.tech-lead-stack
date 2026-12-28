@@ -1,0 +1,50 @@
+=== app/asker.py
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install -r requirements.txt
+      - run: pytest tests
+--- requirements.txt
+openai
+pytest
+--- pytest.ini
+[pytest]
+pythonpath = .
+--- app/__init__.py
+--- app/asker.py
+from openai import OpenAI
+
+class Asker:
+    def __init__(self, client=None):
+        self.client = client or OpenAI()
+
+    def ask(self, question):
+        res = self.client.responses.create(model="gpt-4o-mini", input=question)
+        return res.output_text
+--- app/letter.py
+from app.asker import Asker
+
+def greeting(name):
+    return f"Dear {name}, {Asker().ask(name)}"
+
+def letter(name):
+    return greeting(name) + " Bye."
+>>> no test tick: Python, a replaced function that asks inside of a text
+--- tests/test_letter.py
+from app import letter
+
+def test_letter(monkeypatch):
+    monkeypatch.setattr(letter, "greeting", lambda name: "Dear Ann,")
+    assert letter.letter("Ann") == "Dear Ann, Bye."
+>>> test tick: Python, a function that asks inside of a text
+--- tests/test_letter.py
+from unittest.mock import patch
+from app import letter
+
+def test_letter():
+    with patch("app.asker.OpenAI") as client:
+        client.return_value.responses.create.return_value.output_text = "Hi."
+        assert letter.letter("Ann") == "Dear Ann, Hi. Bye."

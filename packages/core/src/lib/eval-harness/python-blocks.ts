@@ -62,6 +62,25 @@ export function stringsIn(
   return found;
 }
 
+/** Before the text of an f-string. */
+const FILLED = /[fF][a-zA-Z]?(["'])(?:\1\1)?$/;
+/** The code of a line with what fills its strings: `f"{ask(q)}!"`. */
+export function codeOf(
+  lexed: Pick<Lexed, 'strings'>,
+  { at, text }: Line
+): string {
+  let code = '';
+  for (const s of stringsIn(lexed, { at, text })) {
+    const from = s.at - at;
+    if (!FILLED.test(text.slice(Math.max(0, from - 5), from))) continue;
+    code += text.slice(code.length, from);
+    code += s.text
+      .replace(/\{\{|\}\}/g, '  ')
+      .replace(/(\{[^{}]*\})|[^\n]/g, (_, filled?: string) => filled ?? ' ');
+  }
+  return code + text.slice(code.length);
+}
+
 const HEAD = /^\s*(?:async\s+)?(def|class)\s+(\w+)/;
 
 /** The blocks of a file in source order; the first one is the file itself. */
