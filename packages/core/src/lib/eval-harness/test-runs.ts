@@ -63,13 +63,18 @@ interface Runner {
 interface Runs {
   scripts: { dir: string; name: string; isSure: boolean }[];
   runners: Runner[];
+  /** The other commands that may run something, and those that run a script in
+   * a folder that is not known. */
+  others: (Pick<Command, 'words' | 'isGuess'> & Pick<Runner, 'at'>)[];
   /** Another command that may run tests. */
   isUnclear: boolean;
+  /** There is more than was read. */
+  isCut: boolean;
   /** The answer for each test that was asked for. */
   known: Map<string, Answer>;
 }
 /** No real step runs more, or leads to more scripts and shell files. */
-const MAX_RUNNERS = 1_000;
+const MAX_COMMANDS = 1_000;
 const MAX_TEXTS = 1_000;
 
 /** `test`, `test:unit`, `run-tests.sh`, `e2e.spec.ts`; not `latest`. */
@@ -80,7 +85,9 @@ function readRuns(step: Step, { manifests, shellTexts }: Repo): Runs {
   const out: Runs = {
     scripts: [],
     runners: [],
+    others: [],
     isUnclear: false,
+    isCut: false,
     known: new Map(),
   };
   const seen = new Set<string>();
@@ -98,7 +105,6 @@ function readRuns(step: Step, { manifests, shellTexts }: Repo): Runs {
       isForTests: false,
     },
   ];
-  let isCut = false;
   // The list grows while it is read.
   for (const from of todo) {
     const { dir } = from;
@@ -115,15 +121,24 @@ function readRuns(step: Step, { manifests, shellTexts }: Repo): Runs {
           next.isSure,
         ]);
         if (seen.has(key)) return;
-        isCut ||= todo.length === MAX_TEXTS;
-        if (!isCut) todo.push(next);
+        out.isCut ||= todo.length === MAX_TEXTS;
+        if (!out.isCut) todo.push(next);
         seen.add(key);
+      };
+      const { words, isGuess } = c;
+      const addOther = () => {
+        if (runsNoOther(words)) return;
+        if (out.others.length < MAX_COMMANDS)
+          out.others.push({ words, isGuess, at });
+        else out.isCut = true;
       };
       if (c.call) {
         const { name } = c.call;
         // A script in a folder that a variable gives.
-        if (isPlaceUnknown(c.call, dir))
+        if (isPlaceUnknown(c.call, dir)) {
           out.isUnclear ||= from.isForTests || namesTests([name]);
+          addOther();
+        }
         const places = packagesRun({ manifests, dir, call: c.call });
         for (const m of places) {
           const isRun = isSure && !m.isMaybe;
@@ -159,16 +174,18 @@ function readRuns(step: Step, { manifests, shellTexts }: Repo): Runs {
         });
       }
       if (files.length > 0) return;
-      const runner = runnerOf(c.words);
+      const runner = runnerOf(words);
       const tests = runner && choiceOf(runner);
-      if (!runner) out.isUnclear ||= mayTest(c.words, from.isForTests);
-      else if (tests && out.runners.length < MAX_RUNNERS)
+      if (!runner) {
+        out.isUnclear ||= mayTest(words, from.isForTests);
+        addOther();
+      } else if (tests && out.runners.length < MAX_COMMANDS)
         out.runners.push({ name: runner.name, tests, at, isSure });
-      else out.isUnclear ||= !!tests;
+      else out.isCut ||= !!tests;
     };
     commandsIn(from).forEach(read);
   }
-  if (!isCut) return out;
+  if (!out.isCut) return out;
   const unsure = <T>(all: T[]) => all.map((x) => ({ ...x, isSure: false }));
   return {
     ...out,
@@ -357,7 +374,7 @@ export function namesTest({
 }
 
 /** Whether a runner takes the test `file`. */
-function takes(runner: Runner, file: string): Answer {
+export function takes(runner: Runner, file: string): Answer {
   const { name, tests, at, isSure } = runner;
   if (at === null) return 'maybe';
   const isIn = (folder: string) =>
@@ -393,12 +410,17 @@ const RUNS_ALL =
 const namesTests = (words: readonly string[]) =>
   words.some((w) => RUNS_ALL.test(programOf(w)) || NAMES_TESTS.test(w));
 
+/** Whether a command runs no other program. */
+function runsNoOther(words: readonly string[]): boolean {
+  const program = programOf(words[0]);
+  // `./scripts/test` is not the `test` of the shell.
+  return RUNS_NO_OTHER.has(program === 'test' ? words[0] : program);
+}
+
 /** Whether a command that is no known runner may run tests. */
 function mayTest(words: readonly string[], isForTests: boolean): boolean {
   const program = programOf(words[0]);
-  // `./scripts/test` is not the `test` of the shell.
-  const name = program === 'test' ? words[0] : program;
-  if (RUNS_NO_OTHER.has(name) || OTHER_LANGUAGE.test(name)) return false;
+  if (runsNoOther(words) || OTHER_LANGUAGE.test(program)) return false;
   // A script whose name is not known: `npm run $NAME`, `npm run test:*`.
   if (/^(?:npm|pnpm|yarn|bun)$/.test(program))
     return (

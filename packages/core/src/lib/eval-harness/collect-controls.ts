@@ -11,7 +11,6 @@ import {
   type Control,
   evalControls,
   evalNotes,
-  judgeFiles,
   promptTypeControls,
   testControls,
   typeControls,
@@ -23,6 +22,7 @@ import {
   ciGateNotes,
   hookControls,
 } from './detect-gates';
+import { evalRuns, JUDGE_KEY } from './eval-runs';
 import { importersOf, importGraph, mayImport, reaches } from './import-graph';
 import { limitsInput } from './input-limits';
 import type { Touchpoint } from './inventory-schema';
@@ -55,13 +55,17 @@ export function markJudges({
   manifests,
   graph = new Map(),
   sources = new Map(),
+  ...repository
 }: {
   touchpoints: readonly Touchpoint[];
   manifests: readonly Manifest[];
   graph?: ReadonlyMap<string, readonly string[]>;
   sources?: ReadonlyMap<string, ts.SourceFile>;
+  shellTexts?: ReadonlyMap<string, string>;
+  tests?: readonly string[];
 }): Touchpoint[] {
-  const judges = new Set(judgeFiles({ manifests }));
+  const runs = evalRuns({ key: JUDGE_KEY, manifests, sources, ...repository });
+  const judges = new Set(runs.flatMap((run) => run.entries));
   const importers = importersOf(graph);
   const others = importersOf(mayImport({ sources, manifests }));
   const isUsedByJudgesOnly = (file: string) =>
@@ -243,7 +247,10 @@ export function collectControls({
     manifests,
     graph,
     sources,
+    shellTexts,
+    tests,
   });
+  const evals = evalRuns({ manifests, sources, shellTexts, tests });
   const testsFound = testControls({
     touchpoints,
     graph,
@@ -267,7 +274,7 @@ export function collectControls({
   };
   const controls = [
     ...testsFound,
-    ...evalControls({ touchpoints, graph, manifests, sources }),
+    ...evalControls({ touchpoints, graph, evals, sources }),
     ...typeControls({
       touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
       sources,
@@ -281,7 +288,7 @@ export function collectControls({
   const notes = [
     ...unreadCiNotes({ touchpoints, meta }),
     ...ciGateNotes(gates),
-    ...evalNotes({ touchpoints, manifests, sources }),
+    ...evalNotes({ touchpoints, evals, sources }),
     ...typeNotes({ touchpoints, sources }),
     ...mcp.notes,
     ...safeguardNotes({ touchpoints, graph, sources }),

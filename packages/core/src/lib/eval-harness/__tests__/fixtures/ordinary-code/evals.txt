@@ -1,0 +1,114 @@
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- scripts/eval.ts
+import { summarise } from '../src/a';
+const cases = ['a'];
+for (const c of cases) console.log(await summarise(c));
+--- scripts/env.ts
+export {};
+--- package.json
+{"scripts":{"build":"tsc","eval":"@@"}}
+>>> met: tsx
+tsx scripts/eval.ts
+>>> met: tsx, without the ending
+tsx scripts/eval
+>>> met: tsx, again at each change
+tsx watch scripts/eval.ts
+>>> met: tsx, with a file before it
+tsx -r ./scripts/env.ts scripts/eval.ts
+>>> met: node with a loader
+node --env-file=.env --import tsx scripts/eval.ts
+>>> met: node with a file before it
+node --import ./scripts/env.ts scripts/eval.ts
+>>> met: ts-node
+ts-node scripts/eval.ts
+>>> met: ts-node with flags after the file
+ts-node --esm scripts/eval.ts --cases 3
+>>> met: ts-node with a project
+ts-node -P tsconfig.scripts.json scripts/eval.ts
+>>> met: vite-node
+vite-node scripts/eval.ts
+>>> met: bun
+bun scripts/eval.ts
+>>> met: bun run
+bun run scripts/eval.ts
+>>> met: deno
+deno run -A scripts/eval.ts
+>>> met: behind dotenv
+dotenv -e .env.local -- tsx scripts/eval.ts
+>>> met: behind cross-env
+cross-env NODE_ENV=test tsx scripts/eval.ts
+>>> met: behind another program that gives the settings
+doppler run -- tsx scripts/eval.ts
+>>> met: after a build
+tsc && tsx scripts/eval.ts
+>>> met: after another script
+npm run build && tsx scripts/eval.ts
+>>> met: the second of two files
+tsx scripts/env.ts && tsx scripts/eval.ts
+>>> met: its answer goes to a file and the screen
+tsx scripts/eval.ts | tee eval.log
+>>> met: in its folder
+cd scripts && tsx eval.ts
+>>> met: with a shell file
+bash scripts/eval.sh
+--- scripts/eval.sh
+#!/bin/sh
+npx tsx scripts/eval.ts "$@"
+>>> met: with another script
+npm run bench
+--- package.json
+{"scripts":{"eval":"npm run bench","bench":"tsx scripts/eval.ts"}}
+>>> met: the key evals
+--- package.json
+{"scripts":{"evals":"tsx scripts/eval.ts"}}
+>>> met: the key eval-summary
+--- package.json
+{"scripts":{"eval-summary":"tsx scripts/eval.ts"}}
+>>> met: the key eval:summary
+--- package.json
+{"scripts":{"eval:summary":"tsx scripts/eval.ts"}}
+>>> met: the key test:eval
+--- package.json
+{"scripts":{"test:eval":"tsx scripts/eval.ts"}}
+>>> gap: a script that only says so
+echo \"TODO evals\"
+>>> gap: a check of the code, with that key
+eslint .
+>>> gap: a script that names the file, but does not run it
+eslint scripts/eval.ts
+>>> gap: another file
+tsx scripts/env.ts
+--- scripts/eval.ts
+export {};
+>>> gap: only its types
+tsx scripts/eval.ts
+--- scripts/eval.ts
+import type { summarise } from '../src/a';
+console.log(1);
+>>> gap: only a comment
+tsx scripts/eval.ts
+--- scripts/eval.ts
+console.log('todo: import ../src/a');
+
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- evals/a.test.ts
+import { summarise } from '../src/a';
+it('s', async () => { await summarise('x'); });
+--- package.json
+{"scripts":{"eval":"@@"}}
+>>> met: jest on the folder of the evals
+jest evals
+>>> met: vitest on that folder
+vitest run evals
+>>> met: the test runner of node
+node --import tsx --test evals/*.test.ts
+>>> gap|unknown: jest on another folder
+jest e2e

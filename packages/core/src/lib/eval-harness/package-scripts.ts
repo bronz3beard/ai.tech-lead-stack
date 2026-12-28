@@ -1,8 +1,8 @@
 /**
  * `package.json` scripts as the control joins read them (plan E2b, E2c): one
- * level of `npm|pnpm|yarn [run] <name>` aliases, the entry file a `tsx` or
- * `node` command runs, and the `.sh` files a script calls. Pure: callers pass
- * the manifests and texts.
+ * level of `npm|pnpm|yarn [run] <name>` aliases, the files that `tsx`, `node`
+ * and the like run, and the `.sh` files a script calls. Pure: callers pass the
+ * manifests and texts.
  */
 import path from 'node:path';
 
@@ -29,7 +29,6 @@ export interface Manifest {
 
 /** A JavaScript or TypeScript file. */
 export const CODE_FILE = /\.(?:ts|tsx|mts|cts|js|mjs|cjs)$/;
-const SEPARATORS = new Set(['&&', '||', ';', '|']);
 
 /** A repo-relative path for `file` under `dir`, or null above the root. */
 export function under(dir: string, file: string): string | null {
@@ -155,26 +154,6 @@ export function packagesRun({
   const at = under(dir, folder ?? '');
   const own = at === null ? null : packageOf(manifests, `${at}/x`);
   return having.filter((m) => m.dir === own);
-}
-
-/** The first code file a `tsx` or `node` command in `text` runs; null for a
- * glob or when there is none. */
-export function entryFile({
-  dir,
-  text,
-}: {
-  dir: string;
-  text: string;
-}): string | null {
-  const tokens = text.split(/\s+/);
-  const start = tokens.findIndex((t) => t === 'tsx' || t === 'node');
-  if (start < 0) return null;
-  for (const token of tokens.slice(start + 1)) {
-    if (SEPARATORS.has(token)) return null;
-    if (token.startsWith('-') || !CODE_FILE.test(token)) continue;
-    return token.includes('*') ? null : under(dir, token);
-  }
-  return null;
 }
 
 /** A script, or a shell file with its path in `from`. */
@@ -324,24 +303,42 @@ const TAKES_WORD =
 const HAS_NO_FILE = /^(?:-[ecpm]|-pe|--(?:eval|print|test|cwd)|test)$/;
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|py|sh)$/;
 
-/** What `node a.mjs` and the like need: the program, and files loaded before
- * it. A name of a package (`-r dotenv/config`) is no file here. */
-function filesOf(words: readonly string[]): string[] {
+interface ProgramRun {
+  /** Files loaded before it: `--import ./env.mjs`. A name of a package
+   * (`-r dotenv/config`) is no file here. */
+  before: string[];
+  /** The program; none for a text (`-e`), a module or a choice of tests. */
+  file?: string;
+  /** The words after it. */
+  args: string[];
+  /** Behind another program that need not run it. */
+  isGuess: boolean;
+}
+
+/** What `node a.mjs` and the like run; null for another command. */
+export function programRun(words: readonly string[]): ProgramRun | null {
   // Also behind another program: `doppler run -- node x.mjs`.
   const at = words.findIndex((w) => RUNS_A_FILE.test(programOf(w)));
-  if (at < 0) return SOURCE_FILE.test(words[0]) ? [words[0]] : [];
-  const out: string[] = [];
+  const out: ProgramRun = {
+    before: [],
+    args: [],
+    isGuess: at > 0 && words[at - 1] !== '--',
+  };
+  if (at < 0)
+    return SOURCE_FILE.test(words[0])
+      ? { ...out, file: words[0], args: words.slice(1) }
+      : null;
   for (let i = at + 1; i < words.length; i += 1) {
     const word = words[i];
     if (HAS_NO_FILE.test(word)) break;
     if (TAKES_WORD.test(words[i - 1])) {
-      if (/^\.\.?\//.test(word)) out.push(word);
+      if (/^\.\.?\//.test(word)) out.before.push(word);
     } else if (
       !word.startsWith('-') &&
       (SOURCE_FILE.test(word) ||
         (word.includes('/') && NEEDS_NO_ENDING.test(programOf(words[at]))))
     )
-      return [...out, word];
+      return { ...out, file: word, args: words.slice(i + 1) };
   }
   return out;
 }
@@ -360,7 +357,8 @@ export function programFiles({
   return commandsIn({ text }).flatMap(({ words, file, folder, isGuess }) => {
     if (isGuess || folder === null || RUNS_NO_OTHER.has(programOf(words[0])))
       return [];
-    return (file ? [file] : filesOf(words))
+    const run = programRun(words);
+    return (file ? [file] : [...(run?.before ?? []), run?.file ?? []].flat())
       .filter((name) => !/[$*~{]|^\//.test(name))
       .flatMap((name) => under(path.posix.join(dir, folder), name) ?? []);
   });

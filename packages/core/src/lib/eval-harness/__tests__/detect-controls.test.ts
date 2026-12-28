@@ -2,12 +2,12 @@ import { parseSource } from '../ast';
 import {
   evalControls,
   evalNotes,
-  judgeFiles,
   promptTypeControls,
   testControls,
   typeControls,
   typeNotes,
 } from '../detect-controls';
+import { evalRuns, JUDGE_KEY } from '../eval-runs';
 import { importGraph } from '../import-graph';
 import type { TouchpointClass } from '../inventory-schema';
 import type { Manifest } from '../package-scripts';
@@ -46,6 +46,10 @@ const manifests: Manifest[] = [
   },
 ];
 
+const evals = evalRuns({ manifests });
+const judgeFiles = (input: Parameters<typeof evalRuns>[0]) =>
+  evalRuns({ key: JUDGE_KEY, ...input }).flatMap((run) => run.entries);
+
 describe('testControls', () => {
   it('attaches a test to every touchpoint whose file it reaches, two hops away', () => {
     expect(
@@ -69,7 +73,7 @@ describe('testControls', () => {
 describe('evalControls', () => {
   it('attaches an eval script whose entry reaches the touchpoint file', () => {
     expect(
-      evalControls({ touchpoints, graph, manifests, sources: new Map() })
+      evalControls({ touchpoints, graph, evals, sources: new Map() })
     ).toEqual([
       {
         id: 'CL-EVAL:package.json:eval',
@@ -87,15 +91,15 @@ describe('evalControls', () => {
       evalControls({
         touchpoints: own,
         graph,
-        manifests,
+        evals,
         sources: new Map(),
       })[0].attachedTo
     ).toEqual([]);
   });
 });
 
-describe('judgeFiles', () => {
-  it('lists the entry files of eval and audit scripts, sorted', () => {
+describe('evalRuns', () => {
+  it('lists the entry files of eval and audit scripts', () => {
     expect(judgeFiles({ manifests })).toEqual([
       'scripts/eval.ts',
       'scripts/judge.ts',
@@ -301,7 +305,7 @@ describe('evalControls for prompts', () => {
         tp('.claude/agents/a.md', 'prompt'),
       ],
       graph,
-      manifests,
+      evals,
       sources: new Map([[entry.fileName, entry]]),
     });
     expect(control.attachedTo).toEqual(['.ai/skills/s.md#generateText:1']);
@@ -346,7 +350,7 @@ describe('evalControls for prompts', () => {
     const text = `read(${strings.join(', ')});`;
     const input = {
       touchpoints: [{ ...tp('.ai/skills/s.md', 'prompt'), id: 's' }],
-      manifests,
+      evals,
       sources: new Map([[path, parseSource({ path, text })]]),
     };
     const [control] = evalControls({ ...input, graph });
@@ -379,7 +383,7 @@ describe('evalControls for prompts', () => {
     const path = 'scripts/eval.ts';
     const input = {
       touchpoints: [{ ...tp('.claude/skills/s/SKILL.md', 'prompt'), id: 's' }],
-      manifests,
+      evals,
       sources: new Map([
         [path, parseSource({ path, text: `read(${strings});` })],
       ]),
@@ -394,7 +398,7 @@ describe('evalControls for prompts', () => {
     const strings = Array.from({ length: 40_000 }, (_, i) => `'.ai/x/${i}.md'`);
     const input = {
       touchpoints: strings.map((_, i) => tp(`.ai/skills/${i}.md`, 'prompt')),
-      manifests,
+      evals,
       sources: new Map([
         [path, parseSource({ path, text: `[${strings.join()}]` })],
       ]),
@@ -421,7 +425,7 @@ describe('evalControls for prompts', () => {
     const [control] = evalControls({
       touchpoints: [{ ...tp('.ai/skills/s.md', 'prompt'), id: 's' }],
       graph,
-      manifests,
+      evals,
       sources: new Map(
         Object.entries(files).map(([path, text]) => [
           path,
@@ -455,13 +459,13 @@ describe('a root script that runs a package script with --filter', () => {
     const controls = evalControls({
       touchpoints: [],
       graph,
-      manifests: filtered,
+      evals: evalRuns({ manifests: filtered }),
       sources: new Map(),
     });
     expect(controls.map((c) => c.id)).toEqual([
       'CL-EVAL:apps/shop/package.json:tutor:eval',
     ]);
-    expect(judgeFiles({ manifests: filtered })).toEqual([
+    expect(judgeFiles({ manifests: filtered }).sort()).toEqual([
       'apps/shop/scripts/tutor-audit.ts',
       'apps/shop/scripts/tutor-eval.ts',
     ]);

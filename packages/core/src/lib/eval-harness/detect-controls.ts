@@ -7,16 +7,11 @@ import { declarationOf } from './classify-provider';
 import { nameOf } from './checks';
 import { callAt } from './detect-direct-calls';
 import { agentCommandsOf } from './detect-other';
+import type { EvalRun } from './eval-runs';
 import { reaches } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
-import {
-  entryFile,
-  expandAlias,
-  type Manifest,
-  scriptParts,
-  wordsOf,
-} from './package-scripts';
+import { type Manifest, scriptParts, wordsOf } from './package-scripts';
 import { namedIn, namesIn, placeOf } from './prompt-names';
 import { optionAt, valueOf } from './options';
 import { useOfResult } from './result-uses';
@@ -36,27 +31,10 @@ export interface Control {
 type Target = Pick<Touchpoint, 'id' | 'file' | 'class'>;
 type Graph = ReadonlyMap<string, readonly string[]>;
 
-export const EVAL_KEY = /(^|:)eval(:|$)/;
-export const JUDGE_KEY = /(^|:)(eval|audit)(:|$)/;
-
 export const manifestFile = (dir: string) =>
   dir ? `${dir}/package.json` : 'package.json';
 const codeTargets = (ts: readonly Target[]) =>
   ts.filter((t) => t.class !== 'prompt');
-
-/** The entry file of each script whose key matches `key`, one alias level. */
-function scriptEntries(manifests: readonly Manifest[], key: RegExp) {
-  return manifests.flatMap(({ dir, scripts }) =>
-    Object.keys(scripts)
-      .filter((k) => key.test(k))
-      .sort()
-      .flatMap((k) => {
-        const text = expandAlias({ manifests, dir, text: scripts[k] });
-        const entry = entryFile({ dir, text });
-        return entry ? [{ dir, key: k, entry }] : [];
-      })
-  );
-}
 
 /** One `CL-TEST` per test file that reaches at least one touchpoint file. */
 export function testControls({
@@ -86,45 +64,34 @@ export function testControls({
   });
 }
 
-/** The eval scripts with the strings their entry file has or imports. */
-function evalEntries({
-  manifests,
-  sources,
-}: {
-  manifests: readonly Manifest[];
-  sources: ReadonlyMap<string, ts.SourceFile>;
-}) {
-  return scriptEntries(manifests, EVAL_KEY).map((e) => {
-    return { ...e, literals: namesIn(sources.get(e.entry), sources) };
-  });
-}
-
-/** One `CL-EVAL` per eval script with an entry file. It covers the code
- * touchpoints its entry reaches (never one inside the entry itself) and the
- * prompts its strings name. */
+/** One `CL-EVAL` per eval script that runs a file. It covers the code
+ * touchpoints that the file reaches (never one inside the file itself) and the
+ * prompts that its strings, or those it imports, name. */
 export function evalControls({
   touchpoints,
   graph,
-  manifests,
+  evals,
   sources,
 }: {
   touchpoints: readonly Target[];
   graph: Graph;
-  manifests: readonly Manifest[];
+  evals: readonly EvalRun[];
   sources: ReadonlyMap<string, ts.SourceFile>;
 }): Control[] {
-  const entries = evalEntries({ manifests, sources });
-  return entries.map(({ dir, key, entry, literals }) => {
+  return evals.map(({ dir, key, entries }) => {
+    const names = entries.map((e) => namesIn(sources.get(e), sources));
     const hit = touchpoints.filter((t) =>
       t.class === 'prompt'
-        ? namedIn(literals, t.file) === 'prompt'
-        : t.file !== entry && reaches({ graph, from: entry, to: t.file })
+        ? names.some((texts) => namedIn(texts, t.file) === 'prompt')
+        : entries.some(
+            (e) => e !== t.file && reaches({ graph, from: e, to: t.file })
+          )
     );
     return {
       id: `CL-EVAL:${manifestFile(dir)}:${key}`,
       rung: 'CL-EVAL',
       file: manifestFile(dir),
-      evidence: `"${key}" runs ${entry}`,
+      evidence: `"${key}" runs ${entries.join(', ')}`,
       attachedTo: hit.map((t) => t.id).sort(),
     };
   });
@@ -134,13 +101,19 @@ export function evalControls({
  * run every prompt there, or read one. */
 export function evalNotes({
   touchpoints,
-  ...input
+  evals,
+  sources,
 }: {
   touchpoints: readonly Target[];
-  manifests: readonly Manifest[];
+  evals: readonly EvalRun[];
   sources: ReadonlyMap<string, ts.SourceFile>;
 }): Note[] {
-  const entries = evalEntries(input);
+  const entries = evals.flatMap((run) =>
+    run.entries.map((entry) => ({
+      entry,
+      literals: namesIn(sources.get(entry), sources),
+    }))
+  );
   return touchpoints
     .filter((t) => t.class === 'prompt')
     .flatMap((t) =>
@@ -152,13 +125,6 @@ export function evalNotes({
           .map((e) => e.entry),
       })
     );
-}
-
-/** Entry files of eval and audit scripts: touchpoints there are judges. */
-export function judgeFiles({ manifests }: { manifests: readonly Manifest[] }) {
-  return [
-    ...new Set(scriptEntries(manifests, JUDGE_KEY).map((e) => e.entry)),
-  ].sort();
 }
 
 type Call = Pick<
