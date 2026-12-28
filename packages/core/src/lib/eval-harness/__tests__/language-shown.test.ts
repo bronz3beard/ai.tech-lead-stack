@@ -93,6 +93,10 @@ const FORMS: Record<string, { judges: string[]; shows: string[] }> = {
   Go: {
     judges: [
       'switch † {\n  case ask.Refund:\n    right++\n  default:\n    wrong++\n  }',
+      // Two answers in one call: how far are they apart?
+      'a := †\n  d := compare(a, a)\n  fmt.Println(d)',
+      // Or how far is one from something else?
+      'n := points(†, want)\n  fmt.Println(n)',
     ],
     shows: [
       'switch a := †; a {\n  case ask.Refund:\n    fmt.Println("refund")\n  default:\n    fmt.Println(a)\n  }',
@@ -112,18 +116,26 @@ const FORMS: Record<string, { judges: string[]; shows: string[] }> = {
       'when (†) {\n  Label.REFUND -> right++\n  else -> wrong++\n}',
       'when (val a = †) {\n  is Label.Refund -> right += 1\n  else -> error("$a")\n}',
     ],
-    shows: ['when (val a = †) {\n  null -> missing++\n  else -> println(a)\n}'],
+    shows: [
+      'when (val a = †) {\n  null -> missing++\n  else -> println(a)\n}',
+      'val a = † ?: throw IllegalStateException("no answer")\nprintln(a)',
+      'val a = † ?: error("no answer")\nprintln(a)',
+    ],
   },
   'C#': {
     judges: [
       'switch (†) {\n  case Label.Refund:\n    right++;\n    break;\n  default:\n    wrong++;\n    break;\n}',
       'right += † switch { Label.Refund => 1, _ => 0 }',
     ],
-    shows: ['switch (†) {\n  case null:\n    missing++;\n    break;\n}'],
+    shows: [
+      'switch (†) {\n  case null:\n    missing++;\n    break;\n}',
+      'var a = † ?? throw new Exception("no answer");\nConsole.WriteLine(a)',
+    ],
   },
   PHP: {
     judges: [
       'match (†) {\n  Label::Refund => $right++,\n  default => $wrong++,\n}',
+      '$all = [†];\n$right = array_filter($all, fn($a) => $a === "Paris");\necho count($right)',
     ],
     shows: [
       "match (†) {\n  Label::Refund => print('refund'),\n  default => print('other'),\n}",
@@ -146,6 +158,7 @@ const FORMS: Record<string, { judges: string[]; shows: string[] }> = {
     judges: [
       'guard case .refund = † else { fatalError("wrong") }',
       'if case .refund = † { right += 1 }',
+      'let ok = †.isRefund\nprint(ok)',
       'switch † {\ncase .refund: right += 1\ndefault: wrong += 1\n}',
     ],
     shows: [
@@ -410,6 +423,26 @@ it.each([
   const units = unitsOf([{ file, text }]);
   const asked = [{ file, at: text.indexOf('ask'), name: 'ask' }];
   expect(timeOf(() => onlyShows({ units, asked }))).toBeLessThan(8_000);
+});
+it('gives up on answers that go up through hundreds of names', () => {
+  const steps = Array.from(
+    { length: 4_000 },
+    (_, i) => `  x${i} = x${i + 1}\n`
+  );
+  const text = `for {\n${steps.join('')}  x4000 = ask(1)\n}\n`;
+  const units = unitsOf([{ file: 'e.go', text }]);
+  const asked = [{ file: 'e.go', at: text.indexOf('ask'), name: 'ask' }];
+  const shows = () => expect(onlyShows({ units, asked })).toBe(true);
+  expect(timeOf(shows)).toBeLessThan(8_000);
+});
+it('cannot tell what an eval with a million signs does', () => {
+  const judge = (more: string) => {
+    const text = `if ask(1) != "a" {\n  wrong++\n}\n${more}`;
+    const units = unitsOf([{ file: 'e.go', text }]);
+    return onlyShows({ units, asked: [{ file: 'e.go', at: 3, name: 'ask' }] });
+  };
+  expect(judge('')).toBe(false);
+  expect(judge('x := 1\n'.repeat(150_000))).toBe(true);
 });
 it('stays fast on an answer that goes through thousands of names', () => {
   const steps = Array.from({ length: 8_000 }, (_, i) => `x${i + 1} := x${i}\n`);

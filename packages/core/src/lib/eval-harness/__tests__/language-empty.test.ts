@@ -48,6 +48,8 @@ const CHECKS: Record<
       'if ("".equals(q)) return "";',
       'if (MIN > q.length()) return "";',
       'if (!!q.isEmpty()) return "";',
+      // It belongs to the statement that asks.
+      'if (!q.isBlank())',
     ],
     goesOn: [
       'if (q.length() > 4000) throw new TooLong();',
@@ -62,6 +64,8 @@ const CHECKS: Record<
       'if (tokens(q) > MAX) throw new TooLong();',
       'if (MAX - tokens(q) < 0) throw new TooLong();',
       'if (!!!q.isEmpty()) return "";',
+      'int n = count(q);\nif (n > MAX) throw new TooLong();',
+      'if (q.isBlank())',
     ],
   },
   Kotlin: {
@@ -312,6 +316,23 @@ it.each(['!', '!(', ' ', 'not ', '- '])(
     expect(timeOf(stops)).toBeLessThan(8_000);
   }
 );
+describe('a function that nobody can read to its end', () => {
+  const stopsIn = (text: string) =>
+    stopsOf({ code: codeFor('a.go', text), at: text.indexOf('q(x)') }).length;
+  it('may end for each of the three kinds when it is too long', () => {
+    const long = (n: number) =>
+      stopsIn(`func ask(x string) {\n${'a = 1\n'.repeat(n)}q(x)\n}\n`);
+    expect(long(3_000)).toBe(0);
+    expect(long(4_000)).toBe(3);
+  });
+  it('may end when it asks one more, thousands of times', () => {
+    const next = (_: unknown, i: number) =>
+      `func a${i}(x string) error {\nreturn a${i + 1}(x)\n}\n`;
+    const all = Array.from({ length: 4_000 }, next).join('');
+    const head = 'func ask(x string) {\nif err := a0(x); err != nil {\nreturn';
+    expect(stopsIn(`${head}\n}\nq(x)\n}\n${all}`)).toBe(2);
+  });
+});
 it('stays fast on helpers of a test that ask each other again and again', () => {
   const helper = (name: string, by: string) =>
     `void ${name}(String x) {\n${`${by}(x);\n`.repeat(45)}}\n`;

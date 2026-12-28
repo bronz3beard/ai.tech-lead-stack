@@ -89,7 +89,6 @@ const LITERAL =
 const ASKS = new RegExp(`${COMPARES.source}|&&|\\|`);
 /** `answer.isEmpty` */
 const LOOKS_AT = /_answer(?:\.\w+)*\.(?:is|has)[A-Z_]\w*/;
-const STOPS = /\b(?:throw|raise|panic|die|abort)\b/;
 const TAKES_APART =
   /^(?:let\b[^=]*=\s*|return\s+)?(?:case|match|switch|when)\b|\bswitch\s*(?:\{\}|$)/;
 /** A form that wants one certain answer: a written text, a number, a pinned name
@@ -502,7 +501,6 @@ export function onlyShows({
     if (
       (!isLoop && COMPARES.test(text)) ||
       LOOKS_AT.test(text) ||
-      STOPS.test(text) ||
       (/^(?:ruby|elixir)$/.test(syntax) && /_answer(?:\.\w+)*\?/.test(text))
     )
       return true;
