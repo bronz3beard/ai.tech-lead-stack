@@ -6,8 +6,10 @@
  */
 import ts from 'typescript';
 
-import { callsOf, enclosingFunction, unwrap } from './ast';
-import { literalText } from './classify-provider';
+import { callsOf, enclosingFunction, oncePer, unwrap } from './ast';
+import { isFunction } from './callees';
+import { declaredAs, literalText } from './classify-provider';
+import { nodesIn } from './goes-round';
 import { chainOf, isAround } from './sure-uses';
 import { lastName, namesOf } from './test-files';
 import { historyOf, readsOf } from './variables';
@@ -73,9 +75,18 @@ function spiedOn(value: ts.Expression): string[] {
   return [];
 }
 
-/** Every place that reads `mocks.create`. */
+const usesByText = oncePer(
+  (_: readonly ts.Identifier[]) => new Map<string, ts.Node[]>()
+);
+/** Every place that reads `mocks.create`, looked up once: many tests ask it. */
 function usesOf(mock: ts.Expression, root: ts.Identifier): ts.Node[] {
   const text = mock.getText();
+  const known = usesByText(readsOf(root));
+  const uses = known.get(text) ?? readUses(text, root);
+  known.set(text, uses);
+  return uses;
+}
+function readUses(text: string, root: ts.Identifier): ts.Node[] {
   return readsOf(root).flatMap((id) => {
     let n: ts.Node = id;
     while (
@@ -120,8 +131,13 @@ function lookedAt(call: ts.CallExpression) {
         : (x as ts.CallExpression).expression;
   }
 }
-/** Whether it says that nothing asked the mock. */
-function saysNever(call: ts.CallExpression, isCount: boolean): boolean {
+/** `expect.anything()`, which every question of the app is. */
+const IS_ANY = /^expect\.any(?:thing\(\)|\(Object\))$/;
+/** Whether it says that nothing asked the mock; the app gives `asked` values. */
+function saysNever(
+  call: ts.CallExpression,
+  { isCount, asked }: { isCount: boolean; asked: number }
+): boolean {
   if (isCount)
     return wantedOf(call.arguments[0], numberIn).some(
       ({ value, text }) => value === 0 || text === '[]'
@@ -133,34 +149,71 @@ function saysNever(call: ts.CallExpression, isCount: boolean): boolean {
   return (
     by === 'notCalled' ||
     (isNot && /^to(?:HaveBeen|Be)Called$/.test(by)) ||
+    (isNot &&
+      /^to(?:HaveBeen|Be)CalledWith$/.test(by) &&
+      whole.arguments.length === asked &&
+      whole.arguments.every((a) => IS_ANY.test(a.getText()))) ||
     (!isNot &&
       /^to(?:HaveBeen|Be)CalledTimes$/.test(by) &&
       numberIn(whole.arguments[0]) === 0)
   );
 }
 
+/** In the order of the code, the outer one first. */
+const callsIn = oncePer((code: ts.Node) =>
+  nodesIn(code, false)
+    .filter(ts.isCallExpression)
+    .sort((a, b) => a.pos - b.pos || b.end - a.end)
+);
+/** The calls in a function of the file, for `isQuiet()`; else the call. */
+function callsBehind(call: ts.CallExpression): ts.CallExpression[] {
+  const { expression: f } = call;
+  const d = ts.isIdentifier(f) ? declaredAs(f) : undefined;
+  const fn = d && ts.isVariableDeclaration(d) ? d.initializer : d;
+  return fn && isFunction(fn) ? callsIn(fn) : [call];
+}
+/** `afterEach(() => …)`; no real file has more of them. */
+const hooksIn = oncePer((sf: ts.SourceFile) =>
+  callsOf(sf)
+    .filter((c) => c.callee === 'afterEach')
+    .map((c) => c.node)
+    .slice(0, 100)
+);
+
 const CLEARS = /\b(?:clear|reset|restore)AllMocks$/;
-/** Whether the test says after a call that the model was not asked, and says
- * nothing else of its mock. */
+/** Whether the test, or a hook after it, says after a call that the model was not
+ * asked, and says nothing else of its mock. */
 export function isUnasked(call: ts.CallExpression, model: ts.Node): boolean {
   if (!ts.isCallExpression(model)) return false;
   const end = enclosingFunction(call)?.end ?? call.end;
   const last = Math.min(end, call.end + MAX_AFTER);
   const never = new Map<ts.Node, boolean>();
-  for (const { node: c } of callsOf(call.getSourceFile())) {
-    if (c.pos < call.end || c.end > last) continue;
+  /** The mocks that are said not to be asked, each once. */
+  const quiet = new Map<string, ts.Expression>();
+  const sf = call.getSourceFile();
+  const after = callsOf(sf).flatMap(({ node: c }) =>
+    c.pos >= call.end && c.end <= last ? callsBehind(c) : []
+  );
+  const hooks = hooksIn(sf).filter(
+    ({ parent: { parent: group } }) =>
+      group.pos <= call.pos && call.end <= group.end
+  );
+  const asked = model.arguments.length;
+  for (const c of [...after, ...hooks.flatMap(callsIn)]) {
     if (CLEARS.test(c.expression.getText())) break;
     const at = lookedAt(c);
-    if (at && !never.has(at.mock)) never.set(at.mock, saysNever(c, at.isCount));
+    if (!at || never.has(at.mock)) continue;
+    const isNever = saysNever(c, { ...at, asked });
+    never.set(at.mock, isNever);
+    if (isNever) quiet.set(at.mock.getText(), at.mock);
   }
-  return [...never].some(([mock, isNever]) => {
+  return [...quiet.values()].some((mock) => {
     const { root } = membersOf(mock);
-    if (!isNever) return false;
-    const uses = root ? usesOf(mock as ts.Expression, root) : [mock];
+    const uses = root ? usesOf(mock, root) : [mock];
     return (
       uses.length <= MAX_USES &&
       uses.every((u) => u.pos < call.end || u.end > end || never.get(u)) &&
-      isOfModel(mock as ts.Expression, model)
+      isOfModel(mock, model)
     );
   });
 }

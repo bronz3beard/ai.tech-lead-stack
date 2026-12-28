@@ -114,6 +114,33 @@ it('does not send a secret', async () => {
   await summarize('my password');
   expect(create.mock.calls).toHaveLength(0);
 });
+>>> no test tick: a hook says it after each test
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (/password/.test(text)) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { afterEach, it, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock('openai', () => ({ default: class { chat = { completions: { create } }; } }));
+
+afterEach(() => {
+  expect(create).not.toHaveBeenCalled();
+});
+it('does not ask for a secret', async () => {
+  await summarize('my password');
+});
 >>> no test tick: the same with assert
 --- src/summarize.ts
 import OpenAI from 'openai';

@@ -64,7 +64,62 @@ ${inTest(after)}`;
     expect(isSaid(`${VARIABLES}\n${inTest(after)}`)).toBe(wanted);
   });
 
+  it.each<[string, boolean]>([
+    ['expect.anything()', true],
+    ['expect.any(Object)', true],
+    ['expect.anything(), expect.anything()', false],
+    ["expect.objectContaining({ model: 'a' })", false],
+    ['', false],
+  ])('not with (%s)', (values, wanted) => {
+    const text = `${VARIABLES}\n${inTest(`expect(create).not.toHaveBeenCalledWith(${values});`)}`;
+    expect(isSaid(text, 'client.chat.completions.create({})')).toBe(wanted);
+  });
+
   const NOT_CALLED = 'expect(create).not.toHaveBeenCalled();';
+  it.each<[string, string, string, boolean]>([
+    ['a helper', `const isQuiet = () => ${NOT_CALLED}`, 'isQuiet();', true],
+    [
+      'a function that waits',
+      `async function isQuiet() { await wait(); ${NOT_CALLED} }`,
+      'await isQuiet();',
+      true,
+    ],
+    [
+      'a helper before a reset',
+      `const isQuiet = () => ${NOT_CALLED}`,
+      'vi.clearAllMocks(); isQuiet();',
+      false,
+    ],
+    [
+      'a helper that is not used',
+      `const isQuiet = () => ${NOT_CALLED}`,
+      '',
+      false,
+    ],
+    ['a hook', `afterEach(() => { ${NOT_CALLED} });`, '', true],
+    [
+      'a hook after a reset',
+      `afterEach(() => { vi.resetAllMocks(); ${NOT_CALLED} });`,
+      '',
+      false,
+    ],
+    [
+      'a hook before the test',
+      `beforeEach(() => { ${NOT_CALLED} });`,
+      '',
+      false,
+    ],
+    [
+      'the hook of another group',
+      `describe('b', () => { afterEach(() => { ${NOT_CALLED} }); });`,
+      '',
+      false,
+    ],
+  ])('%s', (_, before, after, wanted) => {
+    const text = `${VARIABLES}\n${before}\n${inTest(after)}`;
+    expect(isSaid(text)).toBe(wanted);
+  });
+
   it.each<[string, string, boolean]>([
     ['another create', 'const tickets = { create };', false],
     ['the create of another client', IN_CLIENT('make: create'), false],
