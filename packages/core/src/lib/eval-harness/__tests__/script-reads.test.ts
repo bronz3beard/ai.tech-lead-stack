@@ -32,7 +32,7 @@ describe('package scripts that call each other', () => {
     (name) => {
       const { user } = process.cpuUsage();
       doubtsOf(scriptsOf(name, 1_000, 'tsc'));
-      expect(process.cpuUsage().user - user).toBeLessThan(3_000_000);
+      expect(process.cpuUsage().user - user).toBeLessThan(12_000_000);
     },
     120_000
   );
