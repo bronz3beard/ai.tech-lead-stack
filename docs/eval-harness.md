@@ -817,13 +817,31 @@ because `merge` exits 2 with no pass files. Per place:
    that starts there, and for a value without quotes there. It also stands for
    each key of a known form, the name and password in front of the `@` of an
    address, each run of 16 or more letters and digits that looks random, and
-   each line of a private key; the code around it stays, and so does what only
-   reads a secret, such as `process.env.API_KEY`. This is a help, not a promise:
-   what still shows is a short key that nothing names (`new Client('…')`,
-   `mytool -p …`), one behind a name with no `=` or `:` (`ENV KEY …`, `.netrc`,
-   an XML tag), and, in code, one without quotes that is all letters or all
-   digits (a YAML, TOML or INI file has no variables, so there it is blanked).
+   each line of a private key. What only reads a secret stays, such as
+   `process.env.API_KEY`, and so does the other code around it, with these
+   exceptions: behind such a name a value without quotes that holds a digit or a
+   sign goes too, also when it is a variable, a type or a sum
+   (`apiKey = oauth2Client`, `maxTokens: 4096*2`); a commit hash looks like a
+   random run; and in a YAML, TOML or INI file the rest of the line goes.
+
+   This is a help, not a promise. What still shows:
+
+   - a value shorter than six characters, unless a flag such as `--token` is in
+     front of it;
+   - a short key that nothing names (`new Client('…')`, `jwt.verify(t, '…')`,
+     `mytool -p …`), and now and then a long one that happens to look like
+     words;
+   - an ID in the form of a UUID that nothing names;
+   - one that stands before its name (`'…' === password`), two lines or more
+     below it (`name: API_KEY`, a comment, `value: …`), or in a map over several
+     lines (`passwords = {`, then `prod: '…'`);
+   - one behind a name with no `=` or `:` (`ENV KEY …`, `.netrc`, an XML tag);
+   - in code, one without quotes that is all letters or all digits or holds a
+     `(`, and the part of one that comes after a `&`, a `;` or a `,` (a YAML,
+     TOML or INI file has no variables, so there all of it is blanked).
+
    So keep secrets out of your code.
+
 2. A model answers it as a **plain completion with no tools** and the answer is
    saved as `<slug>.answer.txt`. `ollama run <model> < <prompt> > <answer>` has
    no tool interface, so it proves this (LR5); on any other host the report says
