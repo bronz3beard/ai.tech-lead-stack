@@ -15,4 +15,5 @@ export const PROMPTS = [
   '.ai/pm-skills/pm-progress-translator.md',
   '.ai/pm-skills/pm-risk-detector.md',
   '.ai/pm-skills/pm-story-augmenter.md',
+  '.ai/pm-skills/pm-task-specifier.md',
 ];
