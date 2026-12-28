@@ -36,6 +36,9 @@ const CALL_CLASSES: ReadonlySet<TouchpointClass> = new Set([
   'embedding',
 ] as const);
 
+/** A judge is the check itself: it needs no eval or judge of its own. */
+const NOT_FOR_JUDGES: readonly string[] = ['CL-EVAL', 'CL-JUDGE'];
+
 /** Added for any class with blast radius 1 or more. */
 export const BLAST_REQUIRED: readonly string[] = ACT;
 
@@ -203,6 +206,9 @@ export function requiredFor({
   ]);
   const rungs = ladder.rungs
     .filter((r) => wanted.has(r.id))
+    .filter(
+      (r) => touchpoint.role !== 'judge' || !NOT_FOR_JUDGES.includes(r.id)
+    )
     .sort((a, b) => a.order - b.order);
   return {
     required: rungs.filter((r) => r.status === 'active').map((r) => r.id),

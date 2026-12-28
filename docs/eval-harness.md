@@ -385,6 +385,9 @@ is listed next to the touchpoint as unvetted and never counts against it (so
 | any class with blast 1 or more              | adds `CL-TYPE`, `CL-GATE`, `CL-CAPABILITY` |
 | LR7 applies                                 | adds `CL-TYPE`                             |
 
+A [judge](#the-judge-rule) (a call inside an eval or audit script) is the check
+itself, so it needs no `CL-EVAL` and no `CL-JUDGE` of its own.
+
 **LR7** applies to a touchpoint on a `local` model, a `dynamic` one with a local
 candidate, or a literal `modelId` that looks small: it contains `haiku`, `nano`
 or `flash-lite`, has `mini` as a whole dash-separated part, or has a size tag of
