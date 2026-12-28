@@ -1,0 +1,536 @@
+=== INPUT a.py
+from openai import OpenAI
+SYSTEM = "You help."
+def ask(q: str, n: int):
+    CHECK
+    return OpenAI().responses.create(model="m", instructions=SYSTEM, input=q)
+
+=== INPUT a.rb
+require "openai"
+def ask(q)
+  CHECK
+  client.chat(parameters: { model: "m", messages: [{ role: "user", content: q }] })
+end
+
+=== INPUT a.ex
+defmodule Ask do
+  def ask(q) do
+    CHECK
+    Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: q})
+  end
+end
+
+=== INPUT a.go
+package ask
+import "github.com/openai/openai-go"
+func Ask(ctx context.Context, c openai.Client, q string) error {
+	CHECK
+	_, err := c.Responses.New(ctx, openai.Params{Input: q})
+	return err
+}
+
+=== INPUT A.java
+import com.openai.client.OpenAIClient;
+class Asker {
+  Response ask(OpenAIClient client, String q) {
+    CHECK
+    return client.responses().create(Params.builder().model("m").input(q).build());
+  }
+}
+
+=== INPUT a.kt
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): Response {
+  CHECK
+  return client.responses().create(Params.builder().model("m").input(q).build())
+}
+
+=== INPUT A.cs
+using OpenAI.Chat;
+class Asker {
+  Task<ChatCompletion> Ask(ChatClient client, string q) {
+    CHECK
+    return client.CompleteChatAsync(q);
+  }
+}
+
+=== INPUT a.php
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q) {
+  CHECK
+  return $client->chat()->create(['model' => 'm', 'messages' => [['role' => 'user', 'content' => $q]]]);
+}
+
+=== INPUT a.rs
+use async_openai::Client;
+async fn ask(client: &Client, q: &str) -> Result<Response, Error> {
+    CHECK
+    client.responses().create(Args::default().model("m").input(q).build()?).await
+}
+
+=== INPUT a.swift
+func ask(_ q: String) async throws -> Data {
+  CHECK
+  var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+  request.httpBody = try JSONSerialization.data(withJSONObject: ["model": "m", "input": q])
+  return try await URLSession.shared.data(for: request).0
+}
+
+=== INPUT a.dart
+import 'package:dart_openai/dart_openai.dart';
+Future<Object> ask(String q) async {
+  CHECK
+  return http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': q}));
+}
+
+=== NAME a.py
+from openai import OpenAI
+def ask(CHECK):
+    if len(CHECK) > 4000: raise ValueError("long")
+    return OpenAI().responses.create(model="m", input=CHECK)
+
+=== TYPE a.py
+from openai import OpenAI
+def ask(CHECK):
+    if len(q) > 4000: raise ValueError("long")
+    return OpenAI().responses.create(model="m", input=q)
+
+=== TYPE a.php
+<?php
+use OpenAI\Client;
+function ask(Client $client, CHECK) {
+  if (strlen($q) > 4000) { throw new TooLong(); }
+  return $client->chat()->create(['model' => 'm', 'messages' => [['role' => 'user', 'content' => $q]]]);
+}
+
+=== TYPE A.java
+import com.openai.client.OpenAIClient;
+class Asker {
+  Response ask(OpenAIClient client, CHECK) {
+    if (q.length() > 4000) throw new TooLong();
+    return client.responses().create(Params.builder().model("m").input(q).build());
+  }
+}
+
+=== TYPE a.rs
+use async_openai::Client;
+async fn ask(client: &Client, CHECK) -> Result<Response, Error> {
+    if q.len() > 4000 { return Err(Error::Long); }
+    client.responses().create(Args::default().model("m").input(q).build()?).await
+}
+
+=== TYPE a.go
+package ask
+import "github.com/openai/openai-go"
+func Ask(ctx context.Context, c openai.Client, CHECK) error {
+	if len(q) > 4000 { return errLong }
+	_, err := c.Responses.New(ctx, openai.Params{Input: q})
+	return err
+}
+
+=== TYPE A.cs
+using OpenAI.Chat;
+class Asker {
+  Task<ChatCompletion> Ask(ChatClient client, CHECK) {
+    if (q.Length > 4000) throw new TooLong();
+    return client.CompleteChatAsync(q);
+  }
+}
+
+=== TYPE a.kt
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, CHECK): Response {
+  if (q.length > 4000) throw TooLong()
+  return client.responses().create(Params.builder().model("m").input(q).build())
+}
+
+=== MORE a.py
+from openai import OpenAI
+def ask(q: str, CHECK):
+    if len(q) > 4000: raise ValueError("long")
+    return OpenAI().responses.create(model="m", input=f"{n} {q}")
+
+=== MORE a.go
+package ask
+import "github.com/openai/openai-go"
+func Ask(ctx context.Context, c openai.Client, q string, CHECK) error {
+	if len(q) > 4000 { return errLong }
+	_, err := c.Responses.New(ctx, openai.Params{Input: fmt.Sprintf("%d %s", n, q)})
+	return err
+}
+
+=== MORE A.java
+import com.openai.client.OpenAIClient;
+class Asker {
+  Response ask(OpenAIClient client, String q, CHECK) {
+    if (q.length() > 4000) throw new TooLong();
+    return client.responses().create(Params.builder().model("m").input(n + q).build());
+  }
+}
+
+=== MORE a.rs
+use async_openai::Client;
+async fn ask(client: &Client, q: &str, CHECK) -> Result<Response, Error> {
+    if q.len() > 4000 { return Err(Error::Long); }
+    client.responses().create(Args::default().model("m").input(format!("{} {}", n, q)).build()?).await
+}
+
+=== MORE A.cs
+using OpenAI.Chat;
+class Asker {
+  Task<ChatCompletion> Ask(ChatClient client, string q, CHECK) {
+    if (q.Length > 4000) throw new TooLong();
+    return client.CompleteChatAsync($"{n} {q}");
+  }
+}
+
+=== MORE a.kt
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, CHECK): Response {
+  if (q.length > 4000) throw TooLong()
+  return client.responses().create(Params.builder().model("m").input("$n $q").build())
+}
+
+=== SENT a.py
+from openai import OpenAI
+def ask(q):
+    if len(q) > 4000: raise ValueError("long")
+    return OpenAI().responses.create(model="m", input=CHECK)
+
+=== SENT a.go
+package ask
+import "github.com/openai/openai-go"
+func Ask(ctx context.Context, c openai.Client, q string) error {
+	if len(q) > 4000 { return errLong }
+	_, err := c.Responses.New(ctx, openai.Params{Input: CHECK})
+	return err
+}
+
+=== SENT A.java
+import com.openai.client.OpenAIClient;
+class Asker {
+  Response ask(OpenAIClient client, String q) {
+    if (q.length() > 4000) throw new TooLong();
+    return client.responses().create(Params.builder().model("m").input(CHECK).build());
+  }
+}
+
+=== SENT a.kt
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): Response {
+  if (q.length > 4000) throw TooLong()
+  return client.responses().create(Params.builder().model("m").input(CHECK).build())
+}
+
+=== SENT A.cs
+using OpenAI.Chat;
+class Asker {
+  Task<ChatCompletion> Ask(ChatClient client, string q) {
+    if (q.Length > 4000) throw new TooLong();
+    return client.CompleteChatAsync(CHECK);
+  }
+}
+
+=== SENT a.php
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q) {
+  if (strlen($q) > 4000) { throw new TooLong(); }
+  return $client->chat()->create(['model' => 'm', 'messages' => [['role' => 'user', 'content' => CHECK]]]);
+}
+
+=== SENT a.rs
+use async_openai::Client;
+async fn ask(client: &Client, q: &str) -> Result<Response, Error> {
+    if q.len() > 4000 { return Err(Error::Long); }
+    client.responses().create(Args::default().model("m").input(CHECK).build()?).await
+}
+
+=== SENT a.rb
+require "openai"
+def ask(q)
+  raise "long" if q.length > 4000
+  client.chat(parameters: { model: "m", messages: [{ role: "user", content: CHECK }] })
+end
+
+=== SENT a.ex
+defmodule Ask do
+  def ask(q) do
+    if String.length(q) > 4000, do: raise("long")
+    Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: CHECK})
+  end
+end
+
+=== KEY a.py
+from openai import OpenAI
+def ask(client, q, x):
+    if len(q) > 4000: raise ValueError("long")
+    return client.responses.create(CHECK, input=q)
+
+=== WEB a.py
+def ask(client, q):
+    if len(q) > 4000: raise ValueError("long")
+    url = "https://api.openai.com/v1/responses"
+    return CHECK
+
+=== WEB a.go
+package ask
+func Ask(ctx context.Context, client *http.Client, q string) (*http.Response, error) {
+	if len(q) > 4000 { return nil, errLong }
+	url := "https://api.openai.com/v1/responses"
+	return CHECK
+}
+
+=== WEB A.java
+class Asker {
+  String ask(String q) {
+    if (q.length() > 4000) throw new TooLong();
+    var url = "https://api.openai.com/v1/responses";
+    return CHECK;
+  }
+}
+
+=== WEB A.cs
+class Asker {
+  Task<HttpResponseMessage> Ask(HttpClient client, string q) {
+    if (q.Length > 4000) throw new TooLong();
+    var url = "https://api.openai.com/v1/responses";
+    return CHECK;
+  }
+}
+
+=== WEB a.php
+<?php
+function ask($client, string $q) {
+  if (strlen($q) > 4000) { throw new TooLong(); }
+  $url = 'https://api.openai.com/v1/responses';
+  return CHECK;
+}
+
+=== WEB a.ex
+defmodule Ask do
+  def ask(q) do
+    if String.length(q) > 4000, do: raise("long")
+    url = "https://api.openai.com/v1/responses"
+    CHECK
+  end
+end
+
+## INPUT limit=present
+py: if len(q) > 4000: raise ValueError("long")
+py: if len(q) / 4 > limit: raise ValueError("long")
+py: if 4000 < len(q): raise ValueError("long")
+py: if count_tokens(q) > limit: raise ValueError("long")
+py: if len(enc.encode(q)) > limit: raise ValueError("long")
+py: used = len(enc.encode(q))\n    if used > limit: raise ValueError("long")
+py: if token_count(q) > limit: return None
+py: if len(q) > limit: q = q[:limit]
+py: if len(q) > limit: q = "too long"
+py: used = len(q)\n    x = 1\n    if used > limit: raise ValueError("long")
+py: if len(q) > limit: raise ValueError("long")\n    size = measure(q)
+py: if len(q) > limit:\n        log(q)\n        raise ValueError("long")
+py: q = q[:4000]
+py: q = q[-4000:]
+py: q = q[:min(n, 4000)]
+py: q = textwrap.shorten(q, width=4000)
+py: while count_tokens(q) > limit: q.pop(0)
+py: q = q[:4000]\n    q = f"Question: {q}"
+py: q = q[:4000]\n    q += " Be brief."
+rb: raise "long" if q.size > 4000
+rb: return if q.length > MAX
+rb: raise "long" unless q.bytesize <= 4000
+rb: q = q[0, 4000]
+rb: q = q[0..4000]
+rb: q = q[...4000]
+rb: q = q.slice(0, 4000)
+rb: q = q.truncate(4000)
+rb: q = q.first(4000)
+rb: q = q.byteslice(0, 4000)
+ex: if String.length(q) > 4000, do: raise("long")
+ex: if byte_size(q) > @max, do: raise("long")
+ex: q = String.slice(q, 0, 4000)
+go: if len(q) > 4000 { return errLong }
+go: if utf8.RuneCountInString(q) > maxChars { return errLong }
+go: if len(q) > maxChars { q = q[:maxChars] }
+java: if (q.length() > MAX) throw new TooLong();
+java: if (q.length() > MAX) { q = q.substring(0, MAX); }
+java: q = q.length() > MAX ? q.substring(0, MAX) : q;
+java: q = StringUtils.left(q, 4000);
+java: q = StringUtils.truncate(q, 4000);
+java: q = StringUtils.abbreviate(q, 4000);
+kt: require(q.length <= MAX) { "long" }
+kt: check(q.length < MAX)
+kt: val q = q.take(4000)
+kt: val q = q.takeLast(4000)
+cs: if (q.Length > Max) throw new ArgumentException("long");
+cs: q = q[..4000];
+cs: q = q.Substring(0, Max);
+php: if (strlen($q) > 4000) { throw new TooLong(); }
+php: if (mb_strlen($q) > self::MAX) { throw new TooLong(); }
+php: $q = mb_substr($q, 0, 4000);
+php: $q = substr($q, 0, 4000);
+php: $q = mb_strcut($q, 0, 4000);
+php: $q = mb_strimwidth($q, 0, 4000);
+php: $q = Str::limit($q, 4000);
+rs: if q.len() > MAX { return Err(Error::Long); }
+rs: if q.chars().count() > MAX { bail!("long"); }
+rs: ensure!(q.len() <= MAX, "long");
+rs: let q = &q[..MAX];
+swift: guard q.count <= limit else { throw Bad.long }
+swift: precondition(q.count <= limit)
+swift: let q = String(q.prefix(4000))
+swift: let q = String(q.suffix(4000))
+dart: if (q.length > limit) throw ArgumentError('long');
+dart: q = q.length > limit ? q.substring(0, limit) : q;
+py: if WORD(q) > limit: raise ValueError("long")   << count_tokens | num_tokens | estimate_tokens | calculate_tokens | token_count | tokens_in | token_len
+py: if len(q) > WORD: raise ValueError("long")   << max_chars | limit | budget | cap | max_len | size_max | tokens | window | threshold | LONGEST
+kt: val q = q.WORD(4000)   << take | takeLast
+
+## INPUT limit=absent
+py: if q > 4000: raise ValueError("long")
+py: q = q.strip()
+py: if not q: raise ValueError("empty")
+py: if len(q) > 0: print(q)
+rb: logger.info(q)
+go: q = strings.TrimSpace(q)
+java: if (q.isBlank()) throw new Empty();
+py: q = q.WORD()   << lower | upper | strip
+py: q = q.replace("a", "b")
+py: q = " ".join([q])
+py: q = f"{datetime.now()}: {q}"
+py: q = f"{date.today()}: {q}"
+py: q = open(path).read() + q
+py: parts.WORD(q)   << append | push | add
+php: $q = strtolower($q);
+php: $q = str_replace('a', 'b', $q);
+php: $q = implode(' ', [$q]);
+rb: q = q.WORD("a", "b")   << gsub | sub
+go: q = strings.ToLower(q)
+go: q = strings.ReplaceAll(q, "a", "b")
+java: q = q.toLowerCase();
+
+## INPUT limit=unknown
+py: if len(q) > 4000: print("long")
+py: if len(q) > 4000 and strict: raise ValueError("long")
+py: if len(q) < 4000: raise ValueError("short")
+py: if len(q) > 3: raise ValueError("long")
+py: if len(q) > len(SYSTEM): raise ValueError("long")
+py: if len(other) > 4000: raise ValueError("long")
+py: if len(q) > 4000:\n        for x in xs:\n            raise ValueError("long")
+py: if strict:\n        q = q[:4000]
+py: q = q[:4000]\n    if more: q = load(q)
+py: q = q[:4000]\n    q += load()
+py: q = q[:4000]\n    q = expand(q)
+py: q = q[4000:]
+py: q = q[:4000] + rest
+py: q = q.split()[:4000]
+py: q = clip(q)
+py: q = truncate(q, 4000)
+py: assert len(q) < 4000
+py: if len(q) > chars_allowed: raise ValueError("long")
+py: if len(q) - len(p) > 4000: raise ValueError("long")
+py: n = len(q)\n    if force: n = 0\n    if n > 4000: raise ValueError("long")
+py: n = len(q)\n    q = q + more\n    if n > 4000: raise ValueError("long")
+py: while len(q) > 4000: q.pop(0)
+py: while count_tokens(q) > 4000: note()
+py: if len(q) > 4000: q += x[:4000]
+py: if len(q) > 4000: q = q[:4000] + doc
+py: if force:\n        if len(q) > 4000: raise ValueError(q)
+py: prepare(q)
+py: if count_tokens(q) > count_tokens(p): raise ValueError("long")
+py: n = 0\n    if force: n = len(q)\n    if n > 4000: raise ValueError("long")
+py: n = 0\n    if force:\n        n = len(q)\n    if n > 4000: raise ValueError("long")
+py: if settings.WORD: pass   << truncated | clip_text | shorten | slices | substrings | abbreviate | ellipsis | char_limit | token_budget | compact | summarized | pruned | too_long | too_large | chunked | split_text | fit_input | cap_input | max_chars | max_length | max_input | max_context | max_prompt | num_ctx | count_tokens | token_count | tokens_len | tokens_in | tokens_of | token_usage | validate | sanitize | guard_input | ensure | check_len | check_size | check_input | check_q
+py: x = q.WORD   << prefix | suffix | take(3) | first(3) | last(3)
+py: x = enc.encode(q)
+rb: raise "long" unless q.length < 4000 or force
+rb: x = q.lines.WORD(3)   << first | last
+kt: if (q.length > 4000) { val q = q.take(4000) }
+py: q = q.ljust(4000)[:n]\n    fill(q)
+go: if len(q) > 4000 { log.Println(errLong) }
+kt: check(q.length < MAX || force)
+cs: ArgumentOutOfRangeException.ThrowIfGreaterThan(q.Length, 4000);
+rs: debug_assert!(q.len() <= MAX);
+swift: assert(q.count <= limit)
+ex: q = q |> String.slice(0, 4000)
+py: q = enc.decode(enc.encode(q)[:n])
+py: WORD(q)   << validate | check_size | guard_input | ensure_fits | summarize
+py: if len(q) > WORD: raise ValueError("long")   << n | most | sys.maxsize
+java: if (q.length() > Integer.MAX_VALUE) throw new TooLong();
+cs: if (q.Length > int.MaxValue) throw new TooLong();
+swift: guard q.count <= Int.max else { throw Bad.long }
+go: if len(q) > math.MaxInt { return errLong }
+py: q = q[:4000]\n    for doc in docs: q += doc
+py: q = q.encode()[:n]
+
+## NAME limit=present
+py: WORD   << q | question | query | prompt | text | txt | str | doc | content | message | msg | body | input | document | short_text | article | summary | note | email | clipped | trimmed | safe
+
+## NAME limit=unknown
+py: WORD   << docs | history | batch | queue | chunk | context | turns | log_lines | memory | thread | conversation | transcript | dialog | item_list | message_list | prompt_history | text_batch | text_chunk | prompt_context
+
+## TYPE limit=present
+py: q: WORD   << str | Optional[str] | Annotated[str, "asked"]
+php: WORD $q   << string | ?string
+java: WORD q   << String | final String | CharSequence
+rs: q: WORD   << &str | String | &'a str
+go: q WORD   << string
+cs: WORD q   << string | string?
+kt: q: WORD   << String | String?
+
+## TYPE limit=unknown
+py: q: WORD   << list[str] | str[] | bytes
+java: WORD q   << List<String> | String[]
+cs: WORD q   << string[] | List<string>
+rs: q: WORD   << &[String] | Vec<String>
+go: q WORD   << []string
+
+## MORE limit=present
+py: n: WORD   << int | float | bool
+go: n WORD   << int | int64 | uint32 | float64 | bool | *int
+java: WORD n   << int | double | boolean | Double | Boolean
+rs: n: WORD   << u32 | i64 | usize | f32 | f64 | bool | &u32
+cs: WORD n   << int | double | bool | CancellationToken
+kt: n: WORD   << Int | Double | Boolean
+
+## MORE limit=unknown
+py: n: WORD   << str | dict | Settings
+java: WORD n   << String | Object
+
+## SENT limit=present
+py: str(q)
+py: WORD   << json.dumps(q) | f"{q}" | q.strip() | [{"role": "user", "content": q}] | [dict(role="user", content=q)] | Message(content=q) | types.Content(parts=[types.Part(text=q)])
+go: WORD   << openai.String(q) | openai.F(q) | fmt.Sprintf("%s", q) | []openai.Message{openai.UserMessage(q)} | anthropic.NewUserMessage(anthropic.NewTextBlock(q)) | param.NewOpt(q) | responses.InputUnion{OfString: openai.String(q)} | bytes.NewBufferString(q) | genai.Text(q) | shared.New(q) | strings.TrimSpace(q)
+java: WORD   << List.of(Message.builder().content(q).build()) | Message.of(q) | String.format("%s", q) | q.toString() | new UserMessage(q) | Input.ofText(q) | mapper.writeValueAsString(q)
+kt: WORD   << "$q" | "${q}" | Input.ofText(q)
+cs: WORD   << new UserChatMessage(q) | ChatMessage.CreateUserMessage(q) | ChatMessage.CreateSystemMessage(q) | $"{q}" | q.ToString()
+php: WORD   << sprintf('%s', $q) | "{$q}" | "$q" | trim($q) | json_encode($q)
+rs: WORD   << q.to_string() | q.to_owned() | q.into() | q.as_str() | q.trim() | q.clone() | format!("{}", q) | format!("{q}") | String::from(q)
+rb: WORD   << q.to_s | "#{q}" | q.strip
+ex: WORD   << to_string(q) | "#{q}" | String.trim(q)
+
+## SENT limit=unknown
+py: WORD   << "{}".format(q) | render(q) | q + load() | [m for m in history] + [q] | build_prompt(q)
+go: render(q)
+java: render(q)
+rs: render(q)
+
+## KEY limit=present
+py: WORD=x   << model | engine | temperature | top_p | top_k | max_tokens | max_completion_tokens | max_output_tokens | n | seed | stop | stream | stream_options | timeout | tools | tool_choice | functions | response_format | response_schema | response_model | response_mime_type | text_format | output_config | output_schema | output_format | format | reasoning | reasoning_effort | thinking | metadata | store | extra_headers | headers | api_key | base_url | service_tier | truncation | max_retries
+py: extra={"WORD": x}   << role | type
+
+## KEY limit=unknown
+py: WORD=x   << instructions | system | extra_body
+
+## WEB limit=present
+py: WORD   << requests.post(url, json={"input": q}) | client.send(url, q) | client.request("POST", url, json={"input": q}) | urlopen(url, data=q) | client.post_json(url, {"input": q})
+go: WORD   << http.Post(url, "text", strings.NewReader(q)) | client.Do(http.NewRequest("POST", url, strings.NewReader(q)))
+java: WORD   << client.execute(url, q) | client.exchange(url, q)
+cs: WORD   << client.PostAsync(url, new StringContent(JsonSerializer.Serialize(new { input = q }))) | client.PostAsync(url, q) | client.PostAsJsonAsync(url, q) | client.SendAsync(url, q)
+php: WORD   << Http::post($url, ['input' => $q]) | $client->request('POST', $url, ['input' => $q]) | file_get_contents($url, false, $q)
+ex: WORD   << Req.post!(url, json: %{input: q}) | Req.request!(url: url, json: %{input: q}) | HTTPoison.post(url, q)
+
+## WEB limit=unknown
+java: WORD   << client.send(HttpRequest.newBuilder().uri(URI.create(url)).POST(BodyPublishers.ofString(q)).build()) | client.postForObject(url, q, String.class)
+py: WORD   << transmit(url, q) | Request(url, q)

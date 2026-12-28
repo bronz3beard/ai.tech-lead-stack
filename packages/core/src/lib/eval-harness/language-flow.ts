@@ -1,16 +1,23 @@
 /**
- * What happens around one model call in a language that is not parsed: are
- * tools and a fixed shape asked for at once? `present` needs a listed proof,
- * `absent` needs that nothing in reach looks like the check, everything else is
- * `unknown`, with the place to open. Pure.
+ * What happens around one model call in a language that is not parsed: is the
+ * input limited, are tools and a fixed shape asked for at once? `present` needs
+ * a listed proof, `absent` needs that nothing in reach looks like the check,
+ * everything else is `unknown`, with the place to open. Pure.
  */
 import {
+  around,
   assignmentIn,
   boundIn,
+  type Call,
   callsIn,
+  holds,
   pathsIn,
   rootOf,
+  topOf,
+  wordsIn,
+  wordsOf,
 } from './language-expressions';
+import { limitOf, looksLimited } from './language-limit';
 import {
   asksForTools,
   type Options,
@@ -47,11 +54,19 @@ export interface FlowQuery {
 /** Longest statement and largest function read; others are "unknown". */
 const MAX_TEXT = 20_000;
 const MAX_STATEMENTS = 1_000;
+/** How many places that name a function are looked at. */
+const MAX_SITES = 40;
 
 interface File {
   code: Code;
   /** Where each line starts. */
   lines: number[];
+  /** The statements that hold each word. */
+  named: Map<string, number[]>;
+  /** The functions and types of each name. */
+  declared: Map<string, number[]>;
+  /** A type or a framework in it limits a text. */
+  declaresLimit: boolean;
 }
 const files = new WeakMap<SourceFile, { file: File | null }>();
 /** A file is read once, however many calls it holds. */
@@ -68,8 +83,25 @@ function open(source: SourceFile): File | null {
 function indexed(code: Code): File {
   const lines = [0];
   for (const m of code.lexed.code.matchAll(/\n/g)) lines.push(m.index + 1);
-  return { code, lines };
+  const named = new Map<string, number[]>();
+  const declared = new Map<string, number[]>();
+  const add = (map: Map<string, number[]>, name: string, i: number) => {
+    const list = map.get(name);
+    if (!list) map.set(name, [i]);
+    else if (list.at(-1) !== i) list.push(i);
+  };
+  for (const [i, s] of code.statements.entries()) {
+    for (const word of wordsIn(s.text)) add(named, word, i);
+    if (nameOf(code, i)) add(declared, nameOf(code, i), i);
+  }
+  const declaresLimit = DECLARES_LIMIT.test(code.lexed.uncommented);
+  return { code, lines, named, declared, declaresLimit };
 }
+const TYPE = /(?:^|\s)(?:class|struct|defmodule)\s+(?:[\w.]*\.)?(\w+)/;
+/** The name of the function or the type that a statement starts, or ''. */
+const nameOf = ({ heads, statements }: Code, i: number) =>
+  heads.get(i)?.name ?? TYPE.exec(statements[i].text)?.[1] ?? '';
+
 /** The innermost function around a statement. */
 function functionAt({ statements, heads }: Code, i: number): Fn | undefined {
   let p = i;
@@ -145,9 +177,43 @@ interface Place {
   file: File;
   name: string;
   at: number;
+  fn: Fn | undefined;
+  /** Where what is given to the call stands. */
+  from: number;
+  to: number;
   options: Options;
+  isSession: boolean;
+  sites: Site[];
   uses: readonly SourceFile[];
 }
+/** A place that names the function around the model call. */
+interface Site {
+  code: Code;
+  where: string;
+  isOwn: boolean;
+  fn: Fn | undefined;
+  at: number;
+  /** Missing where the function is only handed on: `retry(once)`. */
+  call: Call | undefined;
+}
+function sitesOf(file: File, fn: Fn, q: FlowQuery): Site[] {
+  const isGiven = new RegExp(`(?:^|\\W)${fn.name}\\s*(?:,|$)`);
+  return [q.source, ...(q.callers ?? [])].flatMap((source) => {
+    const its = open(source);
+    if (!its) return [];
+    const { code } = its;
+    return (its.named.get(fn.name) ?? []).slice(0, MAX_SITES).flatMap((at) => {
+      if (code.heads.get(at)?.name === fn.name) return [];
+      const calls = callsIn(code.statements[at].text, code);
+      const call = calls.find((c) => c.name === fn.name);
+      if (!call && !calls.some((c) => isGiven.test(c.args))) return [];
+      const isOwn = its === file;
+      const where = `${source.file}:${lineOf(code, at)}`;
+      return [{ code, where, isOwn, fn: functionAt(code, at), at, call }];
+    });
+  });
+}
+
 const lineOf = ({ lexed, statements }: Code, i: number) =>
   lexed.lineAt(statements[i].at);
 const here = ({ file, name }: Place, i: number) =>
@@ -173,6 +239,56 @@ const unsure = (evidence: string): FlowAnswer => ({
   state: 'unknown',
   evidence,
 });
+
+/** Limits in a declaration that a framework holds the input to, and options
+ * that make the service or the library cut the input. */
+const DECLARES_LIMIT = /StringLength|\blength:\s*\{|\bmax\s*[:=]\s*\d{3}/i;
+const CUTS_ELSEWHERE = /num_?ctx/i;
+
+const MAKES = ['__init__', 'initialize', '__construct'];
+
+function budgetOf(p: Place): FlowAnswer {
+  const { file, fn, at, options } = p;
+  const { code } = file;
+  const proof = p.isSession ? 'unseen' : limitOf({ ...p, code });
+  if (typeof proof === 'number') return found(p, proof);
+  const looks = (its: Code, from: number, end: number) => {
+    for (let i = topOf(its.statements, from); i <= end; i++)
+      if (looksLimited(its, i)) return i;
+    return -1;
+  };
+  // The next round of a loop sends what the last one left.
+  const outer = around(code.statements, at).filter(
+    (o) => o > (fn?.index ?? -1)
+  );
+  const own = looks(
+    code,
+    fn?.index ?? 0,
+    code.statements[outer.at(-1) ?? at].last
+  );
+  if (own >= 0) return unsure(toOpen(p, own));
+  // A helper, a type that checks itself, the constructor of the own class.
+  const used = new Set(
+    code.statements
+      .slice(fn?.index ?? 0, at + 1)
+      .flatMap((s) => [...wordsOf(s)])
+  );
+  for (const o of around(code.statements, at)) used.add(nameOf(code, o));
+  const helper = [...used, ...MAKES]
+    .flatMap((name) => file.declared.get(name)?.slice(0, MAX_SITES) ?? [])
+    .filter((i) => !holds(code.statements, i, at))
+    .find((i) => looks(code, i, code.statements[i].last) >= 0);
+  if (helper !== undefined) return unsure(here(p, helper));
+  if (
+    proof === 'unseen' ||
+    options.isGiven ||
+    CUTS_ELSEWHERE.test(options.text) ||
+    file.declaresLimit
+  )
+    return unsure(toOpen(p, at));
+  const site = p.sites.find((s) => looks(s.code, s.fn?.index ?? 0, s.at) >= 0);
+  return site ? unsure(site.where) : none(p, at);
+}
 
 function toolsOf(p: Place): FlowAnswer {
   const { options, at } = p;
@@ -207,6 +323,7 @@ export function flowOf(q: FlowQuery): Flow {
   ) {
     const open = unsure(`${source.file}:${lineOf(code, at)}`);
     return {
+      'LR7-context-budget': open,
       'LR7-schema-tools': open,
     };
   }
@@ -225,10 +342,13 @@ export function flowOf(q: FlowQuery): Flow {
   options.isOpen ||=
     isSession || (callee === 'chat' && /^(?:java|kotlin)$/.test(code.syntax));
   const name = source.file;
+  const sites = fn ? sitesOf(file, fn, q) : [];
   const p = {
-    ...{ file, name, at, options, uses },
+    ...{ file, name, at, fn, from, to, options, sites, uses },
+    isSession,
   };
   return {
+    'LR7-context-budget': budgetOf(p),
     'LR7-schema-tools': toolsOf(p),
   };
 }
