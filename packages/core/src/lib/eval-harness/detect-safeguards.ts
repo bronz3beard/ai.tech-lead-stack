@@ -18,7 +18,8 @@ type Evidence = Touchpoint['safeguardEvidence'][number];
 
 const REPAIR_KEYS = ['experimental_repairText', 'experimental_repairToolCall'];
 const AI_SDK_INPUT: InputOptions = {
-  input: ['prompt', 'messages', 'system'],
+  // The last two are those of `embed` and `embedMany`.
+  input: ['prompt', 'messages', 'system', 'value', 'values'],
   contextSize: 'providerOptions.ollama.num_ctx',
 };
 

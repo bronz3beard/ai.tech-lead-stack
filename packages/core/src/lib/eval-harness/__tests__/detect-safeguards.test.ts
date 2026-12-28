@@ -279,6 +279,22 @@ describe('detectSafeguards: context budget', () => {
       ],
       'capJson@3',
     ],
+    [
+      'a limit on the text of an embedding',
+      [
+        "import { embed } from 'ai';",
+        'embed({ model, value: fitToContext(q, 9) });',
+      ],
+      'fitToContext@3',
+    ],
+    [
+      'a limit on the list of texts of many embeddings',
+      [
+        "import { embedMany } from 'ai';",
+        'embedMany({ model, values: fitToContext(all, 9) });',
+      ],
+      'fitToContext@3',
+    ],
   ])('finds %s', (_label, lines, form) => {
     expect(budget(...lines)).toEqual([true, [form]]);
   });
@@ -353,6 +369,17 @@ describe('detectSafeguards: context budget', () => {
   });
 
   it.each([
+    [
+      'a limit on how many texts are embedded, not on how long they are',
+      [
+        "import { embedMany } from 'ai';",
+        'embedMany({ model, values: all.slice(0, 10) });',
+      ],
+    ],
+    [
+      'a limit in a callback, which is one on each part of the prompt',
+      ['generateText({ prompt: all.map((p) => capJson(p)).join() });'],
+    ],
     [
       'maxOutputTokens alone',
       ['generateText({ maxOutputTokens: 500, prompt });'],

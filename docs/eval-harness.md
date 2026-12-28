@@ -392,31 +392,31 @@ again by itself unless it is told not to. `hasContextBudget` is
 (`options.num_ctx` for `ollama`), `options.num_ctx` or `numCtx` in the settings
 of the model (`ollama('gemma4:12b', { numCtx: 8192 })`), or `truncate`,
 `truncateToTokens`, `trimToBudget`, `fitToContext` or `capJson` in what the call
-sends (`prompt`, `messages`, `input`, `contents`, …) or spread into the call
-(`...input`, also as in `...fitToContext({ input, modelId })`), when no later
-property sets that input again. The function may be called right there or in a
-`const`, which may belong to a function around the call, so a call in a
-`withRetry` callback counts too. Texts written in the code may stand beside the
-cut one. With any other value beside it (a template, `+`, the other branch of a
-condition, one more message), the budget is unknown (`?`). A limit on the system
-text says nothing about the rest, and `countTokens` and `estimateTokens` count
-only in a condition that chooses the input, or in an `if` before the call that
-leaves the function when there are too many
-(`if (countTokens(doc) > MAX) throw …`). A limit in a callback
-(`messages.map((m) => truncate(m))`) cuts each part, not the whole, and does not
-count. The budget is unknown too when the code may put more into the cut value
-(`messages.push(…)`, a function that gets the list), when the system text is not
-written in the code (a parameter, a text with a date), when the options are
-changed after they are written (`options.prompt = doc`), when a spread beside it
-cannot be read, and when the cut is made in a function of the project that the
-input goes through. It is unknown as well when something else may keep the input
-small: a cut by hand (`slice`, `substring`, `splice`, `Math.min`), a condition
-on a length, a function of a package that gets the text, or a helper that does
-one of these or cannot be read. It is a gap only when the input is surely sent
-as it is: a parameter, a file or a request, also joined, trimmed or put in a
-template. When a file that imports the call directly uses one of these
-functions, the budget is unknown too: it may limit this input or another.
-`maxOutputTokens` caps output, not context, so it never counts.
+sends (`prompt`, `messages`, `value`, `values`, `input`, `contents`, …) or
+spread into the call (`...input`, also as in
+`...fitToContext({ input, modelId })`), when no later property sets that input
+again. The function may be called right there or in a `const`, which may belong
+to a function around the call, so a call in a `withRetry` callback counts too.
+Texts written in the code may stand beside the cut one. With any other value
+beside it (a template, `+`, the other branch of a condition, one more message),
+the budget is unknown (`?`). A limit on the system text says nothing about the
+rest, and `countTokens` and `estimateTokens` count only in a condition that
+chooses the input, or in an `if` before the call that leaves the function when
+there are too many (`if (countTokens(doc) > MAX) throw …`). A limit in a
+callback (`messages.map((m) => truncate(m))`) cuts each part, not the whole, and
+does not count. The budget is unknown too when the code may put more into the
+cut value (`messages.push(…)`, a function that gets the list), when the system
+text is not written in the code (a parameter, a text with a date), when the
+options are changed after they are written (`options.prompt = doc`), when a
+spread beside it cannot be read, and when the cut is made in a function of the
+project that the input goes through. It is unknown as well when something else
+may keep the input small: a cut by hand (`slice`, `substring`, `splice`,
+`Math.min`), a condition on a length, a function of a package that gets the
+text, or a helper that does one of these or cannot be read. It is a gap only
+when the input is surely sent as it is: a parameter, a file or a request, also
+joined, trimmed or put in a template. When a file that imports the call directly
+uses one of these functions, the budget is unknown too: it may limit this input
+or another. `maxOutputTokens` caps output, not context, so it never counts.
 
 **Blast radius**, from the touchpoint's own file and the files that import it,
 tests left out (for the MCP surface, also the files it imports): `0` none, `1`
