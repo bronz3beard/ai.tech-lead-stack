@@ -156,6 +156,49 @@ describe('codeAround', () => {
     );
   });
 
+  it('leaves out key data after a key header, and no code after a header alone', () => {
+    const begin = ['-----BEGIN', 'PRIVATE KEY-----'].join(' ');
+    const data = 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASC';
+    const call = 'const answer = await ask(client);';
+    const note = '[line left out: it looks like a secret]';
+    const shown = (...lines: string[]) =>
+      codeAround({ text: lines.join('\n'), line: 1 }).text.split('\n');
+
+    const code = Array.from({ length: 40 }, (_, i) => `run(step${i});`);
+    expect(shown(`const PEM_HEADER = '${begin}';`, ...code)).toEqual([
+      note,
+      ...code,
+    ]);
+    expect(shown(`const H = '${begin}';`, '', 'if (a) {', '  b();')).toEqual([
+      note,
+      '',
+      'if (a) {',
+      '  b();',
+    ]);
+    // No end line: what looks like key data is still left out.
+    for (const line of [
+      data,
+      `  ${data}==`,
+      `  '${data}\\n' +`,
+      `  "${data}",`,
+      `# ${data}`,
+      ` * ${data}`,
+      `'${data}\\n' + // the second part`,
+      'Proc-Type: 4,ENCRYPTED',
+      'DEK-Info: AES-128-CBC,0123456789ABCDEF',
+      'Version: GnuPG v2',
+      'Qg==',
+    ])
+      expect(shown(begin, line, data, call)).toEqual([note, note, note, call]);
+    expect(shown(begin, 'DEK-Info: a', '', data, call)).toEqual([
+      note,
+      note,
+      '',
+      note,
+      call,
+    ]);
+  });
+
   it('leaves out a value by its name, not the line that only reads it', () => {
     const text = [
       'const jwtSecret = `zzMADEUPzz0007`;',

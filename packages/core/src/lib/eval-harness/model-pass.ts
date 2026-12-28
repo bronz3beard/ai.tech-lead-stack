@@ -80,22 +80,38 @@ const firstBytes = (text: string, max: number) =>
 const LEFT_OUT = '[line left out: it looks like a secret]';
 const KEY_START = '-----BEGIN ';
 const KEY_END = '-----END ';
+const KEY_HEADER = /^\s*(?:Proc-Type|DEK-Info|Version|Comment|Hash):/;
 
-/** Lines `from` to `to`, those that look like a secret left out. A private key
- * is left out up to its last line, or to the end when it has none. */
+/** An empty line, a header or data of a private key; the data may stand in a
+ * string or in a comment. */
+function isKeyData(line: string): boolean {
+  const data = line
+    .trim()
+    .replace(/^(?:#+|\*|\/\/|\+)\s+/, '')
+    .replace(/\s(?:\/\/|#).*$/, '');
+  return (
+    KEY_HEADER.test(line) ||
+    /^["'`]?[A-Za-z\d+/]*={0,2}(?:\\{1,2}[nr])*["'`]?[\s,;)\]+]*$/.test(data)
+  );
+}
+
+/** Lines `from` to `to`, those that look like a secret left out. After the first
+ * line of a private key that goes on while the lines look like key data: the
+ * name of a header alone must not blank the code below it. */
 function withoutSecrets(lines: string[], from: number, to: number) {
-  const before = lines.slice(0, from);
-  const isInside = (mark: string) =>
-    before.findLastIndex((l) => l.includes(mark) && l.includes('PRIVATE KEY'));
-  let inKey = isInside(KEY_START) > isInside(KEY_END);
-  return lines.slice(from, to + 1).map((line) => {
+  let inKey = false;
+  return lines.slice(0, to + 1).flatMap((line, i) => {
     // No more of a line than the prompt can show, and enough to know a key by.
     const text = line.slice(0, PROMPT_CODE_BYTES + 200);
-    const [hit] = findSecrets(text);
-    const isLeftOut = inKey || mayHoldSecret(text);
-    if (hit?.rule === 'private-key') inKey = true;
-    if (line.includes(KEY_END)) inKey = false;
-    return isLeftOut ? LEFT_OUT : line;
+    const isEnd = line.includes(KEY_END);
+    const isKey = inKey && (isEnd || isKeyData(text));
+    const isStart =
+      line.includes(KEY_START) &&
+      findSecrets(line).some((hit) => hit.rule === 'private-key');
+    inKey = (isKey || isStart) && !isEnd;
+    if (i < from) return [];
+    const isLeftOut = (isKey && text.trim() !== '') || mayHoldSecret(text);
+    return [isLeftOut ? LEFT_OUT : line];
   });
 }
 
