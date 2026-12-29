@@ -5,8 +5,9 @@
 Antigravity is a **hooks-only** editor for the toolbox: `init --ide antigravity`
 knows its name and sets up its read guard (a hook that stops an agent reading a
 skill from a file instead of loading it with `get_skills`), but it does not
-write Antigravity's MCP entry or its workflows. Those are set up by hand, as
-below. `doctor` lists it as
+write Antigravity's MCP entry or its global workflows. Those are set up by hand,
+as below. (Run in a project, `init` also copies the workflow files into that
+project's `.agents` folder.) `doctor` lists it as
 `Antigravity: hooks only; its MCP entry is added by hand`.
 
 ## The read guard
@@ -42,16 +43,15 @@ location on your machine.
 
 ```bash
 git clone https://github.com/bronz3beard/ai.tech-lead-stack.git ~/tech-lead-stack
-cd ~/tech-lead-stack
 ```
 
 ## Step 2: Run the Installer
 
-Run the [`install.sh`](../../install.sh) script to set up dependencies and link
-the stack to your current working directory.
+From your project's folder, run the [`install.sh`](../../install.sh) script to
+set up dependencies and link the stack to your current working directory.
 
 ```bash
-./install.sh --link .
+~/tech-lead-stack/install.sh --link .
 ```
 
 _Note: This will also output a JSON snippet for MCP configuration. Keep this

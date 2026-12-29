@@ -8,9 +8,9 @@
 
 A skill is loaded with the MCP tool `get_skills`, which also records its use.
 Its file is never read directly: `read_region` and the editor read guard refuse
-a skill file, and an `rtk` tool that names a skill (`rtk run security-audit`)
-answers with the skill to load and prints no text. If your agent has no
-connection to the MCP server, connect it first
+a skill file, and `./.ai/rtk-run run` with the name of a skill, such as
+`security-audit`, answers with the skill to load and prints no text. If your
+agent has no connection to the MCP server, connect it first
 ([running the MCP server](running-the-mcp-server.md)). A chat that cannot
 connect the server cannot run the skills, and pointing it at the skill files
 does not work: the skills tell an agent to stop when the server is missing.
@@ -32,7 +32,7 @@ skills from Cursor’s skills UI (or the slash menu) like Antigravity workflows.
 
 **Continue:** use `install.sh --link . --ide continue` (or the
 `lead-init-continue` alias from the [README](../README.md)). This globally
-configures `~/.continue/config.yaml` to include the `tech-lead-stack` MCP server
-and exposes the stack's workflows as Continue slash commands. Note: OSS Continue
-is frozen at v2.0.0 (Cursor acquisition). For a maintained local-first
+configures `~/.continue/config.yaml` to include the toolbox's MCP server, named
+`tls`, and exposes the stack's workflows as Continue slash commands. Note: OSS
+Continue is frozen at v2.0.0 (Cursor acquisition). For a maintained local-first
 alternative, consider Cline.

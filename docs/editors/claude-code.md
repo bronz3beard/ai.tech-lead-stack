@@ -14,7 +14,9 @@ checkout for Claude Code, so both give the same setup. Only
 ## What gets installed, and where
 
 Outside your project, this integration writes only to your home directory, not
-to your app repository: the two locations below, plus its install record
+to your app repository: the two locations below, the read guard in
+`~/.claude/settings.json` and `~/.tech-lead-stack/hooks/`
+([below](#the-read-guard)), plus its install record
 `~/.tech-lead-stack/installed.json` (see below).
 
 | Path                      | What it holds                                                                                                                                                                       | Safe to delete?                                              |
@@ -134,14 +136,15 @@ done.
 ## Step 1: Clone the Repository
 
 ```bash
-git clone https://github.com/bronz3beard/ai.tech-lead-stack.git tech-lead-stack
-cd tech-lead-stack
+git clone https://github.com/bronz3beard/ai.tech-lead-stack.git ~/tech-lead-stack
 ```
 
 ## Step 2: Run the Installer with the Claude Code Flag
 
+From your project's folder:
+
 ```bash
-./install.sh --link . --ide claude-code
+~/tech-lead-stack/install.sh --link . --ide claude-code
 ```
 
 **Already linked this project with a previous [`install.sh`](../../install.sh)
@@ -151,7 +154,7 @@ linked, past and future. Use `--ide-only` to skip project linking, dependency
 installs, and the GitHub CLI auth check:
 
 ```bash
-./install.sh --link . --ide claude-code --ide-only
+~/tech-lead-stack/install.sh --link . --ide claude-code --ide-only
 ```
 
 ## Step 3: Verify
@@ -164,7 +167,7 @@ jq '.mcpServers.tls' ~/.claude.json
 #   "env": { "TLS_SERVE": "prompts" }
 
 # One line per editor, with what serves the slash commands
-node packages/core/dist/mcp-server.mjs doctor
+node ~/tech-lead-stack/packages/core/dist/mcp-server.mjs doctor
 ```
 
 No `~/.claude/commands/tls/` folder is expected: the slash commands are the
@@ -229,6 +232,8 @@ claude mcp remove tech-lead-stack --scope user  # an older install
 ```
 
 `npx -y tech-lead-stack@latest uninstall --apply` removes every entry that
-starts the toolbox, whatever its name, including a prompts-only `tls` entry. It
-also takes out the read guard. The `rm` and `claude mcp remove` lines above
-leave the guard in `settings.json`.
+starts the toolbox from npm, whatever its name, including a prompts-only `tls`
+entry. It also takes out the read guard. An entry that starts a clone is left:
+remove it with the lines above, or with
+[`lead-clean --global --apply`](../install-and-uninstall.md#removing-the-editor-setup-on-every-platform).
+The `rm` and `claude mcp remove` lines above leave the guard in `settings.json`.

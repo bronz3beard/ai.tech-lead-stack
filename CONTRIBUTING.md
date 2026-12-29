@@ -50,10 +50,11 @@ merged back through a pull request. The details are in
 4. Run the checks below and make sure they all pass.
 5. Open a pull request against `main` and fill in the
    [pull request template](.github/pull_request_template.md), including the
-   output of the checks and the `## Merging` section: in which order to merge
-   your pull request relative to the open ones, and how to resolve each conflict
-   it can have. A check fails the pull request while either line is empty, and
-   runs again when you edit the description.
+   output of the checks, the `## Related issues` section (`Closes #12`,
+   `Part of #12` or `none`) and the `## Merging` section: in which order to
+   merge your pull request relative to the open ones, and how to resolve each
+   conflict it can have. A check fails the pull request while one of these lines
+   is empty, and runs again when you edit the description.
 6. CI must pass and the change must be approved by a code owner. Pull requests
    are squash-merged, so your PR title becomes the commit message on `main`.
 
@@ -70,8 +71,9 @@ npm run format:check && npm run lint
   explaining why.
 - Validate external input and API payloads with Zod.
 - Formatting is enforced by Prettier, and linting by markdownlint. The
-  pre-commit hook runs them on the files you change, except in `.ai/pm-skills/`
-  and `.ai/hr-skills/`.
+  pre-commit hook runs them on the skill, hook, `docs/` and `scripts/` files you
+  change, except in `.ai/pm-skills/` and `.ai/hr-skills/`. It does not format
+  [`packages/core/src/`](packages/core/src): run `npm run format` for that.
 - Changes to skill files (`.ai/skills/*.md`, `.ai/pm-skills/*.md`,
   `.ai/hr-skills/*.md`) must pass `npm run validate:skills`. The pre-commit hook
   runs the same check on the skill files you change, in all three folders.
@@ -86,10 +88,11 @@ npm run format:check && npm run lint
   belongs to: `audience` (a list from `developer`, `pm`, `designer`, `qa`,
   `admin`, `hr`), `category` (its menu heading) and `pack` (`developer`,
   `design`, `pm` or `hr`; left out, it follows the skill's folder).
-- A skill's `summary:` is the one line the `/` menu shows after its category, at
-  most 80 characters. Its `description:` is the long text for `list_skills` and
-  the docs. Every skill the menu shows (public, or named by a launcher) needs a
-  summary; `npm run generate:registry` refuses one without.
+- A skill's `summary:` is the one line the `/` menu shows after its category.
+  The two together (`<category> · <summary>`) are at most 80 characters. Its
+  `description:` is the long text for `list_skills` and the docs. Every skill
+  the menu shows (public, or named by a launcher) needs a summary;
+  `npm run generate:registry` refuses one without.
 
 ## Docs
 
@@ -104,7 +107,8 @@ npm run format:check && npm run lint
 
 ## Releases
 
-Maintainers publish releases by pushing a version tag. The steps are in
+Maintainers publish a release by merging the release pull request that
+release-please keeps open. The steps are in
 [docs/releasing.md](docs/releasing.md).
 
 ## Licence

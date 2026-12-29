@@ -233,7 +233,7 @@ You get one file per command in `~/.claude/commands/tls/`. Each file tells your
 assistant which tool to call, by its full name:
 
 ```markdown
-You MUST call the MCP `mcp__my-gate__get_skills` tool.
+Load the skill `planning-expert` with the `mcp__my-gate__get_skills` tool …
 ```
 
 - **The name must match your gateway's name in the app.** If it doesn't, the
@@ -512,7 +512,7 @@ node scripts/generate-ide-commands.mjs --server slm-gate \
 Each file in `~/.claude/commands/tls/` now names slm-gate's tool:
 
 ```markdown
-You MUST call the MCP `mcp__slm-gate__get_skills` tool.
+Load the skill `planning-expert` with the `mcp__slm-gate__get_skills` tool …
 ```
 
 The first check in [section 6](#6-fix-a-broken-setup) should then find only

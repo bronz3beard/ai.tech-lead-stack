@@ -58,6 +58,8 @@ clean the file.
 - **`docs-terms`**: the docs (not the design and decision records) may not keep
   a term the toolbox has retired: a renamed tool, a replaced flag, a removed
   skill or a gateway's name.
+- **`ki-old-folder`**: no code may name Antigravity's own knowledge folder,
+  except the copy of old knowledge items and `doctor`.
 
 `launcher-coverage` checks that no launcher instruction is lost:
 [`scripts/__tests__/fixtures/launcher-baseline.json`](../scripts/__tests__/fixtures/launcher-baseline.json)
@@ -119,12 +121,12 @@ A local model answers both with thinking off.
 [`packages/core/scripts/eval-model.ts`](../packages/core/scripts/eval-model.ts)
 chooses the model:
 
-| On this computer        | What happens                                                                                                                                                          |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An API key is set       | The cloud model is used, and Ollama is never called. This costs money.                                                                                                |
-| No key, Ollama is there | A warning, then the local model with the most parameters. It is loaded if needed, which can take minutes; when it does not load, the next one is tried. This is free. |
-| No key, no Ollama       | Two warnings. Nothing is measured, and that is not an error.                                                                                                          |
-| `--model <name>`        | Exactly that model, even when a key is set. An unknown name lists the choices.                                                                                        |
+| On this computer                                                | What happens                                                                                                                                                          |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An API key is set (for `critic:eval`, only `ANTHROPIC_API_KEY`) | The cloud model is used, and Ollama is never called. This costs money.                                                                                                |
+| No key, Ollama is there                                         | A warning, then the local model with the most parameters. It is loaded if needed, which can take minutes; when it does not load, the next one is tried. This is free. |
+| No key, no Ollama                                               | Two warnings. Nothing is measured, and that is not an error.                                                                                                          |
+| `--model <name>`                                                | Exactly that model, even when a key is set. An unknown name lists the choices.                                                                                        |
 
 It never stops a model. It respects `OLLAMA_HOST`, tells the toolbox the
 address, name and context length of the local model for that one run, and never
@@ -145,10 +147,13 @@ tech-lead-stack/
 │       ├── code-review-checklist.md
 │       ├── planning-expert.md
 │       ├── regression-bug-fix.md
-│       └── visual-verifier.md
+│       └── visual-verifier.md (and the other skills)
 ├── .github/
 │   └── workflows/
 │       └── ci.yml (and the other workflows above)
+├── docs/
+├── packages/
+│   └── core/ (the MCP server and the command line tool)
 ├── scripts/
 │   ├── autoeval-check.mjs
 │   ├── cleanup.sh
@@ -156,7 +161,7 @@ tech-lead-stack/
 │   └── upload-evidence.mjs
 ├── templates/
 │   └── PULL_REQUEST_TEMPLATE.md
-├── .env
+├── .env (yours, ignored by git)
 ├── .env.example
 ├── .gitignore
 ├── ONBOARDING.md

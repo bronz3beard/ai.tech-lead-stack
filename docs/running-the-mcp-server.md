@@ -70,10 +70,9 @@ Best when: you want a gateway's layer in front of the stack — small-language-
 model / model routing, request filtering, or aggregating several MCP servers
 behind a single endpoint — rather than talking to the stack in isolation. The
 gateway's own configuration lives in its own docs. (The stack is consumable by
-other tools the same way — e.g. voice-relay via `STACK_REPO` — because it is
-just a standalone artifact.) Any proxy that spawns or forwards to
-`dist/mcp-server.mjs` produces this same topology; only the registered name
-differs.
+other tools the same way, because it is just a standalone artifact.) Any proxy
+that spawns or forwards to `dist/mcp-server.mjs` produces this same topology;
+only the registered name differs.
 
 > **One consequence worth knowing before you set this up.** Behind a proxy, your
 > client never sees the toolbox's own server for tools. The gateway is what is
@@ -93,18 +92,17 @@ Run `install.sh` if you want any of the following. It builds the artifact for
 you and then wires the direct MCP config, so it is the automated form of Path A
 plus extras:
 
-1. **Skills on other repos** — symlinks `.ai/`, `.agents/` and `AGENTS.md`
-   (which points at `.ai/agents.md`) into the target repo. Crucial for non-MCP
-   agents (Copilot, Jules, simple rules-readers) and per-project skill
-   overrides; also copies in the PR template.
-2. **Terminal CLI or CI** — installs the `rtk` CLI, wires your shell alias,
-   checks `gh` auth.
+1. **The toolbox in other repos** — symlinks `.ai/rtk-run`, `.ai/policies`,
+   `.ai/hooks`, `.agents` and `AGENTS.md` (which points at `.ai/agents.md`) into
+   the target repo, never a skill folder. Crucial for non-MCP agents (Copilot,
+   Jules, simple rules-readers); also copies in the PR template.
+2. **Terminal CLI** — installs the `rtk` CLI, wires your shell alias, checks
+   `gh` auth.
 3. **Multi-IDE setup** — zero-touch MCP registration for Claude Code, Cursor,
-   Continue, Cline, Gemini and Claude Desktop (as `tech-lead-stack`), plus
-   `/tls:` slash command files for Claude Code, skill symlinks for Cursor and
-   prompt symlinks for Continue. Run `npx -y tech-lead-stack@latest init`
-   afterwards to rename the Claude Code entry `tls` and get the slash commands
-   as MCP prompts instead of files.
+   Continue, Cline, Gemini and Claude Desktop (as `tls`). Claude Code gets its
+   slash commands from the server as MCP prompts, with no files. Cursor gets one
+   small stub file per skill, which tells the agent to load it with
+   `get_skills`, and Continue gets prompt symlinks.
 4. **First-time build** — runs `mcp:build` automatically.
 
 ---
@@ -112,12 +110,12 @@ plus extras:
 **How they relate**
 
 - Path A and Path C both give you the **direct** MCP server; Path C is just the
-  turnkey installer (build + config + CLI + CI + cross-repo context) for it.
+  turnkey installer (build + config + CLI + cross-repo context) for it.
 - Path B is the only one that changes the **topology**: the gateway sits in
   front and the stack's MCP runs downstream of it.
 
 > **Bottom line:** Talking to the stack in one IDE against this repo → **Path
-> A**. Want the terminal tools, CI templates, multi-IDE support, or context
+> A**. Want the terminal tools, the PR template, multi-IDE support, or context
 > files in other repos → **Path C** (`install.sh`). Want a gateway in front for
 > routing/filtering/aggregation → **Path B** (a gateway). All three run the same
 > built artifact underneath.
@@ -125,8 +123,8 @@ plus extras:
 ## 🔌 Consuming the MCP server
 
 The MCP server logic is built as a standalone artifact that can be consumed by
-other tools (e.g., a gateway, with the entry `tech-lead-stack mcp-entry` prints,
-or the voice-relay via `STACK_REPO`). To build it, run:
+other tools (e.g., a gateway, with the entry `tech-lead-stack mcp-entry`
+prints). To build it, run:
 
 ```bash
 pnpm run mcp:build

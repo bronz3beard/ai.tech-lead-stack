@@ -15,24 +15,23 @@ Clone the `tech-lead-stack` repository to a permanent location on your machine.
 
 ```bash
 git clone https://github.com/bronz3beard/ai.tech-lead-stack.git ~/tech-lead-stack
-cd ~/tech-lead-stack
 ```
 
 ## Step 2: Run the Installer with Continue Flag
 
-Run the installer with the `--ide continue` flag. The installer merges the setup
-globally into `~/.continue/config.yaml` to make MCP and slash commands available
-across all projects.
+From your project's folder, run the installer with the `--ide continue` flag.
+The installer merges the setup globally into `~/.continue/config.yaml` to make
+MCP and slash commands available across all projects.
 
 ```bash
-./install.sh --link . --ide continue
+~/tech-lead-stack/install.sh --link . --ide continue
 ```
 
 ## Step 3: Verify the Global Config
 
-The installer safely merges `tech-lead-stack` into the `mcpServers` list in your
-global `~/.continue/config.yaml` and symlinks each `.agents/workflows/*.md` into
-`~/.continue/prompts/` as a `.prompt` file.
+The installer safely merges a server named `tls` into the `mcpServers` list in
+your global `~/.continue/config.yaml` and symlinks each `.agents/workflows/*.md`
+into `~/.continue/prompts/` as a `.prompt` file.
 
 `tech-lead-stack init` copies the launchers of your [packs](../packs.md): the
 Developer pack, plus the design, product manager and recruiting launchers once

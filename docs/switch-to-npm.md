@@ -15,8 +15,9 @@ keys and other settings over from the old folder first.
   the current version from [nodejs.org](https://nodejs.org) first.
 - Know which folder you downloaded Tech-Lead Stack into: the one with
   [`install.sh`](../install.sh) in it. Not sure? In Claude Code,
-  `claude mcp get tech-lead-stack` shows it (use your gateway's name instead of
-  `tech-lead-stack` if you use a gateway). It is the part in front of
+  `claude mcp get tls`, or `claude mcp get tech-lead-stack` for an older setup,
+  shows it (use your gateway's name instead if you use a gateway). It is the
+  part in front of `/packages/core/dist/mcp-server.mjs` or
   `/dist/mcp-server.mjs`, or the part after `--prefix`.
 - Decide whether to start clean or keep your old settings (your Anthropic and
   Gemini API keys, for example). Starting clean? Have them ready to enter again.
@@ -68,9 +69,10 @@ cd ~/code/my-app
 bash "$OLD/scripts/cleanup.sh"
 ```
 
-This removes the links to the old folder (`.ai`, `.agents`, `AGENTS.md`). Your
-own files are not touched. It also removes the pull request template the old
-installer copied into `.github`, if you never changed it; to keep it, run
+This removes the links to the old folder (`.agents`, `AGENTS.md`, and the links
+in `.ai`, or `.ai` itself in an older setup). Your own files are not touched. It
+also removes the pull request template the old installer copied into `.github`,
+if you never changed it; to keep it, run
 `git checkout .github/PULL_REQUEST_TEMPLATE.md` afterwards.
 
 ## 5. Remove the old setup from your apps
@@ -158,7 +160,9 @@ offers to take your keys.
 ## 8. Add the workflow files to your other projects
 
 Your apps are done, so in each other project from step 4 this only adds the
-workflow files and `.ai/rtk-run`:
+workflow files and `.ai/rtk-run`. Run it in the top folder of the project's git
+repository, with the options you used the first time (such as `--behind-gateway`
+or `--no-rtk`): `init` does not remember them.
 
 ```bash
 cd ~/code/another-app
@@ -187,9 +191,11 @@ If anything stops working, drag it back out and
 [tell us what happened](https://github.com/bronz3beard/ai.tech-lead-stack/issues).
 
 > **From now on,** there is nothing to update by hand: your apps start the
-> newest version of the same major release each time. When `doctor` says your
-> commands and skills are from an older version, refresh them with
-> `npx -y tech-lead-stack@latest init`. Any you edited are left alone.
+> newest version of the same major release each time, and that brings your
+> commands and skills up to date too. Any you edited are left alone. When
+> `doctor` says some are from an older version, refresh them with
+> `npx -y tech-lead-stack@latest init`: it also replaces the ones you edited in
+> your apps, and keeps your copy in `~/.tech-lead-stack/backup/`.
 
 The npm version keeps no skill files on your computer. The skills come in one
 packed file that only the toolbox reads, so an assistant loads a skill with the
@@ -221,17 +227,18 @@ instead:
 
 1. Download it once:
    `git clone https://github.com/bronz3beard/ai.tech-lead-stack.git ~/tech-lead-stack`.
-2. Remove what `init` put in the project, so the installer can link `.ai` and
-   `.agents`: `npx -y tech-lead-stack@latest uninstall --apply`. It removes the
+2. Remove what `init` put in the project, so the installer can link
+   `.ai/rtk-run` and `.agents`:
+   `npx -y tech-lead-stack@latest uninstall --apply`. It removes the
    `.ai/rtk-run` stand-in and the workflow copies in `.agents` (in every project
    `init` set up, with `init`'s setup in your apps, which step 3 replaces), and
    keeps any file you changed or added.
 3. In the project, run `bash ~/tech-lead-stack/install.sh --link .` (the
    [clone install](../README.md#1-installation); it also points your coding apps
-   at the clone). `./.ai/rtk-run list` then lists the tools. If `.ai` or
-   `.agents` is still a real folder or file, the installer stops before changing
-   anything and says so (`<project>/.ai is a real folder …`): move out what you
-   want to keep, delete that folder or file, and run it again. To keep your own
-   `.ai` instead, skip this step and run
-   `bash ~/tech-lead-stack/scripts/rtk-run.sh` wherever a skill says
-   `./.ai/rtk-run`.
+   at the clone). `./.ai/rtk-run list` then lists the tools. Your own `.ai`
+   folder can stay. If `.ai/rtk-run`, `.ai/policies`, `.ai/hooks` or `.agents`
+   is still a real folder or file, the installer stops before changing anything
+   and says so (`<project>/.agents is a real folder …`): move out what you want
+   to keep, delete that folder or file, and run it again. To keep it instead,
+   skip this step and run `bash ~/tech-lead-stack/scripts/rtk-run.sh` wherever a
+   skill says `./.ai/rtk-run`.
