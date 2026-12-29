@@ -17,21 +17,10 @@ export function prNumberFromEnv(env: NodeJS.ProcessEnv): number | undefined {
 
 /**
  * The repository the agent works in: the one folder the editor names (MCP
- * roots). With several it is unknown: there is no telling which one.
- *
- * With no folder named, it is `startFolder`, the folder the server was
- * started in. A gateway may start the toolbox in the editor's workspace
- * without forwarding roots; without this, every event behind it would lose
- * its branch. Git finds no branch when that folder is not a repo (an app that
- * starts servers in a non-repo folder), so it never invents one.
+ * roots). With none or several it is unknown: there is no telling which one.
  */
-export function agentRepoRoot(
-  roots: string[],
-  startFolder?: string
-): string | undefined {
-  if (roots.length === 1) return roots[0];
-  if (roots.length === 0) return startFolder;
-  return undefined;
+export function agentRepoRoot(roots: string[]): string | undefined {
+  return roots.length === 1 ? roots[0] : undefined;
 }
 
 const execGit = async (args: string[], cwd: string): Promise<string> =>

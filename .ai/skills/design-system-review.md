@@ -439,5 +439,5 @@ write the component name in lowercase with hyphens (`date-picker`, not
   Chromatic build link and KI slug with the design team.
 - **`ESCALATED`:** Route to `docs/design-debt.md` and add to the Manual Review
   queue. Schedule a sync with a designer.
-- **`IN_PROGRESS`:** Wait for the user to apply Iteration 1 fixes before calling
-  `/design-system-review iterate`.
+- **`IN_PROGRESS`:** Wait for the user to apply the Iteration 1 fixes before you
+  start Iteration 2.

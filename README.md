@@ -330,7 +330,8 @@ flowchart LR
 `reflexion_loop` starts a run in the background and returns a run id straight
 away. Its `tier` is `byo` (your API keys, the default) or `local` (a model on
 your own computer). The subscription tiers run in your editor instead: the tool
-refuses them and names the command to use. The API keys and models come from
+refuses them and names the skill to load with `get_skills`, because an agent
+behind a gateway may have no slash commands. The API keys and models come from
 your local settings (`~/.tech-lead-stack/.env` or the editor's MCP config), with
 `MODEL_PLANNER` and the other `MODEL_*` variables choosing the models. Progress
 is saved to `.reflexion-out/state.json`, or to your OS temp directory when the
@@ -400,7 +401,7 @@ flowchart LR
   waiting[("Waiting events<br/>~/.tech-lead-stack/events")]
   metrics[("Your metrics server<br/>POST /api/events")]
 
-  mcpcalls -->|"records events<br/>branch (not on reflexion steps):<br/>the editor's one folder<br/>(MCP roots), for now else<br/>the start folder if a repo"| client
+  mcpcalls -->|"records events<br/>branch (not on reflexion steps):<br/>the editor's one folder<br/>(MCP roots)"| client
   client -.->|"POST with the agent token<br/>only with URL + token"| metrics
   client ==>|"saved first, removed once stored"| waiting
   waiting -.->|"sent again later"| client

@@ -416,6 +416,9 @@ describe('continuity: handover between local and cloud', () => {
     const prepared = localToCloud(w);
     expect(prepared.out).toContain('Nothing has been sent');
     expect(prepared.out).toContain('agents never push');
+    // The receiver may have no slash commands.
+    expect(prepared.out).toContain('handover-resume skill with get_skills');
+    expect(prepared.out).not.toContain('/tls:');
 
     const received = cloud(w, ['receive', ...ITEM]);
     expect(received.code).toBe(0);

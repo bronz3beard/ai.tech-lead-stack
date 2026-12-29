@@ -32,21 +32,8 @@ describe('agentRepoRoot', () => {
     expect(agentRepoRoot(['/work/app'])).toBe('/work/app');
   });
 
-  it('is unknown with several folders, even with a start folder (no guessing which one)', () => {
+  it('is unknown with several folders (no guessing which one)', () => {
     expect(agentRepoRoot(['/work/api', '/work/web'])).toBeUndefined();
-    expect(
-      agentRepoRoot(['/work/api', '/work/web'], '/work/api')
-    ).toBeUndefined();
-  });
-
-  it('prefers the editor folder over the start folder', () => {
-    expect(agentRepoRoot(['/work/app'], '/elsewhere')).toBe('/work/app');
-  });
-
-  // TEMPORARY: remove with the slm-gate fallback in agentRepoRoot.
-  it('TEMPORARY: with no folder named, uses the folder the server started in', () => {
-    expect(agentRepoRoot([], '/work/app')).toBe('/work/app');
-    expect(agentRepoRoot([])).toBeUndefined();
   });
 });
 
@@ -125,17 +112,15 @@ describe('resolveGitContext', () => {
       expect(ctx.gitBranch).toBe('feat/second');
     });
 
-    // TEMPORARY: remove with the slm-gate fallback in agentRepoRoot.
-    it('TEMPORARY: a start folder that is not a repo gives no branch', async () => {
-      const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-not-a-repo-'));
+    it("gives no root and no branch when no folder is named, though the server's own folder is a repository", async () => {
+      const cwd = jest.spyOn(process, 'cwd').mockReturnValue(repo);
       try {
-        const ctx = await resolveGitContext({
-          env: {},
-          root: agentRepoRoot([], plain),
-        });
+        const root = agentRepoRoot([]);
+        expect(root).toBeUndefined();
+        const ctx = await resolveGitContext({ env: {}, root });
         expect(ctx.gitBranch).toBeUndefined();
       } finally {
-        fs.rmSync(plain, { recursive: true, force: true });
+        cwd.mockRestore();
       }
     });
   });
