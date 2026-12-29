@@ -81,7 +81,7 @@ async function main() {
   const injectionBlock = `${startAnchor}\n${screenshotContent}\n${endAnchor}`;
 
   if (existingAnchorRegex.test(body)) {
-    body = body.replace(existingAnchorRegex, injectionBlock);
+    body = body.replace(existingAnchorRegex, () => injectionBlock);
   } else if (screenshotSectionRegex.test(body)) {
     // Replace the tip block beneath it
     body = body.replace(
@@ -124,7 +124,7 @@ async function main() {
     const fullAuditBlock = `${auditStart}\n\n## AI Code Review Audit\n\n${auditReport}\n${auditEnd}`;
 
     if (existingAuditRegex.test(body)) {
-      body = body.replace(existingAuditRegex, fullAuditBlock);
+      body = body.replace(existingAuditRegex, () => fullAuditBlock);
     } else {
       body += `\n\n${fullAuditBlock}\n`;
     }

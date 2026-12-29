@@ -173,7 +173,7 @@ function withDescription(content, line) {
     .slice(0, end + 1)
     .replace(
       /^description:.*\n(?:[ \t]+.*\n)*/m,
-      `description: ${yamlQuote(line)}\n`
+      () => `description: ${yamlQuote(line)}\n`
     );
   return Buffer.from(head + text.slice(end + 1));
 }

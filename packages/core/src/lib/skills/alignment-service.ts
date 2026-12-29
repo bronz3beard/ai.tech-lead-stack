@@ -98,21 +98,4 @@ export class AlignmentService {
       throw new Error(`Failed to record mission alignment: ${msg}`);
     }
   }
-
-  /**
-   * Verifies if a mission alignment token exists and is valid.
-   */
-  async getAlignmentState(): Promise<AlignmentState | null> {
-    try {
-      const alignmentFile = path.join(
-        await this.root(),
-        '.tls',
-        ALIGNMENT_FILE
-      );
-      const data = await fs.readFile(alignmentFile, 'utf-8');
-      return JSON.parse(data) as AlignmentState;
-    } catch {
-      return null;
-    }
-  }
 }

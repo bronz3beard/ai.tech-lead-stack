@@ -1,7 +1,7 @@
 /** The eval-harness CLI, run by `scripts/eval-harness.sh`. Exit codes: 0 ok,
  * 1 a model pass failed validation (`merge`; fix it once, then it is dropped),
  * 2 usage or environment (bad command, flag, model class, `--now` or
- * `--max-bytes`; the ladder is unreadable, invalid or lacks a required-controls
+ * `--max-bytes`; no folder at `--root`; the ladder is unreadable, invalid or lacks a required-controls
  * rung; no `graph.json` to read; an unknown touchpoint; `.tls` or a folder in it is a
  * link or a file), 3 the ladder has no active rungs, 4 no
  * code file and no touchpoint under `--root` (a report would cover nothing), 41 the
@@ -13,7 +13,7 @@
  * full mode only: `pass-prompt <place>` writes one model-pass prompt,
  * `pass-wrap <place>` wraps the model's raw answer, and `merge` validates the answers and rewrites `report.md` (LR5). No model,
  * network or child process (LR2). */
-import { access, readdir, readFile, realpath } from 'node:fs/promises';
+import { access, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -434,6 +434,8 @@ function printCapped(input: Parameters<typeof capJson>[0]) {
 
 const { command, values, touchpointId } = parseOptions(process.argv.slice(2));
 const root = path.resolve(values.root);
+if (!(await stat(root).catch(() => null))?.isDirectory())
+  fail(2, `--root: no folder at ${root}`);
 const mode = await resolveMode(values['model-class']);
 process.stderr.write(`mode: ${mode}\n`);
 const ladder = await checkLadder(values.ladder);

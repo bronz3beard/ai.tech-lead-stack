@@ -77,10 +77,10 @@ files, and the MCP server's `apply_patch` tool can write them too (close-up 2).
 
 The overview comes first. It is followed by a close-up of each part: skills,
 code tools, the reflexion loop, usage events, and how work moves between agents
-(close-up 5). Colours are the same in every diagram: purple for people, green
-for the core package and MCP server, and pink for storage and outside services.
-Dashed lines are optional or conditional calls. Thick arrows are writes to code
-or to a Git repo.
+(close-up 5). Colours are the same in every diagram: purple for people and
+coding agents, green for the core package and MCP server, and pink for storage
+and outside services. Dashed lines are optional or conditional calls. Thick
+arrows are writes to code or to a Git repo.
 
 ```mermaid
 flowchart LR
@@ -134,22 +134,23 @@ fetch of the toolbox's GitHub sources, and `npm`/`pnpm`/`yarn`/`bun` `pack`,
 `view`, `show`, `info`, `install`, `i` or `add` of the toolbox package or
 repository; `npx`, `bunx` and `pnpm dlx` are allowed. It tells the agent to use
 `get_skills` (see [The read guard](docs/editors/claude-code.md#the-read-guard)).
-With `TLS_USAGE_LOG=1`, each skill asked for adds one line to the local usage
-log, `~/.tech-lead-stack/usage.jsonl`, which never leaves your computer
-([Local usage log](docs/configuration.md#local-usage-log)).
+With `TLS_USAGE_LOG=1`, each skill loaded, or not found, adds one line to the
+local usage log, `~/.tech-lead-stack/usage.jsonl`, which never leaves your
+computer ([Local usage log](docs/configuration.md#local-usage-log)).
 
 Workflows, policies and the skill graph come from the toolbox package or its
 checkout. If the server finds a client project above its working directory, it
-also reads that project's `.ai` overrides. Before any `get_skills` call, the
-server checks the hook rules in `.ai/hooks` and can refuse the call: those of
-your project folder (found as the [code tools](#2-code-tools) find it) and those
-of the folder the server runs in. It judges the skill that will really load, by
-whatever name the call uses. For the toolbox's own skills it takes what a skill
-reads from the toolbox's skill graph, never from a project's copy. When an agent
-starts a deploy or scale skill on its own, the server asks you in your editor
-first (with the agent's reason: Approve, Deny or Other), also in a project
-without `.ai/hooks`. Knowledge items (KIs) are stored in one folder for every
-project on your computer: `KI_HOME`, default `~/.knowledge-items`
+also reads that project's `.ai` overrides. Before any skill loads, by
+`get_skills` or by a slash command, the server checks the hook rules in
+`.ai/hooks` and can refuse it: those of your project folder (found as the
+[code tools](#2-code-tools) find it) and those of the folder the server runs in.
+It judges the skill that will really load, by whatever name the call uses. For
+the toolbox's own skills it takes what a skill reads from the toolbox's skill
+graph, never from a project's copy. When an agent starts a deploy or scale skill
+on its own, the server asks you in your editor first (with the agent's reason:
+Approve, Deny or Other), also in a project without `.ai/hooks`. Knowledge items
+(KIs) are stored in one folder for every project on your computer: `KI_HOME`,
+default `~/.knowledge-items`
 ([docs/knowledge-items.md](docs/knowledge-items.md)). They are optional: with no
 folder and no items, everything works. `verify_mission_alignment` writes
 `.tls/mission-alignment.json` into your project: the one folder your editor
@@ -181,11 +182,12 @@ flowchart LR
   telemetry["Usage events<br/>(see close-up 4)"]
   guard["Read guard<br/>editor hook from init"]
   usagelog[("Local usage log<br/>~/.tech-lead-stack/usage.jsonl<br/>(TLS_USAGE_LOG=1)")]
+  editors[("Your installed editor files<br/>and read guard")]
 
   agent -->|"skill, pipeline,<br/>KI and alignment tools"| mcp
   agent -.->|"reads a skill file or downloads<br/>the toolbox: refused, use get_skills"| guard
   you -->|"pick a slash command<br/>(prompts/get)"| mcp
-  mcp -->|"get_skills: finds the skill first,<br/>then checks it, can refuse"| hooks
+  mcp -->|"get_skills and slash commands:<br/>finds the skill first, then checks it,<br/>can refuse"| hooks
   mcp -->|"an agent's call is checked<br/>against these too"| own
   mcp -.->|"agent starts a deploy or scale skill:<br/>asks you (Approve · Deny · Other)"| you
   mcp -->|"reads skills, graph, policies"| toolbox
@@ -193,7 +195,8 @@ flowchart LR
   mcp -->|"writes .tls/mission-alignment.json"| project
   mcp -->|"reads and writes KIs"| kis
   mcp -->|"prompts, get_skills, plan_pipeline<br/>and record_inquiry_outcome<br/>record events"| telemetry
-  mcp -.->|"one line per skill asked for"| usagelog
+  mcp -.->|"one line per skill loaded<br/>or not found"| usagelog
+  mcp -.->|"at start: brings them up<br/>to this release"| editors
 
   click mcp "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/index.ts"
 
@@ -202,7 +205,7 @@ flowchart LR
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
   class agent,you actor
   class mcp,telemetry,guard coreNode
-  class hooks,own,toolbox,project,kis,usagelog extNode
+  class hooks,own,toolbox,project,kis,usagelog,editors extNode
 ```
 
 ##### 2. Code tools
@@ -242,24 +245,24 @@ file names only.
 which ignores itself in git. They index only files git would show
 (`git ls-files -co --exclude-standard`), so git-ignored files such as `.env`,
 logs and data are never read; a folder that is not a git repository is refused.
-Only common source and text files are indexed (such as `.ts`, `.js`, `.py`,
-`.go`, `.md` and `.json`, but not `.mjs` or `.sh`), and nothing in a folder or
-file whose name starts with a dot, or in a folder named `node_modules`, `dist`,
-`build` or `coverage`. Any other such file is searchable unless you list it: add
-gitignore-style patterns to `.tls-index-ignore` in the project folder to leave
-files out of the map, the index, search results and `read_region`. Its patterns
-are relative to the project folder, also when that is a sub-folder of the
-repository. The list can only remove files: a `!` line re-includes what an
-earlier line of it left out, never a file git ignores. A `.tls-index-ignore`
-that is a symbolic link or a folder is an error, not silently skipped. Always
-left out, in any letter case: files named like keys or credentials (`*.pem`,
-`*.key`, `id_rsa*`, `id_ed25519*`, `*.p12`, `*.pfx`, `.npmrc`, `.netrc`), and
-data or config files (`.json`, `.yml`, `.yaml`, `.toml`, `.ini`, `.cfg`,
-`.conf`, `.properties`, `.txt`, `.xml`, `.plist` or no extension) named like
-`*secret*`, `*credential*` or `service-account*`. Source files such as
-`secret-manager.ts` stay searchable. Files over 256 KiB and symbolic links are
-skipped, at most 20 000 files are indexed, and answers count what was left out
-and how to change it.
+Only common source and text files are indexed (such as `.ts`, `.js`, `.mjs`,
+`.py`, `.go`, `.sh`, `.sql`, `.toml`, `.md` and `.json`), and nothing in a
+folder or file whose name starts with a dot, or in a folder named
+`node_modules`, `dist`, `build` or `coverage`. Any other such file is searchable
+unless you list it: add gitignore-style patterns to `.tls-index-ignore` in the
+project folder to leave files out of the map, the index, search results and
+`read_region`. Its patterns are relative to the project folder, also when that
+is a sub-folder of the repository. The list can only remove files: a `!` line
+re-includes what an earlier line of it left out, never a file git ignores. A
+`.tls-index-ignore` that is a symbolic link or a folder is an error, not
+silently skipped. Always left out, in any letter case: files named like keys or
+credentials (`*.pem`, `*.key`, `id_rsa*`, `id_ed25519*`, `*.p12`, `*.pfx`,
+`.npmrc`, `.netrc`), and data, config, shell or SQL files (`.json`, `.yml`,
+`.yaml`, `.toml`, `.ini`, `.cfg`, `.conf`, `.properties`, `.txt`, `.xml`,
+`.plist`, `.sh`, `.sql` or no extension) named like `*secret*`, `*credential*`
+or `service-account*`. Source files such as `secret-manager.ts` stay searchable.
+Files over 256 KiB and symbolic links are skipped, at most 20 000 files are
+indexed, and answers count what was left out and how to change it.
 
 `repo_map` (optional `tokenBudget`, a positive number, default 100 000) builds
 its map when it is missing and reads changed files again before answering.
@@ -325,7 +328,7 @@ flowchart LR
   mcp -->|"repo_map, code_search build and read"| index
   mcp -->|"code_search embeds query and code"| ollama
   mcp -->|"apply_patch checks first"| hooks
-  mcp -->|"read_region reads"| files
+  mcp -->|"read_region, repo_map<br/>and code_search read"| files
   mcp -->|"discover_stack lists file names"| files
   mcp ==>|"apply_patch writes"| files
   agent ==>|"edits"| files
@@ -352,9 +355,11 @@ your local settings (`~/.tech-lead-stack/.env` or the editor's MCP config), with
 is saved to `.reflexion-out/state.json`, or to your OS temp directory when the
 server runs inside another project. The state file keeps the `projectName` the
 run started with. Poll `reflexion_status` for the result: for a finished run it
-gives the final plan and changes nothing. Use `reflexion_resume` to continue a
-paused run with the same local settings and project. Each step is also sent as a
-usage event (close-up 4), and your coding agent applies the final plan.
+gives the final plan and changes nothing. When the revisions ran out before the
+plan passed, it says that the plan is not approved. Use `reflexion_resume` to
+continue a paused run with the same local settings and project. Each step is
+also sent as a usage event (close-up 4), and your coding agent applies the final
+plan.
 
 `reflexion_resume` waits for several model calls, which can take minutes, and
 many editors and gateways give up on a silent call after a while. So:
@@ -380,20 +385,20 @@ flowchart LR
   env[("Your local settings<br/>~/.tech-lead-stack/.env")]
   engine["Reflexion engine<br/>engine.ts"]
   runner["Model runner<br/>providers-env"]
-  ai["AI model providers"]
+  ai["AI model providers,<br/>or the model on your computer"]
   filestore["FileStateStore"]
   files[(".reflexion-out/state.json<br/>or OS temp dir")]
   telemetry["Usage events<br/>(see close-up 4)"]
 
   agent -->|"reflexion_loop · status · resume<br/>cancel a resume"| mcp
-  mcp -->|"runs loop in background<br/>stops it on cancel or exit"| engine
+  mcp -->|"runs the loop in the background;<br/>stops a resume on cancel,<br/>any run on exit"| engine
   engine -->|"drafts and critiques"| runner
-  env -->|"API keys and MODEL_* models"| runner
-  runner -->|"your local keys"| ai
+  env -->|"API keys and MODEL_* models,<br/>or LOCAL_MODEL_*"| runner
+  runner -->|"byo: your keys<br/>local: no key"| ai
   engine -->|"saves progress"| filestore
   filestore -->|"state + projectName"| files
   mcp -->|"records each step<br/>with the project"| telemetry
-  mcp -->|"run id, progress,<br/>then status and final plan"| agent
+  mcp -->|"run id, progress, then status,<br/>questions and final plan"| agent
 
   click mcp "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/handlers/reflexion.ts"
   click engine "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/lib/ai/reflexion/engine.ts"
@@ -436,7 +441,7 @@ flowchart LR
 
   mcpcalls -->|"records events<br/>branch (not on reflexion steps):<br/>the editor's one folder<br/>(MCP roots)"| client
   client -.->|"POST with the agent token<br/>only with URL + token"| metrics
-  client ==>|"saved first, removed once stored"| waiting
+  client -.->|"saved first; removed once stored<br/>or refused with 400"| waiting
   waiting -.->|"sent again later"| client
 
   click client "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/event-client.ts"
@@ -473,6 +478,7 @@ flowchart LR
   cli -->|"reads git"| project
   cli ==>|"writes the record<br/>in your local clone"| store
   you ==>|"reviews and pushes"| store
+  agent -.->|"cloud agent: its own branch only,<br/>if its rules allow"| store
   agent -.->|"reads tasks"| clickup
 
   click cli "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/cli/continuity.ts"
@@ -545,7 +551,7 @@ mean: [Choosing a tier](docs/tiers.md).
   release the toolbox is tested with, after checking the installer's hash
   (pinned in
   [`packages/core/src/install/rtk-pin.mjs`](packages/core/src/install/rtk-pin.mjs)).
-  `init --no-rtk` leaves RTK alone.
+  `init --no-rtk` leaves RTK alone, in later runs too, until `init --rtk`.
 - **GitHub CLI (gh)**: Required for automated PR management.
 - **Browsers (Playwright)**: `npx playwright install chromium`
 - **Firecrawl API**: (Optional) For `ui-spec-generator` and
@@ -695,10 +701,11 @@ Full detail lives in
 This is the short version.
 
 **Unlink one project.** The default. Removes the `.ai/rtk-run`, `.ai/policies`,
-`.ai/hooks` (or an earlier install's `.ai`), `.agents` and `AGENTS.md` symlinks,
-an older install's `rtk.json`, and the copied pull request template. The `.rtk`
-folder and the lines that `rtk init` added to `CLAUDE.md` stay. Your editor
-setup keeps working for every other project you have linked.
+`.ai/hooks` (or an earlier install's `.ai`), `.agents` and `AGENTS.md` symlinks
+that point into a toolbox clone (your own links stay), an older install's
+`rtk.json`, and the copied pull request template. The `.rtk` folder and the
+lines that `rtk init` added to `CLAUDE.md` stay. Your editor setup keeps working
+for every other project you have linked.
 
 ```bash
 lead-clean                    # the current directory
@@ -718,8 +725,8 @@ lead-clean --global --apply   # remove it
 
 It deletes only what points at your checkout. An unrelated MCP server in the
 same config file survives, as do your account and session state. Every JSON file
-it edits is backed up to `<file>.bak` first, unless a `.bak` is already there:
-that older copy is kept.
+it edits is backed up to `<file>.bak` first; an older `.bak` is kept as
+`<file>.bak.1`, `.bak.2` and so on.
 
 **Safety.** Cleanup refuses to run against your home directory, the filesystem
 root, or the tech-lead-stack repository itself. A copied file you have since

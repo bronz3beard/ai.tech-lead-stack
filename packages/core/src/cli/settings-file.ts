@@ -127,11 +127,15 @@ export function withSettings(
     if (assignedNames(result).has(name)) continue;
     const line = `${name}="${value}"`;
     const placeholder = new RegExp(`^#\\s*${name}=.*$`, 'm');
+    // A function: in a string, `$&` and `$$` would not stay as written.
     if (placeholder.test(result)) {
-      result = result.replace(placeholder, line);
+      result = result.replace(placeholder, () => line);
     } else if (assignment(name).test(result)) {
       // An empty assignment (NAME="") counts as unset; fill it in place.
-      result = result.replace(new RegExp(`^\\s*${name}\\s*=.*$`, 'm'), line);
+      result = result.replace(
+        new RegExp(`^\\s*${name}\\s*=.*$`, 'm'),
+        () => line
+      );
     } else {
       result = `${result.replace(/\n*$/, '\n')}${line}\n`;
     }

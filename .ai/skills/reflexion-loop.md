@@ -111,6 +111,8 @@ The other sections set out each step.
    - **0 (Passed/user-approve):** The plan is ready.
    - **2 (Parked/awaiting answers):** The adjudicator has questions. Instruct
      the user to edit `interview.md` and resume.
+   - **2 without `interview.md`:** The revisions ran out before the plan passed.
+     `plan.md` holds the last plan, which is not approved.
    - **3 (Budget-exceeded/user-stop):** The budget cap was tripped or manually
      stopped. Summarise the gap.
    - **4 (Refine-contract-violation/internal error):** The loop failed strict
@@ -167,7 +169,9 @@ The CLI returns explicit exit codes indicating the state:
 
 - **0**: `passed` or `user-approve`. The plan is ready, `ide-prompt.md` written.
 - **2**: Parked (`AWAITING_ANSWERS`). The adjudicator has questions; edit
-  `interview.md` and resume.
+  `interview.md` and resume. Or the revisions ran out before the plan passed:
+  `plan.md` holds the last plan, which is not approved, and there is no
+  `interview.md`.
 - **3**: `budget-exceeded` or `user-stop`. Budget cap tripped or manually
   halted.
 - **4**: `refine-contract-violation` or internal error. Section rewrite failed

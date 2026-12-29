@@ -38,10 +38,11 @@ Because it asks nothing, that run changes nothing else: an editor you installed
 since, RTK or the read guard waits for a plain `init` (or add `--yes` to do it
 all at once).
 
-From a clone, the same flags work on [`install.sh`](../install.sh):
+From a clone, the same flags work on [`install.sh`](../install.sh). In your
+project's folder:
 
 ```bash
-./install.sh --link . --pm
+/path/to/tech-lead-stack/install.sh --link . --pm
 ```
 
 A plain `init` never removes a pack. Your packs are recorded in

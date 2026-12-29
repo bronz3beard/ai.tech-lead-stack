@@ -245,6 +245,35 @@ describe('engine v2', () => {
     expect(runner.generate).toHaveBeenCalled();
   });
 
+  it.each([
+    ['below the threshold', 5, 'max-revisions', 'STOPPED(max-revisions)'],
+    ['at the threshold', 8, 'passed', 'APPROVED'],
+  ])(
+    'an interview with no question ends a plan %s as %s: %s',
+    async (_, score, stopReason, phase) => {
+      const runner = createMockRunner('plan', {
+        passed: false,
+        score,
+        actionableFix: 'fix',
+        gstackDiagnosis: score,
+        atomicBatches: score,
+        productionEthos: score,
+        modernWeb: score,
+      });
+      const save = jest.fn();
+      const res = await runReflexion(runner, {
+        brief: 'test',
+        mode: 'interview',
+        passThreshold: 8,
+        // The plan fails the structure check once; the critic then grades it.
+        maxRevisions: 1,
+        stateStore: { save, load: jest.fn() },
+      });
+      expect(res.stopReason).toBe(stopReason);
+      expect(save.mock.lastCall[0]).toMatchObject({ stopReason, phase });
+    }
+  );
+
   it('zero-question auto-approve', async () => {
     const runner = createMockRunner(
       'plan',

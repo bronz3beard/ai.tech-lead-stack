@@ -176,21 +176,4 @@ describe('AlignmentService', () => {
       expect(fs.existsSync(path.join(docs, '.tls'))).toBe(false);
     });
   });
-
-  describe('getAlignmentState', () => {
-    it('returns the recorded state', async () => {
-      const service = new AlignmentService(root);
-      await service.recordAlignment('test-agent', 'test-project');
-
-      expect(await service.getAlignmentState()).toMatchObject({
-        agent: 'test-agent',
-        projectName: 'test-project',
-        aligned: true,
-      });
-    });
-
-    it('returns null when there is no record', async () => {
-      expect(await new AlignmentService(root).getAlignmentState()).toBeNull();
-    });
-  });
 });

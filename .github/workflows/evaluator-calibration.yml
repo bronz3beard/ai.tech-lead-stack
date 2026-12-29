@@ -53,5 +53,7 @@ jobs:
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
 
+      # Without the key no plan is graded: the run stays green, says "not graded"
+      # and shows a warning. Only a run without that warning proves something.
       - name: Run Reflexion Eval Harness
         run: pnpm run reflexion:eval

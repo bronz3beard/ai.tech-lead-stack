@@ -1,7 +1,17 @@
 #!/bin/bash
 # tech-lead-stack installer
 
-SOURCE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# `npm link` starts this through a link (lead-init), in a package folder that is
+# itself a link to the clone: follow both, so that what gets written names the
+# clone. Started directly, the path stays as it was given.
+SCRIPT_PATH="${BASH_SOURCE[0]}"
+while [ -L "$SCRIPT_PATH" ]; do
+    SCRIPT_DIR=$(cd -P "$(dirname "$SCRIPT_PATH")" && pwd)
+    SCRIPT_PATH=$(readlink "$SCRIPT_PATH")
+    case "$SCRIPT_PATH" in /*) ;; *) SCRIPT_PATH="$SCRIPT_DIR/$SCRIPT_PATH" ;; esac
+done
+SOURCE_DIR=$(cd "$(dirname "$SCRIPT_PATH")" && pwd)
+[ "$SCRIPT_PATH" = "${BASH_SOURCE[0]}" ] || SOURCE_DIR=$(cd "$SOURCE_DIR" && pwd -P)
 
 usage() {
     cat <<'USAGE'
@@ -210,23 +220,17 @@ setup_continue() {
             "fix the file, then re-run ./install.sh --link --ide-only --ide continue"
     fi
 
-    # 2. Symlink workflows into ~/.continue/prompts/
+    # 2. Link the launchers of the installed packs into ~/.continue/prompts/.
     #    Continue v2.0.0 reliably reads .prompt files here, allowing single-source execution.
-    local prompts_dir="$HOME/.continue/prompts"
-    mkdir -p "$prompts_dir"
-
-    echo "   - Symlinking workflows to $prompts_dir..."
-    local count=0
-    for wf in "$SOURCE_DIR/.agents/workflows/"*.md; do
-        if [[ -f "$wf" ]]; then
-            local wf_name
-            wf_name=$(basename "$wf" .md)
-            local dest_file="$prompts_dir/$wf_name.prompt"
-            ln -sfn "$wf" "$dest_file"
-            count=$((count + 1))
-        fi
-    done
-    echo "   ✅ Linked $count Continue prompts. Re-run install if you move the tech-lead-stack repo."
+    echo "   - Linking the prompts of your packs into $HOME/.continue/prompts..."
+    local count
+    if count=$(node "$SOURCE_DIR/scripts/install-continue-prompts.mjs" "$SOURCE_DIR" --packs "$PACKS"); then
+        echo "   ✅ Linked $count Continue prompts. Re-run install if you move the tech-lead-stack repo."
+    else
+        record_warn "Continue prompts not linked" \
+            "install-continue-prompts.mjs exited non-zero; its error is above" \
+            "node $SOURCE_DIR/scripts/install-continue-prompts.mjs $SOURCE_DIR --packs $PACKS"
+    fi
 
     echo "   ✅ Configured Continue globally."
 }
@@ -316,11 +320,11 @@ print_report() {
 }
 
 # The surface index drives every adapter. Generate it rather than fail on it:
-# the repo already requires Node and a package manager, so this is deterministic.
+# the clone already needs Node and pnpm, so this is deterministic.
 ensure_surface_index() {
     [[ -f "$SOURCE_DIR/.ai/agent-surfaces.json" ]] && return 0
     echo "   - Surface index missing; generating it..."
-    if (cd "$SOURCE_DIR" && "$PKG_MANAGER" run generate:registry > /dev/null 2>&1); then
+    if (cd "$SOURCE_DIR" && pnpm run generate:registry > /dev/null 2>&1); then
         echo "   ✅ Generated .ai/agent-surfaces.json"
         return 0
     fi
@@ -329,8 +333,8 @@ ensure_surface_index() {
     echo "      Without it, IDE adapters below may generate fewer commands than"
     echo "      expected. Already-installed commands keep working."
     record_warn "Surface index could not be generated" \
-        "'$PKG_MANAGER run generate:registry' failed in $SOURCE_DIR, so IDE adapters had no surface list to read" \
-        "cd $SOURCE_DIR && $PKG_MANAGER run generate:registry   (then re-run ./install.sh --link)"
+        "'pnpm run generate:registry' failed in $SOURCE_DIR, so IDE adapters had no surface list to read" \
+        "cd $SOURCE_DIR && pnpm run generate:registry   (then re-run ./install.sh --link)"
     return 1
 }
 
@@ -375,14 +379,7 @@ setup_claude_code_mcp() {
     # server would duplicate every tool.
     if [[ -f "$CLAUDE_CONFIG_FILE" ]]; then
         local existing
-        existing=$(node -e "
-            const fs=require('fs');
-            try {
-              const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8')||'{}');
-              const s=c.mcpServers||{};
-              console.log(Object.keys(s).filter(k=>JSON.stringify(s[k]).includes(process.argv[2])).join(', '));
-            } catch {}
-        " "$CLAUDE_CONFIG_FILE" "$SOURCE_DIR" 2>/dev/null)
+        existing=$(node "$SOURCE_DIR/scripts/toolbox-link.mjs" servers "$CLAUDE_CONFIG_FILE" "$SOURCE_DIR")
         if [[ -n "$existing" ]]; then
             echo "   - Claude Code already reaches this checkout via: $existing."
             echo "     Leaving it alone. Pass --mcp-name to add a separate one deliberately."
@@ -481,14 +478,7 @@ merge_mcp_json() {
     local tmp="${file}.tmp.$$"
     mkdir -p "$(dirname "$file")"
 
-    if [[ -f "$file" ]] && node -e "
-        const fs=require('fs');
-        try {
-          const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8')||'{}');
-          const s=c.mcpServers||{};
-          process.exit(Object.values(s).some(v=>JSON.stringify(v).includes(process.argv[2]))?0:1);
-        } catch { process.exit(1); }
-    " "$file" "$SOURCE_DIR" 2>/dev/null; then
+    if [[ -f "$file" && -n "$(node "$SOURCE_DIR/scripts/toolbox-link.mjs" servers "$file" "$SOURCE_DIR")" ]]; then
         echo "   - $label already points at this checkout."
         record_ok "$label MCP (already present)"
         return 0
@@ -497,9 +487,13 @@ merge_mcp_json() {
     if node -e "
         const fs=require('fs');
         const [file,name,prefix,tmp]=process.argv.slice(1);
-        let c={};
-        try { c=JSON.parse(fs.readFileSync(file,'utf8')||'{}'); } catch {}
-        c.mcpServers=c.mcpServers||{};
+        // A missing or empty file starts a new config. Anything else that is not
+        // an object of settings throws here, before a byte is written.
+        const text=fs.existsSync(file)?fs.readFileSync(file,'utf8').trim():'';
+        const c=JSON.parse(text||'{}');
+        const isMap=(v)=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+        if(!isMap(c)||!isMap(c.mcpServers??{})) throw new Error('not a settings object');
+        c.mcpServers=c.mcpServers??{};
         c.mcpServers[name]={command:'npm',args:['--prefix',prefix,'--silent','run','mcp:start']};
         // The file keeps its permissions (0600 when new): it can hold keys.
         let mode=0o600;
@@ -522,7 +516,7 @@ merge_mcp_json() {
     echo "      IDEs configured in this run are unaffected."
     echo "      Usually this means the file is not valid JSON, or is read-only."
     record_warn "$label MCP not registered" \
-        "could not merge the server block into $file (invalid JSON or not writable); the file was left exactly as it was" \
+        "could not merge the server block into $file (not valid JSON, for example because of a comment, not an object of settings, or not writable); the file was left exactly as it was" \
         "check the file parses (node -e \"JSON.parse(require('fs').readFileSync('$file','utf8'))\"), then re-run ./install.sh --link --ide-only"
     return 1
 }
@@ -541,7 +535,8 @@ setup_cline() {
     for variant in "Code" "Code - Insiders" "VSCodium" "Cursor"; do
         local f="$base/$variant/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json"
         if [[ -d "$(dirname "$(dirname "$f")")" ]]; then
-            merge_mcp_json "Cline ($variant)" "$f" "yes" && found=0
+            found=0
+            merge_mcp_json "Cline ($variant)" "$f" "yes"
         fi
     done
 
@@ -626,6 +621,22 @@ if [[ "$IDE_ONLY" == true ]]; then
     exit 0
 fi
 
+# Linking the toolbox to itself would copy the project template over its own and
+# run `rtk init` in it. Another clone is a toolbox too.
+if node "$SOURCE_DIR/scripts/toolbox-link.mjs" is-toolbox "$TARGET_DIR"; then
+    echo "❌ $TARGET_DIR is a clone of the toolbox itself, not a project to link. Nothing was changed." >&2
+    echo "   To link a project: $SOURCE_DIR/install.sh --link /path/to/project" >&2
+    echo "   To set up your editors only, from any folder: $SOURCE_DIR/install.sh --link --ide-only" >&2
+    exit 1
+fi
+
+# The clone is a pnpm workspace, whatever the project uses.
+if ! command -v pnpm &> /dev/null; then
+    echo "❌ pnpm is not installed, and the toolbox clone needs it to install its packages. Nothing was changed." >&2
+    echo "   Install it (https://pnpm.io/installation), then run install.sh again." >&2
+    exit 1
+fi
+
 # The project links must have free names: a real file or folder there is npm
 # init's stand-in or workflow copies, or the user's own files, so stop before
 # anything is installed or written.
@@ -634,18 +645,7 @@ bash "$SOURCE_DIR/scripts/link-project.sh" --check "$TARGET_DIR" || exit 1
 echo "🚀 Initializing Tech-Lead Stack..."
 echo "   IDE mode: $IDE_MODE"
 
-# 0. Smart Package Manager & Project Health Check
-detect_manager() {
-    if [[ -f "$TARGET_DIR/pnpm-lock.yaml" ]]; then echo "pnpm"
-    elif [[ -f "$TARGET_DIR/yarn.lock" ]]; then echo "yarn"
-    elif [[ -f "$TARGET_DIR/bun.lockb" ]]; then echo "bun"
-    else echo "npm"
-    fi
-}
-
-PKG_MANAGER=$(detect_manager)
-echo "📦 Detected project manager: $PKG_MANAGER"
-
+# 0. Project Health Check
 if [[ -f "$TARGET_DIR/package.json" ]]; then
     echo "🔍 Reviewing project health..."
     if ! node -e "try { require('$TARGET_DIR/package.json') } catch(e) { process.exit(1) }" &> /dev/null; then
@@ -654,10 +654,15 @@ if [[ -f "$TARGET_DIR/package.json" ]]; then
     fi
 fi
 
-# Ensure stack's own dependencies are installed using the preferred manager
-echo "🛠️ Ensuring Stack dependencies are installed with $PKG_MANAGER..."
-(cd "$SOURCE_DIR" && "$PKG_MANAGER" install --quiet)
-(cd "$SOURCE_DIR" && "$PKG_MANAGER" run mcp:build --quiet)
+echo "🛠️ Installing the toolbox clone's own packages with pnpm..."
+CLONE_UPDATED=true
+(cd "$SOURCE_DIR" && pnpm install --quiet) || CLONE_UPDATED=false
+(cd "$SOURCE_DIR" && pnpm run mcp:build --quiet) || CLONE_UPDATED=false
+if [[ "$CLONE_UPDATED" == false ]]; then
+    record_warn "The toolbox clone was not updated" \
+        "pnpm install or pnpm run mcp:build failed in $SOURCE_DIR (see the output above); an earlier build there, if any, still runs" \
+        "(cd $SOURCE_DIR && pnpm install && pnpm run mcp:build)"
+fi
 
 # 1. Symlinks (Robust & Non-Recursive)
 mkdir -p "$TARGET_DIR/.github"
@@ -678,15 +683,38 @@ echo "🔗 Linking components..."
 bash "$SOURCE_DIR/scripts/link-project.sh" "$TARGET_DIR"
 
 # Root-level AGENTS.md so Jules, Cursor, Copilot etc. read it automatically.
-# Guard: never overwrite a real file — only create/refresh our own symlink.
+# Guard: never overwrite a real file or the user's own link (to a CLAUDE.md,
+# for example) — only create/refresh our own symlink.
 if [[ -e "$TARGET_DIR/AGENTS.md" && ! -L "$TARGET_DIR/AGENTS.md" ]]; then
     echo "   - AGENTS.md already exists as a real file — leaving it alone."
+elif [[ -L "$TARGET_DIR/AGENTS.md" ]] \
+    && [[ "$(node "$SOURCE_DIR/scripts/toolbox-link.mjs" state "$TARGET_DIR" "$TARGET_DIR/AGENTS.md")" != "ours" ]]; then
+    record_skip "AGENTS.md: it links to $(readlink "$TARGET_DIR/AGENTS.md"), not into a toolbox clone, so it was left alone" \
+        "to use the toolbox's AGENTS.md, delete that link (rm \"$TARGET_DIR/AGENTS.md\") and run install.sh again"
 else
     safe_ln "$SOURCE_DIR/.ai/agents.md" "$TARGET_DIR/AGENTS.md"
     echo "   ✅ Linked root AGENTS.md"
 fi
 
-cp "$SOURCE_DIR/templates/PULL_REQUEST_TEMPLATE.md" "$TARGET_DIR/.github/PULL_REQUEST_TEMPLATE.md"
+# The pull request template: copied where there is none (GitHub reads the name
+# in any case), and over an older install's link. The project's own, a link of
+# its own included, is never overwritten.
+OUR_TEMPLATE="$SOURCE_DIR/templates/PULL_REQUEST_TEMPLATE.md"
+PROJECT_TEMPLATE=$(find -H "$TARGET_DIR/.github" -maxdepth 1 -iname 'pull_request_template.md' | head -n 1)
+if [[ -L "$PROJECT_TEMPLATE" \
+    && "$(node "$SOURCE_DIR/scripts/toolbox-link.mjs" state "$TARGET_DIR" "$PROJECT_TEMPLATE")" == "ours" ]]; then
+    rm "$PROJECT_TEMPLATE"
+    PROJECT_TEMPLATE=""
+fi
+if [[ -z "$PROJECT_TEMPLATE" ]]; then
+    cp "$OUR_TEMPLATE" "$TARGET_DIR/.github/PULL_REQUEST_TEMPLATE.md"
+elif [[ -L "$PROJECT_TEMPLATE" ]] || ! cmp -s "$PROJECT_TEMPLATE" "$OUR_TEMPLATE"; then
+    take_ours="cp \"$OUR_TEMPLATE\" \"$PROJECT_TEMPLATE\""
+    # A copy over a link would write into the file it leads to.
+    [[ -L "$PROJECT_TEMPLATE" ]] && take_ours="rm \"$PROJECT_TEMPLATE\" && $take_ours"
+    record_skip ".github/$(basename "$PROJECT_TEMPLATE"): the project's own, so it was kept" \
+        "to use the toolbox's pull request template instead: $take_ours"
+fi
 
 # 2. GitHub CLI Setup
 echo "🛠️ Ensuring GitHub CLI (gh) is installed..."

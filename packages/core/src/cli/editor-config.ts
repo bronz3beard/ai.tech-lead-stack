@@ -26,7 +26,7 @@ export function readEditors(): EditorState[] {
     }));
 }
 
-export function readEditorConfig({
+function readEditorConfig({
   path: file,
   kind,
 }: {

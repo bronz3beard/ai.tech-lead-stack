@@ -3,6 +3,7 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const AdmZip = require('adm-zip');
 const {
   extractProcessedCommentIdMarker,
   failureComment,
@@ -40,12 +41,18 @@ require('child_process').spawn = (_cmd, _args, opts) => {
 global.fetch = async (url, init = {}) => {
   fs.appendFileSync(fake.calls, JSON.stringify({ url, ...init }) + '\\n');
   if (init.method === 'POST' && fake.postFails) throw new Error('network down');
-  return { ok: true, statusText: 'OK', json: async () => [] };
+  const answer = Object.entries(fake.answers).find(([end]) => url.endsWith(end));
+  return {
+    ok: true,
+    statusText: 'OK',
+    json: async () => answer?.[1] ?? [],
+    arrayBuffer: async () => Buffer.from(answer[1], 'base64'),
+  };
 };
 `;
 
 /** Runs the real runner for a labeled issue, with a faked command result. */
-function runRunner({ command, postFails = false, state, event }) {
+function runRunner({ command, postFails = false, state, event, answers = {} }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-comment-'));
   const file = (name, text) => {
     fs.writeFileSync(path.join(dir, name), text);
@@ -77,7 +84,7 @@ function runRunner({ command, postFails = false, state, event }) {
         GITHUB_RUN_ID: '77',
         GITHUB_TOKEN: TOKEN,
         GITHUB_WORKSPACE: dir,
-        FAKE: JSON.stringify({ command, postFails, calls }),
+        FAKE: JSON.stringify({ command, postFails, calls, answers }),
       },
     }
   );
@@ -184,6 +191,21 @@ describe('the issue runner, when the command refuses or stops a run', () => {
     expect(posted[0].body).not.toContain('Your Turn');
   });
 
+  it('says that the plan did not pass when the revisions ran out', () => {
+    const { run, posted } = runRunner({
+      command: { status: 2, stderr: '' },
+      state: {
+        stopReason: 'max-revisions',
+        interview: { recommendation: 'approve', questions: [] },
+      },
+    });
+
+    expect(run.status).toBe(0);
+    expect(posted[0].body).toContain(
+      '**Verdict:** the plan did not pass before the revisions ran out (`max-revisions`), so it is not approved.'
+    );
+  });
+
   it('says the true way to start again when the prior state is gone', () => {
     const comment = {
       id: 5,
@@ -196,6 +218,53 @@ describe('the issue runner, when the command refuses or stops a run', () => {
     expect(posted[0].body).toContain('### 🚨 Prior State Not Found');
     expect(posted[0].body).toContain(AGAIN);
     expect(posted[0].body).not.toContain('reopening');
+    const workflow = fs.readFileSync(
+      path.join(
+        __dirname,
+        '../../../../.github/workflows/reflexion-issue-runner.yml'
+      ),
+      'utf8'
+    );
+    const [, days] = /retention-days: (\d+)/.exec(workflow);
+    expect(posted[0].body).toContain(`after the ${days}-day retention period`);
+  });
+
+  it('names each field of an answers block that is wrong', () => {
+    const zip = new AdmZip();
+    zip.addFile('run-1.json', Buffer.from('{}'));
+    const { run, posted } = runRunner({
+      command: {},
+      event: {
+        comment: {
+          id: 5,
+          body: '/reflexion answers\n```yaml answers:\nrunId: "1"\ndecisions:\n  - id: q1\n    answer: 7\n```',
+          user: { login: 'me' },
+        },
+      },
+      answers: {
+        '/comments?per_page=100': [
+          {
+            id: 4,
+            user: { login: 'github-actions[bot]' },
+            body: '<!-- reflexion-run:1 -->',
+          },
+        ],
+        '/runs/1/artifacts': {
+          artifacts: [
+            {
+              name: 'reflexion-state-7',
+              archive_download_url: 'https://x/zip',
+            },
+          ],
+        },
+        'https://x/zip': zip.toBuffer().toString('base64'),
+      },
+    });
+
+    expect(run.status).toBe(1);
+    expect(posted[0].body).toContain(
+      'YAML block schema validation failed:\n- `decisions.0.answer`: Invalid input: expected string, received number'
+    );
   });
 
   it('keeps the reason when the saved state cannot be read', () => {

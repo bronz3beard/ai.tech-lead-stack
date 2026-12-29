@@ -205,6 +205,19 @@ describe('reflexion_resume without a progress token', () => {
     expect((await saved()).stopReason).toBe('passed');
   });
 
+  it('gives the plan and says it is not approved when the revisions ran out', async () => {
+    runner.critique = takes(1000, critique(5));
+    const call = resume();
+    await jest.advanceTimersByTimeAsync(20_000);
+
+    const said = text(await call);
+    expect(said).toContain('Run stopped without passing (max-revisions).');
+    expect(said).toContain('is not approved');
+    expect(said).toContain('Plan:\n## Data\nPostgres');
+    expect(said).not.toContain('IDE Prompt');
+    expect((await saved()).phase).toBe('STOPPED(max-revisions)');
+  });
+
   it('refuses a second resume of the run until the first has ended', async () => {
     await slow();
     const second = await resume();
@@ -288,8 +301,9 @@ describe('reflexion_loop', () => {
     // The tool takes no stateDir: it writes in the folder the server runs in.
     const before = process.cwd();
     process.chdir(stateDir);
+    // The stub's plan fails the structure check once; the critic then grades it.
     const answer = text(
-      await handlers.handleReflexionLoop({ brief: 'b', maxRevisions: 0 }, call)
+      await handlers.handleReflexionLoop({ brief: 'b', maxRevisions: 1 }, call)
     );
     process.chdir(before);
     stateDir = path.join(stateDir, '.reflexion-out');

@@ -4,7 +4,6 @@ import {
   makeFakeClientRepo,
   snapshotTree,
   assertNoRepoWrites,
-  spyOnFsWrites,
 } from '../../../__tests__/helpers/readonly-harness';
 import { AlignmentService } from '../alignment-service';
 
@@ -72,39 +71,5 @@ describe('AlignmentService - Readonly & Controlled Write Compliance', () => {
       if (!firstTree.has(key)) diffKeys.push(key);
     }
     expect(diffKeys).toHaveLength(0);
-  });
-
-  it('verifies the read/check path (getAlignmentState) writes nothing anywhere', async () => {
-    const alignmentService = new AlignmentService(fakeClientRepo.root);
-
-    const { writes, restore } = spyOnFsWrites();
-
-    try {
-      // 1. Check alignment state when file does not exist
-      const initialState = await alignmentService.getAlignmentState();
-      expect(initialState).toBeNull();
-      expect(writes).toHaveLength(0);
-
-      // Record alignment to create token
-      restore();
-      await alignmentService.recordAlignment('test-agent', 'fake-client-app');
-
-      // Re-enable spy to check read path when token exists
-      const { writes: readWrites, restore: restoreReadSpy } = spyOnFsWrites();
-
-      try {
-        const state = await alignmentService.getAlignmentState();
-        expect(state).not.toBeNull();
-        expect(state?.aligned).toBe(true);
-        expect(state?.agent).toBe('test-agent');
-
-        // Zero writes should occur during getAlignmentState()
-        expect(readWrites).toHaveLength(0);
-      } finally {
-        restoreReadSpy();
-      }
-    } finally {
-      restore();
-    }
   });
 });

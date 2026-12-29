@@ -44,6 +44,30 @@ describe('pr-body-inject and resolve-labels', () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
+  it('pr-body-inject keeps `$` signs of the review as they are', () => {
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-body-'));
+    const review = '.tls/output/code-review/pre-commit-review.md';
+    fs.mkdirSync(path.join(project, path.dirname(review)), { recursive: true });
+    const text = "Use $& and $$ and $' in the pattern";
+    fs.writeFileSync(path.join(project, review), text);
+    fs.writeFileSync(
+      path.join(project, 'template.md'),
+      '- [ ] {{code-review-checklist-evidence}}\n<!-- pr-automator:audit:start -->old<!-- pr-automator:audit:end -->\n'
+    );
+    const script = fileURLToPath(
+      new URL('../pr-body-inject.mjs', import.meta.url)
+    );
+    const out = execFileSync(process.execPath, [script, 'template.md'], {
+      cwd: project,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const { outPath } = JSON.parse(out);
+    const body = fs.readFileSync(path.join(project, outPath), 'utf8');
+    assert.ok(body.includes(text), body);
+    fs.rmSync(project, { recursive: true, force: true });
+  });
+
   it('resolve-labels should be executable', () => {
     assert.doesNotThrow(() => {
       execSync('node --check scripts/resolve-labels.mjs');

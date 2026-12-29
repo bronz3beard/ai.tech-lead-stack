@@ -189,8 +189,9 @@ If your gateway reaches the toolbox at a web address, `init` adds no such entry
 and keeps your command files.
 
 It recognises the toolbox only if that value contains `tech-lead-stack` or
-`mcp-server.mjs`. If yours doesn't, always use `--behind-gateway`; plain `init`
-would add the tools a second time.
+`mcp-server.mjs`. If yours doesn't, use `--behind-gateway` the first time; later
+runs keep it. To connect your apps directly again, run
+`init --no-behind-gateway`.
 
 **See it:** [Example 4](#example-4-the-slash-commands-entry)
 
@@ -288,9 +289,9 @@ node -e "const c=require(require('os').homedir()+'/.claude.json'); console.log(O
 ### Every tool is listed twice
 
 Your app has a full `tls` entry **and** the gateway. That happens when `init`
-ran before the toolbox was behind the gateway, or without `--behind-gateway`.
-Delete the `tls` entry, then run `init --behind-gateway`. A `tls` entry with
-`TLS_SERVE=prompts` is fine: it has no tools.
+ran before the toolbox was behind the gateway, or for the first time without
+`--behind-gateway`. Delete the `tls` entry, then run `init --behind-gateway`. A
+`tls` entry with `TLS_SERVE=prompts` is fine: it has no tools.
 
 **See it:** [Example 4](#example-4-the-slash-commands-entry) shows the entry you
 should end up with.
@@ -299,9 +300,9 @@ should end up with.
 
 `doctor` can only look inside your app's entries. If your gateway keeps the
 toolbox in its own settings file, `doctor` can't see it there. Ask your
-assistant to "list the tech-lead-stack skills": if it can, all is well. Then
-don't follow a `doctor` tip to run plain `init`: that would add the tools a
-second time.
+assistant to "list the tech-lead-stack skills": if it can, all is well. If you
+never ran `init --behind-gateway`, don't follow a `doctor` tip to run plain
+`init`: that would add the tools a second time.
 
 **See it:** [Example 5](#example-5-check-it-with-doctor)
 

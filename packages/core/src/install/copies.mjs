@@ -61,7 +61,8 @@ export const hashOf = (content) =>
  * for a record written before packs existed; read it through `packsOf`. It
  * is kept as found: a value that is not a list means a damaged record, which
  * the refresh leaves alone. `pendingNote` is the upgrade note the refresh
- * still has to write to its file (refresh.mjs).
+ * still has to write to its file (refresh.mjs). `choices` is what the user
+ * told `init` to keep (cli/init-choices.ts); every writer passes it on.
  */
 export function parseManifest(text) {
   try {
@@ -74,6 +75,7 @@ export function parseManifest(text) {
       lastRefresh: parsed.lastRefresh ?? null,
       packs: parsed.packs ?? null,
       pendingNote: parsed.pendingNote ?? null,
+      choices: parsed.choices ?? null,
     };
   } catch {
     return {
@@ -84,6 +86,7 @@ export function parseManifest(text) {
       lastRefresh: null,
       packs: null,
       pendingNote: null,
+      choices: null,
     };
   }
 }

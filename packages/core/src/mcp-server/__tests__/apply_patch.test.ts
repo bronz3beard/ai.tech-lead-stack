@@ -59,6 +59,27 @@ describe('CodebaseHandlers.handleApplyPatch', () => {
     );
   });
 
+  it('writes `$&`, `$$` and `$1` of the new text as they are', async () => {
+    const handler = new CodebaseHandlers(async () => [tmpDir]);
+    const fullPath = path.resolve(tmpDir, 'src/test.ts');
+    (fs.readFile as jest.Mock).mockImplementation(async (p: string) => {
+      if (p === fullPath) return 'a\nold\nb\n';
+      throw new Error('Not found');
+    });
+    const added = "s.replace(/x/, '[$&] $$ $1 $`');";
+
+    await handler.handleApplyPatch({
+      path: 'src/test.ts',
+      patch: `<<<<<<< SEARCH\nold\n=======\n${added}\n>>>>>>> REPLACE`,
+    });
+
+    expect(fs.writeFile).toHaveBeenCalledWith(
+      fullPath,
+      `a\n${added}\nb\n`,
+      'utf8'
+    );
+  });
+
   it.each([
     ['patch', { path: 'src/test.ts', patch: {} }],
     ['patch', { path: 'src/test.ts' }],

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 650" width="720" height="650" role="img" aria-labelledby="t d">
   <title id="t">The retro flow</title>
-  <desc id="d">You start a retro. A script builds the digest and prints the mode. In full mode one tool-free model pass runs per category; in script-only mode only the rule candidates are used. A script assembles at most five proposals. You approve, reject or skip each one in your own terminal, and approved drafts are appended to the inbox. You file the drafts you want.</desc>
+  <desc id="d">You start a retro. A script builds the digest and prints the mode. In full mode one tool-free model pass runs per category; in script-only mode, or when no pass returns an item, the rule candidates are used. A script assembles at most five proposals. You approve, reject or skip each one in your own terminal, and approved drafts are appended to the inbox. You file the drafts you want.</desc>
   <style>
     text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #1f2328; }
     .h { font-size: 15px; font-weight: 600; }
@@ -44,7 +44,7 @@
   <text class="lbl" x="530" y="190">script-only (small)</text>
 
   <rect class="box model" x="60" y="200" width="380" height="96" rx="8"/>
-  <text class="h" x="250" y="224" text-anchor="middle">2 · One pass per category</text>
+  <text class="h" x="250" y="224" text-anchor="middle">2 · One pass per category with a signal</text>
   <text class="b" x="250" y="245" text-anchor="middle">fresh context, no tool calls</text>
   <text class="b" x="250" y="264" text-anchor="middle">at most 3 items, each with evidence</text>
   <text class="b" x="250" y="283" text-anchor="middle">retro-validate pass, one retry</text>

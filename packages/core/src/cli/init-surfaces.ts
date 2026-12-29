@@ -24,6 +24,7 @@ import {
 } from '../install/rtk-install.mjs';
 import { RTK_VERSION } from '../install/rtk-pin.mjs';
 import { rtkRunPath, writeRtkRunStub } from '../install/rtk-run.mjs';
+import { claudeProfileDir } from '../install/targets.mjs';
 import { packageVersion } from '../install/version.mjs';
 import { projectSurface, selectSurfaces } from '../install/surfaces.mjs';
 import {
@@ -122,14 +123,24 @@ export function projectDirOf(cwd: string): string | null {
   return cwd;
 }
 
+/** Why a run in `cwd`, which is no project, copies no project files. */
+export function noProjectNote(cwd: string): string {
+  let top = path.dirname(cwd);
+  while (!projectDirOf(top) && top !== path.dirname(top))
+    top = path.dirname(top);
+  const why =
+    cwd === os.homedir()
+      ? 'Your home folder is not a project'
+      : `${cwd} is not the top folder of a git repository`;
+  return `${why}, so no project files are copied (the workflows and .ai/rtk-run). To add them, run init again in ${projectDirOf(top) ?? 'the top folder of your project'}.`;
+}
+
+/** The settings of the profile in use, which `rtk init --global` writes too. */
+const claudeSettingsFile = () => path.join(claudeProfileDir(), 'settings.json');
+
 function claudeCodeHasRtkHook(): boolean {
   try {
-    const settings = JSON.parse(
-      fs.readFileSync(
-        path.join(os.homedir(), '.claude', 'settings.json'),
-        'utf8'
-      )
-    );
+    const settings = JSON.parse(fs.readFileSync(claudeSettingsFile(), 'utf8'));
     return JSON.stringify(settings.hooks ?? {}).includes('rtk');
   } catch {
     return false;
@@ -173,8 +184,7 @@ function rtkSteps(changes: EditorChange[]): { steps: Step[]; notes: string[] } {
   ) {
     steps.push({
       label: 'RTK in Claude Code',
-      describe:
-        'RTK: turn it on for Claude Code (adds its hook to ~/.claude/settings.json)',
+      describe: `RTK: turn it on for Claude Code (adds its hook to ${claudeSettingsFile()})`,
       apply: async () => {
         const rtk = findRtk();
         if (!rtk) throw new Error('RTK is not installed');

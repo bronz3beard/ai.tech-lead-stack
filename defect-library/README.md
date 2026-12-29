@@ -63,12 +63,12 @@ generator intended. It only sees what the plan actually says.
 In this codebase the reflexion loop works like this:
 
 ```bash
-YOU (brief) → GENERATOR (Gemini) → draft plan
+YOU (brief) → GENERATOR (Gemini by default) → draft plan → plan check (fixed code, can send it back once)
                     ↓
-          CRITIC (Claude) → scores against four pillars + one fix
+          CRITIC (Claude by default) → scores against four pillars + one fix
                     ↓
              ROUTER (deterministic code)
-              ├── score ≥ threshold, or no attempts left → ADJUDICATOR → final verdict + ide-prompt
+              ├── score ≥ threshold, or no attempts left → ADJUDICATOR → final verdict → questions for you, or the ide-prompt
               └── score < threshold, attempts remaining → back to GENERATOR
 ```
 
@@ -383,8 +383,9 @@ production. If the response does not conform (missing fields, wrong types), the
 harness fails with a schema error, not a silent incorrect result.
 
 The harness runs each case through Claude, or through Gemini when Claude fails
-or only `GEMINI_API_KEY` is set. It collects the structured response, and checks
-it against the frontmatter assertions:
+or only `GEMINI_API_KEY` is set. Without a key it warns and uses the strongest
+model in Ollama; `--model <name>` picks one. It collects the structured
+response, and checks it against the frontmatter assertions:
 
 - `expected.passed` → must match the loop's own rule: `critique.passed`, or a
   score at the pass threshold (8) or above
@@ -402,10 +403,11 @@ a summary table to the console. Exit code 0 means that no check that ran has
 failed. Any non-zero exit code means that at least one case behaved
 unexpectedly.
 
-**A case is not always graded.** Without a key, or when the provider answers
-with a billing or quota error, the critic is skipped and only the structure and
-tier checks run. The table still says `PASS`. A case without `actual` in
-`report.json` was not graded by the critic.
+**A case is not always graded.** Without a key and without Ollama, or when the
+model cannot answer (for a cloud model: a billing, quota or server error), only
+the structure and tier checks run. The row says `NOT GRADED`, `report.json` has
+`"graded": false`, and a warning gives the number. It is never a pass and does
+not fail the run.
 
 You can run a single case during debugging:
 
@@ -468,12 +470,12 @@ hand.
 **Why a pipeline and not just a local script?** You could run this manually
 before every merge. But you will not, consistently, over months. The schedule is
 the mechanism that makes "the critic was verified this week" a fact rather than
-a recollection. A green run counts only when every case was graded: look in the
-log for "Skipping LLM eval", and check that the key is set. The Agentic
-Continuous Delivery specification from MinimumCD
-(beyond.minimumcd.org/docs/agentic-cd/) makes this point directly: an
-agent-generated change must meet the same quality bar as a human-generated
-change, and the pipeline — not human memory — is the enforcer of that bar.
+a recollection. A green run counts only when every case was graded: a run with
+plans that were not graded shows a warning on its page. The Agentic Continuous
+Delivery specification from MinimumCD (beyond.minimumcd.org/docs/agentic-cd/)
+makes this point directly: an agent-generated change must meet the same quality
+bar as a human-generated change, and the pipeline — not human memory — is the
+enforcer of that bar.
 
 ---
 
@@ -512,9 +514,10 @@ reviewer drift.
 
 Prerequisites:
 
-- `ANTHROPIC_API_KEY` (or `GEMINI_API_KEY`) set in your environment or `.env`
-  file
 - Dependencies installed: `pnpm install`
+- Optional: `ANTHROPIC_API_KEY` (or `GEMINI_API_KEY`) in your environment or
+  `.env` file, or [Ollama](https://ollama.com) with a model. Without any of them
+  nothing is graded.
 
 Run all cases:
 
@@ -537,10 +540,9 @@ pnpm --silent --filter tech-lead-stack run reflexion:eval --json
 
 **Interpreting the output:**
 
-A row that says `PASS`, for a case that was graded, means the critic behaved as
-expected — it rejected a plan it was supposed to reject (DL-001 through DL-006
-and DL-008 through DL-010) or approved a plan it was supposed to approve
-(DL-007, DL-011 and DL-012).
+A row that says `PASS` means the critic behaved as expected — it rejected a plan
+it was supposed to reject (DL-001 through DL-006 and DL-008 through DL-010) or
+approved a plan it was supposed to approve (DL-007, DL-011 and DL-012).
 
 A row that says `FAIL` on a plan that must be rejected means the critic is too
 lenient on that class of error. The fix is to strengthen the relevant section of

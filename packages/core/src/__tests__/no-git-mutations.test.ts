@@ -110,7 +110,6 @@ describe('No Git Mutations in Tech-Lead Stack Code Paths', () => {
     await handlers.handleGetSkill('get_skills', { skillName: 'ask' });
 
     // 2. Alignment check flows
-    await alignmentService.getAlignmentState();
     await handlers.handleVerifyMissionAlignment({
       agent: 'test-agent',
       projectName: 'fake-client-app',

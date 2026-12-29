@@ -95,7 +95,8 @@ plus extras:
 1. **The toolbox in other repos** — symlinks `.ai/rtk-run`, `.ai/policies`,
    `.ai/hooks`, `.agents` and `AGENTS.md` (which points at `.ai/agents.md`) into
    the target repo, never a skill folder. Crucial for non-MCP agents (Copilot,
-   Jules, simple rules-readers); also copies in the PR template.
+   Jules, simple rules-readers); also copies in the PR template, unless the
+   project has its own.
 2. **Terminal CLI** — installs the `rtk` CLI, wires your shell alias, checks
    `gh` auth.
 3. **Multi-IDE setup** — zero-touch MCP registration for Claude Code, Cursor,

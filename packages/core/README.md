@@ -51,11 +51,12 @@ keys are not shown as you type.
 
 `--dry-run` only shows the plan. `--yes` accepts the recommended choices without
 questions, for AI assistants and scripts. `--no-rtk` and `--no-project` skip
-those parts. `--usage-log` turns on the local usage log (below). Restart your
-editors afterwards. The copied files then stay current by themselves: each time
-the server starts on a new release, it updates them (new commands appear from
-the next session). Any you edited are left alone; `TLS_AUTO_REFRESH=0` turns
-this off.
+those parts. Later runs keep `--no-rtk`, `--ide` and `--behind-gateway`;
+`--rtk`, `--ide auto` and `--no-behind-gateway` undo them. `--usage-log` turns
+on the local usage log (below). Restart your editors afterwards. The copied
+files then stay current by themselves: each time the server starts on a new
+release, it updates them (new commands appear from the next session). Any you
+edited are left alone; `TLS_AUTO_REFRESH=0` turns this off.
 
 To remove it all: `npx -y tech-lead-stack@latest uninstall` shows what it would
 remove, and `--apply` removes it, the read guard included. Your settings file
