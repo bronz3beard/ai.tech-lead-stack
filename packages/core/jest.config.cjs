@@ -1,3 +1,5 @@
+require('../../scripts/__tests__/temp-folder.cjs');
+
 /** @type {import("jest").Config} **/
 module.exports = {
   preset: 'ts-jest',

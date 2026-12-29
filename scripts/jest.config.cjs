@@ -1,3 +1,5 @@
+require('./__tests__/temp-folder.cjs');
+
 /**
  * Jest config for root-level script tests written against Jest globals
  * (scripts/__tests__/*.test.ts). The node:test suites (*.test.mjs) run under
