@@ -266,12 +266,13 @@ ways:
    `intent-brief`) or a technical vertical slice (satisfies `slice-set`) when
    you run a skill on its own.
 
-When you supply input directly, the runtime materializes it as a KI of that type
-marked **human-approved** (you provided it, so it counts as your sign-off). So
-`plan`, the reflexion `loop`, and `dev-team` can each be run standalone with
-pasted input. The approval **hooks** still block only the case they exist for:
-an AI silently handing an _unapproved, AI-generated_ artifact to the next AI
-step.
+Input you supply directly is used as it is, so `plan`, the reflexion `loop`, and
+`dev-team` can each be run standalone with pasted input. It is also saved as a
+KI, but **not as approved**: the call comes from the agent, so the server cannot
+tell your text from the agent's own. To approve it, read the item and ask for
+`approve_knowledge_item`; your approval then holds until the text changes. The
+approval **hooks** then block the case they exist for: an AI silently handing an
+_unapproved, AI-generated_ artifact to the next AI step.
 
 ### Dynamic Policies & Execution Targets
 

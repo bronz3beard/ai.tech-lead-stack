@@ -5,7 +5,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-test('enforce-hooks.mjs blocks build on unapproved spec', (t) => {
+test('enforce-hooks.mjs blocks build on an unapproved plan', (t) => {
   const script = path.join(process.cwd(), 'scripts/enforce-hooks.mjs');
 
   let failed = false;
@@ -23,7 +23,7 @@ test('enforce-hooks.mjs blocks build on unapproved spec', (t) => {
     failed = true;
     assert.match(
       err.stderr.toString(),
-      /\[HOOK BLOCKED\] Cannot build: upstream spec is not human-approved/
+      /\[HOOK BLOCKED\] Cannot build: the plan is not human-approved/
     );
   }
 
@@ -95,6 +95,31 @@ describe(
         else assert.match(res.stdout, /All ownership gates passed/);
       });
     }
+
+    test('a guard with the action warn prints its message and passes', () => {
+      const guard = path.join(dir, '.ai/hooks/notes.json');
+      fs.writeFileSync(
+        guard,
+        JSON.stringify({
+          id: 'notes',
+          condition: { diffContains: ['notes/**'] },
+          action: 'warn',
+          message: 'Notes are public.',
+        })
+      );
+      try {
+        const res = run({ staged: ['notes/a.md'], id: 'warn' });
+        assert.strictEqual(res.status, 0, res.stderr);
+        assert.match(
+          res.stderr,
+          /^\[HOOK WARNING\] Notes are public\. \(Guard: notes\)$/m
+        );
+        const other = run({ staged: ['README.md'], id: 'warn-none' });
+        assert.doesNotMatch(other.stderr, /HOOK WARNING/);
+      } finally {
+        fs.rmSync(guard);
+      }
+    });
 
     // Pull request mode (ci.yml): HOOK_DIFF_BASE lists the PR's changes and
     // protected paths are flagged for the reviewer instead of blocking.

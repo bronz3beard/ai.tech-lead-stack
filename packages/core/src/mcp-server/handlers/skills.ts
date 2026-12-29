@@ -54,6 +54,8 @@ export type SkillLoadVia = {
   projectRoot?: string;
   /** What the guards judged: loaded as it is, never read from disk again. */
   found?: FoundSkill;
+  /** What `warn` guards say, shown above the skill. */
+  warnings?: string[];
 };
 
 /** A skill's text, and the name it is filed under. */
@@ -254,6 +256,9 @@ export class SkillHandlers {
       resolvedName === safeSkillName
         ? ''
         : `[resolved] ${safeSkillName} -> ${resolvedName} (workflow launcher name)\n`;
+    const guardWarnings = (via.warnings ?? [])
+      .map((warning) => `[guard warning] ${warning}\n`)
+      .join('');
 
     if (skill) {
       const { content: rawContent } = skill;
@@ -295,7 +300,9 @@ export class SkillHandlers {
       }
 
       // Items are optional: a store that refuses the save (a bad KI_HOME, a
-      // damaged item) skips saving, with one line.
+      // damaged item) skips saving, with one line. Nobody can tell whether the
+      // agent or the user wrote the text, so it is saved without an approval.
+      // The same text again keeps an approval that a person gave it.
       try {
         if (given.story) {
           await this.kiService.upsertKnowledgeItem({
@@ -303,11 +310,6 @@ export class SkillHandlers {
             summary: 'Direct user story input',
             projectName: actualProjectName,
             artifacts: [{ name: 'spec.md', content: given.story }],
-            approval: {
-              status: 'human-approved',
-              by: 'user',
-              timestamp: new Date().toISOString(),
-            },
           });
         }
 
@@ -317,11 +319,6 @@ export class SkillHandlers {
             summary: 'Direct vertical slice input',
             projectName: actualProjectName,
             artifacts: [{ name: 'slice.md', content: given.slice }],
-            approval: {
-              status: 'human-approved',
-              by: 'user',
-              timestamp: new Date().toISOString(),
-            },
           });
         }
       } catch (error) {
@@ -433,7 +430,11 @@ export class SkillHandlers {
         content: [
           {
             type: 'text',
-            text: resolutionNotice + trackedContent + (await upgradeSuffix()),
+            text:
+              guardWarnings +
+              resolutionNotice +
+              trackedContent +
+              (await upgradeSuffix()),
           },
         ],
         isError: false,

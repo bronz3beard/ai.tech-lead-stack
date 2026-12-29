@@ -70,6 +70,8 @@ export type GuardVerdict = {
   refusalPayload?: any;
   /** The skill they judged; absent for another tool or a refused call. */
   found?: FoundSkill;
+  /** What `warn` guards say about an allowed call, for its answer. */
+  warnings?: string[];
 };
 
 /** A guard's answer to a skill call, returned to the agent as the tool result. */
@@ -304,6 +306,7 @@ export class HookHandlers {
     );
     // Copies of a guard in more than one folder ask one question, not several.
     const approved = new Set<string>();
+    const warnings = new Set<string>();
 
     for (const guard of guards) {
       let applies = false;
@@ -395,9 +398,15 @@ export class HookHandlers {
             escalateTo: 'human',
             guardId: guard.id,
           });
+        } else {
+          warnings.add(`${guard.message} (Guard: ${guard.id})`);
         }
       }
     }
-    return { allowed: true, found };
+    return {
+      allowed: true,
+      found,
+      ...(warnings.size > 0 && { warnings: [...warnings] }),
+    };
   }
 }

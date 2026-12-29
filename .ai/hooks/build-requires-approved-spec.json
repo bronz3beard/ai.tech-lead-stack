@@ -1,10 +1,10 @@
 {
   "id": "build-requires-approved-spec",
-  "description": "Block build skills if upstream spec KI is unapproved",
+  "description": "Block build skills while the knowledge item `plan` exists and is not approved",
   "appliesToPhase": ["build"],
   "condition": {
     "consumesApprovedKi": true
   },
   "action": "block",
-  "message": "Cannot build: upstream spec is not human-approved."
+  "message": "Cannot build: the plan is not human-approved. Ask the user to read the knowledge item `plan` and approve it."
 }

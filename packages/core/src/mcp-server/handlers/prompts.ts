@@ -41,6 +41,7 @@ type EvaluateHooks = (
   allowed: boolean;
   refusalPayload?: { content?: { text?: string }[] };
   found?: FoundSkill;
+  warnings?: string[];
 }>;
 
 export class PromptHandlers {
@@ -85,7 +86,7 @@ export class PromptHandlers {
 
     // The same guards as get_skills. The actor is USER because the user picked
     // the prompt (the server knows it; no argument says so), so guards against
-    // agents pass, and the spec and review gates still apply.
+    // agents pass, and the plan gate still applies.
     const hook = await this.evaluateHooks('get_skills', {
       skillName: entry.fetchName,
       actorType: 'USER',
@@ -114,6 +115,7 @@ export class PromptHandlers {
         mcpMethod: 'prompts/get',
         projectRoot: request.projectRoot,
         found: hook.found,
+        warnings: hook.warnings,
       }
     );
     const skillText = loaded.content[0]?.text ?? '';

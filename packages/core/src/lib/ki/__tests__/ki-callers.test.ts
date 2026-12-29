@@ -91,6 +91,32 @@ describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
     expect(filesUnder(path.join(fakeHome, '.gemini'))).toEqual([]);
   });
 
+  it.each([
+    ['story', 'feature-spec'],
+    ['slice', 'atomic-batches'],
+  ])(
+    'a %s given to get_skills is not approved until a person approves it',
+    async (field, slug) => {
+      const load = (text: string) =>
+        handlers.handleGetSkill('get_skills', {
+          skillName: 'ask',
+          projectName: 'demo-app',
+          [field]: text,
+        });
+      await load('Sign in.');
+      expect(meta(slug).approval).toBeUndefined();
+
+      await handlers.handleApproveKnowledgeItem({
+        slug,
+        status: 'human-approved',
+      });
+      await load('Sign in.'); // the text the person approved
+      expect(meta(slug).approval.status).toBe('human-approved');
+      await load('Sign in without a password.');
+      expect(meta(slug).approval.status).toBe('draft');
+    }
+  );
+
   it('a change to an approved item makes it a draft again', async () => {
     const note = { slug: 'auth-notes', summary: 'How sign-in works' };
     const artifacts = [{ name: 'notes.md', content: 'x' }];
