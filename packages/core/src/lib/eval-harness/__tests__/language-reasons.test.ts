@@ -18,6 +18,18 @@ describe('an eval that is no proof says why', () => {
       'evals/main.go',
       go('fmt.Println(ask.Ask(c, "q"))'),
     ],
+    [
+      'it only looks whether there is an answer',
+      'Go',
+      'evals/main.go',
+      go('if ask.Ask(c, "q") == "" { panic("no answer") }'),
+    ],
+    [
+      'it only looks whether there is an answer',
+      'Ruby',
+      'spec/evals/ask_eval_spec.rb',
+      'require "ask"\nRSpec.describe Asker do\n  it("a") { expect(Asker.new.ask(c, "q")).not_to be_empty }\nend\n',
+    ],
     // A stand-in, whatever it is called.
     [
       'its model is faked',

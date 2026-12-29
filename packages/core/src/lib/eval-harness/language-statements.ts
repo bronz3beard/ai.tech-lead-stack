@@ -202,6 +202,13 @@ const MAX_HEAD = 400;
 /** `case Long:`, `case Long ->`, `default:`: what follows belongs to it. */
 const LABEL = /^(?:case|default)\b/;
 
+/** What its block holds are arms with commas between them. */
+const ARMS: Partial<Record<Syntax, RegExp>> = {
+  rust: /\bmatch\b/,
+  php: /\bmatch\b/,
+  csharp: /\bswitch\s*$/,
+  dart: /[^\s;{}]\s*\bswitch\s*\([^()]*\)\s*$/,
+};
 function byBraces(code: string, syntax: Syntax): Statement[] {
   const out: Read[] = [];
   const byLine = ENDS_BY_LINE.has(syntax);
@@ -282,9 +289,9 @@ function byBraces(code: string, syntax: Syntax): Statement[] {
       else {
         out[now].parts.push(code.slice(from, i));
         around.push({ now, open, parent, arms });
-        arms =
-          /^(?:rust|php)$/.test(syntax) &&
-          /\bmatch\b/.test(out[now].parts.join('').slice(-MAX_HEAD));
+        arms = !!ARMS[syntax]?.test(
+          out[now].parts.slice(-3).join('').slice(-MAX_HEAD)
+        );
         parent = now;
         now = -1;
         open = [];

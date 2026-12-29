@@ -87,7 +87,7 @@ export const CASES: Record<string, LanguageCase> = {
     otherTest: 'RSpec.describe Total do\n  it("a") { Total.of(1) }\nend\n',
     eval: [
       'evals/answers_eval.rb',
-      'require_relative "../lib/ask"\nexit 1 if Asker.new.ask(real, "q").empty?\n',
+      'require_relative "../lib/ask"\nexit 1 unless Asker.new.ask(real, "q") == "a"\n',
     ],
     project: {},
     run: 'bundle exec rspec',
