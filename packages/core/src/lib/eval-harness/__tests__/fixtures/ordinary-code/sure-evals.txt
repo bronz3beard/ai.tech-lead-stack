@@ -16,25 +16,25 @@ import { ask } from '../src/a';
 console.log(ask);
 >>> unknown: only behind a flag
 import { ask } from '../src/a';
-if (process.argv.includes('--live')) if (!(await ask('x'))) process.exit(1);
+if (process.argv.includes('--live')) if ((await ask('x')) !== 'y') process.exit(1);
 >>> unknown: in a function that nothing calls
 import { ask } from '../src/a';
-export async function main() { if (!(await ask('x'))) process.exit(1); }
+export async function main() { if ((await ask('x')) !== 'y') process.exit(1); }
 >>> unknown: after an end without a failure
 import { ask } from '../src/a';
 if (!process.env.OPENAI_API_KEY) process.exit(0);
-if (!(await ask('x'))) process.exit(1);
+if ((await ask('x')) !== 'y') process.exit(1);
 >>> unknown: after a return in the program
 import { ask } from '../src/a';
 async function main() {
   if (!process.env.OPENAI_API_KEY) return;
-  if (!(await ask('x'))) process.exit(1);
+  if ((await ask('x')) !== 'y') process.exit(1);
 }
 main();
 >>> met: after an end that fails
 import { ask } from '../src/a';
 if (!process.env.OPENAI_API_KEY) process.exit(1);
-if (!(await ask('x'))) process.exit(1);
+if ((await ask('x')) !== 'y') process.exit(1);
 >>> met: after an end that fails, with the reason
 import { ask } from '../src/a';
 async function main() {
@@ -43,13 +43,13 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  if (!(await ask('x'))) process.exit(1);
+  if ((await ask('x')) !== 'y') process.exit(1);
 }
 main().catch((error) => { console.error(error); process.exit(1); });
 >>> met: a program that runs only when it is started
 import { fileURLToPath } from 'node:url';
 import { ask } from '../src/a';
-async function main() { if (!(await ask('x'))) process.exit(1); }
+async function main() { if ((await ask('x')) !== 'y') process.exit(1); }
 if (process.argv[1] === fileURLToPath(import.meta.url)) void main();
 >>> met: each case of a list
 import { ask } from '../src/a';
@@ -71,4 +71,4 @@ Eval('answers', { data: () => [{ input: 'x' }], task: ask, scores: [] });
 >>> met: a class of the eval
 import { ask } from '../src/a';
 class Runner { async run() { return ask('x'); } }
-if (!(await new Runner().run())) process.exit(1);
+if ((await new Runner().run()) !== 'y') process.exit(1);

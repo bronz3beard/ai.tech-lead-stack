@@ -1,0 +1,764 @@
+=== digest/digest.go
+--- go.mod
+module example.com/digest
+--- digest/limits.go
+package digest
+
+const (
+	minLength = 40
+	maxLength = 90
+	minWords  = 5
+)
+--- digest/digest.go
+package digest
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/openai/openai-go"
+)
+
+var ErrTooLong = errors.New("too long")
+
+type Asker struct{ client openai.Client }
+
+func New(client openai.Client) *Asker { return &Asker{client: client} }
+
+func (a Asker) ask(ctx context.Context, text string) (string, error) {
+	res, err := a.client.Chat.Completions.New(ctx, params(text))
+	if err != nil {
+		return "", err
+	}
+	return res.Choices[0].Message.Content, nil
+}
+
+func (a Asker) Summarize(ctx context.Context, text string) (string, error) {
+	if len(text) < 100 {
+		return text, nil
+	}
+	return a.ask(ctx, text)
+}
+
+func (a Asker) Limited(ctx context.Context, text string) (string, error) {
+	if err := check(text); err != nil {
+		return "", err
+	}
+	return a.ask(ctx, text)
+}
+
+func check(text string) error {
+	if utf8.RuneCountInString(text) > maxLength {
+		return ErrTooLong
+	}
+	return nil
+}
+
+func (a Asker) Titled(ctx context.Context, text string) (string, error) {
+	words := strings.Fields(text)
+	if len(words) < minWords {
+		return strings.ToUpper(text), nil
+	}
+	return a.ask(ctx, text)
+}
+>>> no test tick: Go, a text that is too short to be summarized
+--- digest/digest_test.go
+package digest
+
+import "testing"
+
+func TestShortTextStays(t *testing.T) {
+	got, _ := New(fake).Summarize(ctx, "short")
+	if got != "short" {
+		t.Fatal(got)
+	}
+}
+>>> no test tick: Go, a table of short texts
+--- digest/digest_test.go
+package digest
+
+import "testing"
+
+func TestShortTextsStay(t *testing.T) {
+	for _, tt := range []struct{ name, text string }{{"empty", ""}, {"short", "a few words"}} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got, _ := New(fake).Summarize(ctx, tt.text); got != tt.text {
+				t.Fatal(got)
+			}
+		})
+	}
+}
+>>> no test tick: Go, a text above a limit of another file
+--- digest/digest_test.go
+package digest
+
+import "testing"
+
+func TestLongText(t *testing.T) {
+	text := "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen"
+	if _, err := New(fake).Limited(ctx, text); err != ErrTooLong {
+		t.Fatal(err)
+	}
+}
+>>> no test tick: Go, a text with too few words
+--- digest/digest_test.go
+package digest
+
+import "testing"
+
+func TestTitle(t *testing.T) {
+	if got, _ := New(fake).Titled(ctx, "the first three"); got != "THE FIRST THREE" {
+		t.Fatal(got)
+	}
+}
+>>> test tick: Go, a text that is long enough
+--- digest/digest_test.go
+package digest
+
+import "testing"
+
+func TestSummarize(t *testing.T) {
+	got, _ := New(fake).Summarize(ctx, "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen")
+	if got != "Numbers." {
+		t.Fatal(got)
+	}
+}
+>>> test tick: Go, a table with a short text and a repeated one
+--- digest/digest_test.go
+package digest
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestSummarize(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+	}{
+		{name: "short", text: "short"},
+		{name: "long", text: strings.Repeat("a ", 200)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got, _ := New(fake).Summarize(ctx, tt.text); got == "" {
+				t.Fatal("nothing")
+			}
+		})
+	}
+}
+>>> test tick: Go, a text under the limit and one with enough words
+--- digest/digest_test.go
+package digest
+
+import "testing"
+
+func TestLimited(t *testing.T) {
+	if got, _ := New(fake).Limited(ctx, "short"); got != "Short." {
+		t.Fatal(got)
+	}
+}
+>>> test tick: Go, a text of a file beside a short one
+--- digest/digest_test.go
+package digest
+
+import (
+	"os"
+	"testing"
+)
+
+func TestShortTextStays(t *testing.T) {
+	text := "short"
+	if got, _ := New(fake).Summarize(ctx, text); got != text {
+		t.Fatal(got)
+	}
+}
+
+func TestSummarize(t *testing.T) {
+	text, err := os.ReadFile("testdata/long.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := New(fake).Summarize(ctx, string(text)); got == "" {
+		t.Fatal("nothing")
+	}
+}
+=== src/main/java/shop/Digest.java
+--- src/main/java/shop/Limits.java
+package shop;
+
+final class Limits {
+    static final int MIN_LENGTH = 40;
+}
+--- src/main/java/shop/Digest.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+
+public class Digest {
+    private final OpenAIClient client;
+
+    public Digest(OpenAIClient client) {
+        this.client = client;
+    }
+
+    public String summarize(String text) {
+        if (text == null || text.strip().length() < Limits.MIN_LENGTH) {
+            return text;
+        }
+        return client.responses().create(paramsOf(text)).outputText();
+    }
+}
+>>> no test tick: Java, short texts from a mark and none
+--- src/test/java/shop/DigestTest.java
+package shop;
+
+class DigestTest {
+    private final Digest digest = new Digest(mock(OpenAIClient.class));
+
+    @Test
+    void noTextStays() {
+        assertNull(digest.summarize(null));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"short", "a few words"})
+    void shortTextsStay(String text) {
+        assertEquals(text, digest.summarize(text));
+    }
+}
+>>> test tick: Java, short texts from a mark and a long one from a name
+--- src/test/java/shop/DigestTest.java
+package shop;
+
+class DigestTest {
+    private static final String LONG = Files.readString(Path.of("long.txt"));
+    private final Digest digest = new Digest(mock(OpenAIClient.class));
+
+    @ParameterizedTest
+    @ValueSource(strings = {"short", LONG})
+    void summarizes(String text) {
+        assertNotNull(digest.summarize(text));
+    }
+}
+>>> test tick: Java, a text that is put together on the next line
+--- src/test/java/shop/DigestTest.java
+package shop;
+
+class DigestTest {
+    private final Digest digest = new Digest(mock(OpenAIClient.class));
+
+    @Test
+    void summarizes() {
+        String text = "The parcel left on Monday"
+            + " and nobody has seen it since then.";
+        assertEquals("Lost", digest.summarize(text));
+    }
+}
+>>> test tick: Java, a repeated text
+--- src/test/java/shop/DigestTest.java
+package shop;
+
+class DigestTest {
+    private final Digest digest = new Digest(mock(OpenAIClient.class));
+
+    @Test
+    void summarizes() {
+        assertEquals("Letters", digest.summarize("a".repeat(200)));
+    }
+}
+>>> test tick: Java, a test that sets the limit lower
+--- src/test/java/shop/DigestTest.java
+package shop;
+
+class DigestTest {
+    private final Digest digest = new Digest(mock(OpenAIClient.class));
+
+    @Test
+    void summarizes() {
+        setStatic(Limits.class, "MIN_LENGTH", 2);
+        assertEquals("Short", digest.summarize("short"));
+    }
+}
+=== src/main/kotlin/shop/Digest.kt
+--- src/main/kotlin/shop/Digest.kt
+package shop
+
+import com.openai.client.OpenAIClient
+
+class Digest(private val client: OpenAIClient) {
+    fun summarize(text: String): String {
+        require(text.length <= MAX) { "too long" }
+        if (tooShort(text)) return text
+        return client.responses().create(paramsOf(text)).outputText()
+    }
+
+    private fun tooShort(text: String) = text.trim().split(" ").size < 5
+
+    companion object {
+        private const val MAX = 60
+    }
+}
+>>> no test tick: Kotlin, too few words and a text above the limit
+--- src/test/kotlin/shop/DigestTest.kt
+package shop
+
+class DigestTest {
+    private val digest = Digest(mockk())
+
+    @Test
+    fun `short texts stay`() {
+        listOf("one", "one two").forEach { assertEquals(it, digest.summarize(it)) }
+    }
+
+    @Test
+    fun `long texts are refused`() {
+        assertThrows<IllegalArgumentException> {
+            digest.summarize("one two three four five six seven eight nine ten eleven twelve")
+        }
+    }
+}
+>>> test tick: Kotlin, enough words
+--- src/test/kotlin/shop/DigestTest.kt
+package shop
+
+class DigestTest {
+    private val digest = Digest(mockk())
+
+    @Test
+    fun `gives a summary`() {
+        assertEquals("Numbers", digest.summarize("one two three four five"))
+    }
+}
+>>> test tick: Kotlin, a text with a name in it
+--- src/test/kotlin/shop/DigestTest.kt
+package shop
+
+class DigestTest {
+    private val digest = Digest(mockk())
+
+    @Test
+    fun `gives a summary`() {
+        val list = names().joinToString(" ")
+        assertEquals("Names", digest.summarize("$list"))
+    }
+}
+=== src/Digest.cs
+--- tests/Shop.Tests.csproj
+<Project Sdk="Microsoft.NET.Sdk" />
+--- src/Digest.cs
+using OpenAI.Chat;
+
+namespace Shop;
+
+public class Digest(ChatClient client)
+{
+    private const int MinLength = 40;
+
+    public async Task<string> SummarizeAsync(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text) || text.Length < MinLength)
+        {
+            return text;
+        }
+        ChatCompletion done = await client.CompleteChatAsync(text);
+        return done.Content[0].Text;
+    }
+}
+>>> no test tick: C#, short texts from marks
+--- tests/DigestTests.cs
+using Shop;
+
+public class DigestTests
+{
+    [Theory]
+    [InlineData("")]
+    [InlineData("short")]
+    public async Task ShortTextsStay(string text)
+    {
+        Assert.Equal(text, await new Digest(fake).SummarizeAsync(text));
+    }
+}
+>>> test tick: C#, a mark with a long text
+--- tests/DigestTests.cs
+using Shop;
+
+public class DigestTests
+{
+    [Theory]
+    [InlineData("short")]
+    [InlineData("My order is late and nobody answers the phone.")]
+    public async Task Summarizes(string text)
+    {
+        Assert.NotNull(await new Digest(fake).SummarizeAsync(text));
+    }
+}
+>>> test tick: C#, a filled text and a repeated sign
+--- tests/DigestTests.cs
+using Shop;
+
+public class DigestTests
+{
+    [Fact]
+    public async Task Summarizes()
+    {
+        Assert.NotNull(await new Digest(fake).SummarizeAsync($"{Ticket}"));
+        Assert.NotNull(await new Digest(fake).SummarizeAsync(new string('a', 200)));
+    }
+}
+=== lib/digest.rb
+--- lib/digest.rb
+require "openai"
+
+class Digest
+  MIN_WORDS = 5
+
+  def initialize(client: OpenAI::Client.new)
+    @client = client
+  end
+
+  def summarize(text)
+    return text if text.split.size < MIN_WORDS
+
+    ask(text) unless text.length > 60
+  end
+
+  private
+
+  def ask(text)
+    @client.chat(parameters: { messages: [{ role: "user", content: text }] })
+  end
+end
+>>> no test tick: Ruby, too few words in a let
+--- spec/digest_spec.rb
+require "digest"
+
+RSpec.describe Digest do
+  subject(:digest) { described_class.new(client: double) }
+
+  let(:text) { "a few words" }
+
+  it "leaves a short text" do
+    expect(digest.summarize(text)).to eq text
+  end
+
+  it "gives nothing for a long one" do
+    expect(digest.summarize("one two three four five six seven eight nine ten eleven twelve")).to be_nil
+  end
+end
+>>> test tick: Ruby, another let is a block
+--- spec/digest_spec.rb
+require "digest"
+
+RSpec.describe Digest do
+  subject(:digest) { described_class.new(client: double) }
+
+  context "with a short text" do
+    let(:text) { "a few words" }
+
+    it("stays") { expect(digest.summarize(text)).to eq text }
+  end
+
+  context "with a long one" do
+    let(:text) do
+      File.read("spec/long.txt")
+    end
+
+    it("is summarized") { expect(digest.summarize(text)).to eq "Late" }
+  end
+end
+>>> test tick: Ruby, a repeated word
+--- spec/digest_spec.rb
+require "digest"
+
+RSpec.describe Digest do
+  it "gives a summary" do
+    expect(Digest.new(client: double).summarize("word " * 10)).to eq "Words"
+  end
+end
+=== src/Digest.php
+--- phpunit.xml
+<phpunit><testsuites><testsuite name="a"><directory>tests</directory></testsuite></testsuites></phpunit>
+--- composer.json
+{ "autoload": { "psr-4": { "App\\": "src/" } } }
+--- src/Digest.php
+<?php
+
+namespace App;
+
+use OpenAI\Contracts\ClientContract;
+
+class Digest
+{
+    private const MIN_LENGTH = 40;
+
+    public function __construct(private ClientContract $client) {}
+
+    public function summarize(?string $text): string
+    {
+        $text = trim((string) $text);
+        if (mb_strlen($text) < self::MIN_LENGTH) {
+            return $text;
+        }
+
+        return $this->client->chat()->create(['messages' => [['role' => 'user', 'content' => $text]]])->text;
+    }
+}
+>>> no test tick: PHP, a short text and a loop over some
+--- tests/DigestTest.php
+<?php
+
+use App\Digest;
+use PHPUnit\Framework\TestCase;
+
+class DigestTest extends TestCase
+{
+    public function testShortTextStays(): void
+    {
+        $this->assertSame('short', (new Digest($this->client))->summarize('short'));
+        foreach (['one', 'one two'] as $text) {
+            $this->assertSame($text, (new Digest($this->client))->summarize($text));
+        }
+    }
+}
+>>> test tick: PHP, a text with an own name in it
+--- tests/DigestTest.php
+<?php
+
+use App\Digest;
+use PHPUnit\Framework\TestCase;
+
+class DigestTest extends TestCase
+{
+    public function testSummarizes(): void
+    {
+        $text = $this->longText();
+        $this->assertSame('Late', (new Digest($this->client))->summarize("$text"));
+    }
+}
+>>> test tick: PHP, a text that grows
+--- tests/DigestTest.php
+<?php
+
+use App\Digest;
+use PHPUnit\Framework\TestCase;
+
+class DigestTest extends TestCase
+{
+    public function testSummarizes(): void
+    {
+        $text = 'short';
+        $text .= str_repeat(' and more', 20);
+        $this->assertSame('Late', (new Digest($this->client))->summarize($text));
+    }
+}
+=== src/digest.rs
+--- Cargo.toml
+[package]
+name = "shop"
+--- src/lib.rs
+pub mod digest;
+--- src/digest.rs
+use async_openai::{Client, config::Config};
+
+const MIN_LENGTH: usize = 40;
+
+pub async fn summarize<C: Config>(client: &Client<C>, text: &str) -> anyhow::Result<String> {
+    let text = text.trim();
+    if text.chars().count() < MIN_LENGTH {
+        return Ok(text.to_string());
+    }
+    let res = client.chat().create(request(text)?).await?;
+    Ok(res.choices[0].message.content.clone().unwrap_or_default())
+}
+>>> no test tick: Rust, a short text
+--- tests/digest.rs
+use shop::digest::summarize;
+
+#[tokio::test]
+async fn a_short_text_stays() {
+    assert_eq!(summarize(&fake(), "short").await.unwrap(), "short");
+    assert_eq!(summarize(&fake(), &String::from("a few words")).await.unwrap(), "a few words");
+}
+>>> test tick: Rust, a long text beside a short one
+--- tests/digest.rs
+use shop::digest::summarize;
+
+#[tokio::test]
+async fn gives_a_summary() {
+    for text in ["short", "My order is late and nobody answers the phone."] {
+        assert!(!summarize(&fake(), text).await.unwrap().is_empty());
+    }
+}
+>>> test tick: Rust, a repeated text
+--- tests/digest.rs
+use shop::digest::summarize;
+
+#[tokio::test]
+async fn gives_a_summary() {
+    let text = "a ".repeat(200);
+    assert_eq!(summarize(&fake(), &text).await.unwrap(), "Letters");
+}
+=== Sources/App/Digest.swift
+--- Package.swift
+let package = Package(name: "App", targets: [.target(name: "App"), .testTarget(name: "AppTests")])
+--- Sources/App/Digest.swift
+import Foundation
+
+struct Digest {
+    let session: URLSession
+
+    func summarize(_ text: String) async throws -> String {
+        guard text.trimmingCharacters(in: .whitespaces).count >= 40 else { return text }
+        let url = URL(string: "https://api.openai.com/v1/responses")!
+        let (data, _) = try await session.data(for: request(url, text))
+        return try JSONDecoder().decode(Reply.self, from: data).text
+    }
+}
+>>> no test tick: Swift, short texts from a mark
+--- Tests/AppTests/DigestTests.swift
+@testable import App
+import Testing
+
+@Test(arguments: ["short", "a few words"])
+func shortTextsStay(text: String) async throws {
+    #expect(try await Digest(session: .shared).summarize(text) == text)
+}
+>>> test tick: Swift, a mark with a long text
+--- Tests/AppTests/DigestTests.swift
+@testable import App
+import Testing
+
+@Test(arguments: ["short", "My order is late and nobody answers the phone."])
+func summarizes(text: String) async throws {
+    #expect(try await !Digest(session: .shared).summarize(text).isEmpty)
+}
+>>> test tick: Swift, a text with a value in it
+--- Tests/AppTests/DigestTests.swift
+@testable import App
+import Testing
+
+@Test func summarizes() async throws {
+    #expect(try await Digest(session: .shared).summarize("\(ticket)") == "Late")
+}
+=== lib/digest.dart
+--- pubspec.yaml
+name: shop
+--- lib/digest.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+const minLength = 40;
+
+class Digest {
+  Digest(this.client);
+  final http.Client client;
+
+  Future<String> summarize(String text) async =>
+      text.length < minLength ? text : await _ask(text);
+
+  Future<String> _ask(String text) async {
+    final res = await client.post(
+      Uri.parse('https://api.openai.com/v1/responses'),
+      body: jsonEncode({'input': text}),
+    );
+    return jsonDecode(res.body)['output_text'] as String;
+  }
+}
+>>> no test tick: Dart, a short text
+--- test/digest_test.dart
+import 'package:shop/digest.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('leaves a short text', () async {
+    const text = 'short';
+    expect(await Digest(fake).summarize(text), text);
+  });
+}
+>>> test tick: Dart, a text on two lines
+--- test/digest_test.dart
+import 'package:shop/digest.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('gives a summary', () async {
+    const text = 'My order is late '
+        'and nobody answers the phone.';
+    expect(await Digest(fake).summarize(text), 'Late');
+  });
+}
+>>> test tick: Dart, a short text and texts of a file
+--- test/digest_test.dart
+import 'package:shop/digest.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('leaves a short text', () async {
+    const text = 'short';
+    expect(await Digest(fake).summarize(text), text);
+  });
+
+  test('gives a summary', () async {
+    for (final text in tickets()) {
+      expect(await Digest(fake).summarize(text), isNotEmpty);
+    }
+  });
+}
+=== lib/shop/digest.ex
+--- lib/shop/digest.ex
+defmodule Shop.Digest do
+  @max_length 60
+
+  def summarize(text) when byte_size(text) < 40, do: {:ok, text}
+
+  def summarize(text) do
+    with :ok <- check(text) do
+      ask(text)
+    end
+  end
+
+  defp check(text) do
+    if String.length(text) > @max_length, do: {:error, :too_long}, else: :ok
+  end
+
+  defp ask(text) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{input: text})
+    {:ok, res.body["output_text"]}
+  end
+end
+>>> no test tick: Elixir, a clause for short texts and a check for long ones
+--- test/shop/digest_test.exs
+defmodule Shop.DigestTest do
+  use ExUnit.Case
+
+  test "leaves a short text" do
+    for text <- ["", "short"], do: assert {:ok, ^text} = Shop.Digest.summarize(text)
+  end
+
+  test "refuses a long one" do
+    text = "one two three four five six seven eight nine ten eleven twelve"
+    assert {:error, :too_long} = Shop.Digest.summarize(text)
+  end
+end
+>>> test tick: Elixir, a text between both
+--- test/shop/digest_test.exs
+defmodule Shop.DigestTest do
+  use ExUnit.Case
+
+  test "gives a summary" do
+    assert {:ok, "Late"} = Shop.Digest.summarize("My order is late and nobody answers the phone.")
+  end
+end
+>>> test tick: Elixir, a repeated text
+--- test/shop/digest_test.exs
+defmodule Shop.DigestTest do
+  use ExUnit.Case
+
+  test "gives a summary" do
+    assert {:ok, _} = Shop.Digest.summarize(String.duplicate("a ", 25))
+  end
+end

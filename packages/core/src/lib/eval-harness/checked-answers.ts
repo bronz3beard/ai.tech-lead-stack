@@ -13,6 +13,7 @@ import { chainOf, isAround, loadsModule, mayRun, partsOf } from './sure-uses';
 import { namesOf } from './test-files';
 import { importBehind, type Sources } from './trace-client';
 import { isAssignment } from './variables';
+import { failsIn } from './weak-answers';
 
 interface Askers {
   sources: Sources;
@@ -57,15 +58,9 @@ const isOwnQuestion = (
   sources: Sources
 ) => args.length > 0 && args.every(ownValues(sources));
 
-const FAILS = /^(?:throw\b|process\.exit(?:\((?!0?\))|Code\s*=))/;
 /** `if (!answer) { console.error('none'); process.exit(1); }` */
 const mayFail = (p: ts.Node) =>
-  ts.isIfStatement(p) &&
-  [p.thenStatement, p.elseStatement].some((s) =>
-    (s && ts.isBlock(s) ? s.statements : [s]).some(
-      (one) => one && FAILS.test(one.getText())
-    )
-  );
+  ts.isIfStatement(p) && [p.thenStatement, p.elseStatement].some(failsIn);
 /** `answer.includes('May')`, `/May/.test(answer)`, `answer === 'May'` */
 function isComparison(p: ts.Node, e: ts.Node): boolean {
   if (ts.isCallExpression(p)) {

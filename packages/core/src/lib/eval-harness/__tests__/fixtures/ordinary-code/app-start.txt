@@ -28,10 +28,10 @@ export const server = createServer(async (_, res) => { res.end(JSON.stringify(aw
 import { tool } from 'ai';
 export const answer = tool({ execute: async ({ q }: { q: string }) => ask(q) });
 >>> met: it asks at once
-if (!(await ask('x'))) process.exit(1);
+if ((await ask('x')) !== 'y') process.exit(1);
 >>> met: it asks for each of a list
 const answers = await Promise.all(['x', 'y'].map((q) => ask(q)));
-if (answers.some((a) => !a.text)) process.exit(1);
+if (answers.some((a) => a.text !== 'y')) process.exit(1);
 >>> met: a function that it calls at once
-async function warm() { if (!(await ask('x'))) throw new Error('no answer'); }
+async function warm() { if ((await ask('x')) !== 'y') throw new Error('no answer'); }
 warm().catch(console.error);

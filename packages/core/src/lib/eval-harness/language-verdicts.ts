@@ -35,13 +35,13 @@ import { asksRealModel, mayReplace, usesLibrary } from './language-live';
 import { nearOf } from './language-near';
 import { foldersAbove, isProjectFile, runsTest } from './language-runs';
 import { mayRunOne } from './language-singles';
-import { onlyShows } from './language-shown';
+import { doneIn, type Done, onlyShows } from './language-shown';
 import { whatIsHanded } from './language-stand-ins';
 import { addTo, closing } from './language-statements';
 import { type Helpers, helpersOf, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
 import { isUnwritten } from './not-written';
-import type { Note } from './note';
+import { type Note, ONLY_SHOWN, ONLY_THERE } from './note';
 import type { PythonTests } from './python-tests';
 import { isParsed } from './required-controls';
 import { isTestPath, STAND_IN_NAME } from './walk';
@@ -488,6 +488,11 @@ function calledAtTop(code: string, called: RegExp) {
   return names;
 }
 const NO_EVAL = 'it is perhaps no eval';
+/** Why an eval is no proof that does nothing else with its answers. */
+const NO_JUDGE: Partial<Record<Done, string>> = {
+  shows: ONLY_SHOWN,
+  looks: ONLY_THERE,
+};
 /** Ruby: here the library that answers for the net lets the calls through. */
 const ASKS_THE_NET = /\bWebMock\.(?:allow_net_connect|disable)!/g;
 /** Laravel and Symfony start these by their name: `php artisan eval:tagger`. */
@@ -513,6 +518,8 @@ interface EvalFile {
   isProduct: boolean;
   /** Whether it proves something about a call that it leads to. */
   proves: (call: Pick<Place['touchpoint'], 'file' | 'line'>) => boolean;
+  /** Python: whether it only looks if there is an answer. */
+  isWeak?: EvalFile['proves'];
 }
 function evalFile({
   id,
@@ -523,7 +530,7 @@ function evalFile({
 }: Pick<EvalFile, 'id' | 'language' | 'unit'> & {
   lexed: Lexed;
   hidesMarks?: boolean;
-}): Omit<EvalFile, 'isProduct' | 'proves'> {
+}): Omit<EvalFile, 'isProduct' | 'proves' | 'isWeak'> {
   const program = PROGRAMS[language];
   const code =
     language === 'php' || language === 'ruby'
@@ -575,7 +582,7 @@ function evalVerdict({
   users,
   maybeUsers,
   asks,
-  shows,
+  does,
   startsUse,
   mayBelong,
   live,
@@ -586,8 +593,8 @@ function evalVerdict({
   code: readonly EvalFile[];
   /** Whether it asks for the call, and not only for what stands beside it. */
   asks: (e: EvalFile) => boolean;
-  /** Whether nothing in it may judge the answers. */
-  shows: (e: EvalFile) => boolean;
+  /** What it does with the answers. */
+  does: (e: EvalFile) => Done;
   /** Whether a script leads to the call from its top. */
   startsUse: (e: EvalFile) => boolean;
   /** Whether any other file may still be its eval, once there is a program
@@ -612,12 +619,13 @@ function evalVerdict({
     // In Python the proof itself follows a script from its top.
     const starts = e.isProgram || e.language === 'python' || startsUse(e);
     if (!e.isTest && !starts) return 'nothing was found that runs it';
-    // `python-proofs.ts` says yes or no, and not why.
+    if (!e.proves(t) && e.isWeak?.(t)) return ONLY_THERE;
+    // `python-proofs.ts` does not say more.
     if (!e.proves(t))
       return e.language === 'python'
         ? 'it was not seen to ask the real model and judge its answers'
         : 'its model is faked';
-    return shows(e) ? 'it only shows or keeps its answers' : e.doubt;
+    return NO_JUDGE[does(e)] ?? e.doubt;
   };
   const asking = others
     .filter((e) => users.has(e.id) && asks(e))
@@ -941,22 +949,17 @@ export function languageVerdicts({
   const handed = once((file) =>
     whatIsHanded({ units: unitsNear(file), through, isBeside })
   );
-  /** Whether nothing in an eval may judge the answers it asks for. */
-  const shows = (
-    { id, language }: Pick<EvalFile, 'id' | 'language'>,
-    asks: readonly AskedAt[]
-  ) =>
-    language !== 'python' &&
-    onlyShows({
-      units: unitsNear(id),
-      asked: asks
-        .filter((a) => !isBeside(a.lead.file))
-        .map(({ file, at, lead }) => ({
-          file,
-          at,
-          name: lead.name || lead.type,
-        })),
-    });
+  /** An eval with what it asks for. `python-proofs.ts` reads those in Python. */
+  const askedIn = (file: string, asks: readonly AskedAt[]) => ({
+    units: unitsNear(file),
+    asked: asks
+      .filter((a) => !isBeside(a.lead.file))
+      .map(({ file, at, lead }) => ({
+        file,
+        at,
+        name: lead.name || lead.type,
+      })),
+  });
   const isEval = new Set(evals);
   const isLive = once((file) =>
     asksRealModel({
@@ -998,7 +1001,7 @@ export function languageVerdicts({
       const { language } = unit;
       return (
         (isLive(unit.file) || handsNone(p, asked, x)) &&
-        !shows({ id: unit.file, language }, asks)
+        (language === 'python' || !onlyShows(askedIn(unit.file, asks)))
       );
     });
   const evalFiles = [
@@ -1024,6 +1027,10 @@ export function languageVerdicts({
       e.language === 'python'
         ? pythonProves(e.id, { isEval: true })
         : () => handed(e.id) !== 'its own',
+    isWeak:
+      e.language === 'python'
+        ? pythonProves(e.id, { isEval: true, isWeak: true })
+        : undefined,
   }));
   const pythonTestFiles = [...pythonLinks.keys()].filter(
     (f) => isTestPath(f) && !isEval.has(f)
@@ -1050,7 +1057,10 @@ export function languageVerdicts({
           live,
           code: evalFiles.filter((e) => e.language === language),
           asks: (e) => !asks || asks.asking.has(e.id),
-          shows: (e) => !!asks && shows(e, asks.asks),
+          does: (e) =>
+            asks && language !== 'python'
+              ? doneIn(askedIn(e.id, asks.asks))
+              : 'judges',
           startsUse: ({ id, top, isScript }) =>
             isScript ||
             [id, ...(links.get(id) ?? []).filter((f) => users.has(f))].some(

@@ -202,6 +202,13 @@ const MAX_HEAD = 400;
 /** `case Long:`, `case Long ->`, `default:`: what follows belongs to it. */
 const LABEL = /^(?:case|default)\b/;
 
+/** What its block holds are arms with commas between them. */
+const ARMS: Partial<Record<Syntax, RegExp>> = {
+  rust: /\bmatch\b/,
+  php: /\bmatch\b/,
+  csharp: /\bswitch\s*$/,
+  dart: /[^\s;{}]\s*\bswitch\s*\([^()]*\)\s*$/,
+};
 function byBraces(code: string, syntax: Syntax): Statement[] {
   const out: Read[] = [];
   const byLine = ENDS_BY_LINE.has(syntax);
@@ -282,9 +289,9 @@ function byBraces(code: string, syntax: Syntax): Statement[] {
       else {
         out[now].parts.push(code.slice(from, i));
         around.push({ now, open, parent, arms });
-        arms =
-          /^(?:rust|php)$/.test(syntax) &&
-          /\bmatch\b/.test(out[now].parts.join('').slice(-MAX_HEAD));
+        arms = !!ARMS[syntax]?.test(
+          out[now].parts.slice(-3).join('').slice(-MAX_HEAD)
+        );
         parent = now;
         now = -1;
         open = [];
@@ -414,14 +421,15 @@ function byIndent(code: string, isPython: boolean): Statement[] {
 
 /** Splits at the commas outside brackets. */
 export function split(text: string, sign = ','): string[] {
+  if (!text.includes(sign)) return [text.trim()];
   const out: string[] = [];
   let depth = 0;
   let from = 0;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
-    if ('([{'.includes(c)) depth++;
-    else if (')]}'.includes(c)) depth--;
-    else if (depth === 0 && text.startsWith(sign, i)) {
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') depth--;
+    else if (depth === 0 && c === sign[0] && text.startsWith(sign, i)) {
       out.push(text.slice(from, i));
       from = i + sign.length;
     }
@@ -434,8 +442,9 @@ export function split(text: string, sign = ','): string[] {
 export function closing(text: string, open: number): number {
   let depth = 0;
   for (let i = open; i < text.length; i++) {
-    if ('([{'.includes(text[i])) depth++;
-    else if (')]}'.includes(text[i]) && --depth === 0) return i;
+    const c = text[i];
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if ((c === ')' || c === ']' || c === '}') && --depth === 0) return i;
   }
   return text.length;
 }

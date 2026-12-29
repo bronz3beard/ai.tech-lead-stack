@@ -47,7 +47,7 @@ import { openai } from '@ai-sdk/openai';
 export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
 --- scripts/eval.ts
 import { ask } from '../src/a';
-if (!(await ask('x'))) process.exit(1);
+if ((await ask('x')) !== 'y') process.exit(1);
 --- package.json
 @@
 >>> met: a script for other scripts only

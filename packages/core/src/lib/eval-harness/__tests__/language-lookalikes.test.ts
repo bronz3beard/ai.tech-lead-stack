@@ -1070,7 +1070,7 @@ describe('files that look like an eval', () => {
       'Ruby',
       {
         'evals/run.rb':
-          'require_relative "../lib/ask"\ndef run_all\n  exit 1 if Asker.new.ask(real, "q").empty?\nend\n\nrun_all\n',
+          'require_relative "../lib/ask"\ndef run_all\n  exit 1 unless Asker.new.ask(real, "q") == "a"\nend\n\nrun_all\n',
       },
       'present evals/run.rb',
     ],

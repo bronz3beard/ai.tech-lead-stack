@@ -49,7 +49,7 @@ ${SCHEMAS}`,
 server.setRequestHandler(CallToolRequestSchema, async (r) => run(S.parse(r.params.arguments)));
 ${SCHEMAS}`,
   'evals/run.ts':
-    "import { all, tools } from '../src/ai';\nif (!(await all()) || !tools()) process.exit(1);\nread('.ai/skills', 'a.md');\n",
+    "import { all, tools } from '../src/ai';\nif ((await all()) !== 'y' || tools() !== 'y') process.exit(1);\nread('.ai/skills', 'a.md');\n",
   'evals/judge.ts': `import { generateText } from 'ai';\nimport '../src/ai';\ngenerateText({ model: 'judge-1', prompt: 'p' });\n`,
   '.ai/skills/a.md':
     '---\nname: a\nmodes: [mcp]\ntargets: [local]\n---\nDo it.\n',

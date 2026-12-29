@@ -8,7 +8,7 @@ import type { Gives, pythonClaims } from './python-claims';
 import { CONDITION, type pythonFilled } from './python-filled';
 import type { pythonGuards } from './python-guards';
 import { cutAt } from './python-nothing';
-import { addTo, oncePer, type Part, type pythonParts } from './python-parts';
+import { oncePer, type Part, type pythonParts } from './python-parts';
 import {
   type productSettings,
   type Settings,
@@ -143,11 +143,12 @@ export function pythonSwitches({
 
   /** The lines of a function with a word, in small letters. */
   const linesWith = oncePer((part: Part) => {
-    const by = new Map<string, Line[]>();
+    const by = new Map<string, Set<Line>>();
     for (const line of part.lines) {
       const texts = names.textsIn(part, line).map((t) => t.text);
       const all = [line.text, ...texts].join(' ').toLowerCase();
-      for (const word of new Set(all.match(/\w+/g))) addTo(by, word, line);
+      for (const word of all.match(/\w+/g) ?? [])
+        by.set(word, (by.get(word) ?? new Set()).add(line));
     }
     return by;
   });
@@ -156,15 +157,21 @@ export function pythonSwitches({
     const words = [...settings].map(([name, isOn]) => {
       const said = name.replace(/\W/g, '\\$&');
       const first = /\w+/.exec(name.toLowerCase())?.[0] ?? '';
-      return { first, word: new RegExp(`(?<!\\w)${said}(?!\\w)`, 'i'), isOn };
+      // The lines with one word are known: only a longer name is looked for.
+      const word =
+        said === name ? null : new RegExp(`(?<!\\w)${said}(?!\\w)`, 'i');
+      return { first, word, isOn };
     });
     return oncePer((part: Part) => {
-      const near = words.flatMap((w) => linesWith(part).get(w.first) ?? []);
+      const near = words.flatMap((w) => [
+        ...(linesWith(part).get(w.first) ?? []),
+      ]);
       return near.some((line) => {
         const texts = names.textsIn(part, line);
-        const named = words.filter(
-          ({ word }) =>
-            word.test(line.text) || texts.some((t) => word.test(t.text))
+        const named = words.filter(({ first, word }) =>
+          word
+            ? word.test(line.text) || texts.some((t) => word.test(t.text))
+            : linesWith(part).get(first)?.has(line)
         );
         if (named.length === 0) return false;
         const all = texts.map((t) => `"${t.text}"`).join();

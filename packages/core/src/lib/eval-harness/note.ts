@@ -26,3 +26,7 @@ export const unknownNote = ({
           evidence: [...new Set(evidence)].sort(),
         },
       ];
+
+/** Why an eval that asks for an answer proves nothing about it. */
+export const ONLY_SHOWN = 'it only shows or keeps its answers';
+export const ONLY_THERE = 'it only looks whether there is an answer';
