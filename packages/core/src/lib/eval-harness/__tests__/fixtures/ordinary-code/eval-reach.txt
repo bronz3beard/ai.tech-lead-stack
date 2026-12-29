@@ -9,28 +9,28 @@ export const summarise = (q: string) => generateText({ model: openai('gpt-4o'), 
 {"scripts":{"build":"tsc","eval":"tsx scripts/eval.ts"}}
 >>> unknown: it asks the app that runs
 const res = await fetch('http://localhost:3000/api/summarise', { method: 'POST', body: '{"q":"x"}' });
-if (!(await res.json())) process.exit(1);
+if ((await res.json()) !== 'y') process.exit(1);
 >>> unknown: it asks an address from the settings
 const res = await fetch(`${process.env.APP_URL}/api/summarise`, { method: 'POST' });
-if (!(await res.json())) process.exit(1);
+if ((await res.json()) !== 'y') process.exit(1);
 >>> unknown: it asks with another client
 import axios from 'axios';
 const app = axios.create({ baseURL: 'http://127.0.0.1:8787' });
-if (!((await app.post('/summarise', { q: 'x' })).data)) process.exit(1);
+if ((await app.post('/summarise', { q: 'x' })).data !== 'y') process.exit(1);
 >>> unknown: its helper asks the app
 import { ask } from './ask';
-if (!(await ask('x'))) process.exit(1);
+if ((await ask('x')) !== 'y') process.exit(1);
 --- scripts/ask.ts
 export const ask = (q: string) => fetch('http://localhost:3000/api/summarise?q=' + q);
 >>> unknown: it loads a file by a name that it finds
 import { readdirSync } from 'node:fs';
 for (const name of readdirSync('src')) {
   const { summarise } = await import(`../src/${name}`);
-  if (!(await summarise('x'))) process.exit(1);
+  if ((await summarise('x')) !== 'y') process.exit(1);
 }
 >>> unknown: it requires what it is told
 const { summarise } = require(process.argv[2]);
-summarise('x').then((answer: unknown) => { if (!answer) process.exit(1); });
+summarise('x').then((answer: unknown) => { if (answer !== 'y') process.exit(1); });
 >>> unknown: it starts the built program
 import { spawnSync } from 'node:child_process';
 console.log(spawnSync('node', ['dist/a.js', 'x']).stdout.toString());
@@ -39,10 +39,10 @@ import { execFileSync } from 'node:child_process';
 console.log(execFileSync('npx', ['tsx', 'src/a.ts', 'x']).toString());
 >>> gap: it asks a model only
 const res = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', body: '{"model":"gpt-4o"}' });
-if (!(await res.json())) process.exit(1);
+if ((await res.json()) !== 'y') process.exit(1);
 >>> gap: it asks a model on this machine
 const res = await fetch('http://localhost:11434/api/generate', { method: 'POST', body: '{"model":"gemma"}' });
-if (!(await res.json())) process.exit(1);
+if ((await res.json()) !== 'y') process.exit(1);
 >>> gap: it reads its cases and another file
 import cases from './cases.json';
 import { grade } from './grade';
@@ -51,13 +51,13 @@ for (const c of cases) console.log(grade(c));
 export const grade = (s: string) => s.length;
 >>> gap: what it runs asks another service
 import { price } from '../src/price';
-if (!(await price('x'))) process.exit(1);
+if ((await price('x')) !== 'y') process.exit(1);
 --- src/price.ts
 const SHOP = process.env.SHOP_URL ?? 'https://shop.example.com';
 export const price = (id: string) => fetch(`${SHOP}/price/${id}`);
 >>> unknown: what it runs asks an address that is not written
 import { price } from '../src/price';
-if (!(await price('x'))) process.exit(1);
+if ((await price('x')) !== 'y') process.exit(1);
 --- src/price.ts
 export const price = (id: string) => fetch(`${process.env.SHOP_URL}/price/${id}`);
 >>> gap: it starts git and an agent
@@ -82,14 +82,14 @@ console.log(spawnSync('node', [process.argv[2], 'scripts/eval.ts']).stdout.toStr
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 const run = promisify(exec);
-if (!((await run('node dist/a.js x')).stdout)) process.exit(1);
+if ((await run('node dist/a.js x')).stdout !== 'y') process.exit(1);
 >>> unknown: it starts the program from the whole module
 import * as cp from 'node:child_process';
 cp.fork('src/a.ts', ['x']);
 >>> unknown: another package loads the file that it names
 import { createJiti } from 'jiti';
 const { summarise } = await createJiti(import.meta.url).import('../src/a.ts');
-if (!(await summarise('x'))) process.exit(1);
+if ((await summarise('x')) !== 'y') process.exit(1);
 >>> gap: it looks for words, and starts git
 import { execFileSync } from 'node:child_process';
 const [ref] = /\w+/.exec(execFileSync('git', ['rev-parse', 'HEAD']).toString()) ?? [];
@@ -111,15 +111,15 @@ import { summarise } from '../src/a';
 --- package.json
 {"scripts":{"eval":"node --import tsx --test evals/*.test.ts"}}
 >>> met: the test runner of node runs a program without tests
-if (!(await summarise('x'))) process.exit(1);
+if ((await summarise('x')) !== 'y') process.exit(1);
 >>> met: and one with tests
 import assert from 'node:assert';
 import { test } from 'node:test';
-test('x', async () => { assert.ok(await summarise('x')); });
+test('x', async () => { assert.equal(await summarise('x'), 'y'); });
 >>> unknown: but not a test with a condition
 import assert from 'node:assert';
 import { test } from 'node:test';
-if (process.env.OPENAI_API_KEY) test('x', async () => { assert.ok(await summarise('x')); });
+if (process.env.OPENAI_API_KEY) test('x', async () => { assert.equal(await summarise('x'), 'y'); });
 
 === CL-EVAL .ai/skills/summarise.md
 --- .ai/skills/summarise.md
@@ -145,4 +145,4 @@ import { query } from '@anthropic-ai/claude-agent-sdk';
 for await (const m of query({ prompt: readFileSync('cases.txt', 'utf8') })) console.log(m);
 >>> gap: it asks a model only
 const res = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', body: readFileSync('cases.txt', 'utf8') });
-if (!(await res.json())) process.exit(1);
+if ((await res.json()) !== 'y') process.exit(1);

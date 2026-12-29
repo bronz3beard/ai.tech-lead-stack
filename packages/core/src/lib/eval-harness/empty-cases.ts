@@ -244,8 +244,10 @@ export function overNothing({
         ts.isCallExpression(callee) &&
         /\.(?:each|for)$/.test(callee.expression.getText());
       const rows = isEach ? callee.arguments : args;
-      // `expect(all).toEqual([])` goes over nothing itself.
-      const isAlone = !isEach && args.length === 1;
+      // `expect(all).toEqual([])` and `assert.deepEqual(failed, [])` go over
+      // nothing themselves.
+      const isAlone =
+        (!isEach && args.length === 1) || /^assert\b/.test(callee.getText());
       return rows.some((a) =>
         ts.isObjectLiteralExpression(a)
           ? a.properties.length > 1 &&

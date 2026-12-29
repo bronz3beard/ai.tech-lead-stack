@@ -25,7 +25,7 @@ import {
   hookControls,
   otherTests,
 } from './detect-gates';
-import { askersIn, judgedEvals } from './answer-ends';
+import { askersIn, unjudgedEvals } from './answer-ends';
 import { asksForReal, looksAtAnswer } from './checked-answers';
 import { type DataFiles, overNothing } from './empty-cases';
 import {
@@ -471,7 +471,7 @@ export function collectControls({
     asked.set(from, asks);
     return touchpoints.some((t) => t.id === id && asks(t));
   };
-  const judges = judgedEvals({
+  const whyNot = unjudgedEvals({
     ...ways,
     entries: evals.flatMap((run) => run.entries),
     asksIn,
@@ -496,7 +496,7 @@ export function collectControls({
       evals,
       mocks: mocksInEvals,
       idle,
-      judges,
+      whyNot,
       ...proof,
     }),
     ...typeControls({
@@ -532,7 +532,7 @@ export function collectControls({
       mocks: mocksInEvals,
       users: usersOf(imported),
       idle,
-      judges,
+      whyNot,
     }),
     ...judgeNotes({
       touchpoints,

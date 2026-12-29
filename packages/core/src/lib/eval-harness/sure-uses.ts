@@ -162,7 +162,7 @@ const AT_ONCE =
   /^(?:map|flatMap|forEach|filter|reduce|find|some|every|then|finally)$/;
 
 /** `expect(ask).rejects.toThrow()` for the `expect(ask)` in it. */
-export function chainOf(call: ts.CallExpression): ts.Expression {
+export function chainOf(call: ts.Expression): ts.Expression {
   let whole: ts.Expression = call;
   while (
     ts.isPropertyAccessExpression(whole.parent) ||

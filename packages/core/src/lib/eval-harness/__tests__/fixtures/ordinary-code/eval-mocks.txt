@@ -13,30 +13,30 @@ export const run = (q: string) => summarise(q);
 >>> met: it runs the code
 import { expect, it } from 'vitest';
 import { summarise } from '../src/a';
-it('x', async () => { expect(await summarise('x')).toBeDefined(); });
+it('x', async () => { expect(await summarise('x')).toBe('y'); });
 >>> gap: it replaces the code
 import { expect, it, vi } from 'vitest';
 import { summarise } from '../src/a';
 vi.mock('../src/a', () => ({ summarise: () => 'ok' }));
-it('x', async () => { expect(await summarise('x')).toBeDefined(); });
+it('x', async () => { expect(await summarise('x')).toBe('y'); });
 >>> gap: it replaces the code behind another file
 import { expect, it, vi } from 'vitest';
 import { run } from '../src/b';
 vi.mock('../src/a', () => ({ summarise: () => 'ok' }));
-it('x', async () => { expect(await run('x')).toBeDefined(); });
+it('x', async () => { expect(await run('x')).toBe('y'); });
 >>> unknown: it may replace the code
 import { expect, it, vi } from 'vitest';
 import * as a from '../src/a';
 vi.spyOn(a, 'summarise');
-it('x', async () => { expect(await a.summarise('x')).toBeDefined(); });
+it('x', async () => { expect(await a.summarise('x')).toBe('y'); });
 >>> unknown: it replaces a part of the code
 import { expect, it, vi } from 'vitest';
 import { summarise } from '../src/a';
 vi.mock('../src/a', async (importOriginal) => ({ ...(await importOriginal()), other: 1 }));
-it('x', async () => { expect(await summarise('x')).toBeDefined(); });
+it('x', async () => { expect(await summarise('x')).toBe('y'); });
 >>> met: it replaces a file on another way
 import { expect, it, vi } from 'vitest';
 import { summarise } from '../src/a';
 import { run } from '../src/b';
 vi.mock('../src/b', () => ({ run: () => 'ok' }));
-it('x', async () => { expect(await summarise('x')).toBeDefined(); await run('x'); });
+it('x', async () => { expect(await summarise('x')).toBe('y'); await run('x'); });
