@@ -6,8 +6,10 @@
  * that is not known, the same name may be the method of a fake. Read with text
  * patterns, so a doubt is a no. Pure.
  */
-import { type Find, getsNothing, type Stop, stopsOf } from './language-empty';
+import { getsNothing, type Stop, stopsOf } from './language-empty';
+import { numberOfName, once } from './language-expressions';
 import { PATH, type Unit } from './language-links';
+import type { Find } from './language-sizes';
 import { codeIn } from './language-statements';
 import {
   type Around,
@@ -177,13 +179,14 @@ const NO_TYPE = new Set(
   )
 );
 const isType = (word: string | undefined) => !!word && !NO_TYPE.has(word);
-/** `func Ask(`, `fun <T> ask(`, `String ask(`, `class Asker(`: the name behind
- * this text is declared there. */
+/** `func Ask(`, `fun <T> ask(`, `String? ask(`, `class Asker(`: the name behind
+ * this text is declared there, but not in `loud ? ask(` or `-> ask(`. */
 const isDeclared = (file: string, text: string) =>
   /\b(?:func|fun|fn|defp?|function|class|object|record|struct|enum|actor|module|impl|extension)\s+(?:\([^()]*\)\s*|<[^<>]*>\s*|[\w<>?]+\.)?$/.test(
     text
   ) ||
-  (TYPE_FIRST.test(file) && isType(/(\w+|[\]?]|(?<!=)>)\s+$/.exec(text)?.[1]));
+  (TYPE_FIRST.test(file) &&
+    isType(/(\w+|\]|(?<!\s)\?|(?<![=-])>)\s+$/.exec(text)?.[1]));
 /** `ask := New(client).Ask`: a method that is kept, to be called later. */
 const isKept = (code: string, from: number) =>
   !!matchAt(/[ \t]*(?:\n|;|$)/y, code, from);
@@ -629,7 +632,8 @@ interface Step {
   given: readonly Class[];
   /** The functions before it. */
   way: readonly Lead[];
-  /** The parameters that may end it before the call when they are empty. */
+  /** The parameters that may end it before the call when they are empty, or
+   * have some length. */
   stops: readonly Stop[];
 }
 /** For an AI call: the files that ask for it, and the tests among them that
@@ -685,6 +689,21 @@ export function asksIn({
     named.set(name, known);
     return known;
   };
+  /** The number that a name stands for: in its own file, or else in all of the
+   * product. A test may set it to another. */
+  const numberOf = once((code, name) => {
+    const own = numberOfName(code, name);
+    const inOthers = () =>
+      units.flatMap((unit) => {
+        const isIn = unit.lexed.code.includes(name) && !isForTests(unit);
+        const code = isIn ? codeIn(unit) : null;
+        return code ? (numberOfName(code, name) ?? []) : [];
+      });
+    const numbers = new Set(own === undefined ? inOthers() : [own]);
+    const set = new RegExp(`(?<!\\w)${name}["']?\\s*[:=,](?![=:])`);
+    const isSet = tests.some((u) => set.test(u.lexed.uncommented));
+    return isSet || numbers.size !== 1 ? undefined : [...numbers][0];
+  });
   const fakes = new Map<string, boolean>();
   const mayBeFaked = (given: Class): boolean => {
     const key = `${given.file} ${given.type}`;
@@ -711,7 +730,8 @@ export function asksIn({
     const asking = new Set<string>();
     const coming = new Set<string>();
     const asks: AskedAt[] = [];
-    /** The tests that ask with nothing but an empty value, and the others. */
+    /** The tests that ask with nothing but an empty value, or a text too short
+     * or too long, and the others. */
     const ending = new Set<string>();
     const going = new Set<string>();
     const endsBefore = (from: string) => ending.has(from) && !going.has(from);
@@ -741,7 +761,12 @@ export function asksIn({
           (way) =>
             (given.length > 0 || way.given.length === 0) &&
             way.stops.every((a) =>
-              stops.some((b) => a.index === b.index && a.kind === b.kind)
+              stops.some(
+                (b) =>
+                  a.index === b.index &&
+                  a.kind === b.kind &&
+                  a.without?.join() === b.without?.join()
+              )
             )
         );
       if (known.asks > MAX_ASKS || isKnown([])) return;
@@ -750,7 +775,7 @@ export function asksIn({
       known.ways.push(next);
       queue.push(next);
     };
-    const stops = stopsOf({ code: codeIn(own), at, find });
+    const stops = stopsOf({ code: codeIn(own), at, find, numberOf });
     if (first) add({ lead: first, given: [], way: [] }, () => stops);
     /** Whether a call beside it, in the same file, gets only an empty value. */
     const getsNothingAt = (unit: Unit, at: number) =>
@@ -792,7 +817,12 @@ export function asksIn({
           const next = around && leadAt(from, around);
           if (!next) continue;
           add({ lead: next, given: all, way }, () =>
-            stopsOf({ ...asked, next: { name: lead.name, stops }, find })
+            stopsOf({
+              ...asked,
+              next: { name: lead.name, stops },
+              find,
+              numberOf,
+            })
           );
         }
       }

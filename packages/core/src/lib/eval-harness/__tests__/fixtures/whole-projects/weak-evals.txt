@@ -1,0 +1,423 @@
+=== src/title.ts
+--- package.json
+{"type":"module","scripts":{"eval":"tsx evals/run.ts","evals":"vitest run evals","eval:titles":"evalite"},"dependencies":{"openai":"^6.0.0"},"devDependencies":{"vitest":"^3.0.0","tsx":"^4.0.0","evalite":"^0.19.0","autoevals":"^0.0.130"}}
+--- src/title.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function title(text: string): Promise<string> {
+  const { output_text } = await client.responses.create({ model: 'gpt-5.5', input: text });
+  return output_text;
+}
+
+export async function review(text: string) {
+  return { text: await title(text), isRefund: false, status: 'open' };
+}
+>>> no eval tick: TypeScript, it asks for some answer
+--- evals/run.ts
+import assert from 'node:assert/strict';
+import { title } from '../src/title';
+
+const answer = await title('The invoice is due Monday.');
+assert.ok(answer, 'no answer');
+console.log(answer);
+>>> no eval tick: TypeScript, it stops at an answer that is empty or blank
+--- evals/run.ts
+import { title } from '../src/title';
+
+for (const text of ['The invoice is due Monday.', 'We shipped version 2.']) {
+  const answer = await title(text);
+  if (!answer || answer.trim() === '' || answer.length === 0) {
+    console.error(`no answer for ${text}`);
+    process.exit(1);
+  }
+}
+>>> no eval tick: TypeScript, a test for a text that is there and not empty
+--- evals/title.test.ts
+import { expect, it } from 'vitest';
+import { title } from '../src/title';
+
+it.each(['The invoice is due Monday.', 'We shipped version 2.'])('%s', async (text) => {
+  const answer = await title(text);
+  expect(answer).toBeDefined();
+  expect(answer).not.toBeNull();
+  expect(typeof answer).toBe('string');
+  expect(answer).toEqual(expect.any(String));
+  expect(answer.trim()).not.toBe('');
+  expect(answer.length).toBeGreaterThan(0);
+});
+>>> no eval tick: TypeScript, the member that is the whole answer
+--- evals/title.test.ts
+import { expect, it } from 'vitest';
+import { review } from '../src/title';
+
+it('answers', async () => {
+  expect((await review('The invoice is due Monday.')).text).toBeTruthy();
+});
+>>> no eval tick: TypeScript, a share of the cases that have an answer
+--- evals/run.ts
+import { title } from '../src/title';
+
+const texts = ['The invoice is due Monday.', 'We shipped version 2.'];
+let passed = 0;
+for (const text of texts) {
+  const answer = await title(text);
+  if (typeof answer === 'string' && answer.length > 0) passed++;
+}
+console.log(`${passed} of ${texts.length}`);
+if (passed / texts.length < 0.8) process.exit(1);
+>>> no eval tick: TypeScript, a scorer that only looks whether there is one
+--- evals/title.eval.ts
+import { evalite } from 'evalite';
+import { title } from '../src/title';
+
+evalite('title', {
+  data: () => [{ input: 'The invoice is due Monday.' }],
+  task: title,
+  scorers: [{ name: 'has a title', scorer: ({ output }) => (output ? 1 : 0) }],
+});
+>>> no eval tick: TypeScript, a helper that looks whether there is one
+--- evals/run.ts
+import { hasText } from './check';
+import { title } from '../src/title';
+
+const answers = await Promise.all(['The invoice is due Monday.', 'We shipped version 2.'].map(title));
+if (!answers.every(hasText)) process.exit(1);
+--- evals/check.ts
+export const hasText = (answer?: string) => !!answer && answer.trim().length > 0;
+>>> no eval tick: TypeScript, a schema that each text fits
+--- evals/run.ts
+import { z } from 'zod';
+import { title } from '../src/title';
+
+const Title = z.string().min(1);
+const checked = Title.safeParse(await title('The invoice is due Monday.'));
+if (!checked.success) throw checked.error;
+console.log(checked.data);
+>>> no eval tick: TypeScript, no call was rejected
+--- evals/run.ts
+import { title } from '../src/title';
+
+const texts = ['The invoice is due Monday.', 'We shipped version 2.'];
+for (const result of await Promise.allSettled(texts.map(title))) {
+  if (result.status === 'rejected') throw result.reason;
+  console.log(result.value);
+}
+>>> eval tick: TypeScript, it compares the answer
+--- evals/run.ts
+import assert from 'node:assert/strict';
+import { title } from '../src/title';
+
+assert.equal(await title('The invoice is due Monday.'), 'Invoice due Monday');
+>>> eval tick: TypeScript, it searches the answer once it is there
+--- evals/run.ts
+import { title } from '../src/title';
+
+const answer = await title('The invoice is due Monday.');
+if (!answer) process.exit(1);
+if (!answer.includes('Monday')) process.exit(1);
+>>> eval tick: TypeScript, another limit on its length
+--- evals/title.test.ts
+import { expect, it } from 'vitest';
+import { title } from '../src/title';
+
+it('is short', async () => {
+  const answer = await title('The invoice is due Monday.');
+  expect(answer.length).toBeGreaterThan(0);
+  expect(answer.length).toBeLessThan(80);
+});
+>>> eval tick: TypeScript, a yes or no that the answer has
+--- evals/title.test.ts
+import { expect, it } from 'vitest';
+import { review } from '../src/title';
+
+it('knows a refund', async () => {
+  expect((await review('I want my money back.')).isRefund).toBeTruthy();
+});
+>>> eval tick: TypeScript, a part of the answer
+--- evals/run.ts
+import { review } from '../src/title';
+
+const answer = await review('My parcel is late.');
+if (answer.status !== 'open') process.exit(1);
+>>> eval tick: TypeScript, a schema of a form
+--- evals/run.ts
+import { z } from 'zod';
+import { review } from '../src/title';
+
+const Review = z.object({ text: z.string().min(1), status: z.string() });
+Review.parse(await review('My parcel is late.'));
+>>> eval tick: TypeScript, the answers of the calls that were not rejected
+--- evals/run.ts
+import { title } from '../src/title';
+
+const texts = ['The invoice is due Monday.', 'Come on Monday.'];
+for (const result of await Promise.allSettled(texts.map(title))) {
+  if (result.status === 'rejected') throw result.reason;
+  if (!result.value.includes('Monday')) process.exit(1);
+}
+>>> eval tick: TypeScript, a scorer that is known beside one that only looks whether there is one
+--- evals/title.eval.ts
+import { Levenshtein } from 'autoevals';
+import { evalite } from 'evalite';
+import { title } from '../src/title';
+
+evalite('title', {
+  data: () => [{ input: 'The invoice is due Monday.', expected: 'Invoice due Monday' }],
+  task: title,
+  scorers: [{ name: 'has a title', scorer: ({ output }) => (output ? 1 : 0) }, Levenshtein],
+});
+>>> eval tick: TypeScript, it has to say nothing
+--- evals/run.ts
+import assert from 'node:assert/strict';
+import { title } from '../src/title';
+
+assert.equal(await title('...'), '');
+
+>>> eval tick: TypeScript, answers that are kept beside their questions
+--- evals/run.ts
+import { title } from '../src/title';
+
+const cases = [{ q: 'The invoice is due Monday.', want: 'Monday', got: '' }];
+for (const c of cases) c.got = await title(c.q);
+const failed = cases.filter((c) => !c.got.includes(c.want));
+process.exit(failed.length);
+>>> no eval tick: TypeScript, it looks whether each question got one
+--- evals/run.ts
+import { title } from '../src/title';
+
+const cases = [{ q: 'The invoice is due Monday.', level: 'hard', got: '' }];
+for (const c of cases) c.got = await title(c.q);
+const failed = cases.filter((c) => c.level === 'hard' && !c.got);
+if (failed.length > 0) process.exit(1);
+=== app/core.py
+--- pyproject.toml
+[project]
+name = "app"
+dependencies = ["openai", "pytest", "braintrust", "autoevals", "fastapi"]
+--- app/__init__.py
+--- app/core.py
+from openai import OpenAI
+
+client = OpenAI()
+
+def title(text):
+    return client.responses.create(model="gpt-5.5", input=text).output_text
+
+def review(text):
+    return {"text": title(text), "is_refund": False, "status": "open"}
+--- app/web.py
+from fastapi import FastAPI
+
+from app.core import title
+
+app = FastAPI()
+
+@app.post("/title")
+def title_of(text: str):
+    return {"answer": title(text)}
+>>> no eval tick: Python, it asks for some answer
+--- evals/run_eval.py
+from app.core import title
+
+answer = title("The invoice is due Monday.")
+assert answer, "no answer"
+print(answer)
+>>> no eval tick: Python, it stops at an answer that is empty or blank
+--- evals/run_eval.py
+import sys
+
+from app.core import title
+
+for text in ["The invoice is due Monday.", "We shipped version 2."]:
+    answer = title(text)
+    if answer is None or answer.strip() == "" or len(answer) == 0:
+        print(f"no answer for {text}")
+        sys.exit(1)
+>>> no eval tick: Python, a test for a text that is there and not empty
+--- evals/test_title.py
+import pytest
+
+from app.core import title
+
+@pytest.mark.parametrize("text", ["The invoice is due Monday.", "We shipped version 2."])
+def test_title(text):
+    answer = title(text)
+    assert answer is not None
+    assert isinstance(answer, str) and answer != ""
+    assert len(answer.strip()) >= 1
+>>> no eval tick: Python, the member that is the whole answer
+--- evals/run_eval.py
+from app.core import review
+
+assert review("The invoice is due Monday.")["text"]
+>>> no eval tick: Python, a share of the cases that have an answer
+--- evals/run_eval.py
+import sys
+
+from app.core import title
+
+texts = ["The invoice is due Monday.", "We shipped version 2."]
+rows = []
+for text in texts:
+    answer = title(text)
+    rows.append({"text": text, "answer": answer, "passed": bool(answer)})
+passed = sum(row["passed"] for row in rows)
+print(f"{passed} of {len(texts)}")
+if passed / len(texts) < 0.8:
+    sys.exit(1)
+>>> no eval tick: Python, a scorer that only looks whether there is one
+--- evals/eval_title.py
+from braintrust import Eval
+
+from app.core import title
+
+def has_title(input, output, expected=None):
+    return 1 if output else 0
+
+Eval("title", data=lambda: [{"input": "The invoice is due Monday."}], task=title, scores=[has_title])
+>>> no eval tick: Python, a scorer class that only looks whether there is one
+--- evals/eval_title.py
+from braintrust import Eval
+
+from app.core import title
+
+class HasTitle:
+    def __call__(self, input, output, expected=None):
+        return 1 if output else 0
+
+Eval("title", data=lambda: [{"input": "The invoice is due Monday."}], task=title, scores=[HasTitle()])
+>>> no eval tick: Python, matchers and patterns that each text fits
+--- evals/test_title.py
+import re
+
+from hamcrest import assert_that, instance_of, not_none
+
+from app.core import title
+
+SOME = re.compile(r"\S")
+
+def test_title():
+    answer = title("The invoice is due Monday.")
+    assert_that(answer, not_none())
+    assert_that(answer, instance_of(str))
+    assert SOME.search(answer)
+>>> no eval tick: Python, a helper that looks whether there is one
+--- evals/check.py
+def has_text(answer):
+    return answer is not None and len(answer.strip()) > 0
+--- evals/run_eval.py
+from app.core import title
+from evals.check import has_text
+
+answers = [title(text) for text in ["The invoice is due Monday.", "We shipped version 2."]]
+assert all(has_text(answer) for answer in answers)
+>>> no eval tick: Python, an answer of the app that is there
+--- evals/test_web.py
+from fastapi.testclient import TestClient
+
+from app.web import app
+
+client = TestClient(app)
+
+def test_title():
+    res = client.post("/title", params={"text": "The invoice is due Monday."})
+    assert res.status_code == 200
+    assert res.json()["answer"]
+>>> eval tick: Python, it compares the answer
+--- evals/run_eval.py
+from app.core import title
+
+assert title("The invoice is due Monday.") == "Invoice due Monday"
+>>> eval tick: Python, it searches the answer once it is there
+--- evals/run_eval.py
+from app.core import title
+
+answer = title("The invoice is due Monday.")
+assert answer
+assert "Monday" in answer
+>>> eval tick: Python, another limit on its length
+--- evals/test_title.py
+from app.core import title
+
+def test_title_is_short():
+    answer = title("The invoice is due Monday.")
+    assert len(answer) > 0
+    assert len(answer) < 80
+>>> eval tick: Python, a yes or no that the answer has
+--- evals/run_eval.py
+from app.core import review
+
+assert review("I want my money back.")["is_refund"]
+>>> eval tick: Python, a part of the answer
+--- evals/run_eval.py
+from app.core import review
+
+answer = review("My parcel is late.")
+assert answer["status"] == "open"
+>>> eval tick: Python, a scorer class that compares
+--- evals/eval_title.py
+from braintrust import Eval
+
+from app.core import title
+
+class SameTitle:
+    def __call__(self, input, output, expected=None):
+        return 1 if output == expected else 0
+
+Eval("title", data=lambda: [{"input": "a", "expected": "b"}], task=title, scores=[SameTitle()])
+>>> eval tick: Python, a scorer that is known beside one that only looks whether there is one
+--- evals/eval_title.py
+from autoevals import Levenshtein
+from braintrust import Eval
+
+from app.core import title
+
+def has_title(input, output, expected=None):
+    return 1 if output else 0
+
+Eval("title", data=lambda: [{"input": "a", "expected": "b"}], task=title, scores=[has_title, Levenshtein])
+>>> eval tick: Python, it has to say nothing
+--- evals/run_eval.py
+from app.core import title
+
+assert title("...") == ""
+>>> eval tick: Python, an answer of the app that is right
+--- evals/test_web.py
+from fastapi.testclient import TestClient
+
+from app.web import app
+
+client = TestClient(app)
+
+def test_title():
+    res = client.post("/title", params={"text": "The invoice is due Monday."})
+    assert res.status_code == 200
+    assert "Monday" in res.json()["answer"]
+>>> eval tick: Python, answers that are kept beside their questions
+--- evals/cases.json
+[{"q": "The invoice is due Monday.", "want": "Monday", "level": "hard"}]
+--- evals/run.py
+import json
+
+from app.core import title
+
+cases = json.load(open("evals/cases.json"))
+for case in cases:
+    case["got"] = title(case["q"])
+failed = [c for c in cases if c["want"] not in c["got"]]
+raise SystemExit(len(failed))
+>>> no eval tick: Python, it looks whether each question got one
+--- evals/cases.json
+[{"q": "The invoice is due Monday.", "want": "Monday", "level": "hard"}]
+--- evals/run.py
+import json
+
+from app.core import title
+
+cases = json.load(open("evals/cases.json"))
+for case in cases:
+    case["got"] = title(case["q"])
+failed = [c for c in cases if c["level"] == "hard" and not c["got"]]
+raise SystemExit(len(failed))

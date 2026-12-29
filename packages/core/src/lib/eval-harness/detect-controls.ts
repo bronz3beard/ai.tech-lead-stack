@@ -107,7 +107,7 @@ export function evalControls({
   sources,
   mocks,
   idle,
-  judges = () => true,
+  whyNot = () => '',
 }: {
   touchpoints: readonly Target[];
   graph: Graph;
@@ -116,13 +116,13 @@ export function evalControls({
   /** What the evals of a test runner mock. */
   mocks?: ReadonlyMap<string, Mocks>;
   idle?: Idle;
-  /** Whether something may judge the answers that a file gets. */
-  judges?: (file: string) => boolean;
+  /** Why nothing judges the answers that a file gets, or nothing. */
+  whyNot?: (file: string) => string;
 }): Control[] {
   const found = evals.filter(({ entries }) => entries.length > 0);
   const runsOf = surelyRuns({ graph, sources, isIdle: idle?.isIdle });
   return found.map(({ dir, key, entries }) => {
-    const proofs = entries.filter(judges);
+    const proofs = entries.filter((file) => !whyNot(file));
     const names = proofs
       .filter((e) => !hasIdle(idle, sources.get(e)) && !isFaked(e, mocks))
       .map((e) => namesIn(sources.get(e), sources));
@@ -147,7 +147,7 @@ export function evalControls({
 /** `CL-EVAL` is unknown for a touchpoint that a doubtful eval may cover: its
  * files may lead there by an import that the graph does not follow, or, for a
  * prompt, name it; and for a prompt when a sure one names only its folder, goes
- * over cases that are not there, replaces the model, or only shows the
+ * over cases that are not there, replaces the model, or does not judge the
  * answers. */
 export function evalNotes({
   touchpoints,
@@ -157,7 +157,7 @@ export function evalNotes({
   mocks,
   users,
   idle,
-  judges = () => true,
+  whyNot = () => '',
 }: {
   touchpoints: readonly Target[];
   evals: readonly EvalRun[];
@@ -167,7 +167,7 @@ export function evalNotes({
   /** Each file → the files that may import it. */
   users: Graph;
   idle?: Idle;
-  judges?: (file: string) => boolean;
+  whyNot?: (file: string) => string;
 }): Note[] {
   const reasons = new Map(
     evals
@@ -176,7 +176,7 @@ export function evalNotes({
         if (isFaked(file, mocks)) return [file, 'its model is faked'];
         if (hasIdle(idle, sources.get(file)))
           return [file, 'it has no cases, or their file was not found'];
-        return [file, judges(file) ? '' : 'it only shows or keeps its answers'];
+        return [file, whyNot(file)];
       })
   );
   const withReason = (evidence: string) => {

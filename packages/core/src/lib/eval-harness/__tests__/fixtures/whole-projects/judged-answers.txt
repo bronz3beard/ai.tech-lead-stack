@@ -317,7 +317,7 @@ for text in ["The invoice is due Monday."]:
     if answer is None:
         continue
     print(answer if answer is not None else "none")
->>> eval tick: Python, an answer that is not there fails it
+>>> no eval tick: Python, only an answer that is not there fails it
 --- evals/run_eval.py
 import sys
 

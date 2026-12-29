@@ -84,7 +84,7 @@ export const client = new OpenAI();
 import { client } from '../src/client';
 import { ask } from '../src/a';
 @@
-it('answers', async () => { expect(await ask('x')).toBeDefined(); });
+it('answers', async () => { expect(await ask('x')).toBe('y'); });
 >>> met: nothing is replaced in the client
 const WANT = 'y';
 >>> unknown: the package of the client

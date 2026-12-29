@@ -1,17 +1,19 @@
-import { judgedEvals, mayJudge } from '../answer-ends';
+import { unjudgedEvals, whyNotJudged } from '../answer-ends';
 import { parseSource } from '../ast';
+import { ONLY_SHOWN, ONLY_THERE } from '../note';
 import { valueNamesIn } from '../sure-uses';
 import { timeOf } from './fixtures/time-of';
 
-/** Whether something may judge what `ask` gives in the file `a.ts`. */
-const judges = (text: string, others: Record<string, string> = {}) => {
+/** Why nothing judges what `ask` gives in the file `a.ts`; empty when something
+ * may. */
+const whyNot = (text: string, others: Record<string, string> = {}) => {
   const files = Object.entries({ 'a.ts': text, ...others });
   const sources = new Map(
     files.map(([path, code]) => [path, parseSource({ path, text: code })])
   );
   const names = valueNamesIn(sources.get('a.ts')!);
   const starts = names.filter((id) => id.text === 'ask');
-  return mayJudge(starts, sources);
+  return whyNotJudged({ starts, sources });
 };
 
 describe('what is done with an answer', () => {
@@ -41,18 +43,18 @@ describe('what is done with an answer', () => {
     ["it('x', async () => ask('x'));"],
     ["const a = await ask('x');\nit.each([a])('x', (b) => console.log(b));"],
   ])('it is only shown: %s', (text) => {
-    expect(judges(text)).toBe(false);
+    expect(whyNot(text)).toBe(ONLY_SHOWN);
   });
 
   it.each([
     ["expect(await ask('x')).toBe('y');"],
     ["assert.match((await ask('x')).text, /y/);"],
-    ["if (!(await ask('x'))) process.exit(1);"],
+    ["if ((await ask('x')) !== 'y') process.exit(1);"],
     ["const a = await ask('x');\nconsole.log(a.includes('y'));"],
     ["const a = await ask('x');\nconsole.log(a === 'y' ? 'right' : 'wrong');"],
-    ["const a = await ask('x');\nif (a) right += 1;"],
+    ["const a = await ask('x');\nif (a === 'y') right += 1;"],
     [
-      "const a = await ask('x');\nif (a) console.log(a); else throw new Error('x');",
+      "const a = await ask('x');\nif (a === 'y') console.log(a); else throw new Error('x');",
     ],
     [
       "const out = [];\nout.push(await ask('x'));\nawait db.insert(answers).values(out);",
@@ -66,7 +68,17 @@ describe('what is done with an answer', () => {
     ["const a = await ask('x');\nconsole.log(Math.max(a.score, 3));"],
     ["const a = await ask('x');\nconsole.log(a.score - 3);"],
   ])('something may judge it: %s', (text) => {
-    expect(judges(text)).toBe(true);
+    expect(whyNot(text)).toBe('');
+  });
+
+  it.each([
+    ["if (!(await ask('x'))) process.exit(1);"],
+    ["const a = await ask('x');\nif (a) right += 1;"],
+    [
+      "const a = await ask('x');\nif (a) console.log(a); else throw new Error('x');",
+    ],
+  ])('it is only looked whether there is one: %s', (text) => {
+    expect(whyNot(text)).toBe(ONLY_THERE);
   });
 });
 
@@ -93,37 +105,40 @@ describe('an answer that a function gets', () => {
     ["import pc from 'picocolors';\nconsole.log(pc.green(await ask('x')));"],
     ["it('answers', async () => { console.log(await ask('x')); });"],
   ])('it is only shown: %s', (text) => {
-    expect(judges(text)).toBe(false);
+    expect(whyNot(text)).toBe(ONLY_SHOWN);
   });
 
   it.each([
     [
       "const isRight = (a) => a === 'y';\nconsole.log(isRight(await ask('x')));",
     ],
-    ["ask('x').then((a) => { if (!a) throw new Error('x'); });"],
-    ["async function one(q) { return ask(q); }\nassert.ok(await one('x'));"],
+    ["ask('x').then((a) => { if (a !== 'y') throw new Error('x'); });"],
     [
-      "class Run { async one(q) { return ask(q); } }\nassert.ok(await new Run().one('x'));",
+      "async function one(q) { return ask(q); }\nassert.equal(await one('x'), 'y');",
     ],
     [
-      "const twice = async (go) => [await go('x')];\nassert.ok((await twice(ask))[0]);",
+      "class Run { async one(q) { return ask(q); } }\nassert.equal(await new Run().one('x'), 'y');",
     ],
-    ["it('answers', async () => { expect(await ask('x')).toBeTruthy(); });"],
+    [
+      "const twice = async (go) => [await go('x')];\nassert.equal((await twice(ask))[0], 'y');",
+    ],
+    ["it('answers', async () => { expect(await ask('x')).toBe('y'); });"],
     [
       "import { evalite } from 'evalite';\nevalite('x', { task: (q) => ask(q) });",
     ],
     ["ask('x').then(done);"],
   ])('something may judge it: %s', (text) => {
-    expect(judges(text)).toBe(true);
+    expect(whyNot(text)).toBe('');
   });
 
   const HELPER = "import { show } from './b';\nshow(await ask('x'));";
   it.each([
-    [false, 'export function show(a) { console.log(a); }'],
-    [true, "export function show(a) { console.log(a.includes('y')); }"],
-    [true, 'export function show(a) { if (!a) process.exitCode = 1; }'],
-  ])('a function of another file may judge it (%s): %s', (may, helper) => {
-    expect(judges(HELPER, { 'b.ts': helper })).toBe(may);
+    [ONLY_SHOWN, 'export function show(a) { console.log(a); }'],
+    ['', "export function show(a) { console.log(a.includes('y')); }"],
+    ['', "export function show(a) { if (a !== 'y') process.exitCode = 1; }"],
+    [ONLY_THERE, 'export function show(a) { if (!a) process.exitCode = 1; }'],
+  ])('a function of another file may judge it (%s): %s', (why, helper) => {
+    expect(whyNot(HELPER, { 'b.ts': helper })).toBe(why);
   });
 });
 
@@ -133,12 +148,12 @@ it('reads code in which functions call each other for long', () => {
     (f, i) => `function ${f}(a) { return ${names[i + 1] ?? 'f0'}(a); }`
   );
   const text = `${chain.join('\n')}\nconsole.log(f0(await ask('x')));`;
-  expect(timeOf(() => judges(text))).toBeLessThan(4000);
-  expect(judges(text)).toBe(false);
+  expect(timeOf(() => whyNot(text))).toBeLessThan(4000);
+  expect(whyNot(text)).toBe(ONLY_SHOWN);
 });
 
 it('a file that is not parsed may judge its answers', () => {
-  const judges = judgedEvals({
+  const why = unjudgedEvals({
     touchpoints: [],
     sources: new Map(),
     graph: new Map(),
@@ -146,5 +161,5 @@ it('a file that is not parsed may judge its answers', () => {
     entries: ['evals/run.py'],
     asksIn: () => [],
   });
-  expect(judges('evals/run.py')).toBe(true);
+  expect(why('evals/run.py')).toBe('');
 });

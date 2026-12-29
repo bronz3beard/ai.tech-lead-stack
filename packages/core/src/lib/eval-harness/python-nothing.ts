@@ -63,7 +63,7 @@ export const insideOf = (text: string, open: number) =>
   text.slice(open + 1, nextSign(text, open + 1, ')]}'));
 
 /** The code without what stands in its brackets, each sign at its place. */
-function outside(text: string): string {
+export function outside(text: string): string {
   let out = '';
   let depth = 0;
   for (const c of text) {

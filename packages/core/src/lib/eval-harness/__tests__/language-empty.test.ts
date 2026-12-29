@@ -24,6 +24,7 @@ const CHECKS: Record<
       'if !isQuestion(q) {\n  return answer, ErrEmpty\n}',
       'n, err := strconv.Atoi(q)\nif err != nil {\n  return answer, err\n}',
       'if err := v.Struct(Question{Text: q}); err != nil {\n  return answer, err\n}',
+      'if q != "ping" && len(q) < 3 {\n  return answer, nil\n}',
     ],
     goesOn: [
       'if len(q) > 4000 {\n  return answer, ErrLong\n}',
@@ -33,6 +34,7 @@ const CHECKS: Record<
       'log.Println(q)',
       'body, err := json.Marshal(map[string]any{"q": q})\nif err != nil {\n  return answer, err\n}',
       'if err := enc.Encode(Body{Q: q}); err != nil {\n  return answer, err\n}',
+      'if !force && q == "" {\n  return answer, nil\n}',
     ],
   },
   Java: {
@@ -50,6 +52,9 @@ const CHECKS: Record<
       'if (!!q.isEmpty()) return "";',
       // It belongs to the statement that asks.
       'if (!q.isBlank())',
+      'if (q != null && q.isEmpty()) return "";',
+      'if (force || q.isEmpty()) return "";',
+      'if (force && !q.isEmpty())',
     ],
     goesOn: [
       'if (q.length() > 4000) throw new TooLong();',
@@ -66,6 +71,8 @@ const CHECKS: Record<
       'if (!!!q.isEmpty()) return "";',
       'int n = count(q);\nif (n > MAX) throw new TooLong();',
       'if (q.isBlank())',
+      'if (!force && q.isEmpty()) return "";',
+      'if (force || !q.isEmpty())',
     ],
   },
   Kotlin: {
@@ -82,6 +89,7 @@ const CHECKS: Record<
       'require(q.length <= 4000)',
       'if (q.isBlank()) println("no text")',
       'println(q)',
+      'if (!force && q.isBlank()) return ""',
     ],
   },
   'C#': {
@@ -99,6 +107,7 @@ const CHECKS: Record<
       'ArgumentNullException.ThrowIfNull(c);',
       'if (string.IsNullOrEmpty(q)) q = "Hello";',
       'logger.LogInformation(q);',
+      'if (!force && string.IsNullOrEmpty(q)) return "";',
     ],
   },
   Ruby: {
@@ -117,6 +126,7 @@ const CHECKS: Record<
       'return "" unless q',
       'q = "Hello" if q.empty?',
       'logger.info(q)',
+      'return "" if strict && q.empty?',
     ],
   },
   PHP: {
@@ -134,6 +144,7 @@ const CHECKS: Record<
       "if (is_null($q)) return '';",
       "if ($q === '') { $q = 'Hello'; }",
       "if ($q === 'ping') { return 'pong'; }",
+      "if ($strict && $q === '') return '';",
     ],
   },
   Rust: {
@@ -154,6 +165,7 @@ const CHECKS: Record<
       'println!("{}", q);',
       'let args = Args::default().content(q).build()?;',
       'let body = serde_json::to_string(&Body { q })?;',
+      'if strict && q.is_empty() { return Ok(String::new()); }',
     ],
   },
   Swift: {
@@ -165,6 +177,7 @@ const CHECKS: Record<
       'guard q.count > 2 else { return "" }',
       'precondition(!q.isEmpty)',
       'let own = try Question(q)',
+      'guard strict, !q.isEmpty else { return "" }',
     ],
     goesOn: [
       'guard q.count <= 4000 else { throw AskError.long }',
@@ -172,6 +185,7 @@ const CHECKS: Record<
       'if q.isEmpty { print("no text") }',
       'print(q)',
       'let body = try JSONEncoder().encode(Body(text: q))',
+      'if strict && q.isEmpty { return "" }',
     ],
   },
   Dart: {
@@ -187,6 +201,7 @@ const CHECKS: Record<
       "if (q.isEmpty) print('no text');",
       "if (q == null) return '';",
       "if (q == 'ping') return 'pong';",
+      "if (strict && q.isEmpty) return '';",
     ],
   },
   Elixir: {
@@ -201,6 +216,7 @@ const CHECKS: Record<
       'if String.length(q) > 4000, do: raise(ArgumentError)',
       'if is_nil(q), do: raise(ArgumentError)',
       'IO.puts(q)',
+      'if strict?() and q == "", do: raise(ArgumentError)',
     ],
   },
 };
@@ -224,7 +240,7 @@ describe.each(Object.entries(CHECKS))(
     };
     it.each(ends)('is no proof when that ends the function: %s', (check) => {
       expect(testOf(check, '')).toBeUndefined();
-      expect(testOf(check, 'q')).toBe(`present ${c.test[0]}`);
+      expect(testOf(check, 'Hello')).toBe(`present ${c.test[0]}`);
     });
     it.each(goesOn)('is one when the function goes on: %s', (check) => {
       expect(testOf(check, '')).toBe(`present ${c.test[0]}`);

@@ -4,11 +4,23 @@
  */
 import {
   closing,
+  type Fn,
   type Code,
   split,
   type Statement,
   type Syntax,
 } from './language-statements';
+
+/** What was found for a name in a file: a test file asks again and again. */
+export const once = <T>(find: (code: Code, name: string) => T) => {
+  const files = new WeakMap<Code, Map<string, T>>();
+  return (code: Code, name: string): T => {
+    const known = files.get(code) ?? new Map<string, T>();
+    files.set(code, known);
+    if (!known.has(name)) known.set(name, find(code, name));
+    return known.get(name)!;
+  };
+};
 
 const L = '\\p{L}\\p{N}_';
 const NAME = `[\\p{L}_][${L}]*`;
@@ -58,8 +70,9 @@ export function pathsIn(source: string): string[] {
 }
 export const rootOf = (name: string) => name.split('.', 1)[0];
 
-export const wordsIn = (text: string): readonly string[] =>
-  text.match(/[\p{L}_]\w*/gu) ?? [];
+export const wordsIn = kept<readonly string[]>(
+  (text) => text.match(/[\p{L}_]\w*/gu) ?? []
+);
 export interface Call {
   /** The last name: `create`. */
   name: string;
@@ -82,17 +95,21 @@ const NOT_CALLED = new Set(
   ).split(' ')
 );
 
-const read = new Map<string, readonly Call[]>();
-/** Every call with brackets, inner ones first. The checks ask for those of the
- * same text again and again. */
-export function callsIn(text: string): readonly Call[] {
-  const known = read.get(text);
-  if (known) return known;
-  if (read.size > 1_000) read.clear();
-  const calls = readCalls(text);
-  read.set(text, calls);
-  return calls;
+/** Keeps what was read of the last texts: the checks ask for the same ones again
+ * and again. */
+export function kept<T>(read: (text: string) => T): (text: string) => T {
+  const known = new Map<string, T>();
+  return (text) => {
+    const own = known.get(text);
+    if (own !== undefined) return own;
+    if (known.size > 1_000) known.clear();
+    const now = read(text);
+    known.set(text, now);
+    return now;
+  };
 }
+/** Every call with brackets, inner ones first. */
+export const callsIn = kept<readonly Call[]>(readCalls);
 function readCalls(text: string): Call[] {
   const out: Call[] = [];
   const open: (Omit<Call, 'close' | 'args' | 'path'> & {
@@ -155,13 +172,14 @@ function readCalls(text: string): Call[] {
 
 export interface Assignment {
   /** The names it sets, with their members. */
-  names: string[];
+  names: readonly string[];
   /** It adds to what was there: `+=`, `x.y = `. */
   adds: boolean;
   right: string;
 }
 /** The first `=` of a statement outside brackets, or null. */
-export function assignmentIn(text: string): Assignment | null {
+export const assignmentIn = kept(readAssignment);
+function readAssignment(text: string): Assignment | null {
   let depth = 0;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
@@ -274,6 +292,7 @@ export const numberIn = (
   text.split('*').reduce((product, part) => {
     const word =
       /^[\s(]*[$@]*(?:\w+(?:\.|::))*(\w+)[\s)]*$/.exec(part)?.[1] ?? '';
+    if (word === '') return NaN;
     const digits = /^(\d[\d_]*)(?:[lL]|usize)?$/.exec(word)?.[1];
     const size = digits ? Number(digits.replace(/_/g, '')) : sizeOf(word);
     return product * (size ?? NaN);
@@ -296,6 +315,24 @@ export function numbersIn(code: Code): ReadonlyMap<string, number> {
   }
   numbers.set(code, out);
   return out;
+}
+/** The number that a file gives to a name, or NaN when that may change;
+ * undefined for a name that it does not set. */
+export function numberOfName(code: Code, name: string): number | undefined {
+  const number = numbersIn(code).get(name);
+  if (number === undefined) return undefined;
+  const sets = new RegExp(
+    `(?<![\\w.])${name}(?!\\w)[^\\n=;(){},]{0,40}=(?![=>~])`,
+    'g'
+  );
+  // `class Asker(val least: Int = 10)`: another may be given.
+  const isGiven = new RegExp(
+    `(?<![\\w.])${name}(?!\\w)[^\\n=;(){},]{0,40}=\\s?[\\w.]+\\s*[,)]`
+  );
+  const isOne =
+    (code.text.match(sets) ?? []).length < 2 &&
+    (code.syntax === 'go' || !isGiven.test(code.text));
+  return isOne ? number : NaN;
 }
 /** A text with the numbers that this file gives to its names: `range(3)`. */
 export const withNumbers = (text: string, code: Code): string =>
@@ -357,9 +394,12 @@ const REQUIRES: Partial<Record<Syntax, RegExp>> = {
   rust: /^ensure!$/,
 };
 
-export function conditionOf(code: Code, i: number): Condition | null {
+export function conditionOf(
+  code: Code,
+  i: number,
+  text = code.statements[i].text
+): Condition | null {
   const { statements, syntax } = code;
-  const { text } = statements[i];
   // `raise TooLong if q.size > MAX`
   const after =
     syntax === 'ruby' && /^([\s\S]*[^\s=])\s(if|unless)\s([\s\S]+)$/.exec(text);
@@ -508,6 +548,193 @@ export const raisedIn = (branch: readonly string[], code: Code, i: number) => {
 export const NOT = /^[\s(]*(?:!|not\b)/;
 export const AND = /&&|\band\b/;
 export const OR = /\|\||\bor\b/;
+/** One blank between two words, and one sign for each `and` and `or`. In C#
+ * these words stand in a pattern: `is null or ""`. */
+export function withSigns(source: string, syntax: Syntax): string {
+  const text = source.replace(/\s+/g, ' ');
+  if (syntax === 'csharp') return text;
+  return text
+    .replace(/(?<=[\s)])and(?=[\s(])/g, '&&')
+    .replace(/(?<=[\s)])or(?=[\s(])/g, '||');
+}
+/** The parts from which a condition is joined, or the one that it turns round;
+ * null for one without parts. */
+export function joinedIn(
+  source: string,
+  syntax: Syntax
+): { sign: '&&' | '||' | '!'; parts: string[] } | null {
+  const text = source.trim();
+  if (text[0] === '(' && closing(text, 0) === text.length - 1)
+    return { sign: '&&', parts: [text.slice(1, -1)] };
+  // Swift: `guard !text.isEmpty, text.count > 9 else {`
+  const signs = syntax === 'swift' ? [',', '||', '&&'] : ['||', '&&'];
+  for (const sign of signs) {
+    const parts = split(text, sign);
+    if (parts.length > 1) return { sign: sign === '||' ? sign : '&&', parts };
+  }
+  const [turn] = /^(?:!(?!=)|not\b)/.exec(text) ?? [];
+  return turn ? { sign: '!', parts: [text.slice(turn.length)] } : null;
+}
+
+/** What has to hold, or not, for code to come to a place. */
+export interface Need {
+  isIf: boolean;
+  /** Empty when nobody can read it. */
+  test: string;
+}
+/** Brackets in brackets, or choices on one line; no person writes more. */
+const MAX_NEEDS = 20;
+/** What a statement asks before a place in it: `text.isEmpty() ? "" : ask(`,
+ * `isLong(text) && ask(`, or in Ruby behind it: `ask(text) if isLong(text)`. */
+export function needsIn({
+  before,
+  after = '',
+  syntax,
+}: {
+  before: string;
+  after?: string;
+  syntax: Syntax;
+}): Need[] {
+  const opened = [0];
+  for (let i = 0; i < before.length; i++)
+    if ('([{'.includes(before[i])) opened.push(i + 1);
+    else if (')]}'.includes(before[i]) && opened.length > 1) opened.pop();
+  const out = opened.slice(-MAX_NEEDS).flatMap((from, i, all) => {
+    const level = before.slice(from, (all[i + 1] ?? before.length + 1) - 1);
+    const own = from === 0 ? level : split(`${level} `).at(-1)!;
+    return needsOf(`${withSigns(own.replace(LABEL, ''), syntax)} `, syntax);
+  });
+  const [, word, test] =
+    (syntax === 'ruby' && /\s(if|unless)\s([\s\S]+)$/.exec(after)) || [];
+  return word ? [...out, { isIf: word === 'if', test }] : out;
+}
+function needsOf(level: string, syntax: Syntax): Need[] {
+  const out: Need[] = [];
+  // `String own =`, `: String =`, `return`, `own -> `
+  let rest = level.replace(
+    /^(?:[^=<>!?&|(]*=>?(?![=~>])|\s?\w+ -> |\s?(?:return|await)\s)+/,
+    ''
+  );
+  for (let n = 0; n < MAX_NEEDS; n++) {
+    // `if (…) text else ask(`, `if …, do: ask(`
+    const asked = /^\s?(?:else )?(if|unless)\b\s?/.exec(rest);
+    if (asked) {
+      rest = rest.slice(asked[0].length);
+      const end = IN_BRACKETS.test(syntax)
+        ? closing(rest, 0) + 1
+        : (/,? do:? |\bthen\b/.exec(rest)?.index ?? Infinity);
+      // It is in the condition itself.
+      if (end > rest.length) continue;
+      const other = /(?:^|\s)else\b:?/.exec(rest.slice(end));
+      out.push({
+        isIf: (asked[1] === 'if') === !other,
+        test: rest.slice(0, end),
+      });
+      if (!other) return out;
+      rest = rest.slice(end + other.index + other[0].length);
+      continue;
+    }
+    const [test, ...then] = split(rest, ' ? ');
+    if (then.length === 0) break;
+    const [, ...other] = split(`${then.join(' ? ')} `, ' : ');
+    out.push({ isIf: other.length === 0, test });
+    rest = `${other.length > 0 ? other.join(' : ') : then.join(' ? ')} `;
+  }
+  // `text ?: `, `find(text) ?? `
+  if (/\?[?:]\s?$/.test(rest)) out.push({ isIf: true, test: '' });
+  const either = split(rest, '||');
+  const all = split(either.pop()!, '&&').slice(0, -1);
+  return [
+    ...out,
+    ...either.map((test) => ({ isIf: false, test })),
+    ...all.map((test) => ({ isIf: true, test })),
+  ];
+}
+
+const CHOICE =
+  /(?:^|[=(>]\s?|\b(?:return|await)\s)(?:when|switch|match|case|cond)\b/;
+/** What a statement chooses by: `text.length` in `when (text.length) {`, in
+ * `text.Length switch {` and in `case String.length(text) do`. Empty when its
+ * arms are conditions, and null for all else. */
+export function choiceIn(source: string, syntax: Syntax): string | null {
+  const text = source.replace(/\s+/g, ' ').trim();
+  // Java: `case 0 -> {`; Ruby: `case text.size`
+  const isWord = /^(?:ruby|elixir)$/.test(syntax);
+  const [end] = /(?:\{\}| do)$/.exec(text) ?? [];
+  if (/^case\b/.test(text) ? !isWord : !end) return null;
+  const head = text.slice(0, text.length - (end?.length ?? 0)).trimEnd();
+  const [, of] = /^(.*)\s(?:switch|\|> case)$/.exec(head) ?? [];
+  const from = CHOICE.exec(head);
+  if (of === undefined && !from) return null;
+  const by =
+    of?.split(/=>|(?<![=!<>])=(?![=>])|\breturn\b/).at(-1) ??
+    head.slice(from!.index + from![0].length);
+  return by.trim().replace(/^\(?true\)?$/, '');
+}
+/** The arms in a statement of a choice: `0, 1 -> text`, `case 0:`. In C# and
+ * Dart all of them stand in one. */
+export function armsIn(source: string): { pattern: string; own: string }[] {
+  const out: { pattern: string; own: string }[] = [];
+  let before: string[] = [];
+  // Ruby: `else ask(text)`
+  const text = source
+    .replace(/^\s*(?:case|when)\s/, '')
+    .replace(/^\s*else\b(?!\s*[-=]>)/, 'else ->');
+  for (const part of split(text).filter(Boolean)) {
+    const sign = ['=>', '->', ' then ', ': '].find(
+      (sign) => split(`${part} `, sign).length > 1
+    );
+    const [last, ...own] = split(`${part} `, sign);
+    before.push(last);
+    if (!sign) continue;
+    out.push({ pattern: before.join(', '), own: own.join(` ${sign} `) });
+    before = [];
+  }
+  // Ruby: `when 10, 11`
+  if (before.length > 0) out.push({ pattern: before.join(', '), own: '' });
+  return out;
+}
+
+/** The name before an argument: `text: q`, `text = q`. */
+export const LABEL = /^(\w+)\s*(?::(?!:)|=(?!=))\s*/;
+/** `least: 10`, `least = 10`; the name is '' without one. */
+interface Argument {
+  label: string;
+  value: string;
+}
+export const argumentOf = (text: string): Argument => {
+  const [name = '', label = ''] = LABEL.exec(text) ?? [];
+  return { label, value: text.slice(name.length) };
+};
+/** What stands in the brackets of a call. */
+export const argumentsIn = kept<readonly Argument[]>((text) =>
+  split(text).map(argumentOf)
+);
+/** The argument for a parameter, by its name or its place; '' without one. */
+export function argumentFor(
+  all: readonly Argument[],
+  {
+    index,
+    name,
+    names,
+  }: { index: number; name: string; names: readonly string[] }
+) {
+  const own = all.find((a) => a.label === name) ?? all[index] ?? argumentOf('');
+  return own.label !== name && names.includes(own.label) ? '' : own.value;
+}
+
+/** What a parameter is when a call does not give it: `int least = 10`,
+ * `least: Int = 10`, `least \\ 10`; '' when it has to. */
+export const defaultFor = (q: { code: Code; fn: Fn; name: string }) =>
+  defaultIn(q.code, `${q.fn.index} ${q.name}`);
+const defaultIn = once(({ statements, text }, key) => {
+  const [index, name] = key.split(' ');
+  const { at, end } = statements[Number(index)];
+  const form = `(?<![\\w.])${name}(?:\\s?:\\s?[\\w.?]+)?\\s?(?:=|:|\\\\\\\\)\\s?([\\w.]+)\\s*[,)}\\]]`;
+  const head = text.slice(at, end).replace(/\s+/g, ' ');
+  return (/^\w+$/.test(name) && new RegExp(form).exec(head)?.[1]) || '';
+});
+
 /** They only write down what they get. */
 export const LOGS = /^(?:\w+\.)*(?:_?s?[lL]og|\w*[lL]ogger|warn!?)\b/;
 
