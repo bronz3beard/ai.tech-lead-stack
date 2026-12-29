@@ -51,16 +51,17 @@ question and on what your app can do:
   pictures on GitHub and in VS Code.
 - **Mock terminal screens** for "what does this command do?"
 - **Labelled screenshots** for "what is this part of the page?" This needs an
-  app that can run commands and a browser on your computer. Without them you get
-  a simple text sketch of the page instead.
+  app that can run commands, a browser on your computer and a clone of the
+  toolbox (the npm package does not hold the screenshot tool). Without them you
+  get a simple text sketch of the page instead.
 - **Small web pages** for comparisons and numbers, such as a bar chart. These
   have no scripts and load nothing from the internet.
 
 ## show-it-deep's dependency: archify
 
-`show-it-deep` cannot work without **archify**. It is the only skill in this
-toolbox that depends on a tool made by someone else, so this section explains
-what that tool is, exactly how the skill uses it, and why it was chosen.
+`show-it-deep` cannot work without **archify**, a tool made by someone else, so
+this section explains what that tool is, exactly how the skill uses it, and why
+it was chosen.
 
 | Fact                       | Detail                                                                                                    |
 | :------------------------- | :-------------------------------------------------------------------------------------------------------- |
@@ -215,4 +216,4 @@ installed to view it, so you can send it to anyone.
 | archify not installed                       | `show-it-deep` stops at once, explains why, links archify's GitHub page |
 | App can't run commands (e.g. a chat window) | `show-it-deep` stops at once and explains why; use `/show-it` there     |
 | Node.js missing or older than 18            | `show-it-deep` stops, says so, and links nodejs.org                     |
-| No browser for screenshots                  | `show-it` draws a text sketch of the page instead                       |
+| No browser, or no clone, for screenshots    | `show-it` draws a text sketch of the page instead                       |

@@ -6,7 +6,8 @@ It also gives the documents on the way there: a review document, user stories
 and slices.
 
 It works alone. It needs no other skill pack, no account and no tracker
-connection. Start it with `/roadmap-delivery-forecast`.
+connection. Start it with `/roadmap-delivery-forecast` (in Claude Code:
+`/tls:roadmap-delivery-forecast`).
 
 Two rules hold everywhere in this guide:
 
@@ -110,8 +111,9 @@ The skill asks where your history of finished work is:
 | Weekly numbers you paste                       | you                                                                         |
 
 The tool never reads a tracker board. With `--history` it asks GitHub for merged
-pull requests through `gh`; that is its only network call. When the agent has no
-tool that can read your board, it asks you for an export.
+pull requests through `gh`; that is its only network call. When GitHub cannot be
+asked, it reads the merge commits in the repository's git history instead. When
+the agent has no tool that can read your board, it asks you for an export.
 
 Under 5 whole weeks of history there is no velocity and no forecast. The tool
 prints `NO_VELOCITY` and the skill asks for more history.
@@ -212,7 +214,8 @@ flowchart TD
   Q -- "under 5" --> ND["No dates"]
   Q -- "5 to 9" --> T3["Three dates from the low, typical and high rate, marked low confidence"]
   Q -- "10 or more" --> SIM["10,000 trials"]
-  SC["Scope of each feature: low to high"] --> SIM
+  SC["Scope of each feature: low to high"] --> T3
+  SC --> SIM
   SIM --> TR["One trial: draw a scope for each feature, then draw past weeks at random until the work is done"]
   TR --> PCT["Dates at 50%, 85% and 95% of the trials"]
 ```

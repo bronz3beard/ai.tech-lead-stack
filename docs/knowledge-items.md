@@ -6,7 +6,7 @@ it, or you do. The next session, in any editor and with any model, can list the
 summaries and read the items that matter to its task.
 
 tls keeps no store code of its own: it uses the `knowledge-items` package,
-version 1.0.0, from npm
+version 1.3.1 or a newer 1.x, from npm
 ([npmjs.com/package/knowledge-items](https://www.npmjs.com/package/knowledge-items);
 source at
 [github.com/bronz3beard/knowledge-items](https://github.com/bronz3beard/knowledge-items)).
@@ -17,7 +17,10 @@ this page is what tls adds.
 
 Knowledge items are optional. With no store folder and no items, every tool and
 skill works: a list is empty, and nothing is made until the first item is saved.
-Nothing is saved on its own: only `create_knowledge_item` adds an item.
+An item is added by `create_knowledge_item`, by `get_skills` when the agent
+passes it a `story` or a `slice` (saved as the items `feature-spec` and
+`atomic-batches`), and by the copy from
+[Antigravity's folders](#items-from-antigravitys-folders).
 
 ## Where they live
 
@@ -59,9 +62,10 @@ tool added, such as `decision`, stays). Read an item before you approve it: an
 approval is for the text that was approved. An update that changes the summary
 or an artifact makes the item a draft again. An item whose files were changed by
 hand reads with a warning, counts as not approved, and cannot be approved until
-it is saved again with `create_knowledge_item`. Some hook rules in `.ai/hooks`
-ask for an approved item before a skill runs. To delete an item, delete its
-folder.
+it is saved again with `create_knowledge_item`. One hook rule in `.ai/hooks`,
+`build-requires-approved-spec`, stops a build skill while an item named `plan`
+exists and is not approved; with no such item the skill runs. To delete an item,
+delete its folder.
 
 A `story` or `slice` passed to `get_skills` is saved as the item `feature-spec`
 or `atomic-batches`, by the same rules: not approved until a person approves it.
@@ -75,9 +79,9 @@ two items, read them, and set the label back to `draft` with
 `metadata.json` is one JSON object: `summary`, `createdAt` and `updatedAt` are
 required; `projectName`, `references`, `tags`, `approval`, `contentHash` and
 `supersedes` are optional; any other field is allowed and kept. The package's
-[`spec/format-v1.md`](https://github.com/bronz3beard/knowledge-items/blob/v1.0.0/spec/format-v1.md)
+[`spec/format-v1.md`](https://github.com/bronz3beard/knowledge-items/blob/v1.3.1/spec/format-v1.md)
 and
-[`spec/metadata.schema.json`](https://github.com/bronz3beard/knowledge-items/blob/v1.0.0/spec/metadata.schema.json)
+[`spec/metadata.schema.json`](https://github.com/bronz3beard/knowledge-items/blob/v1.3.1/spec/metadata.schema.json)
 are the format's one source.
 
 Artifacts are the files in `artifacts/`. A reader that is strict (a local-model

@@ -20,7 +20,7 @@ npm run format:check && npm run lint                          # must also pass
 
 ## Stack quirks
 
-`packages/core/src/install/{surfaces,reconcile,refresh,guard-home,lock,version}.mjs`
+`packages/core/src/install/{surfaces,reconcile,refresh,guard-home,lock,version,ide-commands}.mjs`
 run inside the MCP server at every start (they refresh users' installed editor
 files and the read guard): async I/O only (a test fails on any `*Sync(` call), stderr only, and
 TS files that core Jest loads must not import them (Jest cannot require `.mjs`).
@@ -62,8 +62,8 @@ mission telemetry.
 ## Policies & Execution
 
 Agent policies and constraints are centrally enforced across the entire AI lifecycle. Note these critical architecture changes:
-- **Nine Phases**: All work is categorized into exactly nine phases (intent, specify, plan, build, maintain, review, scale, deploy, polish). Every skill frontmatter and telemetry metadata payload MUST declare a valid phase.
-- **Typed Artifact Handoffs**: Skills no longer pass arbitrary context. Deliverables (spec, plan, diff, etc.) are explicitly typed and handed off via Knowledge Items (KIs).
+- **Nine Phases**: All work is categorized into exactly nine phases (intent, specify, plan, build, maintain, review, scale, deploy, polish). Every skill frontmatter MUST declare a valid phase, or `spans` for an orchestrator that covers several.
+- **Typed Artifact Handoffs**: Skills no longer pass arbitrary context. Deliverables (spec, plan, diff, etc.) are explicitly typed. The files are the record; a Knowledge Item (KI) is an optional copy.
 - **New MCP Tools**: We've introduced `plan_pipeline` to sequence orchestrators, `approve_knowledge_item` to formalize KI handoffs, and `discover_stack` to give skills the stack instead of guessing it. Note that `get_skills` now appends a dependency graph footer outlining upstream/downstream connections.
 - **Dynamic Policies (`.ai/policies`)**: Policy documents are loaded dynamically into agent contexts to guide operational decisions without hardcoding logic.
 - **Hooks Layer (`.ai/hooks`)**: Ownership gates and capability boundaries are strictly enforced at MCP call-time and validated in CI via a dedicated hooks enforcer.

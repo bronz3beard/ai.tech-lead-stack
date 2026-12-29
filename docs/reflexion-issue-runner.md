@@ -9,14 +9,15 @@ mobile device.
 
 1. **Start the Loop:** Create an issue describing your goal. Apply the
    `reflexion:run` label.
-2. **Review Feedback:** The automated loop runs (generator & critic) and uploads
-   an artifact with its findings, then leaves a comment on the issue. This
+2. **Review Feedback:** The automated loop runs (generator & critic) and leaves
+   a comment on the issue, then uploads an artifact with its findings. The
    comment includes the adjudicator verdict and interview questions.
 3. **Resume the Loop:** Over coffee, reply to the issue starting with
    `/reflexion answers`, and include your filled-in YAML block based on the
    provided answers template.
 4. **Final Approval:** Repeat until satisfied, then approve it to generate a
-   final `ide-prompt.md`.
+   final `ide-prompt.md`: put `directive: "approve"` in the YAML block of your
+   reply. The runner then adds the `reflexion:approved` label to the issue.
 
 You can also start a run by hand from the Actions tab (`workflow_dispatch`, with
 the issue number as input).
@@ -32,8 +33,7 @@ Ensure the repository has the following Action secrets configured:
 
 ### Environment Variables
 
-Configure these repository environment variables (defaults are applied securely
-if unset):
+Configure these repository variables (defaults are applied securely if unset):
 
 - `REFLEXION_MAX_COST_USD` (Default: `3`): the cost limit, in USD, of each run.
   The runner passes it to the reflexion command, which stops the run when the
@@ -71,8 +71,10 @@ if unset):
   into a workflow artifact named `reflexion-state-<issue#>`, kept for 14 days
   (`retention-days: 14`). After that, a `/reflexion` reply cannot find the
   earlier state.
-- **Controlled I/O Boundaries:** LLMs only receive the parsed issue brief and
-  YAML answers block as an isolated payload.
+- **Controlled I/O Boundaries:** LLMs only receive the parsed issue brief, the
+  YAML answers block, and what the repository is built with: a one-line summary
+  and the start of up to 8 manifest files in its root folder, such as
+  `package.json`.
 - **Untrusted Input Processing:** Comments are defensive-parsed using
   deterministic regex boundary extraction avoiding direct LLM routing.
 

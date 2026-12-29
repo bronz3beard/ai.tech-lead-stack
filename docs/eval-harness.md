@@ -38,7 +38,7 @@ export async function summarize(letter: string) {
 The report says:
 
 > **Needs a harness check**: limit on the input (`LR7-context-budget`) · free
-> text answer in `src/letters` · 1 place
+> text answer in `src/letters` · 1 place · priority ≥ 0.6 · small effort
 >
 > No token or byte limit on the input was found in the functions around the call
 > or in a file that imports it, so a small local model may drop part of it. See

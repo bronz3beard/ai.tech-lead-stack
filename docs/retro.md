@@ -105,9 +105,9 @@ scripts themselves make no network calls on any tier.
 
 ## Limits
 
-- **npm installs.** The digest and validator live in the stack's `scripts/`
-  folder. An install from npm without that folder says "digest not available"
-  and stops.
+- **npm installs.** The digest, the validator and the gate are not in the npm
+  package: they need a clone of the toolbox. In a project set up from npm, the
+  skill says "digest not available" and stops.
 - **Not in `plan_pipeline`.** `plan_pipeline` builds agent-run chains and does
   not walk the `maintain` phase. Retro is started by a human, so it is listed by
   `list_skills` but never put into a chain.

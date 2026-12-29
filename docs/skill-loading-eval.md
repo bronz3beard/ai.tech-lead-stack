@@ -110,8 +110,9 @@ an exit code other than 0 is a fail, never a pass.
   document. None is a recording of a real session yet; the first real run with
   `--save` replaces them.
 - Codex, Antigravity and Gemini CLI have not been run: Codex was at its usage
-  limit, `agy` needs a sign-in in a browser, and `gemini` did not start. Their
-  rows come from kept runs only until they do. That does not block a release.
+  limit, `agy` needs a sign-in in a browser, and `gemini` did not start. Codex
+  has two kept runs until then; Antigravity and Gemini CLI have no rows until
+  they are run. That does not block a release.
 
 ## First results
 

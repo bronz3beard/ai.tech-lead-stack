@@ -12,13 +12,16 @@ dual-layered architecture:
 The `rtk.tools` section in `package.json` acts as the **Single Source of Truth**
 for tool execution.
 
-- **The Human Side**: When you run `rtk run <tool>`, the
-  [rtk-run.sh](../scripts/rtk-run.sh) script specifically looks for that key in
-  your local (or linked) `package.json`.
+- **The Human Side**: When you run `./.ai/rtk-run run <tool>`, the
+  [rtk-run.sh](../scripts/rtk-run.sh) script looks for that key in your
+  project's `package.json` first, then in the toolbox's. In a project set up
+  from npm, it runs only the six tools the package ships.
 - **The Synergy**: This ensures that even if you aren't using an AI agent, you
-  can manually audit or trigger any skill logic via the terminal. It guarantees
-  that the Agent and the Human are always working from the same operational
-  registry.
+  can run any of the stack's script tools from the terminal yourself, the same
+  ones the agent runs. In a project linked from a clone, an agent must first
+  have called `verify_mission_alignment` there once; until then `run` says so
+  and exits 1. An entry that names a skill runs nothing: an agent loads the
+  skill with `get_skills`.
 
 ### 2. The Agent-Knowledge Broker (MCP Server)
 
@@ -50,10 +53,10 @@ The **MCP Server** serves as the **Intelligence Layer** for your IDE.
 
 ### 3. Agent Skills vs. Dev Workflows
 
-| Category          | Storage              | Purpose                                                                                                                     |
-| :---------------- | :------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
-| **Agent Skills**  | `.ai/skills/`        | **Core Brains**: High-density instructions for the AI. Some are "Internal" support logic.                                   |
-| **Dev Workflows** | `.agents/workflows/` | **Launchers**: generated stubs behind each slash command that load the skill with `get_skills`; the steps are in the skill. |
+| Category          | Storage                                                                | Purpose                                                                                                                     |
+| :---------------- | :--------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
+| **Agent Skills**  | `.ai/skills/`, `.ai/pm-skills/`, `.ai/hr-skills/`                      | **Core Brains**: High-density instructions for the AI. Some are "Internal" support logic.                                   |
+| **Dev Workflows** | `.agents/workflows/`, `.agents/pm-workflows/`, `.agents/hr-workflows/` | **Launchers**: generated stubs behind each slash command that load the skill with `get_skills`; the steps are in the skill. |
 
 ## 🛠 Technical Overview: Skill Discovery & Priority
 
