@@ -4,6 +4,48 @@ All notable changes to this project are recorded here. From 1.1.0 on,
 release-please writes each entry from the commit messages on `main` (see
 [docs/releasing.md](docs/releasing.md)); nobody edits this file by hand.
 
+## [3.1.0](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v3.0.1...v3.1.0) (2026-12-29)
+
+
+### Added
+
+* **eval-harness:** detect direct SDK calls in TypeScript ([#358](https://github.com/bronz3beard/ai.tech-lead-stack/issues/358)) ([2316c34](https://github.com/bronz3beard/ai.tech-lead-stack/commit/2316c3450f3e8455fd659fdef3cb3bd975594cb0))
+* **eval-harness:** find AI calls in any language ([#354](https://github.com/bronz3beard/ai.tech-lead-stack/issues/354)) ([2df54e4](https://github.com/bronz3beard/ai.tech-lead-stack/commit/2df54e455ca4e9479fa385bb54a4735872578393))
+* **eval-harness:** find tests, gates and evals in ten more languages ([#377](https://github.com/bronz3beard/ai.tech-lead-stack/issues/377)) ([b7af5d8](https://github.com/bronz3beard/ai.tech-lead-stack/commit/b7af5d855e9036d184afbd366a499f0b79051345))
+* **eval-harness:** follow Python imports to tests and gates ([#361](https://github.com/bronz3beard/ai.tech-lead-stack/issues/361)) ([9a5a921](https://github.com/bronz3beard/ai.tech-lead-stack/commit/9a5a92161c74ff5dd47d77ae9fa7e043869266e4))
+* **eval-harness:** give the code for a missing check in eight more languages ([#378](https://github.com/bronz3beard/ai.tech-lead-stack/issues/378)) ([c88a50c](https://github.com/bronz3beard/ai.tech-lead-stack/commit/c88a50c8dcbea90fbc07092e272947366957b725))
+* **eval-harness:** give the code or the steps for each missing check ([#375](https://github.com/bronz3beard/ai.tech-lead-stack/issues/375)) ([9724ee3](https://github.com/bronz3beard/ai.tech-lead-stack/commit/9724ee38071bb497e23d8ba03e6159ea4256833b))
+* **eval-harness:** put the first steps on top and hide what may be a secret ([#376](https://github.com/bronz3beard/ai.tech-lead-stack/issues/376)) ([5d58c9a](https://github.com/bronz3beard/ai.tech-lead-stack/commit/5d58c9adf4edf572117196ca4aca3246223bdda8))
+* **eval-harness:** tell present, missing and unknown checks apart ([#373](https://github.com/bronz3beard/ai.tech-lead-stack/issues/373)) ([f7ac4e4](https://github.com/bronz3beard/ai.tech-lead-stack/commit/f7ac4e4db54f2c182b2c59fe24b186504c7ec82b))
+* **evals:** test the HR and PM prompts and measure the critic ([#374](https://github.com/bronz3beard/ai.tech-lead-stack/issues/374)) ([d202bbe](https://github.com/bronz3beard/ai.tech-lead-stack/commit/d202bbebed52a9f4739b6ab1778a26255f454724))
+* **npm:** run eval-harness from an npm install ([#371](https://github.com/bronz3beard/ai.tech-lead-stack/issues/371)) ([6d50861](https://github.com/bronz3beard/ai.tech-lead-stack/commit/6d5086161f3be0e429749d1353fa21e63194cab3))
+* **reflexion:** ask again after a bad answer and refuse an input that is too long ([#370](https://github.com/bronz3beard/ai.tech-lead-stack/issues/370)) ([fd782d5](https://github.com/bronz3beard/ai.tech-lead-stack/commit/fd782d57ac839d6dc91b116d4df06bf54a30d7a5))
+
+
+### Fixed
+
+* **eval-harness:** fix the last wrong answers and say why a file is no proof ([#382](https://github.com/bronz3beard/ai.tech-lead-stack/issues/382)) ([dc1b24d](https://github.com/bronz3beard/ai.tech-lead-stack/commit/dc1b24df5b605082dce6b864e51bd9dd47c199aa))
+* **eval-harness:** give no tick for a check that need not run ([#379](https://github.com/bronz3beard/ai.tech-lead-stack/issues/379)) ([246ef58](https://github.com/bronz3beard/ai.tech-lead-stack/commit/246ef580ff9aa390231308078e9a9f44960bdefa))
+* **eval-harness:** mark prompt checks unknown only with evidence ([#360](https://github.com/bronz3beard/ai.tech-lead-stack/issues/360)) ([ef0e8b3](https://github.com/bronz3beard/ai.tech-lead-stack/commit/ef0e8b3da03e7d369d280a345f412962f8608901))
+* **eval-harness:** no tick for evals that take any answer ([#387](https://github.com/bronz3beard/ai.tech-lead-stack/issues/387)) ([f33343c](https://github.com/bronz3beard/ai.tech-lead-stack/commit/f33343ce64ad4aa9753cb3a60d11fc260f4dceab))
+* faults and diagrams found by the documentation check ([#389](https://github.com/bronz3beard/ai.tech-lead-stack/issues/389)) ([5503706](https://github.com/bronz3beard/ai.tech-lead-stack/commit/55037067c43419f7999ea503cd555bc46cbde206))
+* **guards:** check the project folder's guards and the toolbox's own skill graph ([#383](https://github.com/bronz3beard/ai.tech-lead-stack/issues/383)) ([8cd771a](https://github.com/bronz3beard/ai.tech-lead-stack/commit/8cd771abda8772e4b7f10494629b05d619b5a16b))
+* **guards:** do not approve an agent's story, name the plan, and show warnings ([#386](https://github.com/bronz3beard/ai.tech-lead-stack/issues/386)) ([0b47145](https://github.com/bronz3beard/ai.tech-lead-stack/commit/0b471459cae0b90e0fccbf7191854a4e75cf5478))
+* **mcp:** ask a person before an agent starts any deploy skill ([#369](https://github.com/bronz3beard/ai.tech-lead-stack/issues/369)) ([56b626e](https://github.com/bronz3beard/ai.tech-lead-stack/commit/56b626e02b6de32f1d5d9a8bfe9e0216b2a107b4))
+* **mcp:** keep just-saved events in the outbox list ([#356](https://github.com/bronz3beard/ai.tech-lead-stack/issues/356)) ([3a253df](https://github.com/bronz3beard/ai.tech-lead-stack/commit/3a253dffadebf2bb3569331c79f08433f2957979))
+* **mcp:** name skills instead of slash commands, and read the branch only from the editor's folder ([#384](https://github.com/bronz3beard/ai.tech-lead-stack/issues/384)) ([2311b20](https://github.com/bronz3beard/ai.tech-lead-stack/commit/2311b20efe6980af223b961ebbe12e056eb08351))
+* **mcp:** stop cancelled work, report progress on long calls, and exit when the input closes ([#385](https://github.com/bronz3beard/ai.tech-lead-stack/issues/385)) ([17ea4ca](https://github.com/bronz3beard/ai.tech-lead-stack/commit/17ea4ca714bce66977f1cd7f0a441bd1e4b47058))
+* **rtk-run:** run stack tools in the toolbox checkout ([#381](https://github.com/bronz3beard/ai.tech-lead-stack/issues/381)) ([ea3668a](https://github.com/bronz3beard/ai.tech-lead-stack/commit/ea3668ad825c0319def23517596d75ec59d5b0b7))
+* **skills:** limit file-access bans to skill loading ([#359](https://github.com/bronz3beard/ai.tech-lead-stack/issues/359)) ([a725789](https://github.com/bronz3beard/ai.tech-lead-stack/commit/a725789b09b9ba558c66570215782fe134a44683))
+* **skills:** validate the HR and PM prompts too ([#362](https://github.com/bronz3beard/ai.tech-lead-stack/issues/362)) ([94ca301](https://github.com/bronz3beard/ai.tech-lead-stack/commit/94ca30176ce0007deae98e360a7b69d251acfdef))
+* **stack:** skip the .tmp folder ([#357](https://github.com/bronz3beard/ai.tech-lead-stack/issues/357)) ([fca93fb](https://github.com/bronz3beard/ai.tech-lead-stack/commit/fca93fb600d57e98320ed614f1902ef6eefc2121))
+
+
+### Changed
+
+* **eval-harness:** explain the report, the skill and the guide in plain words ([#380](https://github.com/bronz3beard/ai.tech-lead-stack/issues/380)) ([4855df8](https://github.com/bronz3beard/ai.tech-lead-stack/commit/4855df8e7b3b787db941cd0bdecfb46390b0d095))
+* make every guide, skill text and diagram match the code ([#388](https://github.com/bronz3beard/ai.tech-lead-stack/issues/388)) ([09fb8e5](https://github.com/bronz3beard/ai.tech-lead-stack/commit/09fb8e5cc699f92c8557b41050f0902a41164ddc))
+
 ## [3.0.1](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v3.0.0...v3.0.1) (2026-12-24)
 
 
