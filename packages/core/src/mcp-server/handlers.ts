@@ -2,6 +2,7 @@ import { CallToolResult } from '@modelcontextprotocol/sdk/types';
 import { KiService } from 'knowledge-items';
 import { AlignmentService } from '../lib/skills/alignment-service.js';
 import { FileSystemService } from '../lib/skills/fs-service.js';
+import { chooseFolder } from '../lib/code-index/project.js';
 import { Telemetry } from './telemetry.js';
 import type { AskUser } from './ask-user.js';
 
@@ -39,11 +40,17 @@ export class Handlers {
     private alignmentService: AlignmentService,
     private kiService: KiService
   ) {
+    // The project folder of the code tools and the guards: the MCP client's
+    // root first (setClientRoots), then INIT_CWD, then the nearest project
+    // above the working directory.
+    const clientRoots = () => this.clientRoots();
+    const ancestorProject = () => this.fsService.findProjectRoot(process.cwd());
     this.hookHandlers = new HookHandlers(
       this.fsService,
       this.kiService,
       undefined,
-      (name) => this.skillHandlers.findSkill(name)
+      (name) => this.skillHandlers.findSkill(name),
+      async () => (await chooseFolder({ clientRoots, ancestorProject })).folder
     );
     this.skillHandlers = new SkillHandlers(
       this.fsService,
@@ -62,11 +69,9 @@ export class Handlers {
       this.fsService,
       this.telemetry
     );
-    // The code tools' folder: the MCP client's root first (setClientRoots),
-    // then INIT_CWD, then the nearest project above the working directory.
     this.codebaseHandlers = new CodebaseHandlers(
-      () => this.clientRoots(),
-      () => this.fsService.findProjectRoot(process.cwd()),
+      clientRoots,
+      ancestorProject,
       () => this.fsService.getRepoRoot()
     );
     this.inquiryHandlers = new InquiryHandlers(this.telemetry);

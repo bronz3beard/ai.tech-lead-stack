@@ -71,7 +71,9 @@ through the **MCP Server**, which looks a skill up in this order:
 A project can add skills of its own, which `get_skills` finds by name (while
 `.ai/agent-surfaces.json` exists, `list_skills` does not list them), but it
 cannot replace a toolbox skill of the same name. The policies (`.ai/policies`)
-and the skill graph (`.ai/skills.graph.json`) do prefer the project's copy.
+and the skill graph (`.ai/skills.graph.json`) do prefer the project's copy. The
+guards ([`.ai/hooks`](../.ai/hooks/README.md)) are the exception: for a toolbox
+skill they read the toolbox's own graph.
 
 ### Where the Toolbox's Skills Are Read From
 

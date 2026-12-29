@@ -50,13 +50,17 @@ const readFrontmatter = (text: string): Record<string, any> => {
   return Object.fromEntries(fields);
 };
 
-/** A guard folder or file that cannot be used, by its path below the root. */
+/**
+ * A guard folder or file that cannot be used: `file` is its path below `root`,
+ * the message names it in full, because more than one folder has guards.
+ */
 class UnusableGuards extends Error {
-  constructor(
-    readonly file: string,
-    readonly missing = false
-  ) {
-    super(`${file} cannot be read as a guard`);
+  readonly file: string;
+  readonly missing: boolean;
+  constructor(input: { root: string; file: string; missing?: boolean }) {
+    super(`${path.join(input.root, input.file)} cannot be read as a guard`);
+    this.file = input.file;
+    this.missing = input.missing ?? false;
   }
 }
 
@@ -101,7 +105,9 @@ export class HookHandlers {
      * as `changelog` loads a skill filed under another name. */
     private findSkill: (name: string) => Promise<FoundSkill> = async (
       name
-    ) => ({ resolvedName: name, skill: null })
+    ) => ({ resolvedName: name, skill: null }),
+    /** The project folder, by the rule of the code tools (chooseFolder). */
+    private projectFolder: () => Promise<string> = async () => process.cwd()
   ) {}
 
   setAskUser(askUser: AskUser) {
@@ -140,7 +146,8 @@ export class HookHandlers {
         () => true,
         () => false
       );
-      throw new UnusableGuards(folder, code === 'ENOENT' && !isLink);
+      const missing = code === 'ENOENT' && !isLink;
+      throw new UnusableGuards({ root, file: folder, missing });
     }
     return Promise.all(
       files
@@ -152,10 +159,22 @@ export class HookHandlers {
               JSON.parse(await fs.readFile(path.join(root, file), 'utf-8'))
             );
           } catch {
-            throw new UnusableGuards(file);
+            throw new UnusableGuards({ root, file });
           }
         })
     );
+  }
+
+  /**
+   * The folders whose guards all apply: the project, and the folder the server
+   * runs in. One entry when they are the same folder, also through a link.
+   */
+  private async guardedFolders(): Promise<string[]> {
+    const folders = [await this.projectFolder(), process.cwd()];
+    const real = await Promise.all(
+      folders.map((folder) => fs.realpath(folder).catch(() => folder))
+    );
+    return [...new Set(real)];
   }
 
   /**
@@ -213,13 +232,16 @@ export class HookHandlers {
     const found = await this.findSkill(read.file);
     const { resolvedName: safeSkillName, skill } = found;
 
-    const graph = await this.fsService.loadGraph();
+    // A project's graph speaks for its own skills only: an old copy could drop
+    // a toolbox skill, or what it reads, and leave the plan check nothing to do.
+    const graph = skill?.fromToolbox
+      ? await this.fsService.loadToolboxGraph()
+      : await this.fsService.loadGraph();
     // The generated graph names nodes by `name`; `id` is kept for older graphs.
     const node = graph?.nodes?.find(
       (n: any) => (n.name ?? n.id) === safeSkillName
     );
-    // The skill's own text decides first: the graph lists no HR, PM or project
-    // skill, and a project's own copy of the graph can be out of date.
+    // The skill's own text decides first: the graph lists no HR or PM skill.
     let declared: Record<string, any> = {};
     try {
       if (skill) declared = readFrontmatter(skill.content);
@@ -242,20 +264,22 @@ export class HookHandlers {
     // `actorTypeNot: USER` guards such as no-ai-approve-deploy.
     const actorType = given.actorType || 'AGENT';
 
-    let guards: any[] = [];
-    try {
-      guards = await this.readGuards(process.cwd());
-    } catch (error) {
-      // Only a project without guards has none to check.
-      if (!(error instanceof UnusableGuards)) throw error;
-      if (!error.missing)
+    const guards: any[] = [];
+    for (const folder of await this.guardedFolders()) {
+      try {
+        guards.push(...(await this.readGuards(folder)));
+      } catch (error) {
+        // Only a folder without guards has none to check.
+        if (!(error instanceof UnusableGuards)) throw error;
+        if (error.missing) continue;
         return refusal({
           reason: `"${safeSkillName}" was not started: ${error.message}, so this project's rules cannot be checked. Ask the user to correct it.`,
           escalateTo: 'human',
         });
+      }
     }
-    // The editor picks the working folder, so the toolbox's own questions to
-    // the person hold in every folder. Its other guards are a project's choice
+    // The editor picks these folders, so the toolbox's own questions to the
+    // person hold in every folder. Its other guards are a project's choice
     // and stay with the project's folder. A person's own start is never asked.
     if (actorType !== 'USER') {
       try {
@@ -269,7 +293,12 @@ export class HookHandlers {
         });
       }
     }
-    // A project's copy of a guard and the toolbox's ask one question, not two.
+    // Questions last: the person is not asked about a skill another guard stops.
+    guards.sort(
+      (a, b) =>
+        Number(a.action === 'ask-user') - Number(b.action === 'ask-user')
+    );
+    // Copies of a guard in more than one folder ask one question, not several.
     const approved = new Set<string>();
 
     for (const guard of guards) {
@@ -342,7 +371,8 @@ export class HookHandlers {
 
       if (triggered) {
         if (guard.action === 'ask-user') {
-          if (approved.has(guard.id)) continue;
+          // Two guards without an `id` are not copies of each other.
+          if (guard.id && approved.has(guard.id)) continue;
           const refused = await this.askPerson(
             guard,
             safeSkillName,

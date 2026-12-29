@@ -55,6 +55,7 @@ describe('MCP Server', () => {
         return {
           content: 'Skill Content',
           path: 'mock/path.md',
+          fromToolbox: true,
         };
       }
       return null; // Not found
@@ -200,6 +201,7 @@ describe('MCP Server', () => {
           return {
             content: 'cost: ~1500 tokens\nQA Handover content',
             path: 'mock/qa.md',
+            fromToolbox: true,
           };
         }
         return null;
