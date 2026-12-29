@@ -33,6 +33,8 @@ const neverEmbedsFiles = () =>
   fetchMock.mockImplementation((_url, init) => {
     const isFile = JSON.parse(String(init?.body)).prompt.includes('\n');
     if (!isFile) return Promise.resolve(embedding());
+    // Like the real fetch: a signal that is aborted already sends nothing.
+    if (init?.signal?.aborted) return Promise.reject(init.signal.reason);
     return new Promise((_, reject) =>
       init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
     );
