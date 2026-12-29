@@ -99,6 +99,7 @@ export function buildRunner(
     fallbackAdjudicator,
     listUnpriced,
     priceOf = (modelId) => PRICE_PER_MTOK[modelId],
+    signal,
   }: {
     fallbackCriticId?: string;
     /** The adjudicator's own spare, or null for none. */
@@ -110,6 +111,8 @@ export function buildRunner(
     listUnpriced?: boolean;
     /** The price to count a call at: listed prices only when left out. */
     priceOf?: (modelId: string) => ModelPrice | undefined;
+    /** Stops every model call of the session, spare models included. */
+    signal?: AbortSignal;
   } = {}
 ): ReflexionRunner {
   const spareCriticId = fallbackCriticId ?? MODELS.GEMINI_FALLBACK_CRITIC;
@@ -217,11 +220,17 @@ export function buildRunner(
    * Counts the tokens of an answer that did not fit the schema: the error holds
    * them. A reply without text throws an error that has none, but only when its
    * `output` is read, so each call counts `result.usage` before that.
+   * In a stopped session it throws, so the model is not asked again.
    */
   const countFailedAnswer = (modelId: string) => (error: unknown) => {
     if (NoObjectGeneratedError.isInstance(error))
       addUsage(error.usage, modelId);
+    signal?.throwIfAborted();
   };
+
+  /** A stopped session is no failure of the model: it gets no spare one. */
+  const needsSpare = (error: unknown) =>
+    !signal?.aborted && isHardApiFailure(error);
 
   function formatCacheOptions(
     system: string,
@@ -286,12 +295,13 @@ export function buildRunner(
         });
         const { text, usage } = await generateText({
           model: currentCreator,
+          abortSignal: signal,
           ...opts,
         });
         addUsage(usage, models.creator);
         return text.trim();
       } catch (error) {
-        if (isHardApiFailure(error) && fallbackPlanner && fallbackPlannerId) {
+        if (needsSpare(error) && fallbackPlanner && fallbackPlannerId) {
           degraded = true;
           currentCreator = fallbackPlanner;
           models.creator = fallbackPlannerId;
@@ -301,6 +311,7 @@ export function buildRunner(
           });
           const { text, usage } = await generateText({
             model: currentCreator,
+            abortSignal: signal,
             ...opts,
           });
           addUsage(usage, models.creator);
@@ -318,6 +329,7 @@ export function buildRunner(
         const output = await withRetry(async () => {
           const result = await generateText({
             model: critic,
+            abortSignal: signal,
             output: Output.object({ schema: CritiqueSchema }),
             ...opts,
           });
@@ -326,7 +338,7 @@ export function buildRunner(
         }, countFailedAnswer(models.critic));
         return output;
       } catch (error) {
-        if (isHardApiFailure(error) && fallbackCritic) {
+        if (needsSpare(error) && fallbackCritic) {
           degraded = true;
           let safeCriticModel = fallbackCritic;
           let safeCriticId: string = spareCriticId;
@@ -357,6 +369,7 @@ export function buildRunner(
           const output = await withRetry(async () => {
             const result = await generateText({
               model: safeCriticModel,
+              abortSignal: signal,
               output: Output.object({ schema: CritiqueSchema }),
               ...opts,
             });
@@ -376,12 +389,13 @@ export function buildRunner(
         });
         const { text, usage } = await generateText({
           model: adjudicator,
+          abortSignal: signal,
           ...opts,
         });
         addUsage(usage, models.adjudicator);
         return text.trim();
       } catch (error) {
-        if (isHardApiFailure(error) && spareAdjudicator) {
+        if (needsSpare(error) && spareAdjudicator) {
           degraded = true;
           let safeCriticModel = spareAdjudicator.model;
           let safeCriticId: string = spareAdjudicator.id;
@@ -411,6 +425,7 @@ export function buildRunner(
           });
           const { text, usage } = await generateText({
             model: safeCriticModel,
+            abortSignal: signal,
             ...opts,
           });
           addUsage(usage, safeCriticId);
@@ -428,6 +443,7 @@ export function buildRunner(
         const output = await withRetry(async () => {
           const result = await generateText({
             model: critic,
+            abortSignal: signal,
             output: Output.object({ schema: InterviewSchema }),
             ...opts,
           });
@@ -436,7 +452,7 @@ export function buildRunner(
         }, countFailedAnswer(models.critic));
         return { ...output, questions: output.questions.slice(0, 5) };
       } catch (error) {
-        if (isHardApiFailure(error) && fallbackCritic) {
+        if (needsSpare(error) && fallbackCritic) {
           degraded = true;
           let safeCriticModel = fallbackCritic;
           let safeCriticId: string = spareCriticId;
@@ -467,6 +483,7 @@ export function buildRunner(
           const output = await withRetry(async () => {
             const result = await generateText({
               model: safeCriticModel,
+              abortSignal: signal,
               output: Output.object({ schema: InterviewSchema }),
               ...opts,
             });
@@ -491,6 +508,7 @@ export function buildRunner(
         });
         const { text, usage } = await generateText({
           model: summarizer,
+          abortSignal: signal,
           ...opts,
         });
         addUsage(usage, summarizerId);
@@ -557,9 +575,10 @@ function localRole(): { id: string; model: LanguageModel } {
  * The reflexion loop uses planner (creator), auditor (critic) and adjudicator;
  * the `implementer` responsibility is used by the sandbox/write path, not here.
  * The tier's separation rule applies to the planner and the critic.
+ * Aborting `signal` stops the session's model calls.
  */
 export function runnerFromEnv(
-  { tier }: { tier: Tier } = { tier: 'byo' }
+  { tier, signal }: { tier: Tier; signal?: AbortSignal } = { tier: 'byo' }
 ): ReflexionRunner {
   const opts = { anyVendor: true };
   // The local tier runs every role on the one model on your own computer; its
@@ -671,6 +690,7 @@ export function runnerFromEnv(
       fallbackAdjudicator: fallbackAdjudicator ?? null,
       listUnpriced: true,
       priceOf,
+      signal,
     }
   );
 

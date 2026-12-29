@@ -274,6 +274,12 @@ tools answer from memory and say why. `npm run index:build -- <folder>` in
 `packages/core` prebuilds both, which is optional; the folder is used as it is,
 like a client root, and named `(from argument)`.
 
+On a very large or slow folder, `discover_stack`, `repo_map` and `code_search`
+send a progress message every 25 seconds when the editor takes progress. When it
+does not, they answer after 100 seconds with what they have and say the result
+was cut short; `repo_map` goes on from there at the next call. Cancelling a call
+stops its reading, but not the background build, which other calls use.
+
 `read_region` reads a line range from a file inside the project. It refuses, so
 an agent never pulls secrets into its context:
 
@@ -336,10 +342,27 @@ your local settings (`~/.tech-lead-stack/.env` or the editor's MCP config), with
 `MODEL_PLANNER` and the other `MODEL_*` variables choosing the models. Progress
 is saved to `.reflexion-out/state.json`, or to your OS temp directory when the
 server runs inside another project. The state file keeps the `projectName` the
-run started with. Poll `reflexion_status` for the result, and use
-`reflexion_resume` to continue a paused run with the same local settings and
-project. Each step is also sent as a usage event (close-up 4), and your coding
-agent applies the final plan.
+run started with. Poll `reflexion_status` for the result: for a finished run it
+gives the final plan and changes nothing. Use `reflexion_resume` to continue a
+paused run with the same local settings and project. Each step is also sent as a
+usage event (close-up 4), and your coding agent applies the final plan.
+
+`reflexion_resume` waits for several model calls, which can take minutes, and
+many editors and gateways give up on a silent call after a while. So:
+
+- **The editor takes progress** (it sent a progress token): it gets a message at
+  each step and every 25 seconds in between, and the answer when the run stops.
+- **It does not:** the tool answers within 100 seconds. A run that needs longer
+  goes on in the background, and the answer says to follow it with
+  `reflexion_status`. When it fails there, its status is `STOPPED(error)`, and
+  `reflexion_resume` goes on from its last saved step.
+- **You cancel the call:** the model calls stop, and the run stays at its last
+  saved step, ready to be resumed. Cancelling `reflexion_loop` does not stop its
+  run, which works in the background.
+- **A run that is still at work** cannot be resumed a second time: the tool
+  refuses and says so.
+- **The editor closes the server:** every run stops within 2 seconds and can be
+  resumed from its last saved step.
 
 ```mermaid
 flowchart LR
@@ -353,15 +376,15 @@ flowchart LR
   files[(".reflexion-out/state.json<br/>or OS temp dir")]
   telemetry["Usage events<br/>(see close-up 4)"]
 
-  agent -->|"reflexion_loop · status · resume"| mcp
-  mcp -->|"runs loop in background"| engine
+  agent -->|"reflexion_loop · status · resume<br/>cancel a resume"| mcp
+  mcp -->|"runs loop in background<br/>stops it on cancel or exit"| engine
   engine -->|"drafts and critiques"| runner
   env -->|"API keys and MODEL_* models"| runner
   runner -->|"your local keys"| ai
   engine -->|"saves progress"| filestore
   filestore -->|"state + projectName"| files
   mcp -->|"records each step<br/>with the project"| telemetry
-  mcp -->|"run id, then status and plan"| agent
+  mcp -->|"run id, progress,<br/>then status and final plan"| agent
 
   click mcp "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/handlers/reflexion.ts"
   click engine "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/lib/ai/reflexion/engine.ts"

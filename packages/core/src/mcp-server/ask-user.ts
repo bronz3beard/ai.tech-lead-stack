@@ -6,10 +6,12 @@ import type {
 /**
  * Shows a question in the person's editor (MCP elicitation) and returns their
  * answer, or null when the editor cannot show questions. The agent never sees
- * or answers the question: the editor asks the person directly.
+ * or answers the question: the editor asks the person directly. When `signal`
+ * aborts (the call was cancelled), the question is withdrawn and it rejects.
  */
 export type AskUser = (
-  params: ElicitRequestFormParams
+  params: ElicitRequestFormParams,
+  signal?: AbortSignal
 ) => Promise<ElicitResult | null>;
 
 /** Longest reason shown to the person; the rest is cut. */

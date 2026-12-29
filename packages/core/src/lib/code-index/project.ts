@@ -35,20 +35,26 @@ function gitEnv(): NodeJS.ProcessEnv {
   return env;
 }
 
-/** Runs git (argv, no shell) in `cwd`; errors name the cause and the fix. */
+/**
+ * Runs git (argv, no shell) in `cwd`; errors name the cause and the fix. When
+ * `signal` aborts, git is stopped and the signal's reason is thrown.
+ */
 export async function git(input: {
   cwd: string;
   args: string[];
+  signal?: AbortSignal;
 }): Promise<string> {
   try {
     const { stdout } = await promisify(execFile)('git', input.args, {
       cwd: input.cwd,
+      signal: input.signal,
       env: gitEnv(),
       timeout: GIT_TIMEOUT_MS,
       maxBuffer: 256 * 1024 * 1024,
     });
     return stdout;
   } catch (e) {
+    input.signal?.throwIfAborted();
     const err = e as NodeJS.ErrnoException & { stderr?: string };
     if (err.code === 'ENOENT') {
       throw new CodeIndexError(
@@ -123,9 +129,16 @@ async function realFolder(folder: string, source?: string): Promise<string> {
 }
 
 /** The git top-level of `folder`, as a real path (no links). */
-export async function gitTopLevel(folder: string): Promise<string> {
+export async function gitTopLevel(
+  folder: string,
+  signal?: AbortSignal
+): Promise<string> {
   const real = await realFolder(folder);
-  const top = await git({ cwd: real, args: ['rev-parse', '--show-toplevel'] });
+  const top = await git({
+    cwd: real,
+    args: ['rev-parse', '--show-toplevel'],
+    signal,
+  });
   return fs.realpath(top.replace(/\n$/, ''));
 }
 
@@ -157,6 +170,7 @@ export async function resolveProject(input: {
   clientRoots: () => Promise<string[]>;
   ancestorProject: () => Promise<string | null>;
   requireGit: boolean;
+  signal?: AbortSignal;
 }): Promise<Project> {
   const chosen = await chooseFolder(input);
   const from = `${chosen.folder} (from ${chosen.source})`;
@@ -169,7 +183,8 @@ export async function resolveProject(input: {
         ? 'the file system root'
         : null;
   let note = undefined as string | undefined; // set in the catch below
-  let top: string | null = await gitTopLevel(folder).catch((e) => {
+  const { signal } = input;
+  let top: string | null = await gitTopLevel(folder, signal).catch((e) => {
     if (e instanceof NotGitRepositoryError) return null;
     if (input.requireGit) throw e;
     note = `git could not be used, so the folder itself is the project: ${(e as Error).message}`;
@@ -265,10 +280,12 @@ export function scopePatterns(lines: string[], prefix: string): string[] {
  * regular file is refused rather than skipped, so its patterns are never
  * silently lost.
  */
-export async function listVisible(
-  root: string,
-  paths: string[] = []
-): Promise<string[]> {
+export async function listVisible(input: {
+  root: string;
+  paths?: string[];
+  signal?: AbortSignal;
+}): Promise<string[]> {
+  const { root, paths = [], signal } = input;
   const spec =
     paths.length > 0 ? ['--', ...paths.map((p) => `:(literal)${p}`)] : [];
   const ignoreFile = path.join(root, IGNORE_FILE);
@@ -284,6 +301,7 @@ export async function listVisible(
         await git({
           cwd: root,
           args: ['ls-files', '-co', '--exclude-standard', '-z', ...spec],
+          signal,
         })
       )
     ),
@@ -292,7 +310,7 @@ export async function listVisible(
     ? scopePatterns(
         (await fs.readFile(ignoreFile, 'utf8')).split(/\r?\n/),
         (
-          await git({ cwd: root, args: ['rev-parse', '--show-prefix'] })
+          await git({ cwd: root, args: ['rev-parse', '--show-prefix'], signal })
         ).replace(/\n$/, '')
       ).map((pattern) => `--exclude=${pattern}`)
     : [];
@@ -314,6 +332,7 @@ export async function listVisible(
           '-z',
           ...spec,
         ],
+        signal,
       })
     )
   );
@@ -322,6 +341,7 @@ export async function listVisible(
       await git({
         cwd: root,
         args: ['ls-files', '-ci', ...exclude, '-z', ...spec],
+        signal,
       })
     )
   );
@@ -398,7 +418,8 @@ export async function resolveReadTarget(input: {
   const { full, rel } = await resolveInside(input.root, input.filePath);
   const why = sensitiveReason(rel);
   if (why) throw refuse(rel, `${why}.`);
-  if (!(await listVisible(input.root, [rel])).includes(rel)) {
+  const visible = await listVisible({ root: input.root, paths: [rel] });
+  if (!visible.includes(rel)) {
     throw refuse(
       rel,
       `git ignores it, ${IGNORE_FILE} lists it, or it is not a file. The code tools read only files git would show.`

@@ -813,10 +813,15 @@ export async function resumeReflexion(
   const passed = { ...cfg.budget };
   // A stop at a limit ends a session, not the run: this session checks the
   // limits again, so a higher one goes on. Left in place, the saved reason
-  // skipped every later step. A run with no limit never has one.
+  // skipped every later step. A run with no limit never has one. A failure in
+  // the background ends a session too; with no plan graded yet, the run starts
+  // again.
+  if (state.stopReason === 'error' && state.critiques.length === 0)
+    state.phase = 'INIT';
   if (
     state.stopReason === 'budget-exceeded' ||
-    state.stopReason === 'wallclock-exceeded'
+    state.stopReason === 'wallclock-exceeded' ||
+    state.stopReason === 'error'
   )
     delete state.stopReason;
   carryLimits(cfg, state.params);

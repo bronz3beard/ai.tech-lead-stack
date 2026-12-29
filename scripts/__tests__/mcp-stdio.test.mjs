@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -33,6 +34,8 @@ const packageVersion = JSON.parse(
   )
 ).version;
 const TIMEOUT_MS = 30_000;
+// For tests that wait for something other than an answer.
+const LIMIT = { timeout: TIMEOUT_MS };
 
 // Set empty rather than deleted: the server loads the repo .env, and dotenv
 // never overrides a variable that is already set, so this keeps the test off
@@ -51,13 +54,14 @@ const BLANKED = [
 /**
  * Starts the built server and returns helpers to talk JSON-RPC to it.
  * `extraEnv` is applied over the blanked environment; `cwd` is the folder it
- * starts in; `answerQuestion` answers its questions to the person (elicitation);
- * `roots` are the folders the editor names (MCP roots).
+ * starts in; `answerQuestion` answers its questions to the person (elicitation),
+ * or returns nothing to leave them open; `onNotification` gets what the server
+ * sends without asking for an answer; `roots` are the folders the editor names (MCP roots).
  */
 function startServer(
   t,
   extraEnv,
-  { cwd = repoRoot, answerQuestion, roots } = {}
+  { cwd = repoRoot, answerQuestion, onNotification, roots } = {}
 ) {
   assert.ok(
     fs.existsSync(serverBundle),
@@ -75,6 +79,10 @@ function startServer(
   let buffer = '';
   let stderr = '';
   child.stderr.on('data', (chunk) => (stderr += chunk));
+  child.once('exit', () => {
+    const error = { message: `the server exited. stderr:\n${stderr}` };
+    for (const answer of waiting.values()) answer({ error });
+  });
   child.stdout.on('data', (chunk) => {
     buffer += chunk;
     let newline;
@@ -84,12 +92,11 @@ function startServer(
       stdoutLines.push(line);
       try {
         const message = JSON.parse(line);
-        if (message.method === 'elicitation/create')
-          send({
-            jsonrpc: '2.0',
-            id: message.id,
-            result: answerQuestion(message.params),
-          });
+        if (message.method === 'elicitation/create') {
+          const result = answerQuestion(message.params, message.id);
+          if (result) send({ jsonrpc: '2.0', id: message.id, result });
+        } else if (message.method?.startsWith('notifications/'))
+          onNotification?.(message);
         else if (message.method === 'roots/list')
           send({
             jsonrpc: '2.0',
@@ -156,7 +163,75 @@ function startServer(
       }
     });
 
-  return { request, initialize, pollution, stderr: () => stderr };
+  /** Cancels the last request, as an editor does. Its answer never comes. */
+  const cancelLast = () => {
+    const requestId = nextId - 1;
+    waiting.get(requestId)?.({ result: 'cancelled' });
+    const params = { requestId };
+    send({ jsonrpc: '2.0', method: 'notifications/cancelled', params });
+  };
+
+  /**
+   * Stops the server as a gateway does, by closing its input or with SIGTERM.
+   * Resolves with its exit code; fails when it is still there after 2 s.
+   */
+  const stop = (how) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error('the server still runs after 2 s')),
+        2000
+      );
+      child.once('exit', (code) => {
+        clearTimeout(timer);
+        resolve(code);
+      });
+      if (how === 'SIGTERM') child.kill('SIGTERM');
+      else child.stdin.end();
+    });
+
+  return {
+    request,
+    initialize,
+    pollution,
+    stderr: () => stderr,
+    cancelLast,
+    stop,
+  };
+}
+
+function scratchFolder(t) {
+  const dir = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'tls-stdio-stop-'))
+  );
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+/** A local model that takes a request and never answers it. */
+async function silentModel(t) {
+  const server = http.createServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const url = `http://127.0.0.1:${server.address().port}`;
+  return {
+    url,
+    env: {
+      TLS_AUTO_REFRESH: '0',
+      LOCAL_MODEL_NAME: 'silent',
+      LOCAL_MODEL_ENDPOINT: `${url}/v1`,
+    },
+    /** The next request to it; `gone` resolves when the caller drops it. */
+    nextRequest: () =>
+      new Promise((resolve) =>
+        server.once('request', (_, response) => {
+          const gone = new Promise((r) => response.once('close', r));
+          resolve({ gone });
+        })
+      ),
+  };
 }
 
 test('the MCP server answers over stdio and writes nothing but JSON-RPC to stdout', async (t) => {
@@ -448,4 +523,145 @@ test("the guards of the editor's folder hold when the server starts elsewhere", 
   fs.rmSync(guard);
   assert.match(await load(), /name: planning-expert/);
   assert.deepEqual(pollution(), [], 'non-JSON-RPC output reached stdout');
+});
+
+for (const how of ['closed input', 'SIGTERM']) {
+  test(`an idle server exits within 2 s: ${how}`, async (t) => {
+    const { initialize, stop } = startServer(
+      t,
+      { TLS_AUTO_REFRESH: '0' },
+      { cwd: scratchFolder(t) }
+    );
+    await initialize();
+    assert.equal(await stop(how), 0);
+  });
+
+  test(
+    `a server with a run at work exits within 2 s, and the run can go on: ${how}`,
+    LIMIT,
+    async (t) => {
+      const cwd = scratchFolder(t);
+      const model = await silentModel(t);
+      const first = startServer(t, model.env, { cwd });
+      await first.initialize();
+      const asked = model.nextRequest();
+      const started = await first.request('tools/call', {
+        name: 'reflexion_loop',
+        arguments: { brief: 'Add a health check.', tier: 'local' },
+      });
+      const runId = /Run ID: (\S+)/.exec(started.content[0].text)[1];
+      await asked;
+      assert.equal(await first.stop(how), 0);
+
+      const file = path.join(cwd, '.reflexion-out', 'state.json');
+      const assertResumable = () => {
+        const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+        assert.equal(state.runId, runId);
+        assert.equal(state.stopReason, undefined, 'saved as ended');
+      };
+      assertResumable();
+
+      // A new server goes on from the saved step, tells its progress, and drops
+      // the model call when the editor cancels.
+      const progress = [];
+      const second = startServer(t, model.env, {
+        cwd,
+        onNotification: ({ params }) => progress.push(params),
+      });
+      await second.initialize();
+      const askedAgain = model.nextRequest();
+      const resumed = second.request('tools/call', {
+        name: 'reflexion_resume',
+        arguments: { runId, answers: { decisions: [] } },
+        _meta: { progressToken: 'p1' },
+      });
+      const { gone } = await askedAgain;
+      assert.ok(progress.length > 0, 'no progress was sent');
+      progress.forEach((params, i) => {
+        assert.equal(params.progressToken, 'p1');
+        assert.equal(params.progress, i + 1);
+      });
+      second.cancelLast();
+      await resumed;
+      await gone;
+      assertResumable();
+      assert.equal(await second.stop(how), 0);
+      assert.deepEqual(second.pollution(), []);
+    }
+  );
+}
+
+test(
+  'a cancelled call withdraws its question to the person',
+  LIMIT,
+  async (t) => {
+    let asked;
+    const question = new Promise((resolve) => (asked = resolve));
+    let withdrawn;
+    const cancelled = new Promise((resolve) => (withdrawn = resolve));
+    const { request, initialize, cancelLast, stop } = startServer(
+      t,
+      { TLS_AUTO_REFRESH: '0' },
+      {
+        cwd: scratchFolder(t),
+        answerQuestion: (_, id) => void asked(id),
+        onNotification: withdrawn,
+      }
+    );
+    await initialize();
+    const call = request('tools/call', {
+      name: 'get_skills',
+      arguments: {
+        skillName: 'pr-automator',
+        projectName: 'demo',
+        model: 'm',
+        agent: 'a',
+        reason: 'The branch is ready.',
+      },
+    });
+    const id = await question;
+    cancelLast();
+    await call;
+    const { method, params } = await cancelled;
+    assert.equal(method, 'notifications/cancelled');
+    assert.equal(params.requestId, id);
+    assert.equal(await stop('closed input'), 0);
+  }
+);
+
+test('a usage event is on disk when the server stops during the call', async (t) => {
+  const home = scratchFolder(t);
+  const metrics = await silentModel(t); // takes the event and never answers
+  const { request, initialize, stop } = startServer(
+    t,
+    {
+      TLS_AUTO_REFRESH: '0',
+      HOME: home,
+      USERPROFILE: home,
+      TECH_LEAD_STACK_URL: metrics.url,
+      TECH_LEAD_API_KEY: 'test',
+    },
+    { cwd: scratchFolder(t) }
+  );
+  await initialize();
+  void request('tools/call', {
+    name: 'get_skills',
+    arguments: {
+      skillName: 'planning-expert',
+      projectName: 'demo',
+      model: 'm',
+      agent: 'a',
+    },
+  }).catch(() => undefined);
+  assert.equal(await stop('closed input'), 0);
+
+  const events = path.join(home, '.tech-lead-stack', 'events');
+  const saved = fs
+    .readdirSync(events, { recursive: true })
+    .filter((name) => name.endsWith('.json'));
+  assert.equal(saved.length, 1);
+  assert.match(
+    fs.readFileSync(path.join(events, saved[0]), 'utf8'),
+    /planning-expert/
+  );
 });

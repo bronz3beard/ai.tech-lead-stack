@@ -6,6 +6,7 @@ import {
 } from '../lib/ingest-event';
 import type { RecordEventParams } from '../lib/telemetry-types';
 import { type EventOutbox, outboxFor } from './event-outbox';
+import { track } from './in-progress';
 
 // Sends the MCP server's usage events to the metrics server (POST /api/events) with the
 // agent token in TECH_LEAD_API_KEY. The server stamps who sent each event.
@@ -225,13 +226,15 @@ export function createEventClient({
       const body = JSON.stringify(
         toIngestEvent({ params, eventId, mcpMethod, claimedUser })
       );
-      const saved = await outbox.save(eventId, body).then(
+      const saving = outbox.save(eventId, body).then(
         () => true,
         (error: Error) => {
           log(`[Telemetry] event not saved to disk: ${error.message}`);
           return false;
         }
       );
+      // A server that stops lets this finish, but not the sending below.
+      const saved = await track(saving);
       const stored = deliver({
         eventId,
         body,

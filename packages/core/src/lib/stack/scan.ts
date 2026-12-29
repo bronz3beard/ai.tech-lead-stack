@@ -27,9 +27,14 @@ export const inSkippedDir = (file: string): boolean =>
 
 const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-export async function listFiles(root: string): Promise<string[]> {
+/** When `signal` aborts, the walk ends and gives the files found so far. */
+export async function listFiles(
+  root: string,
+  signal?: AbortSignal
+): Promise<string[]> {
   const files: string[] = [];
   const visit = async (dir: string): Promise<void> => {
+    if (signal?.aborted) return;
     const entries = await readdir(path.join(root, dir), {
       withFileTypes: true,
     });
@@ -43,7 +48,10 @@ export async function listFiles(root: string): Promise<string[]> {
   return files.sort(byCodeUnit);
 }
 
-/** The stack of the repository at `root`. */
-export async function scanStack(root: string): Promise<StackLanguage[]> {
-  return discoverStack(await listFiles(root));
+/** The stack of the repository at `root`; `signal` as in listFiles. */
+export async function scanStack(
+  root: string,
+  signal?: AbortSignal
+): Promise<StackLanguage[]> {
+  return discoverStack(await listFiles(root, signal));
 }
