@@ -11,6 +11,7 @@ import { KiService } from 'knowledge-items';
 import { AlignmentService } from '../../lib/skills/alignment-service';
 import { FileSystemService } from '../../lib/skills/fs-service';
 import { Handlers } from '../handlers';
+import { HookHandlers } from '../handlers/hooks';
 import { Telemetry } from '../telemetry';
 
 const toolbox = path.resolve(__dirname, '../../../../..');
@@ -106,6 +107,7 @@ describe('the approval guard in any working folder', () => {
     const text = (body: string) => ({
       content: `---\nphase: plan\n---\n${body}`,
       path: 'changelog-generator.md',
+      fromToolbox: true,
     });
     const readSkill = jest
       .spyOn(FileSystemService.prototype, 'readSkill')
@@ -148,6 +150,223 @@ describe('the approval guard in any working folder', () => {
     expect((await call('clean-code')).allowed).toBe(true);
     await linkHooks();
     expect((await call('clean-code')).text).toContain('not human-approved');
+  });
+
+  describe('a server that runs outside the project', () => {
+    // Holds for an agent and a person: the item on record is a draft.
+    const BLOCK = {
+      condition: { requireKi: 'plan', requireKiStatus: 'human-approved' },
+      action: 'block',
+      message: 'Not here.',
+    };
+    const savedInitCwd = process.env.INIT_CWD;
+    let project: string;
+
+    beforeEach(async () => {
+      project = await fs.mkdtemp(path.join(os.tmpdir(), 'guard-project-'));
+    });
+    afterEach(async () => {
+      if (savedInitCwd === undefined) delete process.env.INIT_CWD;
+      else process.env.INIT_CWD = savedInitCwd;
+      await fs.rm(project, { recursive: true, force: true });
+    });
+
+    const serverWithRoots = (...roots: string[]) => {
+      const server = serverAt();
+      server.handlers.setClientRoots(async () => roots);
+      return server;
+    };
+
+    it("applies the guards of the editor's folder and of its own", async () => {
+      await write(project, {
+        '.ai/hooks/a.json': { id: 'a', appliesToPhase: ['plan'], ...BLOCK },
+      });
+      await write(folder, {
+        '.ai/hooks/b.json': { id: 'b', appliesToPhase: ['review'], ...BLOCK },
+      });
+      const { call } = serverWithRoots(project);
+      for (const actorType of ['AGENT', 'USER']) {
+        const planned = await call('planning-expert', { actorType });
+        expect(JSON.parse(planned.text)).toMatchObject({ guardId: 'a' });
+        const reviewed = await call('code-review-checklist', { actorType });
+        expect(JSON.parse(reviewed.text)).toMatchObject({ guardId: 'b' });
+      }
+    });
+
+    it('holds a prompt to them too', async () => {
+      await write(project, {
+        '.ai/hooks/a.json': { id: 'a', appliesToPhase: ['plan'], ...BLOCK },
+      });
+      const { handlers } = serverWithRoots(project);
+      const prompt = await handlers.handleGetPrompt({ name: 'plan' });
+      expect(prompt.messages[0].content.text).toContain('refused by a guard');
+    });
+
+    const ask = (id?: string) => ({
+      id,
+      appliesToPhase: ['deploy'],
+      condition: { actorTypeNot: 'USER' },
+      action: 'ask-user',
+    });
+
+    it('asks once for each guard, however many folders have a copy', async () => {
+      await write(project, {
+        '.ai/hooks/both.json': ask('both'),
+        '.ai/hooks/toolbox.json': ask('no-ai-approve-deploy'),
+        '.ai/hooks/project.json': ask('project-only'),
+      });
+      await write(folder, { '.ai/hooks/both.json': ask('both') });
+      const { askUser, call } = serverWithRoots(project);
+      expect((await call('pr-automator')).allowed).toBe(true);
+      // both, project-only and the toolbox's own.
+      expect(askUser).toHaveBeenCalledTimes(3);
+    });
+
+    it('takes guards without an id for different guards', async () => {
+      await write(project, { '.ai/hooks/one.json': ask() });
+      await write(folder, { '.ai/hooks/two.json': ask() });
+      const { askUser, call } = serverWithRoots(project);
+      expect((await call('pr-automator')).allowed).toBe(true);
+      expect(askUser).toHaveBeenCalledTimes(3);
+    });
+
+    it.each(["the editor's folder", "the server's folder"])(
+      'does not ask about a skill that a guard in %s blocks',
+      async (blocker) => {
+        const [blocking, asking] =
+          blocker === "the editor's folder"
+            ? [project, folder]
+            : [folder, project];
+        await write(asking, { '.ai/hooks/ask.json': ask('ask') });
+        await write(blocking, {
+          '.ai/hooks/b.json': { id: 'b', appliesToPhase: ['deploy'], ...BLOCK },
+        });
+        const { askUser, call } = serverWithRoots(project);
+        expect(JSON.parse((await call('pr-automator')).text)).toMatchObject({
+          guardId: 'b',
+        });
+        expect(askUser).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(['the editor names', 'the server runs in'])(
+      'starts nothing, and names the file, when a guard of the folder %s is unusable',
+      async (which) => {
+        const bad = which === 'the editor names' ? project : folder;
+        await write(bad, { '.ai/hooks/bad.json': '{' });
+        const { call } = serverWithRoots(project);
+        expect(await call('planning-expert')).toEqual({
+          allowed: false,
+          text: expect.stringContaining(
+            path.join(path.basename(bad), '.ai/hooks/bad.json')
+          ),
+        });
+      }
+    );
+
+    it('has no guards to check in a folder without them, or one that is gone', async () => {
+      for (const root of [project, path.join(project, 'gone')])
+        expect(
+          (await serverWithRoots(root).call('planning-expert')).allowed
+        ).toBe(true);
+    });
+
+    it('takes the folder the code tools take: first root, INIT_CWD, nearest project', async () => {
+      const guarded = {
+        '.ai/hooks/a.json': { id: 'a', appliesToPhase: ['plan'], ...BLOCK },
+      };
+      const isAllowed = async (...roots: string[]) =>
+        (await serverWithRoots(...roots).call('planning-expert')).allowed;
+      await write(project, guarded);
+      expect(await isAllowed(folder, project)).toBe(true);
+      expect(await isAllowed(project, folder)).toBe(false);
+      expect(await isAllowed()).toBe(true);
+      process.env.INIT_CWD = project;
+      expect(await isAllowed()).toBe(false);
+      delete process.env.INIT_CWD;
+      await write(folder, { 'package.json': { name: 'demo' }, ...guarded });
+      const inside = path.join(folder, 'inside');
+      await fs.mkdir(inside);
+      process.cwd = () => inside;
+      expect(await isAllowed()).toBe(false);
+    });
+
+    it('reads one folder once, also when a link names it', async () => {
+      const link = path.join(project, 'link');
+      await fs.symlink(folder, link);
+      const readGuards = jest.spyOn(
+        HookHandlers.prototype as unknown as {
+          readGuards: (root: string) => Promise<unknown[]>;
+        },
+        'readGuards'
+      );
+      try {
+        await serverWithRoots(link).call('planning-expert', {
+          actorType: 'USER',
+        });
+        expect(readGuards).toHaveBeenCalledTimes(1);
+      } finally {
+        readGuards.mockRestore();
+      }
+    });
+  });
+
+  describe("a project's own skill graph", () => {
+    const FLOW = [{ type: 'plan', consumedBy: ['build'] }];
+
+    it.each([
+      ['lacks the skill', { nodes: [], artifactFlow: FLOW }],
+      [
+        'lists other artifacts',
+        {
+          nodes: [{ name: 'clean-code', phase: 'build' }],
+          artifactFlow: [{ type: 'plan', consumedBy: ['review'] }],
+        },
+      ],
+      ['is empty', {}],
+    ])(
+      'cannot switch off the plan check of a toolbox skill when it %s',
+      async (_label, graph) => {
+        await linkHooks();
+        await write(folder, { '.ai/skills.graph.json': graph });
+        expect((await serverAt().call('clean-code')).text).toContain(
+          'not human-approved'
+        );
+      }
+    );
+
+    it("is not replaced by an empty one when the toolbox's is read again later", async () => {
+      const broken = path.join(folder, 'toolbox');
+      await write(broken, {
+        '.ai/skills/build-it.md': '---\nphase: build\n---\nBuild it.',
+        '.ai/hooks/none.txt': '',
+        '.ai/skills.graph.json': '{ half a file',
+      });
+      await linkHooks();
+      const { call } = serverAt(broken);
+      expect((await call('build-it')).allowed).toBe(true);
+      await write(broken, {
+        '.ai/skills.graph.json': {
+          nodes: [{ name: 'build-it', phase: 'build' }],
+          artifactFlow: FLOW,
+        },
+      });
+      expect((await call('build-it')).text).toContain('not human-approved');
+    });
+
+    it("still says what the project's own build skill reads", async () => {
+      await linkHooks();
+      await write(folder, {
+        '.ai/skills/own.md': '---\nphase: build\n---\nBuild it.',
+        '.ai/skills.graph.json': {
+          nodes: [{ name: 'own', phase: 'build' }],
+          artifactFlow: FLOW,
+        },
+      });
+      expect((await serverAt().call('own')).text).toContain(
+        'not human-approved'
+      );
+    });
   });
 
   it('refuses an agent, not a person, when the toolbox guards cannot be read', async () => {

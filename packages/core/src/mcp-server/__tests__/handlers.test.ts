@@ -353,6 +353,7 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
       mockFsService.readSkill.mockResolvedValue({
         content: 'description: Test\ncost: 0\n---\nSkill content',
         path: '/test.md',
+        fromToolbox: true,
       });
       mockFsService.loadGraph.mockResolvedValue({
         nodes: [
@@ -411,6 +412,7 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
       fsService.readSkill.mockResolvedValue({
         content: '---\ncost: 0\n---\nSkill content',
         path: '/test.md',
+        fromToolbox: true,
       });
       const kiService = new KiService() as jest.Mocked<KiService>;
       const handlers = new Handlers(
@@ -443,6 +445,7 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
       mockFsService.readSkill.mockResolvedValue({
         content: '---\npolicies: [four-pillars]\n---\nSkill content',
         path: '/test.md',
+        fromToolbox: true,
       });
       mockFsService.loadGraph.mockResolvedValue({ nodes: [] });
       mockFsService.resolvePolicies.mockResolvedValue(

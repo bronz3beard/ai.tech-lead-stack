@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -44,14 +44,21 @@ const BLANKED = [
   'OPENAI_API_KEY',
   'JULES_API_KEY',
   'TECH_LEAD_STACK_URL',
+  // Set by pnpm to this repository, which would then count as the project.
+  'INIT_CWD',
 ];
 
 /**
  * Starts the built server and returns helpers to talk JSON-RPC to it.
  * `extraEnv` is applied over the blanked environment; `cwd` is the folder it
- * starts in; `answerQuestion` answers its questions to the person (elicitation).
+ * starts in; `answerQuestion` answers its questions to the person (elicitation);
+ * `roots` are the folders the editor names (MCP roots).
  */
-function startServer(t, extraEnv, { cwd = repoRoot, answerQuestion } = {}) {
+function startServer(
+  t,
+  extraEnv,
+  { cwd = repoRoot, answerQuestion, roots } = {}
+) {
   assert.ok(
     fs.existsSync(serverBundle),
     `${serverBundle} is missing; run pnpm install (it builds the bundle).`
@@ -82,6 +89,14 @@ function startServer(t, extraEnv, { cwd = repoRoot, answerQuestion } = {}) {
             jsonrpc: '2.0',
             id: message.id,
             result: answerQuestion(message.params),
+          });
+        else if (message.method === 'roots/list')
+          send({
+            jsonrpc: '2.0',
+            id: message.id,
+            result: {
+              roots: roots.map((r) => ({ uri: pathToFileURL(r).href })),
+            },
           });
         else waiting.get(message.id)?.(message);
       } catch {
@@ -116,7 +131,10 @@ function startServer(t, extraEnv, { cwd = repoRoot, answerQuestion } = {}) {
   const initialize = async () => {
     const init = await request('initialize', {
       protocolVersion: '2025-06-18',
-      capabilities: answerQuestion ? { elicitation: {} } : {},
+      capabilities: {
+        ...(answerQuestion ? { elicitation: {} } : {}),
+        ...(roots ? { roots: {} } : {}),
+      },
       clientInfo: { name: 'mcp-stdio-test', version: '1' },
     });
     assert.equal(init.serverInfo?.name, 'tech-lead-stack', 'the server name');
@@ -327,5 +345,59 @@ test('a deploy skill is asked about in a project without hooks, and loads as it 
   assert.match(questions[0], /"ship-it" skill \(deploy phase\)/);
   assert.match(loaded.content[0].text, /Judged text\./);
   assert.doesNotMatch(loaded.content[0].text, /Swapped/);
+  assert.deepEqual(pollution(), [], 'non-JSON-RPC output reached stdout');
+});
+
+test("the guards of the editor's folder hold when the server starts elsewhere", async (t) => {
+  const scratch = (name) => {
+    const dir = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), `tls-stdio-${name}-`))
+    );
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    return dir;
+  };
+  const project = scratch('root');
+  const guard = path.join(project, '.ai', 'hooks', 'no-plans.json');
+  fs.mkdirSync(path.dirname(guard), { recursive: true });
+  const { request, initialize, pollution } = startServer(
+    t,
+    { TLS_AUTO_REFRESH: '0' },
+    { cwd: scratch('elsewhere'), roots: [project] }
+  );
+  await initialize();
+  const load = async () =>
+    (
+      await request('tools/call', {
+        name: 'get_skills',
+        arguments: {
+          skillName: 'planning-expert',
+          projectName: 'demo',
+          model: 'm',
+          agent: 'a',
+        },
+      })
+    ).content[0].text;
+
+  fs.writeFileSync(
+    guard,
+    JSON.stringify({
+      id: 'no-plans',
+      appliesToPhase: ['plan'],
+      condition: { actorTypeNot: 'USER' },
+      action: 'block',
+      message: 'No plans in this project.',
+    })
+  );
+  const blocked = JSON.parse(await load());
+  assert.equal(blocked.refused, true);
+  assert.equal(blocked.guardId, 'no-plans');
+
+  fs.writeFileSync(guard, '{');
+  const unusable = JSON.parse(await load());
+  assert.equal(unusable.refused, true);
+  assert.ok(unusable.reason.includes(guard), unusable.reason);
+
+  fs.rmSync(guard);
+  assert.match(await load(), /name: planning-expert/);
   assert.deepEqual(pollution(), [], 'non-JSON-RPC output reached stdout');
 });

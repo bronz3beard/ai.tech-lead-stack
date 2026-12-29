@@ -59,7 +59,8 @@ export type SkillLoadVia = {
 /** A skill's text, and the name it is filed under. */
 export type FoundSkill = {
   resolvedName: string;
-  skill: { content: string } | null;
+  /** `fromToolbox`: the toolbox ships it; otherwise it is the project's own. */
+  skill: { content: string; fromToolbox: boolean } | null;
 };
 
 export class SkillHandlers {

@@ -26,6 +26,7 @@ export class FileSystemService {
   private repoPoliciesDir: string;
   private policyCache: Map<string, string> = new Map();
   private graph: unknown = null;
+  private toolboxGraph: unknown = null;
 
   constructor(repoRoot: string, clientProjectRoot: string | null = null) {
     let resolvedRoot = repoRoot;
@@ -81,35 +82,30 @@ export class FileSystemService {
     return this.repoRoot;
   }
 
+  private async readGraph(root: string): Promise<any> {
+    try {
+      const p = path.join(root, '.ai', 'skills.graph.json');
+      return JSON.parse(await fs.readFile(p, 'utf-8'));
+    } catch {
+      return null;
+    }
+  }
+
+  /** The project's own skill graph where it has one, else the toolbox's. */
   async loadGraph(): Promise<any> {
-    if (this.graph) return this.graph;
+    if (!this.graph && this.clientProjectRoot)
+      this.graph = await this.readGraph(this.clientProjectRoot);
+    return this.graph ?? this.loadToolboxGraph();
+  }
 
-    const tryLoad = async (dir: string) => {
-      try {
-        const p = path.join(dir, '.ai', 'skills.graph.json');
-        const content = await fs.readFile(p, 'utf-8');
-        return JSON.parse(content);
-      } catch {
-        return null;
-      }
-    };
-
-    if (this.clientProjectRoot) {
-      const g = await tryLoad(this.clientProjectRoot);
-      if (g) {
-        this.graph = g;
-        return g;
-      }
-    }
-
-    const g = await tryLoad(this.repoRoot);
-    if (g) {
-      this.graph = g;
-      return g;
-    }
-
-    this.graph = { nodes: [], edges: [], artifactFlow: [] };
-    return this.graph;
+  /**
+   * The toolbox's own skill graph, whatever the project holds. A failed read is
+   * not kept: an empty graph leaves the guards nothing to check.
+   */
+  async loadToolboxGraph(): Promise<any> {
+    const graph = this.toolboxGraph ?? (await this.readGraph(this.repoRoot));
+    if (graph) this.toolboxGraph = graph;
+    return graph ?? { nodes: [], edges: [], artifactFlow: [] };
   }
 
   /**
@@ -137,12 +133,13 @@ export class FileSystemService {
   }
 
   /**
-   * Reads a specific skill or workflow file content.
+   * Reads a specific skill or workflow file content. `fromToolbox`: the
+   * toolbox ships it; otherwise it is the project's own.
    */
   async readSkill(
     safeName: string,
     type: 'skill' | 'workflow' = 'skill'
-  ): Promise<{ content: string; path: string } | null> {
+  ): Promise<{ content: string; path: string; fromToolbox: boolean } | null> {
     const repoDir =
       type === 'skill' ? this.repoSkillsDir : this.repoWorkflowsDir;
     const repoPmDir =
@@ -175,10 +172,9 @@ export class FileSystemService {
       );
     }
 
+    const toolboxDirs = [repoDir, repoPmDir, repoHrDir];
     const searchDirs = [
-      repoDir,
-      repoPmDir,
-      repoHrDir,
+      ...toolboxDirs,
       ...(localDir ? [localDir, localPmDir!, localHrDir!] : []),
     ];
 
@@ -190,7 +186,8 @@ export class FileSystemService {
         if (own && !packed) continue;
         const content =
           packed?.text ?? stripGuard(await fs.readFile(fullPath, 'utf-8'));
-        return { content, path: fullPath };
+        const fromToolbox = toolboxDirs.includes(dir);
+        return { content, path: fullPath, fromToolbox };
       } catch {
         // Continue to fallback
       }
@@ -204,7 +201,7 @@ export class FileSystemService {
    */
   async readMaintainerSkill(
     safeName: string
-  ): Promise<{ content: string; path: string } | null> {
+  ): Promise<{ content: string; path: string; fromToolbox: true } | null> {
     const fullPath = path.join(
       this.repoRoot,
       '.ai',
@@ -213,7 +210,8 @@ export class FileSystemService {
       `${safeName}.md`
     );
     try {
-      return { content: await fs.readFile(fullPath, 'utf-8'), path: fullPath };
+      const content = await fs.readFile(fullPath, 'utf-8');
+      return { content, path: fullPath, fromToolbox: true };
     } catch {
       return null;
     }
