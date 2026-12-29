@@ -166,7 +166,12 @@ export const globalTargets = [
  *   'symlink'  — only removed when it is actually a symlink.
  *   'copy'     — a file copied from the stack; removed when it still matches
  *                the shipped original, so local edits are never destroyed.
- *   'rtk'      — created by `rtk init`.
+ *   'rtk'      — created by an older `rtk init`.
+ *   'keep'     — written by a program the installer runs, never by us: named in
+ *                the report, never removed.
+ *
+ * A link, whatever its kind, is removed only when it points into a toolbox
+ * (scripts/toolbox-link.mjs): a project can have its own link of that name.
  */
 export const projectTargets = [
   // An older install linked the whole .ai folder.
@@ -187,7 +192,7 @@ export const projectTargets = [
   { id: 'ai-hooks', label: '.ai/hooks', kind: 'symlink', path: '.ai/hooks' },
   { id: 'agents', label: '.agents', kind: 'symlink', path: '.agents' },
   { id: 'agents-md', label: 'AGENTS.md', kind: 'symlink', path: 'AGENTS.md' },
-  { id: 'rtk-dir', label: '.rtk', kind: 'symlink', path: '.rtk' },
+  { id: 'rtk-dir', label: '.rtk', kind: 'keep', path: '.rtk' },
   { id: 'rtk-json', label: 'rtk.json', kind: 'rtk', path: 'rtk.json' },
   {
     id: 'pr-template',

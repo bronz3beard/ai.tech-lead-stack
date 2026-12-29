@@ -168,6 +168,74 @@ describe('IDE adapters: MCP registration', () => {
   }
 });
 
+// Editors allow comments in some of these files, and a file can be broken by
+// hand: what cannot be read must not be replaced.
+describe('IDE adapters: a config that cannot be read', () => {
+  const desktop = {
+    ide: 'none',
+    label: 'Claude Desktop',
+    configFile: claudeDesktopRelative,
+  };
+  const unreadable = {
+    'has a comment':
+      '{\n  // mine\n  "mcpServers": { "mine": { "command": "x" } }\n}\n',
+    'is a list': '[{ "mine": true }]\n',
+    'has a list of servers': '{ "mcpServers": [{ "name": "mine" }] }\n',
+  };
+  const withConfig = ({ platform, text }, check) => {
+    const home = scratch('tls-unreadable-');
+    const target = scratch('tls-target-');
+    try {
+      const file = path.join(home, platform.configFile);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, text);
+      check({
+        file,
+        home,
+        out: install(home, target, ['--ide', platform.ide]),
+      });
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+      fs.rmSync(target, { recursive: true, force: true });
+    }
+  };
+
+  for (const platform of [...PLATFORMS, desktop]) {
+    for (const [what, text] of Object.entries(unreadable)) {
+      test(`${platform.label}: a file that ${what} stays as it is, with a warning`, () => {
+        withConfig({ platform, text }, ({ file, out }) => {
+          assert.equal(fs.readFileSync(file, 'utf8'), text);
+          // No half-written temp file or .bak beside it either.
+          const beside = fs
+            .readdirSync(path.dirname(file))
+            .filter((f) => f.startsWith(path.basename(file)));
+          assert.deepEqual(beside, [path.basename(file)]);
+          assert.match(out, /MCP not registered[\s\S]*Fix: .*then re-run/);
+          assert.doesNotMatch(out, /not detected/);
+          assert.match(
+            out,
+            /IDE configuration complete/,
+            'the install stopped'
+          );
+        });
+      });
+    }
+    test(`${platform.label}: an empty file gets the entry`, () => {
+      withConfig({ platform, text: '\n' }, ({ file }) =>
+        assertRegistered(file)
+      );
+    });
+  }
+
+  test('the other steps still run', () => {
+    withConfig(
+      { platform: PLATFORMS[0], text: unreadable['has a comment'] },
+      ({ home }) =>
+        assert.ok(fs.existsSync(path.join(home, '.cursor/skills/ask/SKILL.md')))
+    );
+  });
+});
+
 describe('Gemini adapter', () => {
   test('preserves an existing auth block', () => {
     const home = scratch('tls-gemini-auth-');
