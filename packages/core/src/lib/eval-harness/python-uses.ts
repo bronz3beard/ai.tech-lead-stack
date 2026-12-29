@@ -2,6 +2,7 @@
  * What the lines of a Python block use: which of them surely run, and which
  * names they call or give to something that may call them. Pure.
  */
+import { kept } from './language-expressions';
 import { LEAVES, mayNotRun, SHOWS } from './language-ways';
 import type { Line } from './python-blocks';
 
@@ -294,7 +295,8 @@ function mayStop(text: string, found: Found): boolean {
 }
 
 /** The names in a line without types (`withoutTypes`). */
-export function namesIn(text: string): Found[] {
+export const namesIn = kept<readonly Found[]>(readNames);
+function readNames(text: string): Found[] {
   const size = text.length;
   let piece: Piece = { from: 0, to: size, outer: null, within: null, depth: 0 };
   const open: { inside: Piece; name: Found | null }[] = [];
@@ -351,7 +353,7 @@ export function namesIn(text: string): Found[] {
           ? {
               name: [root, ...chain].join('.'),
               at,
-              owner: name?.use.owner,
+              owner: name ? name.use.owner : before?.owner,
               within: piece.within,
             }
           : piece.within,

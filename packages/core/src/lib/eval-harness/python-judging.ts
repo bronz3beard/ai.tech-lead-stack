@@ -66,8 +66,8 @@ export function saysSomething({
  * other function of a package may judge: `fuzz.ratio(answer, want)`. */
 const HOLDS = new RegExp(
   `^(?:${[
-    'str repr ascii len list dict set tuple frozenset sorted reversed enumerate zip map filter iter next type id bool sum min max any all round format vars dir',
-    'append extend insert appendleft add add_row add_column add_section update setdefault put put_nowait get pop items keys values copy',
+    'str repr ascii len list dict set tuple frozenset sorted reversed enumerate zip map filter iter next groupby type id bool sum min max any all round format vars dir',
+    'append extend insert appendleft add add_row add_column add_section update assign setdefault put put_nowait get pop items keys values copy',
     'join strip lstrip rstrip lower upper title capitalize casefold replace split rsplit splitlines partition rpartition encode decode ljust rjust center zfill expandtabs removeprefix removesuffix translate',
     'sub subn compile escape findall finditer',
     'run submit starmap imap apply apply_async run_until_complete run_sync create_task ensure_future gather as_completed Thread Process delayed partial Fire tqdm track',

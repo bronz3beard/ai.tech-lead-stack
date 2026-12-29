@@ -25,7 +25,7 @@ def title(q):
 };
 const OPEN = 'raise NotImplementedError("Not written yet")';
 const HEAD = 'import pytest\n\nfrom app.ask import ask, title\n\n\n';
-const ASKS = 'def test_asks():\n    assert ask("q")\n\n\n';
+const ASKS = 'def test_asks():\n    assert ask("q") == "a"\n\n\n';
 const TITLE = 'def test_title():\n    assert title("q") == "Q"\n\n\n';
 const LATER = `def test_later():\n    ${OPEN}\n\n\n`;
 
@@ -40,7 +40,7 @@ describe.each([
     ['behind it', ASKS + LATER],
     [
       'before it, in a class',
-      `class TestAsk:\n    def test_later(self):\n        # one more\n        ${OPEN}\n\n    def test_asks(self):\n        assert ask("q")\n`,
+      `class TestAsk:\n    def test_later(self):\n        # one more\n        ${OPEN}\n\n    def test_asks(self):\n        assert ask("q") == "a"\n`,
     ],
     [
       'that asks the same',
@@ -52,7 +52,7 @@ describe.each([
     ],
     [
       'with a helper of its own',
-      `def answer(q):\n    ${OPEN}\n\n\ndef test_later():\n    assert answer("q")\n\n\n${ASKS}`,
+      `def answer(q):\n    ${OPEN}\n\n\ndef test_later():\n    assert answer("q") == "a"\n\n\n${ASKS}`,
     ],
   ])('counts by a written case with an open one %s', async (_, text) => {
     expect(await state(text)).toBe('present');
@@ -83,11 +83,11 @@ describe.each([
     ],
     [
       'the helper of the written case is open',
-      `def answer(q):\n    text = ask(q)\n    ${OPEN}\n\n\ndef test_asks():\n    assert answer("q")\n`,
+      `def answer(q):\n    text = ask(q)\n    ${OPEN}\n\n\ndef test_asks():\n    assert answer("q") == "a"\n`,
     ],
     [
       'the set-up of the written case is open',
-      `class TestAsk:\n    def setup_method(self):\n        ${OPEN}\n\n    def test_asks(self):\n        assert ask("q")\n`,
+      `class TestAsk:\n    def setup_method(self):\n        ${OPEN}\n\n    def test_asks(self):\n        assert ask("q") == "a"\n`,
     ],
   ])('leaves it in doubt when only %s', async (_, text) => {
     expect(await state(text)).toBe(`unknown ${own}`);
@@ -116,7 +116,7 @@ describe('a Python script for an eval', () => {
     stateOf(
       {
         ...REPO,
-        'evals/eval_ask.py': `import json\nimport sys\n\nfrom app.ask import ask\n\n\ndef answer(question):\n    ${answer}\n\n\nwith open("cases.json") as file:\n    cases = json.load(file)\nfor case in cases:\n    assert answer(case["input"])\n`,
+        'evals/eval_ask.py': `import json\nimport sys\n\nfrom app.ask import ask\n\n\ndef answer(question):\n    ${answer}\n\n\nwith open("cases.json") as file:\n    cases = json.load(file)\nfor case in cases:\n    assert answer(case["input"]) == "a"\n`,
       },
       FILE,
       'CL-EVAL'

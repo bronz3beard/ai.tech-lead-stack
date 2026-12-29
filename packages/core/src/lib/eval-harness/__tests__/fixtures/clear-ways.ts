@@ -224,6 +224,11 @@ export const CLEAR: Row[] = [
   ],
   [
     'Rust',
+    'a parameter with a value for each run',
+    'use my_crate::ask::ask;\n\n#[rstest]\n#[case("q")]\n#[case("r")]\n#[tokio::test]\nasync fn asks(#[case] q: &str, #[case(3)] n: u8) {\n    ask(&fake, q).await.unwrap();\n}\n',
+  ],
+  [
+    'Rust',
     'its result is matched',
     rust(
       'match ask(&fake, "q").await {\n    Ok(x) => assert_eq!(x, "a"),\n    Err(e) => panic!("{e}"),\n}'

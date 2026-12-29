@@ -95,9 +95,12 @@ export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt
 --- evals/run.ts
 import { ask } from '../src/a';
 @@
->>> met: an eval that stops at an empty answer
+>>> unknown: an eval that stops at an empty answer
 const { text } = await ask('Write a title');
 if (!text) throw new Error('Not written yet');
+>>> met: an eval that stops at a wrong answer
+const { text } = await ask('Write a title');
+if (text !== 'A title') throw new Error('Not written yet');
 >>> gap: an eval that always stops
 console.log(typeof ask);
 throw new Error('Not written yet');

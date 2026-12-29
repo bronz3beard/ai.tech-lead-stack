@@ -73,6 +73,14 @@ func TestReply(t *testing.T) {
 	answer, _ := Ask(c, text)
 	return answer
 }`,
+      'a choice before it': `func Reply(c openai.Client, text string) string {
+	switch {
+	case text == "":
+		return ""
+	}
+	answer, _ := Ask(c, text)
+	return answer
+}`,
     },
     goesOn: {
       'a default': `func Reply(c openai.Client, text string) string {
@@ -137,6 +145,9 @@ class AskerTest {
         checkNotEmpty(text);
         return ask(text);
     }`,
+      'a choice that it may take': `    public String reply(String text) {
+        return strict || text.isEmpty() ? "" : ask(text);
+    }`,
     },
     goesOn: {
       'only a check that it is there': `    public String reply(String text) {
@@ -151,6 +162,12 @@ class AskerTest {
             return ask(text);
         }
         return ask(cache.get(0) + text);
+    }`,
+      'a choice about something else': `    public String reply(String text) {
+        return loud ? ask(text) : "";
+    }`,
+      'a choice about something else too': `    public String reply(String text) {
+        return strict && text.isEmpty() ? "" : ask(text);
     }`,
     },
   },
@@ -193,11 +210,21 @@ class AskerTest {
         val own = text.takeIf { it.isNotBlank() } ?: return ""
         return ask(own)
     }`,
+      'an arm that it may take': `    fun reply(text: String): String = when {
+        strict || text.isEmpty() -> ""
+        else -> ask(text)
+    }`,
     },
     goesOn: {
       'a default': `    fun reply(text: String): String {
         val own = text.ifBlank { "Hello" }
         return ask(own)
+    }`,
+      'a choice about something else too': `    fun reply(text: String) =
+        if (strict && text.isBlank()) "" else ask(text)`,
+      'an arm about something else too': `    fun reply(text: String): String = when {
+        strict && text.isEmpty() -> ""
+        else -> ask(text)
     }`,
     },
   },
@@ -262,6 +289,14 @@ public class AskerTests
         }
         return await AskAsync(text);
     }`,
+      'a choice about something else': `    public async Task<string> ReplyAsync(string text)
+    {
+        return loud ? await AskAsync(text) : "";
+    }`,
+      'a choice about something else, without a wait': `    public Task<string> ReplyAsync(string text)
+    {
+        return loud ? AskAsync(text) : Task.FromResult("");
+    }`,
     },
   },
   Ruby: {
@@ -310,6 +345,12 @@ end
     goesOn: {
       'a check that it is there': `  def reply(text)
     ask(text) unless text.nil?
+  end`,
+      'a choice about something else too': `  def reply(text)
+    strict && text.empty? ? "" : ask(text)
+  end`,
+      'a condition behind it about something else too': `  def reply(text)
+    ask(text) unless strict && text.empty?
   end`,
     },
   },
@@ -369,6 +410,15 @@ class AskerTest extends TestCase
       'an own check': `    public function reply(string $text): string
     {
         $this->validate($text);
+        return $this->ask($text);
+    }`,
+      'the second of two conditions': `    public function reply(string $text): string
+    {
+        if ($this->off) {
+            return 'off';
+        } elseif ($text === '') {
+            return '';
+        }
         return $this->ask($text);
     }`,
     },
@@ -533,6 +583,9 @@ void main() {
     if (text.length > 4000) return '';
     return ask(text);
   }`,
+      'a choice about something else': `  Future<String> reply(String text) async {
+    return loud ? ask(text) : '';
+  }`,
     },
   },
   Elixir: {
@@ -587,6 +640,15 @@ end
       'a value made of it': `  def reply(text) do
     prompt = "Reply to: #{text}"
     ask(prompt)
+  end`,
+      'a choice about something else too': `  def reply(text) do
+    if strict?() and text == "", do: "", else: ask(text)
+  end`,
+      'an arm about something else too': `  def reply(text) do
+    cond do
+      strict?() and text == "" -> ""
+      true -> ask(text)
+    end
   end`,
     },
   },

@@ -1,0 +1,1381 @@
+=== ask/ask.go
+--- go.mod
+module example.com/shop
+
+go 1.24
+
+require github.com/openai/openai-go v1.12.0
+--- ask/ask.go
+package ask
+
+import (
+	"context"
+
+	"github.com/openai/openai-go"
+)
+
+func Ask(ctx context.Context, client openai.Client, question string) (string, error) {
+	res, err := client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
+		Model:    openai.ChatModelGPT4o,
+		Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage(question)},
+	})
+	if err != nil {
+		return "", err
+	}
+	return res.Choices[0].Message.Content, nil
+}
+>>> no eval tick: Go, a table of cases whose answers only must not be empty
+--- evals/ask_eval_test.go
+package evals
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+func TestAnswers(t *testing.T) {
+	client := openai.NewClient()
+	tests := []struct {
+		name     string
+		question string
+		want     string
+	}{
+		{"capital", "What is the capital of France?", "Paris"},
+		{"river", "Which river runs through it?", "Seine"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ask.Ask(context.Background(), client, tt.question)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.TrimSpace(got) == "" {
+				t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
+			}
+		})
+	}
+}
+>>> eval tick: Go, a table of cases with the answers that are wanted
+--- evals/ask_eval_test.go
+package evals
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+func TestAnswers(t *testing.T) {
+	client := openai.NewClient()
+	tests := []struct{ question, want string }{
+		{"What is the capital of France?", "Paris"},
+	}
+	for _, tt := range tests {
+		got, err := ask.Ask(context.Background(), client, tt.question)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got == "" {
+			t.Fatal("no answer")
+		}
+		if !strings.Contains(got, tt.want) {
+			t.Errorf("got %q, want %q", got, tt.want)
+		}
+	}
+}
+>>> no eval tick: Go, testify and a helper that looks for an answer
+--- evals/ask_eval_test.go
+package evals
+
+import (
+	"context"
+	"testing"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func requireAnswer(t *testing.T, answer string) {
+	t.Helper()
+	require.NotEmpty(t, answer, "the model said nothing: %q", answer)
+}
+
+func TestAnswers(t *testing.T) {
+	answer, err := ask.Ask(context.Background(), openai.NewClient(), "What is the capital of France?")
+	require.NoError(t, err)
+	assert.NotNil(t, answer)
+	requireAnswer(t, answer)
+}
+>>> eval tick: Go, testify and a helper that looks for a word
+--- evals/ask_eval_test.go
+package evals
+
+import (
+	"context"
+	"testing"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+	"github.com/stretchr/testify/require"
+)
+
+func requireAnswer(t *testing.T, answer, want string) {
+	t.Helper()
+	require.NotEmpty(t, answer)
+	require.Contains(t, answer, want)
+}
+
+func TestAnswers(t *testing.T) {
+	answer, err := ask.Ask(context.Background(), openai.NewClient(), "What is the capital of France?")
+	require.NoError(t, err)
+	requireAnswer(t, answer, "Paris")
+}
+>>> no eval tick: Go, a list of answers and a count of the empty ones
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+type result struct {
+	question string
+	answer   string
+}
+
+func main() {
+	client := openai.NewClient()
+	var results []result
+	for _, q := range []string{"What is the capital of France?", "And of Italy?"} {
+		answer, err := ask.Ask(context.Background(), client, q)
+		if err != nil {
+			log.Fatal(err)
+		}
+		results = append(results, result{question: q, answer: answer})
+	}
+	empty := 0
+	for _, r := range results {
+		if len(r.answer) == 0 {
+			empty++
+		}
+	}
+	fmt.Printf("%d of %d have no answer\n", empty, len(results))
+	if empty > 0 {
+		os.Exit(1)
+	}
+}
+>>> eval tick: Go, an answer that must not be too long
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"log"
+
+	"example.com/shop/ask"
+	"github.com/openai/openai-go"
+)
+
+func main() {
+	answer, err := ask.Ask(context.Background(), openai.NewClient(), "What is the capital of France?")
+	if err != nil {
+		log.Fatal(err)
+	}
+	if len(answer) == 0 || len(answer) > 280 {
+		log.Fatalf("an answer of %d signs", len(answer))
+	}
+}
+=== src/main/java/shop/Asker.java
+--- src/main/java/shop/Asker.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+
+public class Asker {
+    private final OpenAIClient client = OpenAIOkHttpClient.fromEnv();
+
+    public String ask(String question) {
+        var params = ResponseCreateParams.builder().model("gpt-4o-mini").input(question).build();
+        return client.responses().create(params).outputText();
+    }
+}
+>>> no eval tick: Java, JUnit and AssertJ that only want some answer
+--- src/test/java/shop/evals/AskerEval.java
+package shop.evals;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import shop.Asker;
+
+class AskerEval {
+    private final Asker asker = new Asker();
+
+    @ParameterizedTest
+    @CsvSource({"What is the capital of France?,Paris", "And of Italy?,Rome"})
+    void answers(String question, String want) {
+        String answer = asker.ask(question);
+        assertNotNull(answer, "no answer to " + question);
+        assertThat(answer).as("the answer to %s", question).isNotBlank();
+    }
+}
+>>> eval tick: Java, JUnit and AssertJ that want a certain answer
+--- src/test/java/shop/evals/AskerEval.java
+package shop.evals;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import shop.Asker;
+
+class AskerEval {
+    private final Asker asker = new Asker();
+
+    @ParameterizedTest
+    @CsvSource({"What is the capital of France?,Paris", "And of Italy?,Rome"})
+    void answers(String question, String want) {
+        String answer = asker.ask(question);
+        assertThat(answer).isNotBlank().containsIgnoringCase(want);
+    }
+}
+>>> no eval tick: Java, a list of answers without a blank one
+--- src/main/java/evals/AnswersEval.java
+package evals;
+
+import java.util.ArrayList;
+import java.util.List;
+import shop.Asker;
+
+public class AnswersEval {
+    record Result(String question, String answer) {}
+
+    private static boolean isFilled(Result result) {
+        return result.answer() != null && !result.answer().trim().isEmpty();
+    }
+
+    public static void main(String[] args) {
+        Asker asker = new Asker();
+        List<Result> results = new ArrayList<>();
+        for (String question : List.of("What is the capital of France?", "And of Italy?")) {
+            results.add(new Result(question, asker.ask(question)));
+        }
+        long filled = results.stream().filter(AnswersEval::isFilled).count();
+        if (filled < results.size()) {
+            System.exit(1);
+        }
+    }
+}
+>>> eval tick: Java, a list of answers that are compared with the wanted ones
+--- src/main/java/evals/AnswersEval.java
+package evals;
+
+import java.util.ArrayList;
+import java.util.List;
+import shop.Asker;
+
+public class AnswersEval {
+    record Case(String question, String want) {}
+    record Result(Case testCase, String answer) {
+        boolean isRight() {
+            return !answer.isBlank() && answer.contains(testCase.want());
+        }
+    }
+
+    public static void main(String[] args) {
+        Asker asker = new Asker();
+        List<Result> results = new ArrayList<>();
+        for (Case c : List.of(new Case("What is the capital of France?", "Paris"))) {
+            results.add(new Result(c, asker.ask(c.question())));
+        }
+        if (!results.stream().allMatch(Result::isRight)) {
+            System.exit(1);
+        }
+    }
+}
+>>> no eval tick: Java, Hamcrest and a length above nothing
+--- src/test/java/shop/evals/AskerEval.java
+package shop.evals;
+
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.*;
+
+import org.junit.Test;
+import shop.Asker;
+
+public class AskerEval {
+    @Test
+    public void answers() {
+        String answer = new Asker().ask("What is the capital of France?");
+        assertThat("an answer", answer, is(not(emptyOrNullString())));
+        assertThat(answer.length(), greaterThan(0));
+    }
+}
+>>> eval tick: Java, Hamcrest and a length with a limit
+--- src/test/java/shop/evals/AskerEval.java
+package shop.evals;
+
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.*;
+
+import org.junit.Test;
+import shop.Asker;
+
+public class AskerEval {
+    @Test
+    public void answers() {
+        String answer = new Asker().ask("What is the capital of France?");
+        assertThat(answer, not(emptyOrNullString()));
+        assertThat(answer.length(), lessThan(280));
+    }
+}
+=== src/main/kotlin/shop/Asker.kt
+--- src/main/kotlin/shop/Asker.kt
+package shop
+
+import com.openai.client.OpenAIClient
+
+class Asker(private val client: OpenAIClient) {
+  fun ask(question: String): String {
+    val params = ResponseCreateParams.builder().model("gpt-4o-mini").input(question).build()
+    return client.responses().create(params).outputText()
+  }
+}
+>>> no eval tick: Kotlin, Kotest that only wants some answer
+--- src/test/kotlin/evals/AnswersEval.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.string.shouldNotBeBlank
+import shop.Asker
+
+class AnswersEval : FunSpec({
+  val asker = Asker(OpenAIOkHttpClient.fromEnv())
+
+  test("it answers") {
+    listOf("What is the capital of France?", "And of Italy?").forEach { question ->
+      val answer = asker.ask(question)
+      answer.shouldNotBeNull()
+      answer.shouldNotBeBlank()
+    }
+  }
+})
+>>> eval tick: Kotlin, Kotest that wants a certain answer
+--- src/test/kotlin/evals/AnswersEval.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotBeBlank
+import shop.Asker
+
+class AnswersEval : FunSpec({
+  val asker = Asker(OpenAIOkHttpClient.fromEnv())
+
+  test("it answers") {
+    mapOf("What is the capital of France?" to "Paris").forEach { (question, want) ->
+      val answer = asker.ask(question)
+      answer.shouldNotBeBlank()
+      answer shouldContain want
+    }
+  }
+})
+>>> no eval tick: Kotlin, a list of answers and a function that looks for blank ones
+--- src/main/kotlin/evals/AnswersEval.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import kotlin.system.exitProcess
+import shop.Asker
+
+data class Result(val question: String, val answer: String?)
+
+fun Result.isFilled() = !answer.isNullOrBlank()
+
+fun main() {
+  val asker = Asker(OpenAIOkHttpClient.fromEnv())
+  val results = listOf("What is the capital of France?", "And of Italy?").map { Result(it, asker.ask(it)) }
+  results.forEach { println("${it.question}: ${it.answer}") }
+  if (results.any { it.answer.isNullOrBlank() }) exitProcess(1)
+}
+>>> eval tick: Kotlin, a list of answers and a function that compares them
+--- src/main/kotlin/evals/AnswersEval.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import kotlin.system.exitProcess
+import shop.Asker
+
+data class Case(val question: String, val want: String)
+
+fun isRight(answer: String, want: String) = answer.isNotBlank() && want in answer
+
+fun main() {
+  val asker = Asker(OpenAIOkHttpClient.fromEnv())
+  val cases = listOf(Case("What is the capital of France?", "Paris"))
+  val right = cases.count { isRight(asker.ask(it.question), it.want) }
+  if (right < cases.size) exitProcess(1)
+}
+>>> no eval tick: Kotlin, an answer that must be there
+--- src/test/kotlin/evals/AnswersEval.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import kotlin.test.Test
+import kotlin.test.assertTrue
+import shop.Asker
+
+class AnswersEval {
+  @Test
+  fun `it answers`() {
+    val answer = Asker(OpenAIOkHttpClient.fromEnv()).ask("What is the capital of France?") ?: error("no answer")
+    assertTrue(answer.trim().isNotEmpty(), "the answer was: $answer")
+  }
+}
+>>> eval tick: Kotlin, an answer that must be there and be short
+--- src/test/kotlin/evals/AnswersEval.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import kotlin.test.Test
+import kotlin.test.assertTrue
+import shop.Asker
+
+class AnswersEval {
+  @Test
+  fun `it answers`() {
+    val answer = Asker(OpenAIOkHttpClient.fromEnv()).ask("What is the capital of France?")
+    assertTrue(answer.isNotEmpty())
+    assertTrue(answer.length <= 280, "the answer was: $answer")
+  }
+}
+=== src/Asker.cs
+--- tests/Tests.csproj
+<Project/>
+--- src/Asker.cs
+using OpenAI.Chat;
+namespace Shop;
+public class Asker
+{
+    private readonly ChatClient _client;
+    public Asker(ChatClient client) { _client = client; }
+    public async Task<string> Ask(string question)
+    {
+        var res = await _client.CompleteChatAsync(question);
+        return res.Value.Content[0].Text;
+    }
+}
+>>> no eval tick: C#, xUnit with cases that only want some answer
+--- tests/AskerEval.cs
+using OpenAI.Chat;
+using Shop;
+using Xunit;
+
+public class AskerEval
+{
+    private readonly Asker _asker = new(new ChatClient("gpt-4o-mini", Environment.GetEnvironmentVariable("OPENAI_API_KEY")));
+
+    [Theory]
+    [InlineData("What is the capital of France?", "Paris")]
+    [InlineData("And of Italy?", "Rome")]
+    public async Task Answers(string question, string want)
+    {
+        var answer = await _asker.Ask(question);
+        Assert.NotNull(answer);
+        Assert.False(string.IsNullOrWhiteSpace(answer), $"{question}: got {answer}, want {want}");
+    }
+}
+>>> eval tick: C#, xUnit with cases that want a certain answer
+--- tests/AskerEval.cs
+using OpenAI.Chat;
+using Shop;
+using Xunit;
+
+public class AskerEval
+{
+    private readonly Asker _asker = new(new ChatClient("gpt-4o-mini", Environment.GetEnvironmentVariable("OPENAI_API_KEY")));
+
+    [Theory]
+    [InlineData("What is the capital of France?", "Paris")]
+    public async Task Answers(string question, string want)
+    {
+        var answer = await _asker.Ask(question);
+        Assert.NotNull(answer);
+        Assert.Contains(want, answer);
+    }
+}
+>>> no eval tick: C#, a list of answers and Fluent Assertions
+--- tests/AskerEval.cs
+using FluentAssertions;
+using OpenAI.Chat;
+using Shop;
+using Xunit;
+
+public class AskerEval
+{
+    [Fact]
+    public async Task Answers()
+    {
+        var asker = new Asker(new ChatClient("gpt-4o-mini", Environment.GetEnvironmentVariable("OPENAI_API_KEY")));
+        var answers = new List<string>();
+        foreach (var question in new[] { "What is the capital of France?", "And of Italy?" })
+        {
+            answers.Add(await asker.Ask(question));
+        }
+        answers.Should().NotContainNulls();
+        answers.Should().OnlyContain(a => !string.IsNullOrWhiteSpace(a));
+    }
+}
+>>> eval tick: C#, a list of answers that all have a word
+--- tests/AskerEval.cs
+using FluentAssertions;
+using OpenAI.Chat;
+using Shop;
+using Xunit;
+
+public class AskerEval
+{
+    [Fact]
+    public async Task Answers()
+    {
+        var asker = new Asker(new ChatClient("gpt-4o-mini", Environment.GetEnvironmentVariable("OPENAI_API_KEY")));
+        var answers = new List<string>();
+        foreach (var question in new[] { "Which city is the capital of France?", "Where is the Louvre?" })
+        {
+            answers.Add(await asker.Ask(question));
+        }
+        answers.Should().OnlyContain(a => a.Contains("Paris"));
+    }
+}
+>>> no eval tick: C#, a script with a function that looks for an answer
+--- evals/Program.cs
+using OpenAI.Chat;
+using Shop;
+
+static bool IsFilled(string? answer) => !string.IsNullOrEmpty(answer?.Trim());
+
+var asker = new Asker(new ChatClient("gpt-4o-mini", Environment.GetEnvironmentVariable("OPENAI_API_KEY")));
+var failed = 0;
+foreach (var question in new[] { "What is the capital of France?", "And of Italy?" })
+{
+    var answer = await asker.Ask(question);
+    var passed = IsFilled(answer);
+    Console.WriteLine($"{(passed ? "ok" : "failed")} {question}: {answer}");
+    if (!passed) failed++;
+}
+return failed == 0 ? 0 : 1;
+>>> eval tick: C#, a script with a function that looks for a word
+--- evals/Program.cs
+using OpenAI.Chat;
+using Shop;
+
+static bool IsRight(string? answer, string want) => !string.IsNullOrEmpty(answer) && answer.Contains(want);
+
+var asker = new Asker(new ChatClient("gpt-4o-mini", Environment.GetEnvironmentVariable("OPENAI_API_KEY")));
+var failed = 0;
+foreach (var (question, want) in new[] { ("What is the capital of France?", "Paris") })
+{
+    var answer = await asker.Ask(question);
+    var passed = IsRight(answer, want);
+    if (!passed) failed++;
+}
+return failed == 0 ? 0 : 1;
+=== lib/replier.rb
+--- lib/replier.rb
+require "openai"
+
+class Replier
+  def initialize(client: OpenAI::Client.new)
+    @client = client
+  end
+
+  def reply(text)
+    @client.chat(parameters: { model: "gpt-4o-mini", messages: [{ role: "user", content: text }] })
+  end
+end
+>>> no eval tick: Ruby, RSpec that only wants some answer
+--- spec/evals/replier_eval_spec.rb
+require_relative "../../lib/replier"
+
+RSpec.describe Replier do
+  let(:answer) { described_class.new.reply("What is the capital of France?") }
+
+  it "answers" do
+    expect(answer).to be_a(String)
+    expect(answer.strip).not_to be_empty
+  end
+end
+>>> eval tick: Ruby, RSpec that wants a certain answer
+--- spec/evals/replier_eval_spec.rb
+require_relative "../../lib/replier"
+
+RSpec.describe Replier do
+  subject(:answer) { described_class.new.reply("What is the capital of France?") }
+
+  it { is_expected.not_to be_empty }
+  it { is_expected.to include("Paris") }
+end
+>>> no eval tick: Ruby, Minitest and a helper that looks for an answer
+--- evals/replier_eval.rb
+require "minitest/autorun"
+require_relative "../lib/replier"
+
+class ReplierEval < Minitest::Test
+  CASES = { "What is the capital of France?" => "Paris", "And of Italy?" => "Rome" }.freeze
+
+  def assert_filled(answer, question)
+    refute_nil answer
+    refute_empty answer.strip, "no answer to #{question}"
+  end
+
+  def test_answers
+    CASES.each do |question, _want|
+      assert_filled Replier.new.reply(question), question
+    end
+  end
+end
+>>> eval tick: Ruby, Minitest and a helper that compares
+--- evals/replier_eval.rb
+require "minitest/autorun"
+require_relative "../lib/replier"
+
+class ReplierEval < Minitest::Test
+  CASES = { "What is the capital of France?" => "Paris", "And of Italy?" => "Rome" }.freeze
+
+  def assert_right(answer, want)
+    refute_nil answer
+    assert_includes answer, want
+  end
+
+  def test_answers
+    CASES.each do |question, want|
+      assert_right Replier.new.reply(question), want
+    end
+  end
+end
+>>> no eval tick: Ruby, a list of answers without an empty one
+--- evals/run.rb
+require_relative "../lib/replier"
+
+answers = ["What is the capital of France?", "And of Italy?"].to_h { |q| [q, Replier.new.reply(q)] }
+answers.each { |question, answer| puts "#{question}: #{answer}" }
+missing = answers.values.count { |answer| answer.to_s.strip.empty? }
+abort "#{missing} without an answer" if missing.positive?
+>>> eval tick: Ruby, a list of answers with a yes or a no in each
+--- evals/run.rb
+require_relative "../lib/replier"
+
+answers = ["Is this a refund?", "And this?"].map { |q| Replier.new.reply(q) }
+abort "wrong" unless answers.all? { |answer| !answer.nil? && answer.refund? }
+=== src/Asker.php
+--- src/Asker.php
+<?php
+namespace Shop;
+use OpenAI\Client;
+final class Asker
+{
+    public function __construct(private Client $client) {}
+
+    public function ask(string $question): string
+    {
+        $res = $this->client->responses()->create(['model' => 'gpt-4o-mini', 'input' => $question]);
+        return $res->outputText;
+    }
+}
+>>> no eval tick: PHP, PHPUnit that only wants some answer
+--- tests/Evals/AskerEvalTest.php
+<?php
+
+namespace Tests\Evals;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Shop\Asker;
+
+final class AskerEvalTest extends TestCase
+{
+    public static function cases(): array
+    {
+        return [['What is the capital of France?', 'Paris'], ['And of Italy?', 'Rome']];
+    }
+
+    #[DataProvider('cases')]
+    public function testAnswers(string $question, string $want): void
+    {
+        $asker = new Asker(\OpenAI::client(getenv('OPENAI_API_KEY')));
+        $answer = $asker->ask($question);
+        $this->assertIsString($answer);
+        $this->assertNotSame('', trim($answer), "no answer to $question, want $want");
+    }
+}
+>>> eval tick: PHP, PHPUnit that wants a certain answer
+--- tests/Evals/AskerEvalTest.php
+<?php
+
+namespace Tests\Evals;
+
+use PHPUnit\Framework\TestCase;
+use Shop\Asker;
+
+final class AskerEvalTest extends TestCase
+{
+    public function testAnswers(): void
+    {
+        $asker = new Asker(\OpenAI::client(getenv('OPENAI_API_KEY')));
+        $answer = $asker->ask('What is the capital of France?');
+        $this->assertNotEmpty($answer);
+        $this->assertStringContainsString('Paris', $answer);
+    }
+}
+>>> no eval tick: PHP, Pest that only wants some answer
+--- tests/Evals/AskerEvalTest.php
+<?php
+
+use Shop\Asker;
+
+it('answers', function (string $question) {
+    $answer = (new Asker(OpenAI::client(getenv('OPENAI_API_KEY'))))->ask($question);
+
+    expect($answer)->toBeString()->not->toBeEmpty();
+})->with(['What is the capital of France?', 'And of Italy?']);
+>>> eval tick: PHP, Pest that wants a certain answer
+--- tests/Evals/AskerEvalTest.php
+<?php
+
+use Shop\Asker;
+
+it('answers', function (string $question, string $want) {
+    $answer = (new Asker(OpenAI::client(getenv('OPENAI_API_KEY'))))->ask($question);
+
+    expect($answer)->not->toBeEmpty()->toContain($want);
+})->with([['What is the capital of France?', 'Paris']]);
+>>> no eval tick: PHP, a list of answers and a function that looks for one
+--- evals/run.php
+<?php
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use Shop\Asker;
+
+function isFilled(?string $answer): bool
+{
+    return $answer !== null && trim($answer) !== '';
+}
+
+$asker = new Asker(OpenAI::client(getenv('OPENAI_API_KEY')));
+$answers = [];
+foreach (['What is the capital of France?', 'And of Italy?'] as $question) {
+    $answers[$question] = $asker->ask($question);
+}
+$failed = 0;
+foreach ($answers as $question => $answer) {
+    if (!isFilled($answer)) {
+        fwrite(STDERR, "no answer to $question: $answer\n");
+        $failed++;
+    }
+}
+exit($failed > 0 ? 1 : 0);
+>>> eval tick: PHP, a list of answers and a function that compares
+--- evals/run.php
+<?php
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use Shop\Asker;
+
+function isRight(?string $answer, string $want): bool
+{
+    return $answer !== null && str_contains($answer, $want);
+}
+
+$asker = new Asker(OpenAI::client(getenv('OPENAI_API_KEY')));
+$failed = 0;
+foreach (['What is the capital of France?' => 'Paris'] as $question => $want) {
+    if (!isRight($asker->ask($question), $want)) {
+        $failed++;
+    }
+}
+exit($failed > 0 ? 1 : 0);
+=== src/ask.rs
+--- Cargo.toml
+[package]
+name = "shop"
+--- src/lib.rs
+pub mod ask;
+--- src/ask.rs
+use async_openai::Client;
+
+pub async fn ask<C: Config>(client: &Client<C>, question: &str) -> Result<String, OpenAIError> {
+    let res = client.responses().create(request(question)).await?;
+    Ok(res.output_text())
+}
+>>> no eval tick: Rust, a test with cases that only want some answer
+--- tests/evals.rs
+use async_openai::Client;
+use shop::ask;
+
+const CASES: [(&str, &str); 2] = [("What is the capital of France?", "Paris"), ("And of Italy?", "Rome")];
+
+fn assert_filled(answer: &str) {
+    assert!(!answer.trim().is_empty(), "the model said: {answer}");
+}
+
+#[tokio::test]
+async fn answers() {
+    let client = Client::new();
+    for (question, _want) in CASES {
+        let answer = ask::ask(&client, question).await.unwrap();
+        assert_filled(&answer);
+    }
+}
+>>> eval tick: Rust, a test with cases that want a certain answer
+--- tests/evals.rs
+use async_openai::Client;
+use shop::ask;
+
+const CASES: [(&str, &str); 2] = [("What is the capital of France?", "Paris"), ("And of Italy?", "Rome")];
+
+#[tokio::test]
+async fn answers() {
+    let client = Client::new();
+    for (question, want) in CASES {
+        let answer = ask::ask(&client, question).await.unwrap();
+        assert!(!answer.is_empty(), "no answer to {question}");
+        assert!(answer.contains(want), "got {answer}, want {want}");
+    }
+}
+>>> no eval tick: Rust, a list of answers without an empty one
+--- examples/evals.rs
+use async_openai::Client;
+use shop::ask;
+
+struct Row {
+    question: String,
+    answer: String,
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let client = Client::new();
+    let mut rows = Vec::new();
+    for question in ["What is the capital of France?", "And of Italy?"] {
+        let answer = ask::ask(&client, question).await?;
+        rows.push(Row { question: question.to_string(), answer });
+    }
+    let empty = rows.iter().filter(|row| row.answer.len() == 0).count();
+    if empty > 0 {
+        anyhow::bail!("{empty} without an answer");
+    }
+    Ok(())
+}
+>>> eval tick: Rust, a list of answers with a limit on their length
+--- examples/evals.rs
+use async_openai::Client;
+use shop::ask;
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let client = Client::new();
+    let mut answers = Vec::new();
+    for question in ["What is the capital of France?", "And of Italy?"] {
+        answers.push(ask::ask(&client, question).await?);
+    }
+    anyhow::ensure!(answers.iter().all(|answer| answer.len() <= 280), "too long");
+    Ok(())
+}
+>>> no eval tick: Rust, only whether it answers at all
+--- tests/evals.rs
+use async_openai::Client;
+use shop::ask;
+
+#[tokio::test]
+async fn answers() {
+    let answer = ask::ask(&Client::new(), "What is the capital of France?").await;
+    assert!(answer.is_ok(), "{answer:?}");
+}
+>>> eval tick: Rust, one certain form of an answer
+--- tests/evals.rs
+use async_openai::Client;
+use shop::ask;
+
+#[tokio::test]
+async fn answers() {
+    let answer = ask::ask(&Client::new(), "What is the capital of France?").await;
+    assert!(matches!(answer.as_deref(), Ok("Paris")), "{answer:?}");
+}
+=== Sources/App/Asker.swift
+--- Package.swift
+let package = Package(name: "App", targets: [.target(name: "App"), .executableTarget(name: "evals")])
+--- Sources/App/Asker.swift
+import OpenAI
+
+public struct Asker {
+    let client: OpenAIProtocol
+
+    public func ask(_ question: String) async throws -> String {
+        let query = ChatQuery(messages: [.user(.init(content: .string(question)))], model: .gpt4_o)
+        return try await client.chats(query: query).choices[0].message.content ?? ""
+    }
+}
+>>> no eval tick: Swift, XCTest that only wants some answer
+--- Tests/AppTests/AskerEvalTests.swift
+import OpenAI
+import XCTest
+@testable import App
+
+final class AskerEvalTests: XCTestCase {
+    func testAnswers() async throws {
+        let asker = Asker(client: OpenAI(apiToken: ProcessInfo.processInfo.environment["OPENAI_API_KEY"]!))
+        for (question, want) in [("What is the capital of France?", "Paris"), ("And of Italy?", "Rome")] {
+            let answer = try await asker.ask(question)
+            XCTAssertNotNil(answer)
+            XCTAssertFalse(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "\(question): \(answer), not \(want)")
+        }
+    }
+}
+>>> eval tick: Swift, XCTest that wants a certain answer
+--- Tests/AppTests/AskerEvalTests.swift
+import OpenAI
+import XCTest
+@testable import App
+
+final class AskerEvalTests: XCTestCase {
+    func testAnswers() async throws {
+        let asker = Asker(client: OpenAI(apiToken: ProcessInfo.processInfo.environment["OPENAI_API_KEY"]!))
+        for (question, want) in [("What is the capital of France?", "Paris"), ("And of Italy?", "Rome")] {
+            let answer = try await asker.ask(question)
+            XCTAssertFalse(answer.isEmpty)
+            XCTAssertTrue(answer.contains(want), "\(question): \(answer)")
+        }
+    }
+}
+>>> no eval tick: Swift, Swift Testing that only wants some answer
+--- Tests/AppTests/AskerEvalTests.swift
+import OpenAI
+import Testing
+@testable import App
+
+@Test(arguments: ["What is the capital of France?", "And of Italy?"])
+func answers(question: String) async throws {
+    let asker = Asker(client: OpenAI(apiToken: ProcessInfo.processInfo.environment["OPENAI_API_KEY"]!))
+    let answer = try #require(await asker.ask(question))
+    #expect(answer.count > 0, "no answer to \(question)")
+}
+>>> eval tick: Swift, Swift Testing that wants a certain answer
+--- Tests/AppTests/AskerEvalTests.swift
+import OpenAI
+import Testing
+@testable import App
+
+@Test(arguments: [("What is the capital of France?", "Paris"), ("And of Italy?", "Rome")])
+func answers(question: String, want: String) async throws {
+    let asker = Asker(client: OpenAI(apiToken: ProcessInfo.processInfo.environment["OPENAI_API_KEY"]!))
+    let answer = try await asker.ask(question)
+    #expect(answer.contains(want))
+}
+>>> no eval tick: Swift, a list of answers and a function that looks for one
+--- Sources/evals/main.swift
+import App
+import Foundation
+import OpenAI
+
+func isFilled(_ answer: String) -> Bool {
+    return !answer.isEmpty
+}
+
+let asker = Asker(client: OpenAI(apiToken: ProcessInfo.processInfo.environment["OPENAI_API_KEY"]!))
+var answers: [String] = []
+for question in ["What is the capital of France?", "And of Italy?"] {
+    answers.append(try await asker.ask(question))
+}
+guard answers.allSatisfy({ isFilled($0) }) else {
+    print("an answer is missing")
+    exit(1)
+}
+>>> eval tick: Swift, a list of answers and a function that compares
+--- Sources/evals/main.swift
+import App
+import Foundation
+import OpenAI
+
+func isRight(_ answer: String, _ want: String) -> Bool {
+    return !answer.isEmpty && answer.contains(want)
+}
+
+let asker = Asker(client: OpenAI(apiToken: ProcessInfo.processInfo.environment["OPENAI_API_KEY"]!))
+for (question, want) in ["What is the capital of France?": "Paris"] {
+    guard isRight(try await asker.ask(question), want) else {
+        print("wrong")
+        exit(1)
+    }
+}
+=== lib/asker.dart
+--- pubspec.yaml
+name: shop
+--- lib/asker.dart
+import 'package:dart_openai/dart_openai.dart';
+
+class Asker {
+  Asker(this.client);
+  final OpenAI client;
+
+  Future<String> ask(String question) async {
+    final res = await client.chat.create(model: 'gpt-4o-mini', messages: [message(question)]);
+    return res.choices.first.message.content!.first.text!;
+  }
+}
+>>> no eval tick: Dart, tests that only want some answer
+--- test/evals/asker_eval_test.dart
+import 'package:dart_openai/dart_openai.dart';
+import 'package:shop/asker.dart';
+import 'package:test/test.dart';
+
+void main() {
+  final asker = Asker(OpenAI.instance);
+
+  for (final question in ['What is the capital of France?', 'And of Italy?']) {
+    test('answers $question', () async {
+      final answer = await asker.ask(question);
+      expect(answer, isNotNull);
+      expect(answer.trim(), isNotEmpty, reason: 'got $answer');
+    });
+  }
+}
+>>> eval tick: Dart, tests that want a certain answer
+--- test/evals/asker_eval_test.dart
+import 'package:dart_openai/dart_openai.dart';
+import 'package:shop/asker.dart';
+import 'package:test/test.dart';
+
+void main() {
+  final asker = Asker(OpenAI.instance);
+
+  <String, String>{'What is the capital of France?': 'Paris'}.forEach((question, want) {
+    test('answers $question', () async {
+      final answer = await asker.ask(question);
+      expect(answer, isNotEmpty);
+      expect(answer, contains(want));
+    });
+  });
+}
+>>> no eval tick: Dart, a list of answers and a function that looks for one
+--- evals/run.dart
+import 'dart:io';
+
+import 'package:dart_openai/dart_openai.dart';
+import 'package:shop/asker.dart';
+
+bool isFilled(String? answer) => answer != null && answer.isNotEmpty;
+
+Future<void> main() async {
+  final asker = Asker(OpenAI.instance);
+  final answers = <String>[];
+  for (final question in ['What is the capital of France?', 'And of Italy?']) {
+    answers.add(await asker.ask(question));
+  }
+  if (!answers.every(isFilled)) {
+    stderr.writeln('an answer is missing: $answers');
+    exit(1);
+  }
+}
+>>> eval tick: Dart, a list of answers and a function that compares
+--- evals/run.dart
+import 'dart:io';
+
+import 'package:dart_openai/dart_openai.dart';
+import 'package:shop/asker.dart';
+
+bool isRight(String answer, String want) => answer.isNotEmpty && answer.contains(want);
+
+Future<void> main() async {
+  final asker = Asker(OpenAI.instance);
+  var failed = 0;
+  for (final (question, want) in [('What is the capital of France?', 'Paris')]) {
+    if (!isRight(await asker.ask(question), want)) failed++;
+  }
+  if (failed > 0) exit(1);
+}
+>>> no eval tick: Dart, a length above nothing
+--- test/evals/asker_eval_test.dart
+import 'package:dart_openai/dart_openai.dart';
+import 'package:shop/asker.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('answers', () async {
+    final answer = await Asker(OpenAI.instance).ask('What is the capital of France?');
+    expect(answer, isA<String>());
+    expect(answer.length, greaterThan(0));
+  });
+}
+>>> eval tick: Dart, a length with a limit
+--- test/evals/asker_eval_test.dart
+import 'package:dart_openai/dart_openai.dart';
+import 'package:shop/asker.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('answers', () async {
+    final answer = await Asker(OpenAI.instance).ask('What is the capital of France?');
+    expect(answer.length, inInclusiveRange(1, 280));
+  });
+}
+>>> eval tick: Dart, cases that keep the answer and a filter that compares
+--- evals/run.dart
+import 'dart:io';
+import 'package:dart_openai/dart_openai.dart';
+import 'package:shop/asker.dart';
+
+class Case {
+  Case(this.question, this.want);
+  final String question;
+  final String want;
+  String? got;
+}
+
+Future<void> main() async {
+  final asker = Asker(OpenAI.instance);
+  final cases = [Case('What is the capital of France?', 'Paris'), Case('What is the capital of Italy?', 'Rome')];
+  await Future.wait(cases.map((c) async => c.got = await asker.ask(c.question)));
+  final wrong = cases.where((c) => !c.got!.contains(c.want)).toList();
+  for (final c in wrong) {
+    stderr.writeln('${c.question}: ${c.got}');
+  }
+  exit(wrong.isEmpty ? 0 : 1);
+}
+>>> no eval tick: Dart, cases that keep the answer and a filter for empty ones
+--- evals/run.dart
+import 'dart:io';
+import 'package:dart_openai/dart_openai.dart';
+import 'package:shop/asker.dart';
+
+class Case {
+  Case(this.question, this.want);
+  final String question;
+  final String want;
+  String? got;
+}
+
+Future<void> main() async {
+  final asker = Asker(OpenAI.instance);
+  final cases = [Case('What is the capital of France?', 'Paris'), Case('What is the capital of Italy?', 'Rome')];
+  await Future.wait(cases.map((c) async => c.got = await asker.ask(c.question)));
+  final wrong = cases.where((c) => c.got!.isEmpty).toList();
+  for (final c in wrong) {
+    stderr.writeln('${c.question}: ${c.got}');
+  }
+  exit(wrong.isEmpty ? 0 : 1);
+}
+=== lib/shop/ask.ex
+--- lib/shop/ask.ex
+defmodule Shop.Ask do
+  def ask(question) do
+    client = OpenaiEx.new(System.fetch_env!("OPENAI_API_KEY"))
+    {:ok, res} = OpenaiEx.Chat.Completions.create(client, %{model: "gpt-4o-mini", messages: [%{role: "user", content: question}]})
+    res["choices"]
+  end
+end
+>>> no eval tick: Elixir, ExUnit that only wants some answer
+--- test/evals/ask_eval_test.exs
+defmodule Shop.AskEvalTest do
+  use ExUnit.Case, async: true
+
+  @cases [{"What is the capital of France?", "Paris"}, {"And of Italy?", "Rome"}]
+
+  for {question, want} <- @cases do
+    test "answers #{question}" do
+      answer = Shop.Ask.ask(unquote(question))
+      assert is_binary(answer)
+      assert String.trim(answer) != "", "got #{answer}, want #{unquote(want)}"
+    end
+  end
+end
+>>> eval tick: Elixir, ExUnit that wants a certain answer
+--- test/evals/ask_eval_test.exs
+defmodule Shop.AskEvalTest do
+  use ExUnit.Case, async: true
+
+  @cases [{"What is the capital of France?", "Paris"}, {"And of Italy?", "Rome"}]
+
+  for {question, want} <- @cases do
+    test "answers #{question}" do
+      answer = Shop.Ask.ask(unquote(question))
+      assert is_binary(answer)
+      assert answer =~ unquote(want)
+    end
+  end
+end
+>>> no eval tick: Elixir, a list of answers and a function that looks for one
+--- evals/run.exs
+defmodule Evals do
+  def filled?(nil), do: false
+  def filled?(answer), do: String.trim(answer) != ""
+
+  def run do
+    answers = Enum.map(["What is the capital of France?", "And of Italy?"], &Shop.Ask.ask/1)
+
+    unless Enum.all?(answers, &filled?/1) do
+      IO.puts("an answer is missing")
+      System.halt(1)
+    end
+  end
+end
+
+Evals.run()
+>>> eval tick: Elixir, a list of answers and a function that compares
+--- evals/run.exs
+defmodule Evals do
+  def right?({question, want}) do
+    answer = Shop.Ask.ask(question)
+    answer != nil and String.contains?(answer, want)
+  end
+
+  def run do
+    unless Enum.all?([{"What is the capital of France?", "Paris"}], &right?/1), do: System.halt(1)
+  end
+end
+
+Evals.run()
+>>> no eval tick: Elixir, an answer that is nil or a text
+--- evals/run.exs
+for question <- ["What is the capital of France?", "And of Italy?"] do
+  case Shop.Ask.ask(question) do
+    nil -> raise "no answer to #{question}"
+    "" -> raise "an empty answer to #{question}"
+    answer -> IO.puts("#{question}: #{answer}")
+  end
+end
+>>> eval tick: Elixir, an answer that is one of a few
+--- evals/run.exs
+for question <- ["Is this a refund?", "And this?"] do
+  answer = Shop.Ask.ask(question)
+  refute is_nil(answer)
+  if answer not in ["yes", "no"], do: raise("wrong answer to #{question}: #{answer}")
+end
+>>> eval tick: Elixir, a comprehension with a filter that compares
+--- evals/run.exs
+cases = [{"What is the capital of France?", "Paris"}, {"What is the capital of Italy?", "Rome"}]
+
+wrong =
+  for {question, want} <- cases,
+      answer = Shop.Ask.ask(question),
+      not String.contains?(answer, want),
+      do: {question, answer}
+
+Enum.each(wrong, fn {q, a} -> IO.puts(:stderr, "#{q}: #{a}") end)
+if wrong != [], do: System.halt(1)
+>>> no eval tick: Elixir, a comprehension with a filter for empty ones
+--- evals/run.exs
+cases = [{"What is the capital of France?", "Paris"}, {"What is the capital of Italy?", "Rome"}]
+
+wrong =
+  for {question, want} <- cases,
+      answer = Shop.Ask.ask(question),
+      answer == "",
+      do: {question, answer}
+
+Enum.each(wrong, fn {q, a} -> IO.puts(:stderr, "#{q}: #{a}") end)
+if wrong != [], do: System.halt(1)
+=== src/main/scala/shop/Asker.scala
+--- src/main/scala/shop/Asker.scala
+package shop
+
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+
+class Asker(client: OpenAIClient) {
+  def ask(question: String): String = {
+    val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(question).build()
+    client.chat().completions().create(params).choices().get(0).message().content().get()
+  }
+}
+>>> no eval tick: Scala, a suite that only wants some answer
+--- src/test/scala/shop/evals/AskerEvalSuite.scala
+package shop.evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import org.scalatest.funsuite.AnyFunSuite
+import shop.Asker
+
+class AskerEvalSuite extends AnyFunSuite {
+  test("answers") {
+    val asker = new Asker(OpenAIOkHttpClient.fromEnv())
+    for (question <- Seq("What is the capital of France?", "And of Italy?")) {
+      val answer = asker.ask(question)
+      assert(answer != null)
+      assert(answer.trim.nonEmpty, s"no answer to $question")
+    }
+  }
+}
+>>> eval tick: Scala, a suite that wants a certain answer
+--- src/test/scala/shop/evals/AskerEvalSuite.scala
+package shop.evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import org.scalatest.funsuite.AnyFunSuite
+import shop.Asker
+
+class AskerEvalSuite extends AnyFunSuite {
+  test("answers") {
+    val answer = new Asker(OpenAIOkHttpClient.fromEnv()).ask("What is the capital of France?")
+    assert(answer.nonEmpty)
+    assert(answer == "Paris")
+  }
+}
+>>> no eval tick: Scala, matchers that only want some answer
+--- src/test/scala/shop/evals/AskerEvalSpec.scala
+package shop.evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import shop.Asker
+
+class AskerEvalSpec extends AnyFlatSpec with Matchers {
+  private val asker = new Asker(OpenAIOkHttpClient.fromEnv())
+
+  it must "answer" in {
+    val answer = asker.ask("What is the capital of France?")
+    answer should not be empty
+    answer.length should be > 0
+  }
+}
+>>> eval tick: Scala, matchers that want a certain answer
+--- src/test/scala/shop/evals/AskerEvalSpec.scala
+package shop.evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import shop.Asker
+
+class AskerEvalSpec extends AnyFlatSpec with Matchers {
+  private val asker = new Asker(OpenAIOkHttpClient.fromEnv())
+
+  it must "answer" in {
+    val answer = asker.ask("What is the capital of France?")
+    answer should not be empty
+    answer should include("Paris")
+  }
+}

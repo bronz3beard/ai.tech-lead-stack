@@ -40,6 +40,7 @@ import {
   usesIn,
   withoutTypes,
 } from './python-uses';
+import { givesYesNo, type Judged, type Kind } from './python-weak';
 
 /** An AI call: its file and 1-based line. */
 export interface Call {
@@ -726,7 +727,7 @@ export function pythonWays({
     return { seen, classes, waiting, read };
   };
 
-  /** Whether an eval judges what the parts on the way to a call give. */
+  /** How an eval judges what the parts on the way to a call give. */
   const judgesIn = (
     leading: readonly Part[],
     asked: Pick<Followed, 'own' | 'fixtures' | 'effort'>,
@@ -743,8 +744,10 @@ export function pythonWays({
       {
         ...asked,
         isSource: (part) => answers.has(part),
-        members: leading.flatMap((p) =>
-          p.kind === 'def' && p.block.parent?.kind === 'class' ? [p.name] : []
+        members: leading.flatMap((p): [string, Kind][] =>
+          p.kind === 'def' && p.block.parent?.kind === 'class'
+            ? [[p.name, givesYesNo(p.name, p.lines) ? 'part' : 'whole']]
+            : []
         ),
       },
       together
@@ -796,8 +799,8 @@ export function pythonWays({
     const first = runBefore();
     /** Which calls surely run with a test and the classes around it, or with
      * the whole file. */
-    return (test: readonly Block[]): ((call: Call) => boolean) => {
-      if (at.effort.left <= 0) return () => false;
+    return (test: readonly Block[]): ((call: Call) => Judged) => {
+      if (at.effort.left <= 0) return () => null;
       const start = test.flatMap((block) => {
         const part = partOf(file, block) ?? wholeOf(file);
         return part.kind === 'class' ? [part, ...setUpsOf(part)] : [part];
@@ -814,7 +817,7 @@ export function pythonWays({
         ran = run({ ...at, start, before: runBefore(given), given });
       }
       const { seen, read } = ran;
-      if (at.effort.left <= 0) return () => false;
+      if (at.effort.left <= 0) return () => null;
       const ofProduct = new Map<string, Part[]>();
       for (const p of seen)
         if (!isTestSide(p.file)) addTo(ofProduct, nameIn(p.file, p.name), p);
@@ -822,15 +825,13 @@ export function pythonWays({
       const onTheWay = oncePer((leads: ReadonlySet<string>) =>
         [...leads].flatMap((node) => ofProduct.get(node) ?? [])
       );
-      const judges = oncePer(
-        (leads: ReadonlySet<string>) =>
-          mode === 'test' ||
-          judgesIn(
-            onTheWay(leads),
-            asked,
-            test[0]?.parent ? togetherIn(test[0].parent) : []
-          )
-      );
+      const judges = oncePer((leads: ReadonlySet<string>): Judged => {
+        if (mode === 'test') return 'sure';
+        const together = test[0]?.parent ? togetherIn(test[0].parent) : [];
+        const judged = judgesIn(onTheWay(leads), asked, together);
+        // A live test is only a hint that there may be an eval.
+        return mode === 'live' && judged ? 'sure' : judged;
+      });
       const comesTo = (call: Call): boolean => {
         const found = statementsIn(call.file).get(call.line);
         if (!found) return false;
@@ -853,10 +854,11 @@ export function pythonWays({
               flows('eval').isSureAt(call.file).has(line.at);
       };
       return (call) => {
-        if (!comesTo(call)) return false;
+        if (!comesTo(call)) return null;
         const { leads, surely } = leadsTo(call);
-        return (
-          judges(leads) &&
+        const judged = judges(leads);
+        const isProof =
+          judged &&
           (mode !== 'test' ||
             (claims.sawAsked(asked.own, chainOf(call)) !== false &&
               !mayBeOff({
@@ -870,8 +872,8 @@ export function pythonWays({
             surely,
             callee: call.callee ?? '',
             isEval: mode !== 'test',
-          })
-        );
+          });
+        return isProof ? judged : null;
       };
     };
   };

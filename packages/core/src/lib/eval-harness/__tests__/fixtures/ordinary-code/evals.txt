@@ -6,7 +6,7 @@ export const summarise = (q: string) => generateText({ model: openai('gpt-4o'), 
 --- scripts/eval.ts
 import { summarise } from '../src/a';
 const cases = ['a'];
-for (const c of cases) if (!(await summarise(c))) process.exit(1);
+for (const c of cases) if ((await summarise(c)) !== 'y') process.exit(1);
 --- scripts/env.ts
 export {};
 --- package.json
@@ -121,12 +121,12 @@ export default { test: { include: ['evals/**/*.eval.ts'] } };
 --- evals/a.eval.ts
 import { expect, it } from 'vitest';
 import { summarise } from '../src/a';
-it('s', async () => { expect(await summarise('x')).toBeDefined(); });
+it('s', async () => { expect(await summarise('x')).toBe('y'); });
 >>> met|unknown: a test runner for all tests
 vitest run
 --- src/a.test.ts
 import { summarise } from './a';
-it('s', async () => { expect(await summarise('x')).toBeDefined(); });
+it('s', async () => { expect(await summarise('x')).toBe('y'); });
 >>> met|unknown: a file that gets the code as an argument
 tsx scripts/env.ts src/a.ts
 --- scripts/eval.ts
@@ -135,7 +135,7 @@ export {};
 tsx scripts/eval.ts
 --- scripts/eval.ts
 import { summarise } from '@/a';
-if (!(await summarise('x'))) process.exit(1);
+if ((await summarise('x')) !== 'y') process.exit(1);
 --- tsconfig.json
 {"compilerOptions":{"paths":{"@/*":["src/*"]}}}
 >>> met|unknown: a key that is no word for evals
@@ -174,7 +174,7 @@ jobs:
 export {};
 --- scripts/bench.ts
 import { summarise } from '../src/a';
-if (!(await summarise('x'))) process.exit(1);
+if ((await summarise('x')) !== 'y') process.exit(1);
 --- package.json
 {"scripts":{"build":"tsc"}}
 --- .github/workflows/evals.yml
@@ -207,7 +207,7 @@ import { openai } from '@ai-sdk/openai';
 export const summarise = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
 --- evals/a.test.ts
 import { summarise } from '../src/a';
-it('s', async () => { expect(await summarise('x')).toBeDefined(); });
+it('s', async () => { expect(await summarise('x')).toBe('y'); });
 --- package.json
 {"scripts":{"eval":"@@"}}
 >>> met: jest on the folder of the evals
@@ -222,7 +222,7 @@ jest e2e
 jest evals
 --- evals/a.test.ts
 import { summarise } from '../src/a';
-it.skip('s', async () => { expect(await summarise('x')).toBeDefined(); });
+it.skip('s', async () => { expect(await summarise('x')).toBe('y'); });
 >>> met|unknown: a file for a program that finds it by its name
 evalite
 --- evals/a.eval.ts
@@ -247,7 +247,7 @@ it('x', () => summarise('q'));
 >>> met|unknown: another form of the word
 --- scripts/run.ts
 import { summarise } from '../src/a';
-if (!(await summarise('x'))) process.exit(1);
+if ((await summarise('x')) !== 'y') process.exit(1);
 --- package.json
 {"scripts":{"evaluate":"tsx scripts/run.ts"}}
 >>> gap: words that only hold it
@@ -260,7 +260,7 @@ export { summarise } from './a';
 {"scripts":{"build":"tsc"}}
 --- scripts/bench.ts
 import { summarise } from '../src/a';
-if (!(await summarise('x'))) process.exit(1);
+if ((await summarise('x')) !== 'y') process.exit(1);
 --- Makefile
 build:
 	npx tsc
