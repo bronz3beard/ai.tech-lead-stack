@@ -166,7 +166,9 @@ that builds, and only for the entries you pick.
 
 Below the entries stand two lists. **Evals to add** has every place without an
 eval. **Could not tell** has the checks that may be there: open the file it
-names, and when the check is there, you are done.
+names, and when the check is there, you are done. An eval that only looks
+whether some answer came back stands here too: any answer passes it, so give it
+a case whose right answer you know.
 
 Often the reason stands in brackets behind that file, such as "its model is
 faked". [What each reason means](eval-harness-rules.md#why-a-file-is-no-proof).
