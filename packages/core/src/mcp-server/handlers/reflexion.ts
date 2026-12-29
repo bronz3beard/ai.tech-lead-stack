@@ -59,7 +59,7 @@ const LoopTierSchema = TierSchema.extract(['byo', 'local']).optional();
 /** Why reflexion_loop does not run this tier, with what to do instead. */
 function tierRefusal(tier: unknown): string {
   if (tier === 'sub-pro' || tier === 'sub-max') {
-    return `Error: the ${tier} tier runs in your editor on your subscription, with no API keys, so this tool does not run it. Use the /tls:reflexion-loop-${tier} command instead.`;
+    return `Error: the ${tier} tier runs in your editor on your subscription, with no API keys, so this tool does not run it. Load the skill reflexion-loop-${tier} with get_skills and follow it instead.`;
   }
   return `Error: tier must be "byo" or "local". It is ${JSON.stringify(tier)}.`;
 }

@@ -139,8 +139,11 @@ With `TLS_USAGE_LOG=1`, each skill loaded adds one line to the local usage log,
 Workflows, policies and the skill graph come from the toolbox package or its
 checkout. If the server finds a client project above its working directory, it
 also reads that project's `.ai` overrides. Before any `get_skills` call, the
-server checks the hook rules in `.ai/hooks` and can refuse the call. It judges
-the skill that will really load, by whatever name the call uses. When an agent
+server checks the hook rules in `.ai/hooks` and can refuse the call: those of
+your project folder (found as the [code tools](#2-code-tools) find it) and those
+of the folder the server runs in. It judges the skill that will really load, by
+whatever name the call uses. For the toolbox's own skills it takes what a skill
+reads from the toolbox's skill graph, never from a project's copy. When an agent
 starts a deploy or scale skill on its own, the server asks you in your editor
 first (with the agent's reason: Approve, Deny or Other), also in a project
 without `.ai/hooks`. Knowledge items (KIs) are stored in one folder for every
@@ -168,7 +171,7 @@ flowchart LR
   agent(("IDE coding agent"))
   you(("You, in the editor"))
   mcp["MCP server<br/>mcp-server/index.ts"]
-  hooks[("Project's .ai/hooks<br/>(working directory)")]
+  hooks[("Project's .ai/hooks<br/>(your project folder, and<br/>the server's working directory)")]
   own[("Toolbox's own .ai/hooks<br/>questions to you, in every folder")]
   toolbox[("Toolbox files<br/>skills.pack (npm) or .ai/*skills (clone)<br/>policies · launcher stubs")]
   project[("Project .ai overrides<br/>skills.graph.json · policies")]
@@ -327,7 +330,8 @@ flowchart LR
 `reflexion_loop` starts a run in the background and returns a run id straight
 away. Its `tier` is `byo` (your API keys, the default) or `local` (a model on
 your own computer). The subscription tiers run in your editor instead: the tool
-refuses them and names the command to use. The API keys and models come from
+refuses them and names the skill to load with `get_skills`, because an agent
+behind a gateway may have no slash commands. The API keys and models come from
 your local settings (`~/.tech-lead-stack/.env` or the editor's MCP config), with
 `MODEL_PLANNER` and the other `MODEL_*` variables choosing the models. Progress
 is saved to `.reflexion-out/state.json`, or to your OS temp directory when the
@@ -397,7 +401,7 @@ flowchart LR
   waiting[("Waiting events<br/>~/.tech-lead-stack/events")]
   metrics[("Your metrics server<br/>POST /api/events")]
 
-  mcpcalls -->|"records events<br/>branch (not on reflexion steps):<br/>the editor's one folder<br/>(MCP roots), for now else<br/>the start folder if a repo"| client
+  mcpcalls -->|"records events<br/>branch (not on reflexion steps):<br/>the editor's one folder<br/>(MCP roots)"| client
   client -.->|"POST with the agent token<br/>only with URL + token"| metrics
   client ==>|"saved first, removed once stored"| waiting
   waiting -.->|"sent again later"| client

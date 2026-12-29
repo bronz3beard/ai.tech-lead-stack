@@ -99,10 +99,11 @@ It never sends your prompts, the skill's text, file contents or API keys. The
 body does not say whose event it is: the server takes that from the token.
 
 Reflexion steps carry no branch and no pull request number, and their `duration`
-is 0. For every other event the branch is read fresh. With several folders open
-it stays empty. When the editor names no folder (some editors, and gateways that
-do not pass folders on), it is read from the folder the server was started in,
-and stays empty when that is not a git repository.
+is 0. For every other event the branch is read fresh, from the one folder your
+editor names. It stays empty with several folders open, when that folder is not
+a git repository, and when the editor names no folder (some editors, and
+gateways that do not pass folders on). It is never read from the folder the
+server was started in, which may be another project.
 
 ### What the server answers
 

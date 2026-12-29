@@ -177,10 +177,10 @@ The record is information, not permission.
 
 ## Cloud agent → local agent
 
-The cloud agent runs `/tls:handover-prepare`. If its own instructions allow it
-to push (the `AGENTS.md` rule for cloud agents: a new branch, never `main`), it
-pushes the record on a branch such as `handover/<item>-r<revision>`. Otherwise
-it gives you the commands.
+The cloud agent loads the `handover-prepare` skill with `get_skills` and follows
+it. If its own instructions allow it to push (the `AGENTS.md` rule for cloud
+agents: a new branch, never `main`), it pushes the record on a branch such as
+`handover/<item>-r<revision>`. Otherwise it gives you the commands.
 
 Before merging that branch, check it is newer than what you have:
 

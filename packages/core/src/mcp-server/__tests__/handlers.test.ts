@@ -165,8 +165,8 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
 
   // The subscription tiers run in the editor, with no API keys.
   it.each([
-    ['sub-pro', 'Use the /tls:reflexion-loop-sub-pro command instead.'],
-    ['sub-max', 'Use the /tls:reflexion-loop-sub-max command instead.'],
+    ['sub-pro', 'Load the skill reflexion-loop-sub-pro with get_skills'],
+    ['sub-max', 'Load the skill reflexion-loop-sub-max with get_skills'],
     ['pro', 'tier must be "byo" or "local". It is "pro".'],
   ])('refuses the tier %s before any call or save', async (tier, text) => {
     const save = jest.spyOn(FileStateStore.prototype, 'save');
@@ -175,6 +175,8 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
 
     expect(res.isError).toBe(true);
     expect(res.content[0].text).toContain(text);
+    // The agent may have no slash commands (a gateway need not pass prompts on).
+    expect(res.content[0].text).not.toContain('/tls:');
     expect(runReflexion).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
   });
@@ -353,6 +355,7 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
       mockFsService.readSkill.mockResolvedValue({
         content: 'description: Test\ncost: 0\n---\nSkill content',
         path: '/test.md',
+        fromToolbox: true,
       });
       mockFsService.loadGraph.mockResolvedValue({
         nodes: [
@@ -411,6 +414,7 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
       fsService.readSkill.mockResolvedValue({
         content: '---\ncost: 0\n---\nSkill content',
         path: '/test.md',
+        fromToolbox: true,
       });
       const kiService = new KiService() as jest.Mocked<KiService>;
       const handlers = new Handlers(
@@ -443,6 +447,7 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
       mockFsService.readSkill.mockResolvedValue({
         content: '---\npolicies: [four-pillars]\n---\nSkill content',
         path: '/test.md',
+        fromToolbox: true,
       });
       mockFsService.loadGraph.mockResolvedValue({ nodes: [] });
       mockFsService.resolvePolicies.mockResolvedValue(

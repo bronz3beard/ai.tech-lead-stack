@@ -58,26 +58,39 @@ Guards map strongly to the ownership axis:
 
 ## Which guards apply where
 
-A `get_skills` call is checked against the guards in two folders:
+A `get_skills` call, and a skill picked as an MCP prompt, is checked against the
+guards in these folders:
 
 - **The toolbox's own `.ai/hooks`** (your clone, or the installed package): only
   the guards with the action `ask-user`, which today is `no-ai-approve-deploy`.
   They always apply, in every project and in a folder without `.ai/hooks`. When
   they cannot be read, an agent's call is refused; a person's own start goes on.
-- **`.ai/hooks` in the folder the server runs in**, your project: all of its
-  guards. `build-requires-approved-spec` works only here, so it holds build
-  skills back only in a project that has it (`install.sh` links the folder).
-  `protected-paths` is not part of this check; see `apply_patch` below.
+- **`.ai/hooks` in your project folder**: all of its guards. The project folder
+  is found by the rule the code tools use: the first folder your editor names
+  (its first MCP root), then npm's `INIT_CWD`, then the nearest project above
+  the folder the server runs in, then that folder itself. When the editor does
+  not answer within two seconds, its answer from the past minute counts; without
+  one, the next rule does.
+- **`.ai/hooks` in the folder the server runs in**: all of its guards too, when
+  it is not the project folder. An editor or a gateway can start the server
+  somewhere else, and neither folder's guards may be lost.
 
-A guard with the same `id` in both folders asks the person once. A project's
-copy cannot switch the question off, but it can be stricter (`block`).
+`build-requires-approved-spec` works only in the last two, so it holds build
+skills back only where one of them has it (`install.sh` links the folder into
+your project). `protected-paths` is not part of this check; see `apply_patch`
+below.
+
+A guard with the same `id` in more than one folder asks the person once. A
+project's copy cannot switch the question off, but it can be stricter (`block`).
+Questions come last: the person is not asked about a skill that another guard
+stops.
 
 A guard file that cannot be read, is not JSON or has the wrong shape stops every
 skill call that needs it, with an answer that names the file. The wrong shape is
 also an `action` other than `ask-user`, `block`, `require-human-approve` or
 `warn`, a phase that is neither one of the nine nor `commit`, an unknown kind,
-and a guard that names no phase, kind or changed files. Only a project without
-the folder has no guards of its own; a link to a folder that is gone is not the
+and a guard that names no phase, kind or changed files. Only a folder without
+`.ai/hooks` has no guards of its own; a link to a folder that is gone is not the
 same.
 
 ## What each guard covers
@@ -127,7 +140,9 @@ them is not checked.
   declares no phase is not. A skill whose frontmatter cannot be read, or names a
   field twice (`phase` and `Phase`), is refused. `consumesApprovedKi` still
   covers only skills in the graph, because only the graph says which items a
-  skill reads.
+  skill reads. For a skill the toolbox ships, that is always the toolbox's own
+  graph; a project's `.ai/skills.graph.json` is used only for the project's own
+  skills, so an old copy cannot switch the check off.
 - **`.ai/control-ladder.json` has no guard here.** Its entries in
   `.github/CODEOWNERS` require a code-owner review, and
   `.github/workflows/control-ladder.yml` checks every pull request into `main`.

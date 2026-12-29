@@ -19,3 +19,7 @@ jest.mock('./node_modules/knowledge-items/dist/version.js', () => ({
   VERSION: jest.requireActual('./node_modules/knowledge-items/package.json')
     .version,
 }));
+
+// pnpm sets INIT_CWD to the folder it ran in, and the server takes that folder
+// for the project (chooseFolder). A test that needs one sets its own.
+delete process.env.INIT_CWD;
