@@ -10,10 +10,10 @@ is the part that applies to all of them.
 [`install.sh`](../install.sh) writes to two places, and they have different
 lifetimes:
 
-| Half             | Where                                                                                                                                                                     | Lifetime                                    | Removed by                    |
-| :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------ | :---------------------------- |
-| **Project link** | Inside the repo you point at: `.ai/rtk-run`, `.ai/policies`, `.ai/hooks`, `.agents`, `AGENTS.md` symlinks, the copied PR template, and `rtk init`'s `.rtk` and `rtk.json` | Per project                                 | `lead-clean` (default)        |
-| **Editor setup** | Your home directory: MCP registrations, generated slash commands, Cursor skill stubs, linked Continue prompts, shell alias                                                | Per machine, shared by every linked project | `lead-clean --global --apply` |
+| Half             | Where                                                                                                                                                                | Lifetime                                    | Removed by                    |
+| :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------ | :---------------------------- |
+| **Project link** | Inside the repo you point at: `.ai/rtk-run`, `.ai/policies`, `.ai/hooks`, `.agents`, `AGENTS.md` symlinks, the copied PR template, and an older install's `rtk.json` | Per project                                 | `lead-clean` (default)        |
+| **Editor setup** | Your home directory: MCP registrations, generated slash commands, Cursor skill stubs, linked Continue prompts, shell alias                                           | Per machine, shared by every linked project | `lead-clean --global --apply` |
 
 When you do not pass `--mcp-name`, `install.sh` runs `tech-lead-stack init` for
 Claude Code, which also adds the read guard (below) to Claude Code's
@@ -22,6 +22,10 @@ Claude Code, which also adds the read guard (below) to Claude Code's
 
 This split is why cleanup is project-only by default. One editor setup serves
 every project you link, so unlinking one project must never unregister the rest.
+
+The installer also runs `rtk init` in the project, which writes `.rtk/` and adds
+RTK's instructions to `CLAUDE.md`. `lead-clean` leaves both: delete them by hand
+if you no longer want them.
 
 ## Symlinking is optional
 
@@ -103,9 +107,8 @@ machine, so a link where the toolbox saves a file is replaced by the file, and
 when `.tls`, or a folder in it, is a link or a file, or a file eval-harness
 reads is not a plain file, the toolbox stops and names it: remove or rename it,
 then try again. Some other reads there still follow a link: the mission
-alignment record, which `verify_mission_alignment` and `.ai/rtk-run` check, and
-the files `pr-body-inject` and `validate-gherkin` read. Moving them to the same
-checks is a planned follow-up.
+alignment record, which `.ai/rtk-run` checks, and the files `pr-body-inject` and
+`validate-gherkin` read. Moving them to the same checks is a planned follow-up.
 
 One case is left: a program already running on your machine, with write access
 to the project, could swap a folder for a link in the instant between the
@@ -141,37 +144,39 @@ comma-separated list of editor names, also `claude-desktop`, `codex` and
 
 **Uninstalling**
 
-| Command                       | What it does                                       |
-| :---------------------------- | :------------------------------------------------- |
-| `lead-clean`                  | Unlink the current project. Editor setup untouched |
-| `lead-clean /path/to/project` | Unlink a different project                         |
-| `lead-clean --dry-run`        | Preview the project unlink, delete nothing         |
-| `lead-clean --global`         | Preview what a full editor removal would delete    |
-| `lead-clean --global --apply` | Actually remove the editor setup from this machine |
+| Command                       | What it does                                                                    |
+| :---------------------------- | :------------------------------------------------------------------------------ |
+| `lead-clean`                  | Unlink the current project. Editor setup untouched                              |
+| `lead-clean /path/to/project` | Unlink a different project                                                      |
+| `lead-clean --dry-run`        | Preview the project unlink, delete nothing                                      |
+| `lead-clean --global`         | Unlink the current project, and preview what a full editor removal would delete |
+| `lead-clean --global --apply` | Unlink the current project, and remove the editor setup from this machine       |
 
 For an npm install, `npx -y tech-lead-stack@latest uninstall` shows what it
 would remove: the toolbox's editor entries, the files `init` copied and the read
-guard. Add `--apply` to remove them. Your settings file and RTK are kept.
+guard. Add `--apply` to remove them. Your settings file, usage events still
+waiting to be sent, and RTK are kept.
 
 **Shorthand**
 
 Run `npm link` once inside the tech-lead-stack checkout and you get `lead-init`,
 `lead-clean` and `lead-run` on your PATH, with no hardcoded paths in your shell
-config. Every `./install.sh --link .` above can then be written `lead-init`.
+config. Every `./install.sh --link .` above can then be written
+`lead-init --link .`.
 
 ## What each platform gets, and how to remove it
 
-| Platform             | Install flag        | What it writes                                              | Slash commands?          |
-| :------------------- | :------------------ | :---------------------------------------------------------- | :----------------------- |
-| Claude Code          | `--ide claude-code` | `~/.claude.json` (a `tls` entry; no command files)          | Yes, `/tls:<name> (MCP)` |
-| Claude Code          | `--mcp-name <name>` | `~/.claude/commands/tls/`, `~/.claude.json`                 | Yes, `/tls:<name>`       |
-| Cursor               | `--ide cursor`      | `~/.cursor/skills/`, `~/.cursor/mcp.json`                   | Skills UI                |
-| Continue             | `--ide continue`    | `~/.continue/config.yaml`, `~/.continue/prompts/`           | Prompt menu              |
-| Cline                | `--ide cline`       | Cline's `cline_mcp_settings.json` in VS Code global storage | No, MCP only             |
-| Gemini CLI / Desktop | `--ide gemini`      | `~/.gemini/settings.json`                                   | No, MCP only             |
-| Claude Desktop       | auto-detected       | `claude_desktop_config.json`                                | No, MCP only             |
-| Antigravity          | manual              | Workflows pasted into Agent Manager                         | Yes, via Agent Manager   |
-| Codex                | manual              | `codex mcp add` writes `~/.codex/config.toml`               | Not tested               |
+| Platform             | Install flag        | What it writes                                                                                 | Slash commands?          |
+| :------------------- | :------------------ | :--------------------------------------------------------------------------------------------- | :----------------------- |
+| Claude Code          | `--ide claude-code` | `~/.claude.json` (a `tls` entry; no command files), `~/.claude/settings.json` (the read guard) | Yes, `/tls:<name> (MCP)` |
+| Claude Code          | `--mcp-name <name>` | `~/.claude/commands/tls/`, `~/.claude.json`                                                    | Yes, `/tls:<name>`       |
+| Cursor               | `--ide cursor`      | `~/.cursor/skills/`, `~/.cursor/mcp.json`                                                      | Skills UI                |
+| Continue             | `--ide continue`    | `~/.continue/config.yaml`, `~/.continue/prompts/`                                              | Prompt menu              |
+| Cline                | `--ide cline`       | Cline's `cline_mcp_settings.json` in VS Code global storage                                    | No, MCP only             |
+| Gemini CLI / Desktop | `--ide gemini`      | `~/.gemini/settings.json`                                                                      | No, MCP only             |
+| Claude Desktop       | auto-detected       | `claude_desktop_config.json`                                                                   | No, MCP only             |
+| Antigravity          | manual              | Workflows pasted into Agent Manager                                                            | Yes, via Agent Manager   |
+| Codex                | manual              | `codex mcp add` writes `~/.codex/config.toml`                                                  | Not tested               |
 
 **The read guard.** An agent gets a skill only from the MCP server, with
 `get_skills` (or a command you pick). `tech-lead-stack init` therefore adds a
@@ -195,12 +200,14 @@ them from the server entry (Gemini CLI as `/<skill>`); this is not tested here.
 With `init` (and [`install.sh`](../install.sh), which runs `init` for Claude
 Code), Claude Code gets its slash commands the same way: the server is
 registered as `tls` and Claude Code lists its prompts as `/tls:<skill> (MCP)`,
-so `init` writes no command files and removes the ones an earlier install wrote.
-Behind a gateway, `init` adds a prompts-only `tls` entry beside it (see
+so `init` normally writes no command files and removes the ones an earlier
+install wrote. Behind a gateway, `init` adds a prompts-only `tls` entry beside
+it (see
 [docs/mcp-proxy-setup.md](mcp-proxy-setup.md#slash-commands-beside-a-gateway)).
 Run from a clone, `init` registers that clone and moves entries that start the
-toolbox from npm onto it. Only `install.sh --mcp-name <name>` still writes
-command files.
+toolbox from npm onto it. Command files are written only by
+`install.sh --mcp-name <name>`, and by `init` when Claude Code already reaches
+the toolbox under a name other than `tls` and gets no `tls` entry.
 
 Antigravity stores its state as protobuf rather than JSON, so it cannot be
 configured or cleaned automatically. Remove its workflows through Agent Manager.
@@ -210,12 +217,13 @@ configured or cleaned automatically. Remove its workflows through Agent Manager.
 One command covers all of them:
 
 ```bash
-lead-clean --global           # preview
+lead-clean --global --dry-run # preview
 lead-clean --global --apply   # remove
 ```
 
-It walks every platform in the table above and removes only what points at your
-checkout. Specifically:
+It covers Claude Code, Claude Desktop, Cursor, Continue, Gemini and Cline, not
+Antigravity or Codex, and removes only what points at your checkout.
+Specifically:
 
 - **MCP registrations** are matched by the path they reference, not by name, so
   a server you renamed with `--mcp-name` is still found. Other servers in the
@@ -226,9 +234,12 @@ checkout. Specifically:
   points into your checkout. Anything else in those directories stays.
 - **The `rtk` shell alias** is stripped from `~/.zshrc` and `~/.bashrc`.
 
-Every JSON file it edits is backed up to `<file>.bak` first and keeps its
-permissions (a private file stays private), and the preview is the default so
-you always see the list before anything is deleted.
+Every JSON file it edits is backed up to `<file>.bak` first, unless a `.bak` is
+already there (the installer makes one too): that older copy is kept. The file
+keeps its permissions (a private file stays private), and the preview is the
+default so you always see this list before anything on it is deleted. The
+project you run it in is unlinked at once, also in that preview: add `--dry-run`
+to preview both.
 
 Afterwards, restart your editor so it drops the removed MCP servers, and open a
 new terminal so the removed alias disappears.
@@ -279,5 +290,7 @@ installer after an update:
 `lead-clean` refuses to run against your home directory, the filesystem root, or
 the tech-lead-stack repository itself. A copied file you have since edited, such
 as a customised pull request template, is kept and reported rather than deleted.
-Only symlinks that actually point into your checkout are removed, so a real
-`.ai` directory of your own is never touched.
+In the project, any symlink with one of the toolbox's names (such as
+`AGENTS.md`, `.agents` or `.ai`) is removed, wherever it points: make a link of
+your own again afterwards. A real file or folder, such as your own `.ai`
+directory, is kept.

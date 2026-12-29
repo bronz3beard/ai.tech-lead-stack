@@ -78,7 +78,7 @@ is this skill's own: the sections below set out each step.
 - **Negative (Noise):** Undated/anonymous markers; "Ghost exports";
   commented-out logic.
 - **Action:** If Negative, generate a "Cleanup Task" for immediate execution
-  using `rtk run cleanup`.
+  that names each marker, unused export and commented-out block to remove.
 
 ### Gate 2: Complexity & Abstraction (The SOLID Scan)
 
@@ -94,7 +94,8 @@ is this skill's own: the sections below set out each step.
   `.env.example` (or equivalent) matches actual usage.
 - **Negative Outcome (Fail):** Stale/vulnerable packages; hardcoded secrets;
   pinned-to-old-major versions without justification.
-- **Action:** Run `rtk run security-scan` and list specific update paths.
+- **Action:** Run the project's own dependency audit (e.g. `npm audit`) and list
+  specific update paths.
 
 ### Gate 4: Test & Coverage Gaps
 
@@ -118,14 +119,14 @@ is this skill's own: the sections below set out each step.
 - **Action:** Prioritize fixes that are **High Severity + Trivial/Small
   Effort**.
 
-## 🛠 Execution Layer (RTK Tool Mapping)
+## 🛠 Execution Layer (Commands per Phase)
 
-| Audit Phase       | RTK Command                                |
-| :---------------- | :----------------------------------------- |
-| **Tooling Check** | `rtk run list` (Verify linters/formatters) |
-| **Logic Eval**    | `rtk run eval` (Check MinimumCD score)     |
-| **Security Scan** | `rtk run security-scan` (Dependency debt)  |
-| **Stack Verify**  | `rtk run validate` (Config debt)           |
+| Audit Phase       | Command                                                                                                        |
+| :---------------- | :------------------------------------------------------------------------------------------------------------- |
+| **Tooling Check** | The scripts in the project's manifest (Verify linters/formatters)                                              |
+| **Logic Eval**    | The project's own tests; in the tech-lead-stack checkout also `./.ai/rtk-run run eval` (Check MinimumCD score) |
+| **Security Scan** | The project's own dependency audit, e.g. `npm audit` (Dependency debt)                                         |
+| **Stack Verify**  | The project's own type check and lint (Config debt)                                                            |
 
 ## 📦 Report Template (Mandatory Structure)
 

@@ -327,7 +327,7 @@
         "This workflow's only network calls are the MCP tools named here (which record usage on their own) and the Figma and Chromatic steps of the skill. Everything else stays in the project.",
         "Use the `sequential-thinking` tool to initialize your session context:",
         "**Thought 1** — From the user's message, take the component to review and, if given, the Figma frame URL, the pull request link and the Chromatic build. Ask once for the component if it is missing.",
-        "**Thought 2** — Open the session file the skill defines (`scratch/design-review/<project-name>/session-<YYYY-MM-DD>.md`, gitignored): restore the iteration, status and Figma URL from it, or create it from the skill's template.",
+        "**Thought 2** — Open the session file the skill defines (`.tls/output/design-system-review/session-<YYYY-MM-DD>.md`, which git ignores): restore the iteration, status and Figma URL from it, or create it from the skill's template.",
         "**Thought 3** — Confirm: \"Session initialized. Iteration N. Status: X.\"",
         "---",
         "Phase 2: Existing KI Check",
@@ -365,7 +365,7 @@
         "**In a markdown file** when the user asks for a file or the review is long (several components, a full Layout Deviation Report): `.tls/output/design-system-review/<YYYY-MM-DD>-<component>.md` in the project, never under `.ai`; if `.tls/.gitignore` is missing, create it holding the one line `*`. If `.tls`, or a folder or file in that path, is a link, save nothing: tell the user to remove or rename it (a link can point at any file). Tell the user its path, with a short summary in the chat.",
         "If `READY_FOR_DESIGNER_GATE`: call `create_knowledge_item` with the KI schema from the skill.",
         "If `ESCALATED`: append a new entry to `docs/design-debt.md`:",
-        "``` ## [YYYY-MM-DD] <Component Name> - **Status**: ESCALATED - **Alignment Score**: N% - **Unresolved Gates**: <list> - **Session file**: `scratch/design-review/<project-name>/session-<YYYY-MM-DD>.md` - **Action Required**: Manual designer review",
+        "``` ## [YYYY-MM-DD] <Component Name> - **Status**: ESCALATED - **Alignment Score**: N% - **Unresolved Gates**: <list> - **Session file**: `.tls/output/design-system-review/session-<YYYY-MM-DD>.md` - **Action Required**: Manual designer review",
         "---",
         "*Companion skills: Always run `style-logic-exporter` first to extract current token state. Run `accessibility-auditor` in parallel for WCAG coverage.*"
       ]
@@ -806,7 +806,7 @@
         "`agent`: \"<YOUR_AGENT_NAME>\"",
         "**Phase 0B: Confirm the brief.** Take the user's feature request / ticket as the brief. If they pointed at a file, read it.",
         "**Run the engine (terminal).** From the repo root:",
-        "``` rtk run reflexion-loop -- \"<BRIEF TEXT>\"",
+        "``` ./.ai/rtk-run run reflexion-loop -- \"<BRIEF TEXT>\"",
         "(Equivalent: `npx tsx packages/core/scripts/reflexion-loop.ts \"<BRIEF TEXT>\" --repo . --max 3 --threshold 8`.) The engine reads the repo for Phase-0 diagnosis, then loops Gemini (writer) ↔ Claude (critic) until it passes or caps, and Claude writes the final verdict.",
         "**Surface the artifacts** from `.reflexion-out/`:",
         "`plan.md` — the final implementation plan.",
@@ -1147,7 +1147,7 @@
         "projectName: \"<YOUR_CURRENT_PROJECT_NAME>\"",
         "model: \"<YOUR_MODEL_NAME>\"",
         "agent: \"<YOUR_AGENT_NAME>\"",
-        "**Phase 0 (cont): Domain & Infra Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop. Then identify the team's domain boundary (UI contract vs API contract), the dark-release gate (`beta_*` cookies / `x-beta-flags`), and the mocking layer (backend-first vs MSW fallback). If the user attaches **design screenshots or Figma URLs**, treat them as in-scope spec: read Figma via the Figma MCP/connector when available (else request an exported frame), and extract the states/variants shown — each is a candidate slice boundary. **Sizing baseline (optional):** where you can run commands, run `rtk run slice-baseline` (in the tech-lead-stack repo: `node scripts/slice-baseline.mjs`). If it prints \"No history baseline\", is missing, or fails, say so and use the defaults (<=2 working days, <=24 files, at most 3 open per developer). Never block on it.",
+        "**Phase 0 (cont): Domain & Infra Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop. Then identify the team's domain boundary (UI contract vs API contract), the dark-release gate (`beta_*` cookies / `x-beta-flags`), and the mocking layer (backend-first vs MSW fallback). If the user attaches **design screenshots or Figma URLs**, treat them as in-scope spec: read Figma via the Figma MCP/connector when available (else request an exported frame), and extract the states/variants shown — each is a candidate slice boundary. **Sizing baseline (optional):** where you can run commands, run `./.ai/rtk-run run slice-baseline` (in the tech-lead-stack repo: `node scripts/slice-baseline.mjs`). If it prints \"No history baseline\", is missing, or fails, say so and use the defaults (<=2 working days, <=24 files, at most 3 open per developer). Never block on it.",
         "**Run the skill workflow**: Build the Slice Ledger from the input story/ stories and any design frames, slice vertically (deployability test + BDD boundaries + design states), run the slice-count check and merge pass so each story gets the fewest slices that each deploy, decide beta-flag and mock-vs-real per slice, and render every slice from the template skill `vertical-slice-template`, with every acceptance criterion paired with the test that proves it.",
         "**Anti-drift**: This is iterative. After any detour into a single slice's detail or error resolution, fold the result back into that slice, reprint the Ledger, and resume the decomposition queue. Never abandon a pending slice.",
         "**Deliver**: One slice-set file plus the final Ledger. Check it with `./.ai/rtk-run run check-slice <slice-set file>` (in the tech-lead-stack repo: `node scripts/check-slice.mjs <slice-set file>`) and report `PASS` only from its output; where you cannot run it, say \"slice-set not checked\" and give the command. Hand the slice-set to `planning-expert`. Tracker output is an optional adapter step: see `docs/adapters/`."

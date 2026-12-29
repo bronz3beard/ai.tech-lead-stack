@@ -240,10 +240,10 @@ backend-first, and state those assumptions back.)
   middleware, `beta_*` cookies / `x-beta-flags` header) so an incomplete batch
   can be hidden behind a flag rather than deferred.
 - **Sizing baseline (optional — never blocks planning):** where you can run
-  commands, run `rtk run slice-baseline` (in the tech-lead-stack repo:
+  commands, run `./.ai/rtk-run run slice-baseline` (in the tech-lead-stack repo:
   `node scripts/slice-baseline.mjs`), or reuse the one a
   `vertical-slice-decomposer` hand-off already carries. Its `all` row's "Over
-  24" feeds the allowance check below. Read-only chat, an npm install, "No
+  24" feeds the allowance check below. Read-only chat, a missing command, "No
   history baseline", or a failed run → say so and use the defaults.
 - **Scoping:** Evaluate Global → Project → Folder scopes. **Last scope wins**.
 
@@ -407,7 +407,7 @@ When a batch hits the ceiling on a deployable seam:
    verification gate, and mark it `ready-for-PR` in the Ledger.
 3. **Announce + recommend.** Tell the user the file tally and that this is a PR
    boundary, and recommend running the **`pr-automator`** workflow now
-   (`/pr-automator`, or `rtk run create-pr` in this stack — the user's
+   (`/pr-automator`, or `./.ai/rtk-run run create-pr` in this stack — the user's
    "/pr-automation"). State plainly that you are pausing.
 4. **WAIT.** Do not plan or emit the next batch. The user runs `pr-automator`
    and replies confirming the **draft PR** exists (link / number).
@@ -491,7 +491,8 @@ When a batch hits the ceiling on a deployable seam:
 - **MANDATORY**: Every task completion MUST be accompanied by a specific CLI
   command output or screenshot.
 - **Requirement**: "Seems to work" or "Code looks good" is NOT evidence.
-- **Tools**: Use `rtk run validate`, `npm test`, or browser automation logs.
+- **Tools**: Use the project's own checks (type check, lint, tests such as
+  `npm test`), or browser automation logs.
 - **Per batch**: each batch passes the **Forward-Independence Rule** (working
   code • no forward dep • flag-gated if incomplete) and records its final file
   tally (<=24, or <=45 with its one-line reason) in the Ledger. "It's basically

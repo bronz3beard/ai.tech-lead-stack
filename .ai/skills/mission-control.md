@@ -82,8 +82,9 @@ this skill's own: the sections below set out each step.
 
 ### Gate 3: Agent Skill Integrity
 
-- **Positive (GO):** All mandatory `.ai/skills/*.md` files are readable and
-  `rtk run list` successfully maps to scripts.
+- **Positive (GO):** All mandatory `.ai/skills/*.md` files are readable and,
+  where the toolbox is a clone, `./.ai/rtk-run list` successfully maps to
+  scripts.
 - **Negative (ABORT):** Core skills missing, or `rtk.tools` configuration is
   broken.
 
@@ -111,7 +112,8 @@ present. DO NOT use `ls` or `view_file` for discovery.
 
 ### 4. Execution Layer (The Hands)
 
-- **RTK Check**: Run `rtk run list` and verify the mapping for core scripts.
+- **RTK Check**: Where the toolbox is a clone, run `./.ai/rtk-run list` and
+  verify the mapping for core scripts.
 
 ### 5. Dependency Audit (The Vitals)
 

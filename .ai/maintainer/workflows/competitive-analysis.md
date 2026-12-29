@@ -43,4 +43,4 @@ modes:
 5. **Phase 4: Outputs**:
    - Write the report to `.dev-team/competitive/YYYY-MM-DD-<slug>.md`.
    - For each "adopt" verdict, append a drafted `gh issue create --label competitive-analysis` to `.dev-team/inbox.md`.
-   - For each "adopt" verdict, generate a one-line `rtk run reflexion-loop -- "<brief>"` brief.
+   - For each "adopt" verdict, generate a one-line `./.ai/rtk-run run reflexion-loop -- "<brief>"` brief.

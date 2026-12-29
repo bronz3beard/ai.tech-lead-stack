@@ -122,7 +122,7 @@ unmounted repositories.
    Figma MCP/connector when available (else request an exported frame), and
    extract the states/variants shown — each is a candidate slice boundary.
    **Sizing baseline (optional):** where you can run commands, run
-   `rtk run slice-baseline` (in the tech-lead-stack repo:
+   `./.ai/rtk-run run slice-baseline` (in the tech-lead-stack repo:
    `node scripts/slice-baseline.mjs`). If it prints "No history baseline", is
    missing, or fails, say so and use the defaults (<=2 working days, <=24 files,
    at most 3 open per developer). Never block on it.
@@ -169,11 +169,11 @@ unmounted repositories.
 - **Sizing baseline (optional — never blocks slicing):** this repo's own merged
   history from the `slice-baseline` tool. Use the first row that applies:
 
-  | Where you are                                                   | Do                                |
-  | --------------------------------------------------------------- | --------------------------------- |
-  | tech-lead-stack checkout                                        | `node scripts/slice-baseline.mjs` |
-  | Project linked to a tech-lead-stack clone                       | `rtk run slice-baseline`          |
-  | Read-only chat, npm install, or the command is missing or fails | Skip it                           |
+  | Where you are                                               | Do                                 |
+  | ----------------------------------------------------------- | ---------------------------------- |
+  | tech-lead-stack checkout                                    | `node scripts/slice-baseline.mjs`  |
+  | Any project that has `./.ai/rtk-run` (clone or npm install) | `./.ai/rtk-run run slice-baseline` |
+  | Read-only chat, or the command is missing or fails          | Skip it                            |
 
   Add `--window-days 90` for a recent view (default 180).
   - **Tables printed:** use the story type's row ("≤2 days", "Files typical") to

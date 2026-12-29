@@ -306,7 +306,7 @@ on stderr:
 
 ```bash
 LOCAL_MODEL_CLASS=small bash scripts/eval-harness.sh run
-LOCAL_MODEL_CLASS=small npm run retro-digest -- --kind loop-out --run .loop-out/your-run-id
+LOCAL_MODEL_CLASS=small node scripts/retro-digest.mjs --kind loop-out --run .loop-out/your-run-id
 ```
 
 The first one also runs without a clone, in the project you want to check:

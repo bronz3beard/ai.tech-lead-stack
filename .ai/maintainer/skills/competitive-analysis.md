@@ -58,8 +58,8 @@ agent.
 - **Skill Usage Enforcement (NON-NEGOTIABLE):**
   - **IDE / MCP-enabled Agent:** Call the `get_skills` tool (which may be
     prefixed as `mcp_tls_get_skills` or `tls_get_skills`).
-- **Target Files:** Read the `README.md` section on "Four Pillars" and the skill
-  table.
+- **Target Files:** Read `docs/methodology.md` (the Four Pillars) and the skill
+  table in `docs/skills.md`.
 - **MANDATORY Guardrail:** Build the "our side" of the comparison from real
   artifact paths before reading external sources.
 
@@ -96,17 +96,16 @@ agent.
 - **Queue Ideas:** For each "adopt" verdict:
   - (a) Draft a `gh issue create --label competitive-analysis` command and
     append it to `.dev-team/inbox.md`. (Draft-only default;
-    `DEV_TEAM_AUTOFILE_ISSUES=1` escape hatch identical to
-    `onboard-dev`/`vertical-slice-decomposer`).
+    `DEV_TEAM_AUTOFILE_ISSUES=1` escape hatch identical to the dev-team skills).
   - (b) Create a one-line brief formatted for
-    `rtk run reflexion-loop -- "<brief>"` so adopted ideas enter the hardening
-    loop before implementation.
+    `./.ai/rtk-run run reflexion-loop -- "<brief>"` so adopted ideas enter the
+    hardening loop before implementation.
 - **Telemetry note:** When run via MCP, ensure `withAnalytics` records it
   (teamRole 'pm', actorType 'AGENT').
 
 ## 📊 Micro-example Gap Matrix
 
-| Practice          | Pillar(s)    | Our Status | Our Artifact Path        | Cost | Verdict |
-| ----------------- | ------------ | ---------- | ------------------------ | ---- | ------- |
+| Practice          | Pillar(s)    | Our Status | Our Artifact Path               | Cost | Verdict |
+| ----------------- | ------------ | ---------- | ------------------------------- | ---- | ------- |
 | "Big bang merges" | MinimumCD    | N/A        | `.ai/skills/planning-expert.md` | -    | decline |
 | "Diff verify"     | Agent Skills | Gap        | `.ai/skills/visual-verifier.md` | M    | adopt   |

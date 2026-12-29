@@ -9,16 +9,15 @@ location on your machine.
 
 ```bash
 git clone https://github.com/bronz3beard/ai.tech-lead-stack.git ~/tech-lead-stack
-cd ~/tech-lead-stack
 ```
 
 ## Step 2: Run the Installer with Cursor Flag
 
-Run the [`install.sh`](../../install.sh) script to set up dependencies and link
-the stack to your current working directory.
+From your project's folder, run the [`install.sh`](../../install.sh) script to
+set up dependencies and link the stack to your current working directory.
 
 ```bash
-./install.sh --link . --ide cursor
+~/tech-lead-stack/install.sh --link . --ide cursor
 ```
 
 _Note: This will also output a JSON snippet for MCP configuration. Keep this
@@ -53,13 +52,14 @@ told apart from one the agent picks.
 ### The read guard
 
 A skill reaches the agent through the MCP server, never by reading its file.
-`init` (which `install.sh --ide cursor` runs) therefore adds two entries to
-`~/.cursor/hooks.json`, after showing them and asking: a `preToolUse` hook for
-`Read`, and a `beforeShellExecution` hook. Both run
-`~/.tech-lead-stack/hooks/read-guard.mjs`, which refuses a read of a skill file
-of the installed toolbox and allows everything else. Your own hooks in that file
-are left alone, the file as it was is kept as `hooks.json.bak`, and
-`uninstall --apply` takes out exactly these two entries.
+`init` therefore adds two entries to `~/.cursor/hooks.json`, after showing them
+and asking: a `preToolUse` hook for `Read`, and a `beforeShellExecution` hook.
+`install.sh --ide cursor` does not run `init`, so after it run
+`node ~/tech-lead-stack/packages/core/dist/mcp-server.mjs init --ide cursor --no-project`
+to add them. Both run `~/.tech-lead-stack/hooks/read-guard.mjs`, which refuses a
+read of a skill file of the installed toolbox and allows everything else. Your
+own hooks in that file are left alone, the file as it was is kept as
+`hooks.json.bak`, and `uninstall --apply` takes out exactly these two entries.
 
 Both entries are set to block when the hook cannot run (`failClosed`), because a
 guard that fails open guards nothing. `init` writes them only after one test
@@ -84,7 +84,7 @@ that it is listed under **MCP**; add it by hand as below only if it is missing.
 1. Open **Cursor Settings** (Gear icon) -> **Cursor Settings**.
 2. Select **MCP** from the sidebar.
 3. Click **+ Add New MCP Server**.
-4. Name the server `tech-lead-stack`.
+4. Name the server `tls`.
 5. Set the **Type** to `command`.
 6. Use the following configuration (replacing `/path/to/tech-lead-stack` with
    your actual absolute path):
@@ -105,5 +105,5 @@ that it is listed under **MCP**; add it by hand as below only if it is missing.
 ## Step 5: Usage
 
 You can now invoke these skills in the Cursor chat by typing `@` followed by the
-skill name (e.g., `@planning-expert`). Cursor will suggest the skill from the
-list of available global skills.
+command name (e.g., `@plan`). Cursor will suggest the skill from the list of
+available global skills.

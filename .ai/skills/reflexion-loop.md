@@ -10,9 +10,10 @@ description: >
   turns a brief into a Four-Pillars-graded implementation plan. Gemini drafts
   the plan, Claude grades it 0–10 on each pillar and returns ONE actionable fix,
   the router rewrites or stops, and Claude writes the final verdict. Runs the
-  real two-model loop via `rtk run reflexion-loop` or the `reflexion_loop` MCP
-  tool. Use when you want a plan hardened by an independent critic before
-  committing engineering time. (Note: The stated token cost is per loop/run).
+  real two-model loop via `./.ai/rtk-run run reflexion-loop` or the
+  `reflexion_loop` MCP tool. Use when you want a plan hardened by an independent
+  critic before committing engineering time. (Note: The stated token cost is per
+  loop/run).
 cost: ~2150 tokens
 modes: [read-only, write, mcp]
 surface: public
@@ -72,7 +73,7 @@ only when the events URL and the agent token are set.
 
 ## Invoke
 
-- **Terminal / any repo:** `rtk run reflexion-loop -- "<your brief>"`
+- **Terminal / any repo:** `./.ai/rtk-run run reflexion-loop -- "<your brief>"`
 - **MCP (Antigravity / Cursor / Claude Desktop):** call the `reflexion_loop`
   tool (exposed by `npm run mcp:start`, already wired by `lead-init`). It uses
   the API keys and `MODEL_*` models in your local `.env`.
@@ -88,7 +89,7 @@ The other sections set out each step.
 2. **Run the engine (terminal).** From the repo root:
 
    ```bash
-   rtk run reflexion-loop -- "<BRIEF TEXT>"
+   ./.ai/rtk-run run reflexion-loop -- "<BRIEF TEXT>"
    ```
 
    (Equivalent:

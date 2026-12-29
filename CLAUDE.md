@@ -143,8 +143,8 @@ For any linked project, use the localized runner for stack-specific skills:
 
 ### Agent Awareness & Enforcement
 
-- **Nine Phases & Metadata Rule**: The lifecycle relies on exactly nine phases (intent, specify, plan, build, maintain, review, scale, deploy, polish). Every skill frontmatter and telemetry metadata payload MUST declare a valid phase.
-- **Typed Artifact Handoffs**: Arbitrary context passing between agents is replaced by explicit deliverables (spec, plan, diff, etc.) handled as typed Knowledge Items (KIs).
+- **Nine Phases & Metadata Rule**: The lifecycle relies on exactly nine phases (intent, specify, plan, build, maintain, review, scale, deploy, polish). Every skill frontmatter MUST declare a valid phase, or `spans` for an orchestrator that covers several.
+- **Typed Artifact Handoffs**: Arbitrary context passing between agents is replaced by explicit deliverables (spec, plan, diff, etc.). The files are the record; a Knowledge Item (KI) is an optional copy.
 - **New MCP Tools**: Use `plan_pipeline` to sequence orchestrators, `approve_knowledge_item` to complete KI handoffs, and `discover_stack` for the stack instead of guessing it. Note that `get_skills` returns a dependency graph footer outlining upstream and downstream connections.
 - **Dynamic Policies**: Policy documents from `.ai/policies` are injected dynamically into contexts, removing the need for hardcoded logic.
 - **Hooks Layer**: Enforcements from `.ai/hooks` validate ownership and capability boundaries both during MCP tool calls and via CI steps.

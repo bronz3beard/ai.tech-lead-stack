@@ -26,8 +26,7 @@ excellence:
 
 1.  **G-Stack (Modularity & Diagnosis-First)**: Inspired by the
     [garrytan/gstack](https://github.com/garrytan/gstack) philosophy, this
-    pillar mandates **Diagnosis before Advice**. Every skill begins with **Phase
-    0: Tech-Stack Discovery**. Agents must understand the project's language,
+    pillar mandates **Diagnosis before Advice**. Skills that depend on your stack begin with **Phase 0: Tech-Stack Discovery**. Agents must understand the project's language,
     framework, and constraints before proposing a single line of code.
 2.  **MinimumCD (Atomic Batches & Continuous Verification)**: This pillar
     prioritizes **small, atomic batches of work** (<100 lines per task) and
@@ -78,7 +77,7 @@ not get a `.cursor/` folder. Example:
 /path/to/tech-lead-stack/install.sh --link . --ide cursor
 ```
 
-The installer also merges the **tech-lead-stack** MCP server into
+The installer also merges the MCP server, named **`tls`**, into
 **`~/.cursor/mcp.json`**.
 
 #### Claude Code
@@ -98,17 +97,15 @@ Already cloned it? Then just:
 ~/tech-lead-stack/install.sh --link . --ide claude-code
 ```
 
-That generates one slash command per skill under `~/.claude/commands/tls/` and
-registers the MCP server at user scope in `~/.claude.json`. Your app repository
-is not touched. From then on the MCP server keeps those commands current at each
-session start, so new skills appear after a `git pull` without re-running it.
+That registers the MCP server as `tls` at user scope in `~/.claude.json`, or as
+a `tls` entry beside a gateway, and adds the read guard to Claude Code's
+settings. The server itself serves one slash command per skill, so there are no
+command files, a command you pick is recorded as started by you, and new skills
+appear after a `git pull` without re-running it. It also links your app
+repository to the clone (`--ide-only`, below, leaves the repository alone).
 
-Reload Claude Code and type `/tls:` to see them.
-
-To have the MCP server serve them instead (so a command you pick is recorded as
-started by you), run `npx -y tech-lead-stack@latest init` afterwards. It renames
-the entry to `tls`, or adds a `tls` entry beside a gateway, and removes the
-command files; the same commands then show as `/tls:<name> (MCP)`. See
+Reload Claude Code and type `/tls:` to see them: they show as
+`/tls:<name> (MCP)`. See
 [docs/editors/claude-code.md](docs/editors/claude-code.md#slash-commands-from-the-server-mcp-prompts).
 
 **Already linked this project?** You do not need to re-link it. The Claude Code
@@ -169,12 +166,12 @@ It is also the fast way to add a second editor to a project you linked earlier.
 
 ```bash
 lead-clean                    # unlink this project; editor setup untouched
-lead-clean --global           # preview removing the editor setup from this machine
+lead-clean --global           # unlink this project, preview removing the editor setup
 lead-clean --global --apply   # actually remove it, all platforms at once
 ```
 
 Cleanup is project-only by default because one editor setup serves every project
-you have linked. See the README section
+you have linked. See
 [Install, Link & Uninstall](docs/install-and-uninstall.md#install-link--uninstall)
 for the full reference.
 
@@ -188,7 +185,7 @@ pnpm install
 pnpm run mcp:build
 ```
 
-The current skills available in the toolbox are:
+Some of the skills in the toolbox ([all of them](docs/skills.md)):
 
 - **`planning-expert`**
 - **`code-review-checklist`**
@@ -205,8 +202,7 @@ have properly configured access for:
 
 - **GitHub:** Agent needs permissions for PRs and analysis. High-density PRs use
   the `gh` CLI.
-- **ClickUp:** For bug tracking, the `visual-verifier` skill can post media
-  evidence.
+- **ClickUp:** The `qa-handover-generator` skill can create its handover document there.
 
 ---
 
@@ -216,9 +212,7 @@ Invoke a skill by referring to its name or calling the specific MCP tool.
 
 ### Core Workflow Principle: "Diagnosis before Advice"
 
-Every skill begins with a **Phase 0: Tech-Stack Discovery**. The agent will
-automatically inspect your project root (`package.json`, `csproj`, etc.) to
-understand your specific ecosystem before providing recommendations.
+Skills that depend on your stack begin with a **Phase 0: Tech-Stack Discovery**. The agent calls `discover_stack`, which reads your languages and manifests (`package.json`, `csproj`, etc.) from file names, before providing recommendations.
 
 ### Activating a Specific Workflow
 
@@ -262,17 +256,14 @@ ways:
 
 1. **From an upstream Knowledge Item (KI)** — a previous phase produced and
    stored it (the chained path), or
-2. **Directly from you** — paste a user story (satisfies `spec` /
-   `intent-brief`) or a technical vertical slice (satisfies `slice-set`) when
+2. **Directly from you** — paste a user story (satisfies `spec`) or a technical vertical slice (satisfies `slice-set`) when
    you run a skill on its own.
 
 Input you supply directly is used as it is, so `plan`, the reflexion `loop`, and
 `dev-team` can each be run standalone with pasted input. It is also saved as a
 KI, but **not as approved**: the call comes from the agent, so the server cannot
 tell your text from the agent's own. To approve it, read the item and ask for
-`approve_knowledge_item`; your approval then holds until the text changes. The
-approval **hooks** then block the case they exist for: an AI silently handing an
-_unapproved, AI-generated_ artifact to the next AI step.
+`approve_knowledge_item`; your approval then holds until the text changes. An approval **hook** stops a build skill while the item `plan` exists and is not approved, in projects that have `.ai/hooks`. Another asks you first: when an agent starts a deploy or scale skill on its own.
 
 ### Dynamic Policies & Execution Targets
 
@@ -290,23 +281,25 @@ Tasks are executed against specific targets depending on capabilities and tier
 
 ### The `plan_pipeline` Tool
 
-You can use the `plan_pipeline` MCP tool to automatically construct a valid
-chain of skills from your intent to your goal. The tool will read the skill
-graph and propose a pipeline that satisfies all artifact constraints.
+You can use the `plan_pipeline` MCP tool to see which skills fit each phase of a
+task. The tool reads the skill graph and lists, in order, the skills of the
+intent, specify, plan, build, review and deploy phases, with the artifact type
+each phase emits. It leaves out skills that need a bigger model than
+`LOCAL_MODEL_CLASS`, when that is set. Only `intent` is required; `targets`
+(`local`, `subscription`, `api`) and `domain` narrow the list.
 
 **Example**:
 
 ```json
 {
-  "goalPhase": "build",
-  "startPhase": "intent",
-  "context": "We need to build a new authentication flow starting from a basic product requirement."
+  "intent": "We need to build a new authentication flow starting from a basic product requirement.",
+  "targets": ["local"]
 }
 ```
 
-The tool will return an orchestrated path (e.g., `feature-design-assistant`
-[Intent] -> `solutioning-facilitator` [Specify] -> `planning-expert` [Plan] ->
-`clean-code` [Build]) ensuring all `consumes`/`emits` contracts are met.
+The tool returns one line per phase, for example
+`Phase specify: [solutioning-facilitator, ui-spec-generator, user-story-template] -> emits [spec]`.
+You pick the skill to run from each.
 
 ---
 
@@ -342,11 +335,15 @@ Perform a high-density code review before creating a pull request.
 ### What to Expect
 
 The agent analyzes your `git diff` for architectural alignment, scalability, and
-ecosystem-specific best practices. Output includes:
+ecosystem-specific best practices. It works through a checklist:
 
-- ✅ Passes
-- ⚠️ Suggestions
-- 🛑 Blockers
+- spec and logic
+- architecture, safety and naming
+- accessibility
+- performance
+- tests and evidence
+
+When a check fails, fix the issue and run the checklist again.
 
 ---
 
@@ -363,7 +360,8 @@ Automatically summarize commits into a standardized PR template.
 ### What to Expect
 
 The agent reads your `git log` and maps changes to the appropriate sections in
-our PR template (Features, Fixes, Breaking Changes).
+our PR template, as `add`, `update`, `fix`, `refactor` and `delete` items. It
+then creates a draft pull request with the `gh` CLI.
 
 ---
 
@@ -379,16 +377,16 @@ Automate visual confirmation on desktop and mobile viewports.
 
 ### What to Expect
 
-The agent executes browser capture (via `rtk run visual-verifier`) and saves
-evidence to `.tls/output/visual-verifier/<branch>/` in your project, which git
-ignores. If configured, it posts to ClickUp or GitHub PRs.
+The agent executes browser capture (via `./.ai/rtk-run run visual-verifier`) and
+saves evidence to `.tls/output/visual-verifier/<branch>/` in your project, which
+git ignores. In a public repository where agents may push, it publishes them to a `pr/evidence-<project>` branch; otherwise you attach them yourself.
 
 ---
 
 ## 🛠️ Troubleshooting
 
 - **Error while analyzing directory .agents**: This is expected if the project
-  hasn't been initialized. Run the `/init` workflow.
+  hasn't been initialized. Run `npx -y tech-lead-stack@latest init` in the project, or `install.sh --link .` from a clone.
 - **Wrong detected ecosystem**: Ensure your root configuration files are
   accessible in the agent's context.
 

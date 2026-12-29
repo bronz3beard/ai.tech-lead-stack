@@ -117,8 +117,9 @@ places `public` skills in the main table of [`docs/skills.md`](skills.md), and
 follows the eligibility rule in section 4, so it shows the skills a developer
 would invoke deliberately, not the plumbing.
 
-The internal skills are: `knowledge-manager`, `mission-control`,
-`operational-boundaries`, `user-story-template`, and `vertical-slice-template`.
+The internal skills are: `dev-team-core`, `handovers-guide`,
+`knowledge-manager`, `mission-control`, `operational-boundaries`,
+`reflexion-loop-core`, `user-story-template`, and `vertical-slice-template`.
 
 > [!NOTE] `codebase-onboarding-intelligence` and `weekly-leadership-report` were
 > listed here as internal in an earlier revision. Both are `surface: public` now
@@ -135,7 +136,8 @@ The `cost` field existed before this PR, but its format was inconsistent — som
 files had `~400 tokens`, some had `~400tokens`, some had other variations. The
 validator now enforces a strict regex: the value must match `~N tokens` exactly
 (a tilde, a number, a space, the word "tokens"). Any other format fails
-validation.
+validation. So does a number that is more than 25% off the file's size in bytes
+divided by 4.
 
 This matters because `cost` is the mechanism by which an orchestrating agent can
 estimate the token budget of a plan before executing it. If ten skills are
@@ -147,9 +149,11 @@ consistent and parseable.
 
 ## 3. The Runtime modes section
 
-Every skill now has a `## Runtime modes` section immediately after the skill
-title. It is one or two sentences and follows this pattern (taken directly from
-`feature-orchestrator`, which was the house model):
+With this PR every skill got a `## Runtime modes` section immediately after the
+skill title. Most skills in `.ai/skills` still have it; some newer ones, such as
+`retro` and `eval-harness`, and the `pm-` and `hr-` skills do not, and no check
+asks for it. It is one or two sentences and follows this pattern (taken directly
+from `feature-orchestrator`, which was the house model):
 
 ```
 ## Runtime modes
@@ -194,13 +198,14 @@ index, and the actual skill files disagree with each other.
 The script reads every `.md` file in `.ai/skills/`, parses the YAML frontmatter
 using `gray-matter`, validates it against the shared Zod schema in
 [`packages/core/src/lib/skills/frontmatter-schema.ts`](../packages/core/src/lib/skills/frontmatter-schema.ts)
-and then generates four outputs. The schema is strict: an unknown key or a
-missing `minModelClass` fails the run.
+and then generates four outputs (and rewrites the launchers and the
+`# tls-guard:` lines when they are out of date). The schema is strict: an
+unknown key or a missing `minModelClass` fails the run.
 
 **1. The skills table** — the script finds the `<!-- SKILLS_TABLE:START -->` and
 `<!-- SKILLS_TABLE:END -->` markers in [`docs/skills.md`](skills.md) and
 replaces everything between them with a freshly generated table. The table now
-has a Modes column. Public skills get the full five-column table (Skill,
+has a Modes column. Public skills get the full six-column table (Skill,
 Description, How it works, Use Case, Modes, Est. Context Footprint). Internal
 skills get a smaller table underneath with four columns (no How it works or Use
 Case).
@@ -224,15 +229,16 @@ invoke?**
 
 Workflow launchers and the skills they call frequently have different names.
 `plan.md` calls `planning-expert`. `init.md` calls `mission-control`.
-`verify-changes.md` calls `visual-verifier`. Roughly half of the engineering
-workflows diverge this way. Before this index existed, every installer had to
-re-derive the mapping by parsing prose out of the workflow body, and each one
-would have got it slightly wrong in a different way.
+`verify-changes.md` calls `visual-verifier`. More than a third of the
+engineering workflows (17 of 44) diverge this way. Before this index existed,
+every installer had to re-derive the mapping by parsing prose out of the
+workflow body, and each one would have got it slightly wrong in a different way.
 
 The index covers all three domains (`.ai/skills`, `.ai/pm-skills`,
 `.ai/hr-skills` with their matching workflow directories) and records, per
-entry: the command name, the resolved skill, both source paths, the domain, the
-`surface` and `modes` of the skill, and two derived booleans.
+entry: the command name, the resolved skill, the path of the workflow file, the
+domain, the pack, the `surface`, `modes`, `cost`, `category`, `audience` and
+`summary` of the skill, and two derived booleans.
 
 **The eligibility rule.** An entry is offered to an IDE (`ideEligible: true`)
 when either:
@@ -256,12 +262,14 @@ and one skill exposed to IDEs without declaring `mcp`.
 
 **Consumers.** The Claude Code command generator
 ([`packages/core/src/install/ide-commands.mjs`](../packages/core/src/install/ide-commands.mjs),
-used by `install.sh --ide claude-code` and `init`) reads it. The MCP server
-reads it too: `list_skills` lists its entries, `get_skills` resolves a command
-name to its skill, and every `ideEligible` entry is served as an MCP prompt (the
-slash commands editors such as Claude Code list as `/tls:<name> (MCP)`). It is
-the intended source for the Cursor and Continue adapters too, which still parse
-their own inputs today.
+used by `install.sh --ide claude-code --mcp-name <name>`, and by `init` when
+Claude Code reaches the toolbox under another name) reads it. The MCP server
+reads it too: `list_skills` lists the entries of the packs you installed,
+`get_skills` resolves a command name to its skill, and every `ideEligible` entry
+of those packs is served as an MCP prompt (the slash commands editors such as
+Claude Code list as `/tls:<name> (MCP)`). The Cursor skills, and the Continue
+prompts and project workflow files that `init` copies, are chosen from it too
+([`packages/core/src/install/surfaces.mjs`](../packages/core/src/install/surfaces.mjs)).
 
 ### Why this approach
 
@@ -277,18 +285,18 @@ match what the generator would produce from the current frontmatter.
 
 ### The idempotence guarantee
 
-Running the script twice in a row must produce zero diff. This is how you verify
-it is working correctly:
+Two runs in a row must give the same content. Only `generatedAt` in
+`.ai/skills.graph.json` and `.ai/agent-surfaces.json` differs, and the script
+writes both without Prettier's layout. The check ignores both, so this is how
+you verify it:
 
 ```bash
 npm run generate:registry
-npm run generate:registry
-git status --porcelain
+npm run generate:registry -- --check
 ```
 
-The output of `git status` should be empty (no modified files). If it is not,
-the script has a non-deterministic output — a bug to report. Jules verified this
-in the PR and pasted the output.
+The check should pass. If it does not, the script has a non-deterministic output
+— a bug to report.
 
 ### The `--check` flag
 
@@ -383,8 +391,8 @@ item ID or content.
 **Before:** The `cost` field was in a format the new strict validator would
 reject.
 
-**After:** Updated to `~400 tokens`. The PR description notes Jules' token count
-reasoning for the estimate.
+**After:** Updated to `~400 tokens` at the time (the skill has grown since). The
+PR description notes Jules' token count reasoning for the estimate.
 
 ---
 
@@ -397,22 +405,24 @@ a new skill. Before this PR, a new skill created from the template would be
 missing `modes` and `surface`, and would not have a `## Runtime modes` section.
 It would fail validation immediately.
 
-After this PR, the template includes all required fields with placeholder values
-and includes the `## Runtime modes` section in the correct position. Creating a
-new skill from the template and running `validate:skills` will pass without any
-additional changes needed to the structure.
+After this PR, the template included all fields that were required then, with
+placeholder values, and the `## Runtime modes` section in the correct position.
+Since then a public skill also needs `summary`, `category` and `audience`; the
+template has them too. A skill made from it passes `validate:skills` once
+`generate:registry` has run (see [section 10](#10-how-to-add-a-new-skill)).
 
 ---
 
 ## 8. Who this affects and how
 
 **You, using the Claude web UI or any read-only chat agent:** You now get a
-clear signal at the top of every skill (the Runtime modes line) telling you what
+clear signal at the top of most skills (the Runtime modes line) telling you what
 that skill can do in this context. Skills that require file writes will tell you
 they operate in advisory mode in chat.
 
 **You, using Cursor:** Before this PR, Cursor's skill picker showed 19 skills.
-After this PR it shows 24 public skills plus all 26 workflow files.
+After this PR it showed 24 public skills plus all 26 workflow files; today it
+shows one entry for each command of your [packs](packs.md).
 `feature-orchestrator` and `reflexion-loop` — the two most important skills in
 the stack — are now visible and installable in Cursor.
 
@@ -457,14 +467,18 @@ column; the Modes column is unaffected.
 1. Copy [`templates/SKILL_TEMPLATE.md`](../templates/SKILL_TEMPLATE.md) to
    `.ai/skills/your-skill-name.md`
 
-2. Fill in the frontmatter. The template lists every field with its allowed
-   values. These are the ones a skill needs:
+2. Fill in the frontmatter. The template lists the required fields with their
+   allowed values; add `how` and `useCase` for a public skill. These are the
+   ones a skill needs:
 
    ```yaml
    ---
    name: your-skill-name
    description: One clear sentence describing what the skill does.
-   cost: ~10 tokens # estimate: count the approximate tokens in the skill body
+   summary: What the `/` menu shows # public skills; at most 80 characters with the category
+   category: Planning # public skills; the menu heading
+   audience: [developer] # public skills: developer, pm, designer, qa, admin, hr
+   cost: ~500 tokens # the file's size in bytes divided by 4
    modes: [read-only] # add write if it edits files; add mcp if it calls MCP tools
    surface: public # or internal if it is support infrastructure
    phase: build # an orchestrator sets `spans` (a list of phases) instead
@@ -480,7 +494,7 @@ column; the Modes column is unaffected.
    ---
    ```
 
-3. Write the skill body. The first section after the title must be
+3. Write the skill body. The first section after the title should be
    `## Runtime modes` — one or two sentences, no brand names.
 
 4. Regenerate the registry:

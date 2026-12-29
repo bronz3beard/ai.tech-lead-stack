@@ -5,8 +5,8 @@
 There are 60 workflows available across four [packs](packs.md). An install gives
 you the Developer pack; `--design`, `--pm` and `--hr` (on `init` or
 [`install.sh`](../install.sh)) add the design, product manager and recruiting
-workflows. In Cursor, the `pm-` and `hr-` suites must still be copy-pasted or
-registered manually.
+workflows. In Continue, `install.sh` links the engineering workflows below,
+design included, and never the `pm-` and `hr-` ones; `init` follows your packs.
 
 Each workflow file (a launcher) is a short stub that `npm run generate:registry`
 writes: it tells the agent to load the skill with the `get_skills` tool and
@@ -16,6 +16,9 @@ description in its frontmatter; the generator rewrites the rest, and
 `npm run generate:registry -- --check` fails on a launcher edited by hand.
 
 ## Engineering (`.agents/workflows/`)
+
+`design-system-review`, `style-logic-exporter` and `ui-spec-generator` come with
+the Design pack; the others are the Developer pack.
 
 | Workflow                                | Description                                                                                 |
 | :-------------------------------------- | :------------------------------------------------------------------------------------------ |
@@ -80,6 +83,7 @@ flowchart LR
   loops["reflexion-loop tiers<br/>harden a plan"]
   story --> slices --> plan --> build
   story -. "small or already sliced" .-> plan
+  story -.-> loops
   slices -.-> loops
   loops -. "plan.md, forward only" .-> build
   build -. "discoveries.md" .-> plan
@@ -98,7 +102,11 @@ flowchart LR
 - With the optional PM pack, `pm-story-augmenter` also emits a story in the same
   template and runs the same check on it.
 - `roadmap-delivery-forecast` also emits stories (`spec`) and slice-sets, with
-  the same checks, and its forecast as `evidence`.
+  the same checks, and its forecast as `evidence`. `ui-spec-generator` (Design
+  pack) emits a UI spec under the same type, `spec`; it is not a story.
+- `clean-code` reads a plan and emits a `diff` too. The handover and
+  project-status skills read the plan, and `handover-prepare` the `diff`, to
+  record where the work stands.
 - A slice-set is tracker-neutral. Putting slices into a tracker is an optional
   step after the check: see [the ClickUp adapter](adapters/clickup.md).
 - A plan has the same four headings whichever skill wrote it, so a loop can

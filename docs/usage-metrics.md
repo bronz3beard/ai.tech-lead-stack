@@ -45,9 +45,10 @@ Delete the log files whenever you like. Settings:
 ## Level 2: a metrics server
 
 The MCP server can send each skill use, `plan_pipeline` call,
-`record_inquiry_outcome` call and `reflexion_loop` step to a metrics server: any
-server that accepts the calls below. The toolbox does not include one and has no
-built-in address. Without both of these settings it sends nothing:
+`record_inquiry_outcome` call and reflexion step (`reflexion_loop` and
+`reflexion_resume`) to a metrics server: any server that accepts the calls
+below. The toolbox does not include one and has no built-in address. Without
+both of these settings it sends nothing:
 
 - `TECH_LEAD_STACK_URL`: the server's address, `https://`, or `http://` for
   localhost only.
@@ -78,19 +79,20 @@ One `POST /api/events` per event, with the token as
 `Authorization: Bearer <token>` and a JSON body. The exact fields are in
 [`packages/core/src/lib/ingest-event.ts`](../packages/core/src/lib/ingest-event.ts):
 
-| Field                                             | What it holds                                                                                                                                                                                      |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `eventId`                                         | A new UUID per event. A retry sends the same one, so the event can be stored once.                                                                                                                 |
-| `mcpMethod`                                       | `prompts/get` or `tools/call`: see [Who started the work](#who-started-the-work).                                                                                                                  |
-| `claimedUser`                                     | `true` when a launcher file said a person started it. Nothing can check that.                                                                                                                      |
-| `skillName`, `kind`                               | What ran, and the [kind of event](methodology.md#analytics).                                                                                                                                       |
-| `projectName`, `gitBranch`, `prNumber`            | The project: the name the agent gives, else the one in `package.json`, else the git repository's folder name; the branch of the one folder your editor names; the pull request number, in CI only. |
-| `model`, `agent`                                  | The model and agent, as the agent names them.                                                                                                                                                      |
-| `duration`, `status`, `error`                     | Seconds taken, `SUCCESS` or `ERROR`, and the error message.                                                                                                                                        |
-| Token counts                                      | `promptTokens` and the like. For a skill, the estimated size of its text; for a reflexion step, the model's usage.                                                                                 |
-| `sessionId`, `loopRunId`, `loopPhase`, `teamRole` | Which session, reflexion run, phase and dev-team role the event belongs to.                                                                                                                        |
-| `autonomy`                                        | `DIRECTED` or `AUTONOMOUS`.                                                                                                                                                                        |
-| `metadata`                                        | Your git user name, your editor's name and version (neither on reflexion steps), the skill's cost note, and a step's own details. An event sent late also has `occurredAt`: when it happened.      |
+| Field                                             | What it holds                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `eventId`                                         | A new UUID per event. A retry sends the same one, so the event can be stored once.                                                                                                                                                                                                                                        |
+| `mcpMethod`                                       | `prompts/get` or `tools/call`: see [Who started the work](#who-started-the-work).                                                                                                                                                                                                                                         |
+| `claimedUser`                                     | `true` when a launcher file said a person started it. Nothing can check that.                                                                                                                                                                                                                                             |
+| `skillName`, `kind`                               | What ran, and the [kind of event](methodology.md#analytics).                                                                                                                                                                                                                                                              |
+| `projectName`, `gitBranch`, `prNumber`            | The project: the name the agent gives, else the one in `package.json`, else the git repository's folder name (outside git, the folder's own name); the branch of the one folder your editor names; the pull request number, in CI only.                                                                                   |
+| `model`, `agent`                                  | The model and agent, as the agent names them. A reflexion step sends the run's model and no agent; `plan_pipeline` sends neither.                                                                                                                                                                                         |
+| `duration`, `status`, `error`                     | Seconds taken, `SUCCESS` or `ERROR`, and the error message.                                                                                                                                                                                                                                                               |
+| Token counts                                      | `promptTokens` and the like. For a skill, the estimated size of its text; for a reflexion step, the model's usage.                                                                                                                                                                                                        |
+| `usageFromProvider`                               | On reflexion steps: `true` when the token counts come from the model provider.                                                                                                                                                                                                                                            |
+| `sessionId`, `loopRunId`, `loopPhase`, `teamRole` | Which session, reflexion run, phase and dev-team role the event belongs to.                                                                                                                                                                                                                                               |
+| `autonomy`                                        | `DIRECTED` or `AUTONOMOUS`.                                                                                                                                                                                                                                                                                               |
+| `metadata`                                        | Your git user name, your editor's name and version, the skill's cost note and `source` (always `mcp`), none of them on reflexion steps; and a step's own details. For `record_inquiry_outcome`: how the session ended and its counts, never the conversation. An event sent late also has `occurredAt`: when it happened. |
 
 A text that is too long is cut, and an optional value that does not fit is left
 out, so one odd value never costs the whole event.
@@ -107,14 +109,15 @@ server was started in, which may be another project.
 
 ### What the server answers
 
-| Answer           | What it means                                                | What the toolbox does                                |
-| ---------------- | ------------------------------------------------------------ | ---------------------------------------------------- |
-| Any `2xx`        | Stored, or already stored.                                   | Nothing more.                                        |
-| `400`            | The body does not fit what the server accepts.               | Says so on stderr and drops the event.               |
-| `401`            | The token is unknown, expired or revoked.                    | Says so on stderr and keeps the event to send later. |
-| `403`            | The token may not send usage events.                         | The same.                                            |
-| `429`            | Too many calls for this token.                               | The same.                                            |
-| `5xx`, no answer | The server had a problem, or took longer than three seconds. | Tries twice more, same `eventId`, then the same.     |
+| Answer                          | What it means                                                | What the toolbox does                                |
+| ------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------- |
+| Any `2xx`                       | Stored, or already stored.                                   | Nothing more.                                        |
+| `400`                           | The body does not fit what the server accepts.               | Says so on stderr and drops the event.               |
+| `401`                           | The token is unknown, expired or revoked.                    | Says so on stderr and keeps the event to send later. |
+| `403`                           | The token may not send usage events.                         | The same.                                            |
+| `429`                           | Too many calls for this token.                               | The same.                                            |
+| Any other answer, such as `404` | Not an answer the toolbox knows; the address may be wrong.   | Says so on stderr and keeps the event to send later. |
+| `5xx`, no answer                | The server had a problem, or took longer than three seconds. | Tries twice more, same `eventId`, then the same.     |
 
 `GET /api/events` with the token is how `doctor` checks it: `204` means events
 are accepted, and nothing is stored. A failed event never stops your work.

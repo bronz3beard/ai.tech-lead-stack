@@ -91,7 +91,7 @@ flowchart LR
     libs["Reflexion engine · skills<br/>model resolver"]
   end
 
-  code[("Files on your machine<br/>(MCP working directory)")]
+  code[("Files on your machine<br/>(your project folder)")]
   ext[("AI providers · Ollama")]
   metrics[("Your metrics server<br/>(optional)")]
   handover[("Your handover repo<br/>(private, optional)")]
@@ -116,10 +116,12 @@ flowchart LR
 #### The MCP server
 
 Everything your coding agent does through the MCP server, which runs on your
-machine. Every project path the server uses is relative to **the directory it
-was started in**. `init` registers it as `npx -y tech-lead-stack@<major>`, or,
-run from a clone, as `node <clone>/packages/core/dist/mcp-server.mjs`. Your
-editor, or a gateway, decides which directory that command starts in.
+machine. The server works in **your project folder**: the folder your editor
+names, or else the nearest project to **the directory it was started in**
+([close-up 2](#2-code-tools) has the exact order). `init` registers it as
+`npx -y tech-lead-stack@<major>`, or, run from a clone, as
+`node <clone>/packages/core/dist/mcp-server.mjs`. Your editor, or a gateway,
+decides which directory that command starts in.
 
 ##### 1. Skills, knowledge items and pipelines
 
@@ -132,8 +134,8 @@ fetch of the toolbox's GitHub sources, and `npm`/`pnpm`/`yarn`/`bun` `pack`,
 `view`, `show`, `info`, `install`, `i` or `add` of the toolbox package or
 repository; `npx`, `bunx` and `pnpm dlx` are allowed. It tells the agent to use
 `get_skills` (see [The read guard](docs/editors/claude-code.md#the-read-guard)).
-With `TLS_USAGE_LOG=1`, each skill loaded adds one line to the local usage log,
-`~/.tech-lead-stack/usage.jsonl`, which never leaves your computer
+With `TLS_USAGE_LOG=1`, each skill asked for adds one line to the local usage
+log, `~/.tech-lead-stack/usage.jsonl`, which never leaves your computer
 ([Local usage log](docs/configuration.md#local-usage-log)).
 
 Workflows, policies and the skill graph come from the toolbox package or its
@@ -174,7 +176,7 @@ flowchart LR
   hooks[("Project's .ai/hooks<br/>(your project folder, and<br/>the server's working directory)")]
   own[("Toolbox's own .ai/hooks<br/>questions to you, in every folder")]
   toolbox[("Toolbox files<br/>skills.pack (npm) or .ai/*skills (clone)<br/>policies · launcher stubs")]
-  project[("Project .ai overrides<br/>skills.graph.json · policies")]
+  project[("Your project<br/>.ai: own skills, skills.graph.json, policies<br/>.tls/mission-alignment.json")]
   kis[("Knowledge items<br/>KI_HOME (~/.knowledge-items)")]
   telemetry["Usage events<br/>(see close-up 4)"]
   guard["Read guard<br/>editor hook from init"]
@@ -191,7 +193,7 @@ flowchart LR
   mcp -->|"writes .tls/mission-alignment.json"| project
   mcp -->|"reads and writes KIs"| kis
   mcp -->|"prompts, get_skills, plan_pipeline<br/>and record_inquiry_outcome<br/>record events"| telemetry
-  mcp -.->|"one line per skill loaded"| usagelog
+  mcp -.->|"one line per skill asked for"| usagelog
 
   click mcp "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/index.ts"
 
@@ -218,13 +220,14 @@ folder, never outside it:
   when it is a sub-folder of a larger repository: `apps/web` lists, indexes and
   patches only `apps/web`, with its `.tls-index` there.
 - A guessed folder (walk-up, cwd) widens to its git top-level.
-- Refused, with the cause and fix: a folder that is not inside a git work tree
-  (`apply_patch` then works in the folder itself, and also when git cannot be
-  run, saying why on the second line), a folder whose only git repository is at
-  your home folder or the file system root (a stray repository, not a project),
-  and a project that would be your home folder or the file system root.
+- Refused, with the cause and fix: a folder that is not inside a git work tree,
+  or whose only git repository is at your home folder or the file system root (a
+  stray repository, not a project). `apply_patch` still works in the folder
+  itself in both cases, and also when git cannot be run, which its answer says.
+  A project that would be your home folder or the file system root is always
+  refused.
 
-Every answer starts with
+Every successful answer starts with
 `project: <folder> (from <client root | INIT_CWD | walk-up | cwd>)`; when the
 client sent several roots, the next line names the ones not used. Relative paths
 for `read_region` and `apply_patch`, the `.tls-index-ignore` list and the
@@ -239,38 +242,43 @@ file names only.
 which ignores itself in git. They index only files git would show
 (`git ls-files -co --exclude-standard`), so git-ignored files such as `.env`,
 logs and data are never read; a folder that is not a git repository is refused.
-A file git tracks is searchable unless you list it: add gitignore-style patterns
-to `.tls-index-ignore` in the project folder to leave tracked files out of the
-map, the index, search results and `read_region`. Its patterns are relative to
-the project folder, also when that is a sub-folder of the repository. The list
-can only remove files: a `!` line re-includes what an earlier line of it left
-out, never a file git ignores. A `.tls-index-ignore` that is a symbolic link or
-a folder is an error, not silently skipped. Always left out, in any letter case:
-files named like keys or credentials (`*.pem`, `*.key`, `id_rsa*`,
-`id_ed25519*`, `*.p12`, `*.pfx`, `.npmrc`, `.netrc`), and data or config files
-(`.json`, `.yml`, `.yaml`, `.toml`, `.ini`, `.cfg`, `.conf`, `.properties`,
-`.txt`, `.xml`, `.plist` or no extension) named like `*secret*`, `*credential*`
-or `service-account*`. Source files such as `secret-manager.ts` stay searchable.
-Files over 256 KiB and symbolic links are skipped, at most 20 000 files are
-indexed, and answers count what was left out and how to change it.
+Only common source and text files are indexed (such as `.ts`, `.js`, `.py`,
+`.go`, `.md` and `.json`, but not `.mjs` or `.sh`), and nothing in a folder or
+file whose name starts with a dot, or in a folder named `node_modules`, `dist`,
+`build` or `coverage`. Any other such file is searchable unless you list it: add
+gitignore-style patterns to `.tls-index-ignore` in the project folder to leave
+files out of the map, the index, search results and `read_region`. Its patterns
+are relative to the project folder, also when that is a sub-folder of the
+repository. The list can only remove files: a `!` line re-includes what an
+earlier line of it left out, never a file git ignores. A `.tls-index-ignore`
+that is a symbolic link or a folder is an error, not silently skipped. Always
+left out, in any letter case: files named like keys or credentials (`*.pem`,
+`*.key`, `id_rsa*`, `id_ed25519*`, `*.p12`, `*.pfx`, `.npmrc`, `.netrc`), and
+data or config files (`.json`, `.yml`, `.yaml`, `.toml`, `.ini`, `.cfg`,
+`.conf`, `.properties`, `.txt`, `.xml`, `.plist` or no extension) named like
+`*secret*`, `*credential*` or `service-account*`. Source files such as
+`secret-manager.ts` stay searchable. Files over 256 KiB and symbolic links are
+skipped, at most 20 000 files are indexed, and answers count what was left out
+and how to change it.
 
 `repo_map` (optional `tokenBudget`, a positive number, default 100 000) builds
 its map when it is missing and reads changed files again before answering.
 `code_search` (`query`; optional `k`, 1 to 50, default 5) embeds your query and
-the code with a local Ollama (`OLLAMA_URL`, default `localhost:11434`;
-`EMBED_MODEL`, default `nomic-embed-text`). With no index yet it starts one
-background build for the project and answers with plain text matches meanwhile;
-with up to 5 changed files it re-embeds them first (for at most 10 s); with more
-it searches the existing index, says it is stale and refreshes in the
-background; with Ollama unreachable it says so and answers with text matches. A
-file whose embedding fails with HTTP 400, 413, 422, 429 or 500-504 while a tiny
-probe still embeds is skipped until it changes or for an hour (a 429 or 5xx
-chunk is first tried once more after 2 s, and its skip lasts 5 minutes), and the
-answer names the first cause and the fix (delete `.tls-index/index.json` to
-retry all). A failed probe, or any other failure (unreachable, 401, 403, model
-missing), stops the build without marking that file skipped, and the next answer
-says why the last build failed. If `.tls-index` cannot be used or written, the
-tools answer from memory and say why. `npm run index:build -- <folder>` in
+the code with a local Ollama (`OLLAMA_URL`, the full address, default
+`http://localhost:11434/api/embeddings`; `EMBED_MODEL`, default
+`nomic-embed-text`). With no index yet it starts one background build for the
+project and answers with plain text matches meanwhile; with up to 5 changed
+files it re-embeds them first (for at most 10 s); with more it searches the
+existing index, says it is stale and refreshes in the background; with Ollama
+unreachable it says so and answers with text matches. A file whose embedding
+fails with HTTP 400, 413, 422, 429, 500, 502, 503 or 504 while a tiny probe
+still embeds is skipped until it changes or for an hour (a 429 or 5xx chunk is
+first tried once more after 2 s, and its skip lasts 5 minutes), and the answer
+names the first cause and the fix (delete `.tls-index/index.json` to retry all).
+A failed probe, or any other failure (unreachable, 401, 403, model missing),
+stops the build without marking that file skipped, and the next answer says why
+the last build failed. If `.tls-index` cannot be used or written, the tools
+answer from memory and say why. `npm run index:build -- <folder>` in
 `packages/core` prebuilds both, which is optional; the folder is used as it is,
 like a client root, and named `(from argument)`.
 
@@ -288,7 +296,8 @@ an agent never pulls secrets into its context:
 - `.env*` (any case), except the templates [`.env.example`](.env.example),
   `.env.sample` and `.env.template`, which hold no secrets by convention;
 - the key and credential names above;
-- files git ignores or `.tls-index-ignore` lists, even env templates.
+- files git ignores or `.tls-index-ignore` lists, even env templates;
+- the toolbox's own skill files: load a skill with `get_skills`.
 
 `apply_patch` writes a file inside the project after checking the project's
 `.ai/hooks/*.json` guards, whose globs match paths relative to the project, and,
@@ -407,7 +416,8 @@ name, and sends nothing unless `TECH_LEAD_STACK_URL` (its address) and
 posts each event to `POST /api/events` on that server. The MCP server has no
 database access: the metrics server checks the token, decides who sent the event
 and stores it. Each event waits in a small file on your computer until that
-server has it, so an outage loses nothing and never slows a skill down.
+server has it, so an outage loses nothing until 5,000 events wait (then the
+oldest go), and never slows a skill down.
 
 An event says which skill or tool ran, for which project and git branch, how
 long it took and whether it worked, and which MCP method asked for it, so a
@@ -434,7 +444,7 @@ flowchart LR
   classDef coreNode fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
   class mcpcalls,client coreNode
-  class metrics extNode
+    class metrics,waiting extNode
 ```
 
 #### Between agents
@@ -497,7 +507,7 @@ their [packs](docs/packs.md).
 | **Deep architecture planning**    | `/plan`                      | Full codebase audit, solid vertical slices.                                      |
 | **Fast lean tasks**               | `/plan-quick`                | High velocity for smaller changes.                                               |
 | **Breaking down tickets**         | `/vertical-slice`            | Fewest slices, <= 2d / <= 24 files, checked.                                     |
-| **Local pre-commit check**        | `/code-review`               | 4 gates (Spec, SOLID, A11y, Evidence).                                           |
+| **Local pre-commit check**        | `/code-review`               | 5 checks: spec, architecture, a11y, speed, evidence.                             |
 | **Visual testing**                | `/verify-changes`            | Playwright-powered before/after screenshots.                                     |
 | **Fixing QA/Regression feedback** | `/regression-bug-fix`        | Maps impact and remediates safely.                                               |
 | **Merging to main**               | `/pr-automator`              | Synthesized diffs with visual proof.                                             |
@@ -515,12 +525,12 @@ their [packs](docs/packs.md).
 
 ## Which tier am I on?
 
-| Your plan                        | Loop to call             | Dev-team to call        | Capabilities & Isolation                                                                      |
-| :------------------------------- | :----------------------- | :---------------------- | :-------------------------------------------------------------------------------------------- |
-| **API keys (Gemini+Anthropic)**  | `reflexion-loop`         | `dev-team-orchestrator` | Dual-model SDK enforcement (`validateDistinctModels`), 3+ parallel lanes, uncapped.           |
-| **$100-a-month subscription**    | `reflexion-loop-sub-max` | `dev-team-sub-max`      | Max 2 parallel lanes, git worktrees, L0–L3 cross-vendor verify, 60 turn budget.               |
-| **$20-a-month subscription**     | `reflexion-loop-sub-pro` | `dev-team-sub-pro`      | Single-lane pair (no worktrees), L0–L3 cross-vendor verify, 20 turn budget, capped at M size. |
-| **A model on your own computer** | `reflexion-loop-local`   | `dev-team-local`        | Fully offline, single lane, same-model self-critique, capped at M size.                       |
+| Your plan                        | Loop to call             | Dev-team to call   | Capabilities & Isolation                                                                      |
+| :------------------------------- | :----------------------- | :----------------- | :-------------------------------------------------------------------------------------------- |
+| **API keys (Gemini+Anthropic)**  | `reflexion-loop`         | `dev-team`         | Dual-model SDK enforcement (`validateDistinctModels`), 3+ parallel lanes, uncapped.           |
+| **$100-a-month subscription**    | `reflexion-loop-sub-max` | `dev-team-sub-max` | Max 2 parallel lanes, git worktrees, L0–L3 cross-vendor verify, 60 turn budget.               |
+| **$20-a-month subscription**     | `reflexion-loop-sub-pro` | `dev-team-sub-pro` | Single-lane pair (no worktrees), L0–L3 cross-vendor verify, 20 turn budget, capped at M size. |
+| **A model on your own computer** | `reflexion-loop-local`   | `dev-team-local`   | Fully offline, single lane, same-model self-critique, capped at M size.                       |
 
 The `reflexion_loop` MCP tool runs the first and last rows (`tier: "byo"` or
 `"local"`). The subscription loops run in your editor, as their commands.
@@ -530,16 +540,15 @@ mean: [Choosing a tier](docs/tiers.md).
 
 ## Requirements
 
-- **RTK (Runtime Toolkit)**: `init` and [`install.sh`](install.sh) install the
+- **Node.js 26 or later**
+- **RTK (Rust Token Killer)**: `init` and [`install.sh`](install.sh) install the
   release the toolbox is tested with, after checking the installer's hash
   (pinned in
   [`packages/core/src/install/rtk-pin.mjs`](packages/core/src/install/rtk-pin.mjs)).
   `init --no-rtk` leaves RTK alone.
 - **GitHub CLI (gh)**: Required for automated PR management.
 - **Browsers (Playwright)**: `npx playwright install chromium`
-- **System**: Access to your local Chrome User Data Directory.
-
-* **Firecrawl API**: (Optional) For `ui-spec-generator` and
+- **Firecrawl API**: (Optional) For `ui-spec-generator` and
   `design-system-review` to read external links (`firecrawl_scrape`).
 
 ## Set this up with an AI assistant
@@ -603,16 +612,18 @@ globally for easy access:
 # Recommended: link the repo's own commands once, no hardcoded paths.
 # Run this inside the tech-lead-stack checkout:
 #   npm link
-# That gives you `lead-init`, `lead-clean` and `lead-run` everywhere.
+# That gives you `lead-init --link .`, `lead-clean` and `lead-run` everywhere.
 
 # Alternative: shell aliases, if you would rather not link globally.
 # Add these to your ~/.zshrc, replacing the path with your checkout.
 alias lead-init='bash /path/to/tech-lead-stack/install.sh --link .'
 
-# Cursor: register skills globally (~/.cursor/skills/) without touching your app repo
+# Cursor: register skills globally (~/.cursor/skills/) and link this project
+# (add --ide-only to leave the project alone)
 alias lead-init-cursor='bash /path/to/tech-lead-stack/install.sh --link . --ide cursor'
 
-# Continue: register skills and MCP globally (~/.continue/config.yaml) without touching your app repo
+# Continue: register skills and MCP globally (~/.continue/config.yaml) and link
+# this project (add --ide-only to leave the project alone)
 alias lead-init-continue='bash /path/to/tech-lead-stack/install.sh --link . --ide continue'
 
 # Claude Code: runs init from this clone, so /tls:<skill> are the "tls" server's
@@ -626,7 +637,8 @@ alias lead-ide-only='bash /path/to/tech-lead-stack/install.sh --link . --ide-onl
 
 ### 2. Initialize a Project
 
-Navigate to any repository you want to automate and run the new alias:
+Navigate to any repository you want to automate and run the new alias (after
+`npm link` instead of the alias: `lead-init --link .`):
 
 ```bash
 
@@ -683,9 +695,10 @@ Full detail lives in
 This is the short version.
 
 **Unlink one project.** The default. Removes the `.ai/rtk-run`, `.ai/policies`,
-`.ai/hooks` (or an earlier install's `.ai`), `.agents`, `AGENTS.md` and `.rtk`
-symlinks, `rtk.json`, and the copied pull request template. Your editor setup
-keeps working for every other project you have linked.
+`.ai/hooks` (or an earlier install's `.ai`), `.agents` and `AGENTS.md` symlinks,
+an older install's `rtk.json`, and the copied pull request template. The `.rtk`
+folder and the lines that `rtk init` added to `CLAUDE.md` stay. Your editor
+setup keeps working for every other project you have linked.
 
 ```bash
 lead-clean                    # the current directory
@@ -699,13 +712,14 @@ Cline, Gemini and Claude Desktop. It leaves the read guard in place; the
 `uninstall` command above removes it.
 
 ```bash
-lead-clean --global           # show exactly what would go
+lead-clean --global           # unlink this project, show what else would go
 lead-clean --global --apply   # remove it
 ```
 
 It deletes only what points at your checkout. An unrelated MCP server in the
 same config file survives, as do your account and session state. Every JSON file
-it edits is backed up to `<file>.bak` first.
+it edits is backed up to `<file>.bak` first, unless a `.bak` is already there:
+that older copy is kept.
 
 **Safety.** Cleanup refuses to run against your home directory, the filesystem
 root, or the tech-lead-stack repository itself. A copied file you have since
@@ -741,23 +755,23 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 
 **Reference**
 
-| Document                                                       | What it covers                                                                                              |
-| :------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------- |
-| [Available skills](docs/skills.md)                             | Every skill by lifecycle phase, with its estimated context footprint. Generated from the skill files.       |
-| [Workflow catalogue](docs/workflows.md)                        | All engineering, product management and HR workflows.                                                       |
-| [Usage metrics](docs/usage-metrics.md)                         | Counting the skills you use at three levels, each off until you turn it on.                                 |
-| [Knowledge items](docs/knowledge-items.md)                     | Notes agents save and read back in later sessions, kept in one folder for every project (`KI_HOME`).        |
-| [The Aristotle skill](.ai/skills/aristotle-maieutic-engine.md) | The Socratic tutor for any subject: its rules, hint ladder and templates. "Maieutic" is said "may-YOO-tik". |
-| [Which skills fit your local model](docs/local-model-fit.md)   | What each skill's `minModelClass` floor means, which skills need a bigger model, and how to change a floor. |
-| [Visual explanations](docs/visual-explanations.md)             | `show-it` and `show-it-deep`: which to use, what each costs, and setting up archify.                        |
-| [Handovers and resuming work](docs/handovers.md)               | Switching between local and cloud agents or models mid-slice, and the private handover repository.          |
-| [Handovers Q&A](docs/handovers-faq.md)                         | Why and when to use handovers, what travels, how records are checked, and what can go wrong.                |
-| [Methodology](docs/methodology.md)                             | The four pillars, skill handoffs, policies, execution targets, analytics and the Reflexion loop.            |
-| [Architecture](docs/architecture.md)                           | How RTK and the MCP server fit together, and how skills are discovered.                                     |
-| [CI/CD](docs/ci.md)                                            | What CI validates, and a fix for the "profile locked" browser error.                                        |
-| [The control ladder](docs/control-ladder.md)                   | The rungs file: how a rung is proposed, activated and retired, and what CI enforces.                        |
-| [Retro](docs/retro.md)                                         | The propose-only retrospective: what it reads, the modes, and the approval gate in your terminal.           |
-| [Resources](docs/resources.md)                                 | Methodology sources, tooling and editor documentation.                                                      |
+| Document                                                       | What it covers                                                                                                              |
+| :------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
+| [Available skills](docs/skills.md)                             | The engineering and design skills by lifecycle phase, with the estimated context footprint. Generated from the skill files. |
+| [Workflow catalogue](docs/workflows.md)                        | All engineering, product management and HR workflows.                                                                       |
+| [Usage metrics](docs/usage-metrics.md)                         | Counting the skills you use at three levels, each off until you turn it on.                                                 |
+| [Knowledge items](docs/knowledge-items.md)                     | Notes agents save and read back in later sessions, kept in one folder for every project (`KI_HOME`).                        |
+| [The Aristotle skill](.ai/skills/aristotle-maieutic-engine.md) | The Socratic tutor for any subject: its rules, hint ladder and templates. "Maieutic" is said "may-YOO-tik".                 |
+| [Which skills fit your local model](docs/local-model-fit.md)   | What each skill's `minModelClass` floor means, which skills need a bigger model, and how to change a floor.                 |
+| [Visual explanations](docs/visual-explanations.md)             | `show-it` and `show-it-deep`: which to use, what each costs, and setting up archify.                                        |
+| [Handovers and resuming work](docs/handovers.md)               | Switching between local and cloud agents or models mid-slice, and the private handover repository.                          |
+| [Handovers Q&A](docs/handovers-faq.md)                         | Why and when to use handovers, what travels, how records are checked, and what can go wrong.                                |
+| [Methodology](docs/methodology.md)                             | The four pillars, skill handoffs, policies, execution targets, analytics and the Reflexion loop.                            |
+| [Architecture](docs/architecture.md)                           | How RTK and the MCP server fit together, and how skills are discovered.                                                     |
+| [CI/CD](docs/ci.md)                                            | What CI validates, and a fix for the "profile locked" browser error.                                                        |
+| [The control ladder](docs/control-ladder.md)                   | The rungs file: how a rung is proposed, activated and retired, and what CI enforces.                                        |
+| [Retro](docs/retro.md)                                         | The propose-only retrospective: what it reads, the modes, and the approval gate in your terminal.                           |
+| [Resources](docs/resources.md)                                 | Methodology sources, tooling and editor documentation.                                                                      |
 
 **Guides, designs and decisions**
 

@@ -83,8 +83,9 @@ is this skill's own: the sections below set out each step.
   **Desktop**, **Tablet**, and **Mobile** resolutions.
 - **Negative (Unverified):** Screenshots capture a 404/blank page.
 - **Action:** Ensure the app is running (using the detected dev command) AND
-  authenticated. Attempt `rtk run visual-verifier [URL]` first; if that tool is
-  unavailable, use the **Antigravity Fallback** (Step 3 in workflow below).
+  authenticated. Attempt `./.ai/rtk-run run visual-verifier [URL]` first; if
+  that tool is unavailable, use the **Antigravity Fallback** (Step 3 in workflow
+  below).
 
 ### Gate 2: Workflow Continuity
 
@@ -126,19 +127,20 @@ must compare, not just capture.
 
 1. **Local Test**: Run the app locally using the project's detected dev script.
 2. **Capture** (Primary — RTK):
-   - Run `rtk run visual-verifier [URL1] [URL2] ...` from the project root.
+   - Run `./.ai/rtk-run run visual-verifier [URL1] [URL2] ...` from the project
+     root.
    - **MANDATORY Resolutions**:
      - **Desktop**: 1920x1080
      - **Tablet**: 768x1024
      - **Mobile**: 375x667
 3. **Capture** (Fallback — Antigravity `browser_subagent`):
-   - If `rtk run visual-verifier` is unavailable or returns "command not found",
-     do **NOT STOP**. Use `browser_subagent` to navigate to each URL and capture
-     screenshots at the three mandatory resolutions. Save outputs to
-     `.tls/output/visual-verifier/<feature-branch>/` in the project. If
-     `.tls/.gitignore` is missing, create it holding the one line `*`. If
-     `.tls`, or a folder or file in that path, is a link, save nothing: tell the
-     user to remove or rename it (a link can point at any file).
+   - If `./.ai/rtk-run run visual-verifier` is unavailable or says "this tool
+     needs a cloned stack", do **NOT STOP**. Use `browser_subagent` to navigate
+     to each URL and capture screenshots at the three mandatory resolutions.
+     Save outputs to `.tls/output/visual-verifier/<feature-branch>/` in the
+     project. If `.tls/.gitignore` is missing, create it holding the one line
+     `*`. If `.tls`, or a folder or file in that path, is a link, save nothing:
+     tell the user to remove or rename it (a link can point at any file).
 4. **Publish & Verify**:
    - Handled via `publish-evidence` and `verify-evidence`.
    - **Path A (Public Repo)**: Take this path only when the project's rules

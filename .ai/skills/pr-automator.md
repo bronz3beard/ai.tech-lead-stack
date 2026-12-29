@@ -411,8 +411,8 @@ If the user instructed not to collect evidence:
 1. Run `git diff --name-only <BASE_BRANCH>...HEAD` to check for `.tsx`, `.jsx`,
    `.css`, or styling changes.
 2. If UI changes are present, capture screenshots using
-   `rtk run visual-verifier` (or project test harness). They are saved in
-   `.tls/output/visual-verifier/<feature-branch>/` in the project.
+   `./.ai/rtk-run run visual-verifier` (or project test harness). They are saved
+   in `.tls/output/visual-verifier/<feature-branch>/` in the project.
 3. The screenshots go to a branch that you push. Push only when the project's
    rules allow an agent to push; otherwise skip the push and write the
    'Screenshots pending' note:

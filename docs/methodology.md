@@ -9,7 +9,7 @@ engineering excellence:
     [garrytan/gstack](https://github.com/garrytan/gstack) philosophy, this
     pillar mandates **Diagnosis before Advice**. Agents must understand the
     project's language, framework, and constraints before proposing a single
-    line of code. The 30 skills that identify the stack take it from the MCP
+    line of code. The 28 skills that identify the stack take it from the MCP
     `discover_stack` tool instead of reading manifests (see below).
 2.  **MinimumCD (Atomic Batches & Continuous Verification)**: This pillar
     prioritizes **small, atomic batches of work** (<100 lines per task) and
@@ -28,7 +28,7 @@ engineering excellence:
 
 ## Stack discovery
 
-The 30 skills that identify the stack (25 with a Tech-Stack Discovery step, and
+The 28 skills that identify the stack (23 with a Tech-Stack Discovery step, and
 `dev-team-orchestrator`, `dev-team-sub-max`, `feature-orchestrator`,
 `planning-expert` and `planning-expert-quick` in their own Phase 0) call the MCP
 `discover_stack` tool once and use its result. It lists the languages, file
@@ -87,19 +87,19 @@ the rule has a single source.
 
 ## Skill Orchestration & Handoffs
 
-Skills are classified along **kind**, **domain**, and **ownership** axes.
-Orchestrator skills use `spans` to run sub-agents. Handoffs between skills are
-strictly typed: a skill's `consumes` and `emits` properties name the artefact
-types it reads and writes (story, slice-set, plan, diff), so a skill runs only
-when its prerequisite artefacts exist. **The files are the record**: the story,
-the slice-set, the plan, and `discoveries.md` beside the plan, where the build
-writes down what the plan did not know. A discovery flows back to the plan, to
-the slice-set and, for a business rule, to the story. A Knowledge Item is an
-optional, machine-local mirror of such a file when the MCP server is connected;
-no step depends on one. The MCP server uses `plan_pipeline` and a graph-aware
-`get_skills` tool (which injects requires/suggests footers) to enforce this
-graph. The compiled `skills.graph.json` acts as the source of truth for these
-relationships; any undocumented drift is blocked in CI by the drift gate
+Skills are classified along **kind**, **domain**, and **ownership** axes. An
+orchestrator skill names the phases it covers in `spans`. Handoffs between
+skills are typed: a skill's `consumes` and `emits` properties name the artefact
+types it reads and writes, such as `spec` (the story), `slice-set`, `plan` and
+`diff`. **The files are the record**: the story, the slice-set, the plan, and
+`discoveries.md` beside the plan, where the build writes down what the plan did
+not know. A discovery flows back to the plan, to the slice-set and, for a
+business rule, to the story. A Knowledge Item is an optional, machine-local
+mirror of such a file when the MCP server is connected; no step depends on one.
+The MCP server uses `plan_pipeline` and a graph-aware `get_skills` tool (which
+injects requires/suggests footers) to show this graph. The compiled
+`skills.graph.json` acts as the source of truth for these relationships; any
+undocumented drift is blocked in CI by the drift gate
 (`npm run generate:registry -- --check`).
 
 ## Policies & CI Hooks Enforcer
@@ -151,8 +151,10 @@ The Reflexion Loop is a self-correcting plan loop that leverages Gemini as the
 creator to draft an implementation plan, and Claude as the critic to grade it
 against the Four Pillars and provide fixes.
 
-Run it in your IDE with `rtk run reflexion-loop`, or have your agent call the
-MCP server tool `reflexion_loop`. The agent can then change code from the
-reviewed plan. Runs started through the MCP tool send usage events (when
-`TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY` are set). A resumed run's events
-carry the project the run started with, kept in the run's state file.
+Run it in your IDE with `./.ai/rtk-run run reflexion-loop` (it needs a clone of
+the toolbox, and an agent that has called `verify_mission_alignment` in that
+project), or have your agent call the MCP server tool `reflexion_loop`. The
+agent can then change code from the reviewed plan. Runs started through the MCP
+tool send usage events (when `TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY` are
+set). A resumed run's events carry the project the run started with, kept in the
+run's state file.

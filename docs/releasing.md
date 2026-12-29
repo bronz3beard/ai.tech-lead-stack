@@ -29,7 +29,7 @@ the version bump and the changelog section
 | ------------------------------------------------- | ----------------- | ------------- |
 | `feat:`                                           | Added             | minor (1.1.0) |
 | `fix:`                                            | Fixed             | patch (1.0.4) |
-| `docs:`, `refactor:`, `perf:`, `revert:`, `deps:` | Changed           | none          |
+| `docs:`, `refactor:`, `perf:`, `revert:`, `deps:` | Changed           | patch (1.0.4) |
 | `chore:`, `ci:`, `test:`, `build:`, `style:`      | not listed        | none          |
 | any type with `!`, or a `BREAKING CHANGE:` footer | noted as breaking | major (2.0.0) |
 
@@ -77,9 +77,9 @@ on the release pull request and the Release workflow would never start.
 
 6. Delete the downloaded `.pem` file.
 
-The `main` ruleset needs two approvals, a code-owner review and a Preview
-deployment before a merge; as the repository admin you merge with
-`gh pr merge --admin`.
+The `main` ruleset needs a code owner's approval and four green checks
+(`Build, Lint and Test`, `Control ladder` and the two CodeQL ones) before a
+merge; as the repository admin you merge with `gh pr merge --admin`.
 
 Until this is done, the **Release Please** workflow fails on every push to
 `main`, and nothing is released.

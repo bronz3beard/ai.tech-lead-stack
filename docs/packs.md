@@ -14,7 +14,8 @@ pack. Three more are optional, and you add each one with a single command.
 | Product managers | The nine `pm-` skills: stories, task specs, estimates, risks, backlog checks, action items, meeting context, client updates, newsletters   | `init --pm`     |
 | Recruiting       | The seven `hr-` skills: intake briefs, job descriptions, job ads, candidate sourcing, interview scoring, shortlists, client status updates | `init --hr`     |
 
-[Skills](skills.md) lists every skill. A skill's pack is the `pack:` line in its
+[Skills](skills.md) lists the Developer and Design skills; the PM and HR ones
+are in [Workflows](workflows.md). A skill's pack is the `pack:` line in its
 frontmatter; without one it follows the skill's folder (`.ai/skills` is
 Developer, `.ai/pm-skills` is Product managers, `.ai/hr-skills` is Recruiting).
 

@@ -35,8 +35,8 @@ Code), except where the line names another.
 
 One MCP tool runs the loop, `reflexion_loop`. It takes `tier: "byo"` (the
 default) or `tier: "local"`. The subscription tiers run in your editor with no
-API keys, so the tool refuses them and names the command to use:
-`/tls:reflexion-loop-sub-pro` or `/tls:reflexion-loop-sub-max`.
+API keys, so the tool refuses them and names the skill to load with
+`get_skills`: `reflexion-loop-sub-pro` or `reflexion-loop-sub-max`.
 
 The two subscription loop skills share their environment check and their three
 end-state disclosures. That text lives in one internal skill,
@@ -198,13 +198,13 @@ that no chosen model uses is never called. A model on your own computer
 no spare and the failure is reported. These rules can leave a model with no
 spare where earlier versions had one, for example when all your models are on
 one key or the only other model is already another role's spare. With automatic
-escalation, the planner skips a model that is the critic, the adjudicator or a
-spare of the run and moves to the next one above it. It never moves back to a
-model that failed in the same start or resume of the run; a resumed run starts
-on your configured planner model again. When no such model is higher, the
-planner stays where it is: in the default setup (Gemini planner, Claude critic)
-the only higher Gemini model is the critic's spare, so the planner is not moved
-up while it runs on Gemini.
+escalation (only with `--tier sub-max` on the command), the planner skips a
+model that is the critic, the adjudicator or a spare of the run and moves to the
+next one above it. It never moves back to a model that failed in the same start
+or resume of the run; a resumed run starts on your configured planner model
+again. When no such model is higher, the planner stays where it is: in the
+default setup (Gemini planner, Claude critic) the only higher Gemini model is
+the adjudicator's spare, so the planner is not moved up while it runs on Gemini.
 
 ## Architecture: Harness Independence vs. Model Separation
 
@@ -235,7 +235,7 @@ orchestrator targets specific isolation levels:
 | **L0 (Cross-Vendor)**    | Writer and reviewer run on models from different vendors.                 |
 | **L1 (Cross-Family)**    | Writer and reviewer run on different model families from the same vendor. |
 | **L2 (Fresh Sub-Agent)** | Same model, fresh sub-agent context.                                      |
-| **L3 (Degraded)**        | Same model, same context.                                                 |
+| **L3 (Fresh Session)**   | Same model, with the work pasted into a new session.                      |
 
 > [!NOTE] **IDE & CLI Model Selection (as of June 2026):** Consumer Google AI
 > Pro/Ultra access via legacy standalone `gemini` CLI stopped on 18 June 2026.
@@ -253,4 +253,5 @@ orchestrator targets specific isolation levels:
 > model -> same model. The writer's own vendor is skipped, and a Claude writer
 > gets a different Claude model. The last rung forces `PROVISIONAL` and writes a
 > STRONG `criticAdvisory` into `state.json`. Set `TLS_CRITIC_MODEL` to pin the
-> `agy` model.
+> `agy` model. The tool needs a clone of the toolbox; without it the agent picks
+> another model of your editor itself.

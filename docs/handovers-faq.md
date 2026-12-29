@@ -120,9 +120,9 @@ lists them every time.
 
 `continuity receive` (and `status`) compare the record with the checkout:
 
-- **Stops** (exit `5`): it is another project; the record's base commit is
-  missing here; the current code does not contain that commit; the sender had
-  uncommitted work that did not arrive.
+- **Stops** (`receive` exits `5`; `status` only lists it): it is another
+  project; the record's base commit is missing here; the current code does not
+  contain that commit; the sender had uncommitted work that did not arrive.
 - **Warnings:** newer commits after the base; a different branch; local changes
   the record does not describe; your handover repository is behind its remote.
 - **Instructions:** each of the sender's instruction files is compared by
@@ -153,7 +153,8 @@ What protects you:
 
 - Records hold no file contents, only names and fingerprints.
 - Every write is scanned for key and token patterns, and refused if one is
-  found. The scan reports the rule and line, never the value.
+  found. The refusal names the rule, never the value; `continuity scan` also
+  gives the file and line.
 - Remote addresses have login details removed.
 - Sensitive files (`.env`, keys, credentials, `.sqlite`/`.db` files) are named
   in the transfer review as files never to commit or copy.
@@ -195,10 +196,10 @@ them.
   the code pushed.
 - **Cloud agents:** the `continuity` command works anywhere `npx` can download
   the package. The `/tls:` commands do not exist there: they are installed on
-  your machine, and the project's `.ai` folder links to your copy of the
-  toolbox. Start the cloud agent with the prompt in the guide; it reads the
-  skill through the tech-lead-stack MCP server or from this public repository on
-  GitHub.
+  your machine, and the links in a linked project's `.ai` folder point to your
+  copy of the toolbox. Start the cloud agent with the prompt in the guide; it
+  loads the skill from the tech-lead-stack MCP server, and stops and says so
+  when it has none.
 
 ## 10. Will the published npm package contain everything the commands and MCP clients need?
 

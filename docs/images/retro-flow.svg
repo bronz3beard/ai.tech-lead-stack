@@ -39,7 +39,7 @@
   <text class="b" x="360" y="159" text-anchor="middle">prints the mode from the model class</text>
 
   <path class="arrow" d="M260,172 V198" marker-end="url(#a)"/>
-  <text class="lbl" x="250" y="190" text-anchor="end">full (mid, large)</text>
+  <text class="lbl" x="250" y="190" text-anchor="end">full (mid, large, unset)</text>
   <path class="arrow" d="M520,172 V198" marker-end="url(#a)"/>
   <text class="lbl" x="530" y="190">script-only (small)</text>
 
@@ -64,7 +64,7 @@
 
   <rect class="box human" x="60" y="416" width="600" height="96" rx="8"/>
   <text class="h" x="360" y="440" text-anchor="middle">4 · Your gate, in a terminal you opened</text>
-  <text class="b" x="360" y="461" text-anchor="middle">refuses without a terminal or an ignored file</text>
+  <text class="b" x="360" y="461" text-anchor="middle">refuses without a terminal, or if git sees the file</text>
   <text class="b" x="360" y="480" text-anchor="middle">shows each issue draft: type approve, reject or skip</text>
   <text class="b" x="360" y="499" text-anchor="middle">approved drafts are appended to .dev-team/inbox.md</text>
   <path class="arrow" d="M360,512 V536" marker-end="url(#a)"/>

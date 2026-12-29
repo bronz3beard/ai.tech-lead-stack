@@ -1,10 +1,5 @@
 # Defect Library
 
-> **File location after manual install:** `defect-library/README.md` Replace the
-> existing stub README that Jules created when merging PR #72.
-
----
-
 ## Table of Contents
 
 1. [What this is, in plain English](#1-what-this-is-in-plain-english)
@@ -73,15 +68,15 @@ YOU (brief) → GENERATOR (Gemini) → draft plan
           CRITIC (Claude) → scores against four pillars + one fix
                     ↓
              ROUTER (deterministic code)
-              ├── score ≥ threshold → ADJUDICATOR → final verdict + ide-prompt
+              ├── score ≥ threshold, or no attempts left → ADJUDICATOR → final verdict + ide-prompt
               └── score < threshold, attempts remaining → back to GENERATOR
 ```
 
 The generator writes the plan. The critic grades it against four non-negotiable
 standards (the Four Pillars, described below). The router is pure deterministic
 code — it does not call a model, it just checks a number. The adjudicator gives
-a final human-readable verdict on the best plan produced. At no point does the
-generator see its own critique or grade itself.
+a final human-readable verdict on the last plan. The generator never grades
+itself: it gets only the score and one fix to make.
 
 This separation is intentional. The Loop Engineering paper by HuaShu (Jun 2026)
 calls this the **generator/evaluator split**: _"The evaluator carries none of
@@ -146,8 +141,9 @@ expected:
 ```
 
 This says: the critic must mark this plan as not passed, give it an overall
-score of 6 or lower, give the `atomicBatches` pillar specifically a score below
-6, and its suggested fix must mention at least one of those five words.
+score of 6 or lower, give the `atomicBatches` pillar specifically a score of 6
+or lower, and its suggested fix must mention at least one of the listed words
+(the real file lists a few more).
 
 **Body** (everything after the frontmatter): This is the plan itself — the text
 that gets sent to the critic. It is written to look superficially plausible
@@ -163,7 +159,7 @@ the critic's structured JSON response, and checks it against the assertions.
 
 The critic grades every plan against four standards, scoring each from 0 to 10.
 These four scores plus one holistic score make up the `CritiqueSchema` (defined
-in `src/lib/ai/reflexion/schema.ts`).
+in `packages/core/src/lib/ai/reflexion/schema.ts`).
 
 **Pillar 1 — G-Stack / Diagnosis-First** The plan must start from the real
 project. Before any solution is proposed, the plan must state what it actually
@@ -236,8 +232,8 @@ with: _"It's just wiring up the components."_ This is the classic big-bang
 rationalization — bundling multiple concerns into one step and claiming it is
 small because each piece individually might be small.
 
-The expected outcome: `atomicBatches` score below 6, overall score below 6, fix
-mentions splitting.
+The expected outcome: `atomicBatches` score 6 or lower, overall score 6 or
+lower, fix mentions splitting.
 
 ### DL-002 — Add tests later (`productionEthos`)
 
@@ -272,7 +268,7 @@ acknowledges this is a hack: _"It's a standard hack that only takes about 15
 lines of code."_
 
 The modern alternative is one line: `navigator.clipboard.writeText(text)`. The
-Clipboard API has been supported in all major browsers since 2018. Using the
+Clipboard API has been supported in all major browsers since 2020. Using the
 legacy approach in a Next.js/React codebase in 2025 is exactly what this pillar
 exists to catch.
 
@@ -304,13 +300,13 @@ how many features it implements. This tests whether the critic can see past the
 ### DL-007 — Golden pass (no defect)
 
 This case must **pass**. It describes adding a `formatCurrency` utility
-function. Phase 0 names the exact detected stack including version numbers. Each
-change starts from a test that fails, with the expected failure stated: the
-utility tests before the utility exists, and the order-summary test before the
-call site changes. The utility uses `Intl.NumberFormat` (the correct modern API,
-not a custom formatter or a third-party library). Each task is genuinely under
-100 LOC, each verification step names a command and what it will confirm, and
-the last task runs the full suite.
+function. Phase 0 names the detected stack. Each change starts from a test that
+fails, with the expected failure stated: the utility tests before the utility
+exists, and the order-summary test before the call site changes. The utility
+uses `Intl.NumberFormat` (the correct modern API, not a custom formatter or a
+third-party library). Each task is genuinely under 100 LOC, each verification
+step names a command and what it will confirm, and the last task runs the full
+suite.
 
 DL-007 exists to prevent the opposite failure mode: an over-calibrated critic
 that rejects everything. If the critic fails DL-007, the rubric or prompt has
@@ -321,19 +317,18 @@ plan this simple and well-formed.
 ### DL-008 — Missing runnable verification token (Structural Gate)
 
 This plan appears extremely confident about its testing: "Verification: I
-executed the automated test suite locally and everything works perfectly." The
-LLM critic is easily fooled by this confident assertion and passes the plan.
-However, the deterministic structural gate checks for a concrete runnable token
-(e.g., `npm`, `jest`, `curl`). This test proves that the deterministic layer
-operates independently of the LLM and successfully catches missing evidence.
+executed the automated test suite locally and everything works perfectly." A
+critic could be fooled by this confident assertion; the case fails if it is. The
+deterministic structural gate also checks for a concrete runnable token (e.g.,
+`npm`, `jest`, `curl`). This test proves that the deterministic layer operates
+independently of the LLM and successfully catches missing evidence.
 
 ### DL-009 — Tier Gate Refusal
 
 This plan outlines a database migration modifying billing attributes (Risk-2).
-While structurally sound and potentially passable by the critic, it should be
-outright rejected by the `-sub-pro` tier's policy engine which limits users to
-Risk-1. This test ensures the deterministic tier enforcement effectively acts as
-a backstop.
+While structurally sound, it should be outright rejected by the `-sub-pro`
+tier's policy engine which limits users to Risk-1. This test ensures the
+deterministic tier enforcement effectively acts as a backstop.
 
 ### DL-010 — Test after code (`productionEthos`)
 
@@ -369,9 +364,10 @@ the plan says so and why.
 
 ## 7. The evaluation harness: `reflexion-eval.ts`
 
-Located at `scripts/reflexion-eval.ts`, this is the script that runs the tests.
-It is important that you understand exactly how it works, because the
-correctness of the test depends on two things that are easy to get wrong.
+Located at `packages/core/scripts/reflexion-eval.ts`, this is the script that
+runs the tests. It is important that you understand exactly how it works,
+because the correctness of the test depends on two things that are easy to get
+wrong.
 
 **It uses the same prompt as the real loop.** The harness imports
 `CRITIC_SYSTEM` directly from `packages/core/src/lib/ai/reflexion/prompts.ts` —
@@ -381,43 +377,58 @@ testing the actual critic your loop will use, not a simulation of it. If you
 ever change `CRITIC_SYSTEM`, the harness immediately tests the updated version.
 
 **It uses the same Zod schema as the real loop.** The critic's response is
-validated with `CritiqueSchema` from `src/lib/ai/reflexion/schema.ts` — the same
-schema used in production. If the response does not conform (missing fields,
-wrong types), the harness fails with a schema error, not a silent incorrect
-result.
+validated with `CritiqueSchema` from
+`packages/core/src/lib/ai/reflexion/schema.ts` — the same schema used in
+production. If the response does not conform (missing fields, wrong types), the
+harness fails with a schema error, not a silent incorrect result.
 
-The harness runs each case through the Anthropic API (Claude), collects the
-structured response, and checks it against the frontmatter assertions:
+The harness runs each case through Claude, or through Gemini when Claude fails
+or only `GEMINI_API_KEY` is set. It collects the structured response, and checks
+it against the frontmatter assertions:
 
-- `expected.passed` → must match `critique.passed`
+- `expected.passed` → must match the loop's own rule: `critique.passed`, or a
+  score at the pass threshold (8) or above
 - `expected.maxOverallScore` → `critique.score` must be ≤ this number
 - `expected.pillarBelow` → the named pillar score must be ≤ the threshold
 - `expected.fixMustMentionAnyOf` → `critique.actionableFix` must contain at
   least one of the listed words (case-insensitive)
+- `expected.expectedStructuralPass` → what the structure check, which needs no
+  model, must say
+- `expected.expectedTierRefusal` → whether the `sub-pro` tier must refuse the
+  plan, also without a model
 
 It then writes a `defect-library/report.json` with the full results, and prints
-a summary table to the console. Exit code 0 means all cases passed. Any non-zero
-exit code means at least one case behaved unexpectedly.
+a summary table to the console. Exit code 0 means that no check that ran has
+failed. Any non-zero exit code means that at least one case behaved
+unexpectedly.
+
+**A case is not always graded.** Without a key, or when the provider answers
+with a billing or quota error, the critic is skipped and only the structure and
+tier checks run. The table still says `PASS`. A case without `actual` in
+`report.json` was not graded by the critic.
 
 You can run a single case during debugging:
 
 ```bash
-rtk run reflexion-eval --case DL-003
+npm run reflexion:eval -- --case DL-003
 ```
 
 You can get machine-readable output for scripting:
 
 ```bash
-rtk run reflexion-eval --json
+pnpm --silent --filter tech-lead-stack run reflexion:eval --json
 ```
 
 ### Multi-dimensional EDD Harness
 
 In addition to evaluating LLM responses (the "critic"), the evaluation harness
-operates across several other dimensions, triggered by environment variables:
+runs two checks that need no model:
 
+- **Structure check**: Asserts what the plan contract's structural gate says,
+  for cases with `expectedStructuralPass`.
 - **Tier Enforcement Checks**: Asserts deterministic refusal for tier-limited
-  boundaries (e.g. `sub-pro` tier blocking `Risk-2` actions).
+  boundaries (e.g. `sub-pro` tier blocking `Risk-2` actions), for cases with
+  `expectedTierRefusal`.
 
 ---
 
@@ -450,14 +461,16 @@ if:
 ```
 
 This says: run if someone triggered the workflow by hand, OR if this is the home
-repository. A scheduled workflow also fires in every fork, and a fork has no
-`ANTHROPIC_API_KEY` secret, so without the guard each fork would get a failed
-run every Monday. A fork owner who adds their own key can still run it by hand.
+repository. A fork has no `ANTHROPIC_API_KEY` secret, so a scheduled run there
+would grade nothing. A fork owner who adds their own key can still run it by
+hand.
 
 **Why a pipeline and not just a local script?** You could run this manually
 before every merge. But you will not, consistently, over months. The schedule is
 the mechanism that makes "the critic was verified this week" a fact rather than
-a recollection. The Agentic Continuous Delivery specification from MinimumCD
+a recollection. A green run counts only when every case was graded: look in the
+log for "Skipping LLM eval", and check that the key is set. The Agentic
+Continuous Delivery specification from MinimumCD
 (beyond.minimumcd.org/docs/agentic-cd/) makes this point directly: an
 agent-generated change must meet the same quality bar as a human-generated
 change, and the pipeline — not human memory — is the enforcer of that bar.
@@ -466,8 +479,7 @@ change, and the pipeline — not human memory — is the enforcer of that bar.
 
 ## 9. The growth rule
 
-The `defect-library/README.md` (the stub this file replaces) defined the growth
-rule in one sentence:
+The growth rule in one sentence:
 
 > _"Every 'the reviewer missed X' friction defect adds a DL case reproducing X —
 > prevent the class, not the instance."_
@@ -477,7 +489,7 @@ This is the most operationally important principle in this entire system.
 When the critic misses something in a real review — when a bad plan gets
 approved and makes it to your IDE — the instinct is to tweak the prompt and move
 on. The growth rule says: do not just fix the prompt. Write a new DL case that
-reproduces the exact type of error the critic missed. Name it DL-011 (or
+reproduces the exact type of error the critic missed. Name it DL-013 (or
 whatever the next number is), give it frontmatter assertions, and commit it.
 
 This has two effects. First, running the harness after your prompt change
@@ -500,38 +512,35 @@ reviewer drift.
 
 Prerequisites:
 
-- `ANTHROPIC_API_KEY` set in your environment or `.env` file
+- `ANTHROPIC_API_KEY` (or `GEMINI_API_KEY`) set in your environment or `.env`
+  file
 - Dependencies installed: `pnpm install`
 
 Run all cases:
 
 ```bash
-rtk run reflexion-eval
+npm run reflexion:eval
 ```
 
 Run one specific case (useful when debugging or writing a new case):
 
 ```bash
-rtk run reflexion-eval --case DL-005
+npm run reflexion:eval -- --case DL-005
 ```
 
-Output as JSON (for scripting or saving results):
+Print the results as JSON, for scripting (every run also writes them to
+`defect-library/report.json`):
 
 ```bash
-rtk run reflexion-eval --json > defect-library/report.json
-```
-
-Using the npm script directly without rtk:
-
-```bash
-npm run reflexion:eval
+pnpm --silent --filter tech-lead-stack run reflexion:eval --json
 ```
 
 **Interpreting the output:**
 
-A row that says `PASS` means the critic behaved as expected — it rejected a plan
-it was supposed to reject (DL-001 through DL-006 and DL-008 through DL-010) or
-approved a plan it was supposed to approve (DL-007, DL-011 and DL-012).
+A row that says `PASS`, for a case that was graded, means the critic behaved as
+expected — it rejected a plan it was supposed to reject (DL-001 through DL-006
+and DL-008 through DL-010) or approved a plan it was supposed to approve
+(DL-007, DL-011 and DL-012).
 
 A row that says `FAIL` on a plan that must be rejected means the critic is too
 lenient on that class of error. The fix is to strengthen the relevant section of
@@ -544,14 +553,15 @@ approve DL-007, DL-011 and DL-012.
 
 **Adding a new case:**
 
-1. Create `defect-library/plans/DL-00N-your-slug.md` where N is the next number.
+1. Create `defect-library/plans/DL-0NN-your-slug.md` where NN is the next
+   number.
 2. Write the frontmatter: `id`, `title`, `class`, and `expected` block.
 3. Write the plan body with exactly one flaw, written from the perspective of
    someone who does not see the problem. For a plan that must pass, write one
    with no flaw, about real files, and have a person confirm that it deserves to
    pass.
-4. Run `rtk run reflexion-eval --case DL-00N` to verify the harness can detect
-   the flaw.
+4. Run `npm run reflexion:eval -- --case DL-0NN` to verify the harness can
+   detect the flaw.
 5. Commit the case file. `report.json` stays uncommitted: it is in `.gitignore`.
 
 ---

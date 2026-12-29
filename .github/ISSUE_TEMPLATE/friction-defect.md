@@ -1,6 +1,6 @@
 ---
 name: Friction Defect
-description: Report an issue where a skill or agent behaved poorly, required excessive rework, or deviated from its prompt.
+about: Report an issue where a skill or agent behaved poorly, required excessive rework, or deviated from its prompt.
 labels: ["friction"]
 ---
 

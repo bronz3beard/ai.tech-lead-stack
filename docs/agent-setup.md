@@ -54,8 +54,9 @@ STEP 2 - LOOK AROUND
 Run these and tell me, in a short plain list, what they show:
 - node -v
 - npx -y tech-lead-stack@latest doctor --json
-Doctor only reads; it changes nothing. From its checks, report: my Node.js version, which of my apps are connected
-and how (directly, through a gateway, or "from a downloaded folder"), which features are on, whether
+Doctor changes no setting and no app; it only copies old Antigravity knowledge items, if I have any, into my knowledge
+items folder (see FACTS). From its checks, report: my Node.js version, which of my apps are connected and how
+(directly, through a gateway, or "from a downloaded folder"), which features are on, whether
 usage metrics are on (doctor asks my metrics server whether my agent token works, and records nothing), and whether RTK
 is installed. Then ask me to confirm or correct the list.
 If I use Claude Code, also run ls -d ~/.claude*/ to look for more than one profile (see PROFILES in FACTS). If there is
@@ -95,11 +96,14 @@ STEP 5 - SET IT UP
    then run git clone https://github.com/bronz3beard/ai.tech-lead-stack.git "<folder>" and pnpm --dir "<folder>"
    install, which also builds the toolbox. If I have one, check that node "<folder>/packages/core/dist/mcp-server.mjs"
    --version answers; if it doesn't, run that same pnpm install, then pnpm --dir "<folder>" mcp:build.
+   If the toolbox was set up here before, its read guard (see FACTS) refuses that git clone, and the grep of step 6 of the
+   switch guide, when you run them: give me the command to run myself, and wait for "done".
    If I set the toolbox up from npm before, preview removing that setup with
    node "<folder>/packages/core/dist/mcp-server.mjs" uninstall, and after my yes add --apply. It removes what init
    copied, in every project, and its entries in my apps; linking a project to the clone needs those names free.
    If I use more than one Claude Code profile, do this once per profile.
-2. From a project folder, run npx -y tech-lead-stack@latest init --dry-run and explain the plan in plain words. Add the
+2. From a project folder (the top folder of a git repository; anywhere else init copies no project files and does not say
+   so), run npx -y tech-lead-stack@latest init --dry-run and explain the plan in plain words. Add the
    options that fit my answers: --behind-gateway if I want the toolbox behind my gateway (then run
    npx -y tech-lead-stack@latest mcp-entry and help me add the entry it prints to my gateway, the way the gateway's own
    guide says), --no-rtk if I don't want RTK,
@@ -117,13 +121,16 @@ STEP 5 - SET IT UP
    LOCAL_MODEL_CLASS. Work out the three values with me from LOCAL MODEL in FACTS: run ollama list if I use Ollama,
    otherwise ask me for the server's address and the model's exact name. These three are not secrets, so I may tell
    you them in chat. Show me the three finished lines, and wait for "done" after I have added them.
-4. With npm: for each other project I work in, run npx -y tech-lead-stack@latest init --yes from that project. It adds
-   the workflow files and .ai/rtk-run there; everything else is already done.
+4. With npm: for each other project I work in, run npx -y tech-lead-stack@latest init --yes from the top folder of that
+   project, with the same --behind-gateway, --no-rtk and --ide options as in item 2: init does not remember them, and
+   without them it would add what I said no to. It adds the workflow files and .ai/rtk-run there; everything else is
+   already done.
    With a clone: in each project, run bash "<folder>/install.sh" --link . --ide none. Tell me first what it does: it
    links .ai/rtk-run, .ai/policies, .ai/hooks, .agents and AGENTS.md (unless I have my own) to the clone, replaces
    .github/PULL_REQUEST_TEMPLATE.md with the toolbox's, installs the GitHub CLI (with Homebrew) and RTK if they are
-   missing, runs rtk init in the project (it adds RTK instructions to the project's CLAUDE.md, even if I said no to
-   RTK), adds an rtk shortcut to my shell, and connects Claude Desktop to the clone if it is installed and not connected
+   missing, runs rtk init in the project (it adds RTK instructions to the project's CLAUDE.md and a .rtk folder, even if I
+   said no to RTK), installs the clone's packages and builds it again, adds an rtk shortcut to my shell, and connects
+   Claude Desktop to the clone if it is installed and not connected
    yet (if I use a gateway in Claude Desktop, check afterwards that the tools are not listed twice). If I am not signed
    in to the GitHub CLI it waits up to two minutes, then carries on. If it stops because a name is taken, show me the
    message and let me decide; delete nothing. It ends by printing an MCP settings block: ignore it, my apps are already
@@ -132,8 +139,10 @@ STEP 5 - SET IT UP
 STEP 6 - CHECK IT WORKS
 Run npx -y tech-lead-stack@latest doctor --json again. Do this once per Claude Code profile I use. For every check with
 status "fail" or "warn", follow its "fix" and run doctor again, until none are left, or tell me clearly which ones need
-me. Then ask me to restart my apps and try it: in Claude Code, type /tls: to see the commands (marked "(MCP)"); in any
-other app, ask it to "list the tech-lead-stack skills".
+me. One exception: if my gateway keeps the toolbox in its own settings, doctor cannot see it there, and says that only the
+slash commands are set up or that the toolbox is not added. If the app can list the tech-lead-stack skills, all is well:
+do not run plain init, which would add the tools a second time. Then ask me to restart my apps and try it: in Claude
+Code, type /tls: to see the commands (marked "(MCP)"); in any other app, ask it to "list the tech-lead-stack skills".
 
 STEP 7 - HAND OVER
 Give me a short "start here" summary:
@@ -214,7 +223,7 @@ everywhere and needs no setup. /tls:show-it-deep makes one interactive, explorab
 third-party tool I install myself (npx skills add tt-a1i/archify -g, needs Node.js 18+). It costs roughly 3-5 times the
 tokens and only works in apps that can run commands. Never install archify for me: if I ask, show me that command and the
 visual explanations guide, and let me run it. Both skills only create files in .tls/output/<skill>/ and never change code.
-Audit findings files: in an IDE or MCP agent, /tls:audit-tech-debt, /tls:clean-code-audit and
+Audit findings files: in an IDE or MCP agent, /tls:audit-tech-debt, /tls:clean-code-audit, /tls:security-audit and
 /tls:strategy-target-evaluation also leave .tls/output/<skill>/<date>/findings.json, a checked list of what they found,
 for other skills to read. Git ignores .tls/ through its own .gitignore, so it stays on my machine. ./.ai/rtk-run run validate-findings
 <path> checks one. A missing file means that audit has not run. /tls:eval-harness reads these files to rank the gaps
@@ -232,7 +241,7 @@ a project set up with npm init it runs the six tools the npm package ships; for 
 switch guide and exits 2. That is expected, not a broken setup: tell me the tool needs a clone and give me the link.
 If one of those six (ai-impact-baseline, check-slice, check-story, delivery-forecast, eval-harness, slice-baseline) says
 it needs a clone, the project's ./.ai/rtk-run is from an older version: tell me to run npx -y tech-lead-stack@latest init
-in that project again.
+in that project again, with the options I used the first time.
 Handovers (optional, NOT needed for setup): /tls:project-status, /tls:project-resume, /tls:handover-prepare and
 /tls:handover-resume let me switch between local and cloud agents or models halfway through a task, and pick work up in
 a fresh session from records instead of chat memory. They keep one record per work item in a private GitHub repository I
@@ -260,10 +269,10 @@ project's .env, then from my settings file, then the project's git origin. npx -
 project folder, prints the one it finds.
 Gateways: a gateway (an MCP proxy) sits between your apps and the toolbox. init never edits a gateway. With
 --behind-gateway it writes no tools entry and prints the entry I add to my gateway myself, so the tools are listed once,
-under the gateway's name. If my gateway does not pass MCP prompts, in Claude Code it adds an entry named tls that serves
-only the slash commands, so they keep working; the gateway still serves every tool. If init can see the toolbox in the
-gateway's DOWNSTREAM_MCP, it adds that tls entry whatever I answer; if my gateway does pass MCP prompts, help me delete
-that entry, or every command is listed twice.
+under the gateway's name. In Claude Code it also adds an entry named tls that serves only the slash commands, so they
+keep working with a gateway that does not pass MCP prompts; the gateway still serves every tool. With --yes init does not
+ask, so it always adds that entry: if my gateway does pass MCP prompts, help me delete it, or every command is listed
+twice.
 RTK: shortens the command output your assistant reads, which saves tokens. init installs a checked, tested version and
 turns it on for Claude Code.
 Settings: one file, ~/.tech-lead-stack/.env, used by every app. A value in an app's own MCP settings wins over it.
@@ -318,7 +327,10 @@ Before you rely on the setup, check these yourself:
 2. **Doctor agrees.** Run `npx -y tech-lead-stack@latest doctor` (from a clone,
    `node "<folder>/packages/core/dist/mcp-server.mjs" doctor`), once per Claude
    Code profile you use. The last line should read "Everything needed is in
-   place", and every app you use should say "connected".
+   place", and every app you use should say "connected". A gateway that keeps
+   the toolbox in its own settings is the exception: `doctor` cannot see it
+   there
+   ([what to do then](mcp-proxy-setup.md#doctor-doesnt-see-the-toolbox-behind-the-gateway)).
 3. **Nothing was listed twice.** If you use a gateway, each app should say
    "connected through gateway", not both "directly" and "through gateway". In
    Claude Code, "slash commands from "tls"" after it is expected: that entry
@@ -338,7 +350,7 @@ Add this to your project's `AGENTS.md` (or `CLAUDE.md`, `.cursorrules`,
 
 - Installed from <npm | a clone in FOLDER>. Check the setup with
   `npx -y tech-lead-stack@latest doctor`; refresh it with
-  `npx -y tech-lead-stack@latest init`. With a clone, run
+  `npx -y tech-lead-stack@latest init <the options you used>`. With a clone, run
   `node "FOLDER/packages/core/dist/mcp-server.mjs"` in place of
   `npx -y tech-lead-stack@latest`.
 - Settings live in `~/.tech-lead-stack/.env`. Never ask for keys in chat.

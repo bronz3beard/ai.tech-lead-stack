@@ -149,7 +149,7 @@ is this skill's own: the sections below set out each step.
   1. Confirm the batch is **forward-independent** (working code • no dependency
      on a later PR • incomplete UI flag-gated).
   2. Recommend the user run the **`pr-automator`** workflow now (`/pr-automator`
-     / `rtk run create-pr` — their "/pr-automation"). **PAUSE.**
+     / `./.ai/rtk-run run create-pr` — their "/pr-automation"). **PAUSE.**
   3. **WAIT** for the user to confirm the **draft PR** exists.
   4. Ask the user to create the continuation branch (you never run git — the
      stack forbids agent `git add`/`push`):
@@ -194,6 +194,7 @@ is this skill's own: the sections below set out each step.
 
 ## ✅ Verification Gate (Hard Evidence)
 
-- **MANDATORY**: Minimal evidence (build logs, `rtk run validate`) is required.
+- **MANDATORY**: Minimal evidence (build logs, the output of the project's own
+  check commands) is required.
 - **Per batch**: forward-independent (working code • no forward dep • flag-gated
   if incomplete) and within the file ceiling.

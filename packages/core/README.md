@@ -119,8 +119,9 @@ npx -y tech-lead-stack@latest doctor
 It checks Node.js, your settings file, which features your keys turn on, whether
 your metrics server accepts your agent token for usage metrics (a check that
 records nothing), and how each editor on this computer reaches the toolbox, then
-says what to do about anything missing. It only reads; nothing is changed. Add
-`--json` to get the same report for an AI assistant.
+says what to do about anything missing. It changes no setting and no editor; it
+only copies knowledge items from Antigravity's old folders into your knowledge
+items folder (below). Add `--json` to get the same report for an AI assistant.
 
 ## Settings and API keys
 
@@ -173,7 +174,7 @@ settings, nothing is sent and everything else works.
 
 ## Verify the package
 
-Every release is built and published by GitHub Actions with npm provenance:
+Every version since 1.0.3 is built by GitHub Actions and has npm provenance:
 
 ```bash
 npm audit signatures

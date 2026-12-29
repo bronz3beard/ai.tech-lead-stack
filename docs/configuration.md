@@ -36,8 +36,9 @@ loops. Your coding agent's own model is chosen in that app.
   - `MODEL_PLANNER`: writes the plan, the drafting side of the reflexion loop.
     Older names: `REFLEXION_CREATOR_MODEL`, `REQUIREMENTS_DEVELOPMENT_MODEL`.
   - `MODEL_AUDITOR`: grades each draft, the critic of the loop. It must be a
-    different model from the planner, so the writer never grades its own work.
-    Older names: `REFLEXION_CRITIC_MODEL`, `CODE_AUDIT_MODEL`.
+    different model from the planner, and in the API-key loop (`byo`) one from
+    another vendor, so the writer never grades its own work. Older names:
+    `REFLEXION_CRITIC_MODEL`, `CODE_AUDIT_MODEL`.
   - `MODEL_ADJUDICATOR`: gives the final verdict on the loop's last draft. Older
     name: `REFLEXION_ADJUDICATOR_MODEL`.
   - `MODEL_IMPLEMENTER`: the model that writes code. No local command reads it
@@ -46,9 +47,11 @@ loops. Your coding agent's own model is chosen in that app.
   API, write the model as `vendor/model`, for example
   `MODEL_PLANNER="mistral/mistral-large-latest"`. The vendor name in capitals
   starts two settings, read from those same places: `MISTRAL_BASE_URL` (the
-  vendor's API address) and `MISTRAL_API_KEY`. A `-` in the name becomes `_`.
-  The vendor name starts with a letter and holds only letters, digits and `-`.
-  The names `anthropic`, `openai`, `google`, `gemini`, `jules`, `local`,
+  vendor's API address) and `MISTRAL_API_KEY`. As the critic, such a model also
+  needs `MISTRAL_CAN_CRITIQUE=1`
+  ([why](tiers.md#other-vendors-in-the-api-key-loop)). A `-` in the name becomes
+  `_`. The vendor name starts with a letter and holds only letters, digits and
+  `-`. The names `anthropic`, `openai`, `google`, `gemini`, `jules`, `local`,
   `claude`, `gpt`, `chatgpt` and `o1` to `o9` are taken, in any letter case: the
   run stops and tells you to write the full model id with no prefix
   (`claude-sonnet-5-5`, not `anthropic/claude-sonnet-5-5` or

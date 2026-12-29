@@ -336,9 +336,10 @@ path and revision.
 the planner uses `planning-expert` (fed by a slice-set from
 `vertical-slice-decomposer` when the story is not yet sliced), the developer
 implements, the reviewer runs `code-review-checklist`, `clean-code` and
-`security-audit` (and `accessibility-auditor` when the slice changes UI) with
-fresh eyes and pastes hard evidence, QA runs `visual-verifier` or
-`accessibility-auditor` for UI work. The Reviewer never sees the developer's
+`security-audit` with fresh eyes and pastes hard evidence. When a slice changes
+UI, QA runs `design-system-review`, with `visual-verifier` for the screenshots
+and `accessibility-auditor`. A difference from the design blocks the slice until
+it is fixed or you waive it at a gate. The Reviewer never sees the developer's
 reasoning — it judges only the actual output, which is the whole point of the
 separation.
 
@@ -419,6 +420,8 @@ This is the self-improvement mechanism. The team files a friction defect when:
 - It hits the same gate twice with rework (≥2 rework loops).
 - A skill behaves contrary to its own description.
 - A tool or permission it needs is missing.
+- On `dev-team-sub-max` and `dev-team-sub-pro`: a lane changes models more than
+  twice, or a review role falls to a small, fast model.
 
 When triggered, it writes `.dev-team/friction/<date>-<slug>.md` documenting what
 happened (observed vs expected, which skill, how to reproduce, rework count, and
@@ -501,8 +504,9 @@ lanes, reflexion-hardened plan recommended.**
 1. Sizing prints — you see it land at L/XL and confirm that matches the reality
    of an auth-touching, multi-screen task.
 2. Because it is L/XL, the team hardens the plan through
-   `rtk run reflexion-loop` before any code is written. The plan gets critiqued
-   against the Four Pillars and revised until it passes. This is the plan gate.
+   `./.ai/rtk-run run reflexion-loop` before any code is written. The plan gets
+   critiqued against the Four Pillars and revised until it passes. This is the
+   plan gate.
 3. The plan decomposes into lanes — likely one for the create-account layout
    change, one for the new verification screen and resend flow, one for the
    login-redirect and error-screen handling.
@@ -513,7 +517,8 @@ lanes, reflexion-hardened plan recommended.**
    can't distinguish," the affected lane adjusts its plan (the error screen
    avoids saying "expired" and prompts a resend instead) — openly, at the gate,
    not silently.
-6. QA runs on the UI screens (`visual-verifier`, `accessibility-auditor`).
+6. QA runs on the UI screens (`design-system-review`, `visual-verifier`,
+   `accessibility-auditor`).
 7. Each lane finishes with a reviewer having pasted hard evidence. You review
    the combined diffs and merge — lane by lane or together, your call.
 
@@ -608,5 +613,5 @@ future work.
 In regulated environments, the outer loop is where policy, governance, audit,
 and accountability live. This aligns directly with the repository's existing
 evidence artifacts (e.g., the `.dev-team/` logs, `.loop-out/` outputs, and the
-Model Provenance Ledger), ensuring every execution decision leaves a clear,
-auditable trail.
+Provenance Table), ensuring every execution decision leaves a clear, auditable
+trail.

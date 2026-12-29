@@ -13,7 +13,8 @@ which is the normal path.
 
 ## Command
 
-Run it in a tech-lead-stack checkout (the npm package ships no scripts):
+Run it in a tech-lead-stack checkout (the npm package does not ship
+`slice-to-clickup.ts`):
 
 ```bash
 node scripts/check-slice.mjs --json <slice-set file> \
