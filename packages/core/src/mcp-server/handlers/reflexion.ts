@@ -257,6 +257,11 @@ export class ReflexionHandlers {
         };
       }
 
+      // The plan of a run whose revisions ran out is given too, as not approved.
+      const notPassed =
+        result.stopReason === 'max-revisions'
+          ? await stateStore.load(runId)
+          : null;
       const finalPass =
         result.stopReason === 'passed' || result.stopReason === 'user-approve';
       // A session that stopped before its first call has no verdict of its own.
@@ -276,7 +281,8 @@ export class ReflexionHandlers {
                   JSON.stringify(result.interview.questions, null, 2) +
                   '\n'
                 : '') +
-              (finalPass ? '\nIDE Prompt:\n' + result.idePrompt : ''),
+              (finalPass ? '\nIDE Prompt:\n' + result.idePrompt : '') +
+              (notPassed ? finishedText(notPassed) : ''),
           },
         ],
       };

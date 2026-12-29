@@ -794,6 +794,16 @@ function checkAgainstRepo(ctx: ItemContext, record: ContinuityRecord): Check {
   return { material, warnings, reverify };
 }
 
+/** Says so when the record is not the one of `--item`. */
+function isForOtherItem(ctx: Context, record: ContinuityRecord): boolean {
+  const { id } = record.workItem;
+  if (id === ctx.values.item) return false;
+  ctx.out(
+    `The record is for ${id}, not for ${ctx.values.item}.\nStop: a human must decide which record is right. Nothing was written.`
+  );
+  return true;
+}
+
 function cmdReceive(ctx: Context): number {
   const item = itemContext(ctx);
   const current = fs.existsSync(item.recordPath)
@@ -804,6 +814,7 @@ function cmdReceive(ctx: Context): number {
   let verdictLine = "Checking the store's record.";
   if (ctx.values.file) {
     const incoming = readRecordFile(path.resolve(ctx.values.file));
+    if (isForOtherItem(ctx, incoming)) return EXIT.conflict;
     const verdict = compareRecords({ current, incoming });
     acceptable = verdict.kind === 'fresh' || verdict.kind === 'new';
     verdictLine = `Incoming record: ${verdict.kind} (${verdict.detail}).`;
@@ -822,6 +833,7 @@ function cmdReceive(ctx: Context): number {
     record = incoming;
   }
   if (!record) throw new ContinuityError(`no record at ${item.recordPath}`);
+  if (isForOtherItem(ctx, record)) return EXIT.conflict;
   const check = checkAgainstRepo(item, record);
   const lines = [
     verdictLine,

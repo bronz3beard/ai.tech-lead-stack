@@ -375,7 +375,7 @@ async function handleResumePath(payload) {
   }
 
   if (!prevRunId) {
-    const msg = `### 🚨 Prior State Not Found\n\nThe prior reflexion state could not be found. The artifact may have expired after the 7-day retention period, or the previous runs failed to produce a valid state.\n\n${START_AGAIN}`;
+    const msg = `### 🚨 Prior State Not Found\n\nThe prior reflexion state could not be found. The artifact may have expired after the 14-day retention period, or the previous runs failed to produce a valid state.\n\n${START_AGAIN}`;
     await createIssueComment(issue.number, msg);
     process.exit(1);
   }
@@ -413,7 +413,7 @@ async function handleResumePath(payload) {
 
     const validation = validateAnswers(parsedYaml);
     if (!validation.success) {
-      const errors = validation.error.errors
+      const errors = validation.error.issues
         .map((err) => `- \`${err.path.join('.')}\`: ${err.message}`)
         .join('\n');
       throw new Error(`YAML block schema validation failed:\n${errors}`);
@@ -493,11 +493,10 @@ async function postResultComment(issueNumber, triggeringCommentId) {
   const stoppedByUser = state.stopReason === 'user-stop';
   let verdict = 'stop';
   if (state.stopReason === 'passed') verdict = 'approve';
-  else if (
-    state.stopReason === 'max-revisions' ||
-    state.stopReason === 'budget-exceeded'
-  )
-    verdict = state.stopReason;
+  else if (state.stopReason === 'max-revisions')
+    verdict =
+      'the plan did not pass before the revisions ran out (`max-revisions`), so it is not approved.';
+  else if (state.stopReason === 'budget-exceeded') verdict = state.stopReason;
   else if (stoppedByUser)
     verdict = `stopped, as your answer asked (\`directive: stop\`). ${START_AGAIN}`;
   else if (state.interview) verdict = state.interview.recommendation;

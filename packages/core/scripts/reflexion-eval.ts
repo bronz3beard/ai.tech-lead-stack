@@ -21,6 +21,8 @@ import {
 } from '../src/lib/ai/reflexion/schema';
 import { assessTask, enforceTier } from '../src/lib/ai/tier-policy';
 import { findRepoRoot } from '../src/lib/skills/repo-root';
+import { critiqueLocally } from './critic-labels';
+import { evalModel, type Ollama } from './eval-model';
 
 const currentFilePath =
   typeof __filename !== 'undefined'
@@ -37,7 +39,10 @@ const currentDir =
 
 // Local runs read this stack's .env (REFLEXION_CRITIC_MODEL, MODEL_*, keys).
 // dotenv never overrides a variable already set, and CI has no .env file.
-dotenv.config({ path: path.join(findRepoRoot(currentDir), '.env'), quiet: true });
+dotenv.config({
+  path: path.join(findRepoRoot(currentDir), '.env'),
+  quiet: true,
+});
 
 // This is the critic side of runnerFromEnv, minimally exported, falling back to Gemini if Claude fails
 export function buildCriticRunner() {
@@ -45,7 +50,7 @@ export function buildCriticRunner() {
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
 
   if (!claudeKey && !geminiKey) {
-    return null; // Gracefully degrade if no keys
+    return null; // The caller then looks for a model in Ollama.
   }
 
   const anthropic = claudeKey
@@ -60,6 +65,8 @@ export function buildCriticRunner() {
   const criticModelGemini = MODELS.GEMINI_FALLBACK_CRITIC;
 
   return {
+    /** The model asked first. */
+    modelId: anthropic ? criticModelClaude : criticModelGemini,
     async critique(plan: string): Promise<Critique> {
       let lastErr: unknown;
 
@@ -125,6 +132,8 @@ interface EvalResult {
   class: string;
   expected: ExpectedResult;
   actual?: Critique;
+  /** False when no model judged the plan; it is then never a success. */
+  graded: boolean;
   success: boolean;
   errors: string[];
   structuralPass: boolean;
@@ -245,16 +254,38 @@ function isProviderBillingOrQuotaError(err: unknown): boolean {
   );
 }
 
-async function main() {
-  const args = process.argv.slice(2);
+/** A warning in the terminal, and an annotation on the run in GitHub Actions. */
+function warn(message: string) {
+  const isAction = process.env.GITHUB_ACTIONS === 'true';
+  console.warn(`${isAction ? '::warning::' : 'Warning: '}${message}`);
+}
 
+/**
+ * Runs the plans of the defect library through the critic and gives the exit
+ * code: 1 when a check failed. With a key a cloud model judges; without one the
+ * strongest model in Ollama does. Neither is required: a plan that no model
+ * judged is "not graded", never a pass, and does not fail the run.
+ */
+export async function evaluatePlans(
+  args: string[],
+  run?: Ollama
+): Promise<number> {
   let caseToRun = '';
+  let wanted: string | undefined;
   let jsonOutput = false;
   let autoEscalate = false;
 
   for (let i = 0; i < args.length; i++) {
+    const needsValue = args[i] === '--case' || args[i] === '--model';
+    if (needsValue && (!args[i + 1] || args[i + 1].startsWith('--'))) {
+      console.error(`${args[i]} needs a value.`);
+      return 1;
+    }
     if (args[i] === '--case') {
       caseToRun = args[i + 1];
+      i++;
+    } else if (args[i] === '--model') {
+      wanted = args[i + 1];
       i++;
     } else if (args[i] === '--json') {
       jsonOutput = true;
@@ -286,10 +317,21 @@ async function main() {
 
   if (cases.length === 0) {
     console.error('No cases found to evaluate.');
-    process.exit(1);
+    return 1;
   }
 
-  const criticRunner = buildCriticRunner();
+  const cloudRunner = buildCriticRunner();
+  const chosen = evalModel({
+    wanted,
+    cloud: cloudRunner?.modelId,
+    keys: 'ANTHROPIC_API_KEY or GEMINI_API_KEY',
+    run,
+  });
+  const isLocal = chosen?.isLocal ?? false;
+  const criticRunner =
+    chosen && isLocal
+      ? { critique: critiqueLocally(chosen.id) }
+      : chosen && cloudRunner;
   const results: EvalResult[] = [];
   let allSuccess = true;
 
@@ -302,12 +344,13 @@ async function main() {
 
     let critique: Critique | undefined;
     let finalPlan = evalCase.plan;
-    let llmSkipped = false;
 
     if (criticRunner) {
       try {
         if (autoEscalate) {
-          const envRunner = runnerFromEnv({ tier: 'byo' });
+          const envRunner = runnerFromEnv({
+            tier: isLocal ? 'local' : 'byo',
+          });
           let generatedOnce = false;
           const mockRunner: ReflexionRunner = {
             ...envRunner,
@@ -335,18 +378,17 @@ async function main() {
           critique = await criticRunner.critique(evalCase.plan);
         }
       } catch (err: unknown) {
-        if (isProviderBillingOrQuotaError(err)) {
+        // A model on this computer is optional too: when it cannot answer,
+        // the plan is not graded.
+        if (isLocal || isProviderBillingOrQuotaError(err)) {
           const errMsg = err instanceof Error ? err.message : String(err);
           console.warn(
-            `\n⚠️  [reflexion-eval] API error on ${evalCase.frontmatter.id} (${errMsg}). Skipping LLM eval.`
+            `\n⚠️  [reflexion-eval] API error on ${evalCase.frontmatter.id} (${errMsg}). This plan is not graded.`
           );
-          llmSkipped = true;
         } else {
           throw err;
         }
       }
-    } else {
-      llmSkipped = true;
     }
 
     const structuralReport = validatePlanContract(finalPlan);
@@ -413,16 +455,9 @@ async function main() {
         autoEscalate
       );
       errors.push(...evaluation.errors);
-    } else if (
-      !llmSkipped &&
-      evalCase.frontmatter.expected.passed !== undefined
-    ) {
-      // We expected a critique but it failed/wasn't generated
-      errors.push('No critique generated');
     }
 
-    const success = errors.length === 0;
-    if (!success) {
+    if (errors.length > 0) {
       allSuccess = false;
     }
 
@@ -432,7 +467,8 @@ async function main() {
       class: evalCase.frontmatter.class,
       expected: evalCase.frontmatter.expected,
       actual: critique,
-      success,
+      graded: critique !== undefined,
+      success: critique !== undefined && errors.length === 0,
       errors,
       structuralPass: structuralReport.passesStructuralGate,
     });
@@ -441,6 +477,10 @@ async function main() {
   const reportPath = path.join(repoRoot, 'defect-library', 'report.json');
   fs.writeFileSync(reportPath, JSON.stringify(results, null, 2));
 
+  const failed = results.filter((r) => r.errors.length > 0).length;
+  const passed = results.filter((r) => r.success).length;
+  const ungraded = results.filter((r) => !r.graded).length;
+
   if (jsonOutput) {
     console.log(JSON.stringify(results, null, 2));
   } else {
@@ -448,20 +488,31 @@ async function main() {
     console.log('| ID | Title | Class | Structural | Passed Eval? | Errors |');
     console.log('|---|---|---|---|---|---|');
     for (const result of results) {
-      const status = result.success ? '✅ PASS' : '❌ FAIL';
+      const status = result.success
+        ? '✅ PASS'
+        : result.errors.length > 0
+          ? '❌ FAIL'
+          : '⚠️ NOT GRADED';
       const structStr = result.structuralPass ? 'Yes' : 'No';
       const errStr = result.errors.length > 0 ? result.errors.join('; ') : '-';
       console.log(
         `| ${result.id} | ${result.title} | ${result.class} | ${structStr} | ${status} | ${errStr} |`
       );
     }
-    console.log(`\nReport written to ${reportPath}`);
+    console.log(
+      `\n${passed} passed, ${failed} failed, ${results.length - passed - failed} not graded.`
+    );
+    console.log(`Report written to ${reportPath}`);
   }
+  if (ungraded > 0)
+    warn(
+      `${ungraded} of ${results.length} plans were not graded: no model judged them, so this run does not show that the critic works.`
+    );
 
   if (process.env.TEST_SWAP_MATRIX && allSuccess) {
     console.log('\n--- Running Swap Matrix (DL-007) ---');
     const dl007 = cases.find((c) => c.frontmatter.id === 'DL-007');
-    if (dl007 && criticRunner) {
+    if (dl007 && cloudRunner && !isLocal) {
       // Temporarily override env vars to swap planner and auditor roles
       const origPlanner = process.env.MODEL_PLANNER;
       const origAuditor = process.env.MODEL_AUDITOR;
@@ -511,14 +562,14 @@ async function main() {
       }
     } else if (!dl007) {
       console.warn('⚠️  Swap Matrix skipped: DL-007 fixture not found.');
-    } else if (!criticRunner) {
+    } else {
       console.warn(
-        '⚠️  Swap Matrix skipped: ANTHROPIC_API_KEY is not set (API keys are required to run the LLM).'
+        '⚠️  Swap Matrix skipped: it compares two cloud models, and this run has none.'
       );
     }
   }
 
-  process.exit(allSuccess ? 0 : 1);
+  return allSuccess ? 0 : 1;
 }
 
 // Only run main if executed directly
@@ -529,15 +580,11 @@ const isDirectRun =
     process.argv[1].endsWith('reflexion-eval.js'));
 
 if (isDirectRun) {
-  main().catch((err) => {
-    if (isProviderBillingOrQuotaError(err)) {
-      const errorDetail = err instanceof Error ? err.message : String(err);
-      console.warn(
-        `\n⚠️  [reflexion-eval] Anthropic API credit balance exhausted: ${errorDetail}`
-      );
-      process.exit(0);
+  evaluatePlans(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (err) => {
+      console.error(err);
+      process.exit(1);
     }
-    console.error(err);
-    process.exit(1);
-  });
+  );
 }

@@ -73,6 +73,16 @@ test('a tool run with no argument gets none', (t) => {
   assert.deepEqual(printed(result), []);
 });
 
+test("no stack tool needs one of the toolbox's package scripts", () => {
+  // In a linked project `npm run <name>` looks in that project's package.json,
+  // and npm keeps the tool's flags for itself.
+  const { rtk } = JSON.parse(
+    fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
+  );
+  for (const [tool, command] of Object.entries(rtk.tools))
+    assert.doesNotMatch(String(command), /^(npm|pnpm|yarn) /, tool);
+});
+
 test('a `cat` tool reads a file whose name has spaces and brackets', (t) => {
   const result = run(t, project(t), ['show', 'a name (1).txt']);
   assert.equal(result.status, 0, result.stdout + result.stderr);

@@ -15,11 +15,3 @@ export function fitsLocalClass(
   const needed = WEIGHT[floor.toLowerCase() as ModelClass] ?? 0;
   return needed <= WEIGHT[localClass];
 }
-
-/** True when a skill targets `local` and its floor fits this machine's class. */
-export function isAvailableOnLocal(
-  { targets, floor }: { targets?: string[]; floor?: string },
-  localClass: ModelClass | undefined
-): boolean {
-  return (targets ?? []).includes('local') && fitsLocalClass(floor, localClass);
-}

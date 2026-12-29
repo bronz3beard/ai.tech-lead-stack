@@ -685,6 +685,7 @@ export async function runReflexion(
         },
       });
 
+      let hasPassed = Boolean(last?.passed || score >= passThreshold);
       // The adjudicator's call can pass a limit; the interview is a call too.
       const bStop4 =
         mode === 'interview' ? budgetStop(runner, cfg, startTime) : null;
@@ -708,13 +709,13 @@ export async function runReflexion(
         const usageAfterInt = runner.getUsage();
 
         // Zero-question rule
-        if (
-          last &&
+        const isExcellent =
+          last !== null &&
           last.gstackDiagnosis >= 9 &&
           last.atomicBatches >= 9 &&
           last.productionEthos >= 9 &&
-          last.modernWeb >= 9
-        ) {
+          last.modernWeb >= 9;
+        if (isExcellent) {
           interviewResult.recommendation = 'approve';
           interviewResult.questions = [];
         }
@@ -751,16 +752,12 @@ export async function runReflexion(
             criticDegraded:
               runner.wasDegraded() || !!existingState?.criticDegraded,
           };
-        } else {
-          stopReason = 'passed';
-          await saveState('APPROVED');
         }
-      } else {
-        stopReason =
-          last?.passed || score >= passThreshold ? 'passed' : 'max-revisions';
-        await saveState(
-          stopReason === 'passed' ? 'APPROVED' : `STOPPED(${stopReason})`
-        );
+        hasPassed ||= isExcellent;
+      }
+      if (!stopReason) {
+        stopReason = hasPassed ? 'passed' : 'max-revisions';
+        await saveState(hasPassed ? 'APPROVED' : `STOPPED(${stopReason})`);
       }
       return {
         runId,

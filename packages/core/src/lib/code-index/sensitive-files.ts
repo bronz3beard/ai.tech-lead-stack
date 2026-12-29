@@ -19,7 +19,8 @@ const SENSITIVE_NAMES = [
 /**
  * Name words that mark a secrets file, but only for data and config files
  * (CONFIG_EXTS or no extension): `secret-manager.ts` is ordinary source,
- * `client_secret.json` is not.
+ * `client_secret.json` is not. A shell or SQL file counts as data: `secrets.sh`
+ * often only sets keys, and a `.sql` file can be a dump.
  */
 const SENSITIVE_WORDS = ['*secret*', '*credential*', 'service-account*'];
 const CONFIG_EXTS = new Set([
@@ -35,6 +36,8 @@ const CONFIG_EXTS = new Set([
   '.txt',
   '.xml',
   '.plist',
+  '.sh',
+  '.sql',
 ]);
 /** Env templates hold no secrets by convention; read_region may read them. */
 const ENV_TEMPLATES = new Set(['.env.example', '.env.sample', '.env.template']);

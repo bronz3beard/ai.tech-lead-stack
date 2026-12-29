@@ -2,7 +2,7 @@
 /**
  * Reflexion Loop CLI — the cross-repo entry point.
  *
- *   rtk run reflexion-loop -- "Add token-bucket rate limiting to the public API"
+ *   ./.ai/rtk-run run reflexion-loop "Add token-bucket rate limiting to the public API"
  *   npx tsx scripts/reflexion-loop.ts --brief-file ticket.md --repo . --max 3
  *
  * Generator = Gemini, Critic + Adjudicator = Claude (keys from the environment:
@@ -353,6 +353,12 @@ async function main(): Promise<number> {
     );
   }
 
+  if (result.stopReason === 'max-revisions') {
+    console.error(
+      '[reflexion] stopped: the plan did not pass before the revisions ran out. plan.md holds the last plan; it is not approved.'
+    );
+  }
+
   // Determine exit code BEFORE writing artifacts
   let exitCode = 0;
   if (result.stopReason === 'passed' || result.stopReason === 'user-approve') {
@@ -458,7 +464,7 @@ async function main(): Promise<number> {
   }
   console.log(`Artifacts written to: ${path.resolve(outDir)}`);
   console.log(
-    `  plan.md · critique.json${result.scores.length >= 2 ? ' · diminishing-returns.svg' : ''}${exitCode === 2 ? ' · interview.md' : ''}${exitCode === 0 ? ' · ide-prompt.md' : ''}`
+    `  plan.md · critique.json${result.scores.length >= 2 ? ' · diminishing-returns.svg' : ''}${result.interview?.questions.length ? ' · interview.md' : ''}${exitCode === 0 ? ' · ide-prompt.md' : ''}`
   );
   console.log('='.repeat(56));
 

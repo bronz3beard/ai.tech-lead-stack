@@ -52,9 +52,10 @@ const IGNORED_DIRS = new Set([
 ]);
 // prettier-ignore
 const VALID_EXTS = new Set([
-  '.ts', '.tsx', '.js', '.jsx', '.md', '.py', '.go', '.java',
+  '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.md', '.py', '.go', '.java',
   '.c', '.cpp', '.h', '.hpp', '.cs', '.rb', '.php', '.swift',
-  '.kt', '.rs', '.css', '.html', '.json', '.yml', '.yaml',
+  '.kt', '.rs', '.css', '.html', '.json', '.yml', '.yaml', '.toml',
+  '.sh', '.sql',
 ]);
 
 /** Larger files (bundles, lock files, data dumps) are left out. */
@@ -349,10 +350,25 @@ interface RawChunk {
 }
 
 /**
+ * Kinds of file the general patterns misread: there `# ` starts a comment, not
+ * a heading, and a line such as `type git` declares nothing. Null: the file
+ * has no declarations.
+ */
+const DECLARATIONS = new Map<string, RegExp | null>([
+  ['.sh', /^(?:function\s+|(?=[\w:.-]+\s*\(\s*\)))([\w:.-]+)/],
+  [
+    '.sql',
+    /^create\s+(?:or\s+replace\s+)?(?:(?:temp|temporary|unique|materialized)\s+)?(?:table|view|function|procedure|trigger|type|index)\s+(?:if\s+not\s+exists\s+)?([\w."]+)/i,
+  ],
+  ['.toml', null],
+]);
+
+/**
  * Splits a file into chunks for embedding at symbol or heading lines, or
  * every CHUNK_MAX_LINES lines; each text is cut at CHUNK_MAX_CHARS.
  */
-function chunkFile(content: string): RawChunk[] {
+function chunkFile(content: string, rel: string): RawChunk[] {
+  const own = DECLARATIONS.get(path.extname(rel));
   const lines = content.split('\n');
   const chunks: RawChunk[] = [];
   let current: string[] = [];
@@ -370,7 +386,9 @@ function chunkFile(content: string): RawChunk[] {
   for (let i = 0; i < lines.length; i++) {
     const lineNum = i + 1;
     const match =
-      lines[i].match(symbolRegex)?.[1] || lines[i].match(headerRegex)?.[1];
+      own === undefined
+        ? lines[i].match(symbolRegex)?.[1] || lines[i].match(headerRegex)?.[1]
+        : own?.exec(lines[i])?.[1];
     if (match && current.length > 0) {
       flush(lineNum - 1);
       current = [];
@@ -389,14 +407,19 @@ function chunkFile(content: string): RawChunk[] {
 }
 
 /** Top-level declarations (functions, classes, const arrows), no bodies. */
-function extractSignatures(content: string): string[] {
+function extractSignatures(content: string, rel: string): string[] {
+  const own = DECLARATIONS.get(path.extname(rel));
   const sigRegex =
     /^(?:export\s+)?(?:async\s+)?(?:function|class|interface|type)\s+([a-zA-Z0-9_<>\s]+)(?:\(.*?\))?(?:[^{]*)/;
   const constFuncRegex =
     /^(?:export\s+)?const\s+([a-zA-Z0-9_]+)\s*=\s*(?:async\s*)?(?:\(.*?\)|[^=]*?)\s*=>/;
   const signatures: string[] = [];
   for (const line of content.split('\n')) {
-    if (sigRegex.test(line) || constFuncRegex.test(line)) {
+    const isDeclaration =
+      own === undefined
+        ? sigRegex.test(line) || constFuncRegex.test(line)
+        : own?.test(line);
+    if (isDeclaration) {
       signatures.push(line.trim().replace(/\s*{\s*$/, ''));
     }
   }
@@ -475,7 +498,9 @@ async function refreshRepoMap(
       size: file.size,
       hash,
       signatures:
-        before?.hash === hash ? before.signatures : extractSignatures(content),
+        before?.hash === hash
+          ? before.signatures
+          : extractSignatures(content, file.rel),
     };
   }
   const removed = Object.keys(previous).some((rel) => !(rel in files));
@@ -808,7 +833,7 @@ async function embedAndWrite(
       } else {
         try {
           const chunks: Chunk[] = [];
-          for (const chunk of chunkFile(content)) {
+          for (const chunk of chunkFile(content, file.rel)) {
             const embedding = await embedChunk({
               text: chunk.text,
               rel: file.rel,

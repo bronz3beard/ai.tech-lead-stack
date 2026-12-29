@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import * as fs from 'fs';
 import * as path from 'path';
-import { fitsLocalClass, isAvailableOnLocal } from '../local-availability';
+import { fitsLocalClass } from '../local-availability';
 import { parseFrontmatter } from '../safe-matter';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../../../..');
@@ -22,25 +22,10 @@ describe('fitsLocalClass', () => {
 });
 
 /** LR1 and LR3 (retro plan §8A.3.1): the class filter, checked against retro's real frontmatter. */
-describe('isAvailableOnLocal, on the retro skill', () => {
+it('retro runs on every local model', () => {
   const { data } = parseFrontmatter(
     fs.readFileSync(path.join(REPO_ROOT, '.ai/skills/retro.md'), 'utf-8')
   );
-  const retro = { targets: data.targets, floor: data.minModelClass };
-
-  it.each(['small', 'mid', 'large'] as const)(
-    'retro is available on a %s local model',
-    (localClass) => {
-      expect(isAvailableOnLocal(retro, localClass)).toBe(true);
-    }
-  );
-
-  it('a mid floor would hide retro on a small model', () => {
-    expect(isAvailableOnLocal({ ...retro, floor: 'mid' }, 'small')).toBe(false);
-  });
-
-  it('without the local target retro would not be available locally', () => {
-    const targets = retro.targets.filter((t: string) => t !== 'local');
-    expect(isAvailableOnLocal({ ...retro, targets }, 'large')).toBe(false);
-  });
+  expect(data.targets).toContain('local');
+  expect(fitsLocalClass(data.minModelClass, 'small')).toBe(true);
 });

@@ -83,6 +83,7 @@ flowchart LR
   cli ==>|"writes the record into<br/>your local clone"| store
   human ==>|"reviews, commits, pushes"| store
   human ==>|"commits and pushes code"| project
+  cagent -.->|"its own branch only,<br/>if its rules allow"| project
   cagent -.->|"its own branch only,<br/>if its rules allow"| store
   lagent -.->|"reads tasks"| clickup
   cagent -.->|"reads tasks"| clickup
@@ -203,6 +204,8 @@ command enforces these moves:
 
 ```mermaid
 stateDiagram-v2
+  state "in-progress" as in_progress
+  state "completed-unverified" as completed_unverified
   [*] --> planned
   planned --> approved: a human approves
   approved --> in_progress: dependencies verified
@@ -240,7 +243,7 @@ revision on by one.
 | :--- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `0`  | Fresh (or the store's own record) and consistent with this repository.                                                                                                                            |
 | `3`  | **Stale**: the store already has newer state. Nothing is written.                                                                                                                                 |
-| `4`  | **Conflict**: two sides changed the same revision, or the store's record for this item is for another work item or project. You decide.                                                           |
+| `4`  | **Conflict**: two sides changed the same revision, the record is for another work item than `--item`, or the store's record is for another project. You decide.                                   |
 | `5`  | **Discrepancy**: the base commit is missing here or is not in the current code, the sender's uncommitted work did not travel, or it is another project and the store has no record for this item. |
 
 Warnings (not stops): changed instruction files (the receiver's apply), extra

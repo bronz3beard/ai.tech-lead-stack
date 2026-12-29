@@ -821,6 +821,78 @@ describe('file selection', () => {
     }
   });
 
+  it('covers .mjs, .cjs, .sh, .toml and .sql, also in an index built before', async () => {
+    const root = await makeRepo();
+    await buildIndex(root);
+    const files = {
+      'run.mjs': 'export function runZebra() {}\n',
+      'old.cjs': 'function oldZebra() {}\n',
+      'go.sh':
+        '#!/usr/bin/env bash\n# One zebra\n# Two\nzebra_up() {\n  echo up\n}\nfunction zebra_down {\n  :\n}\nzebra_up\n',
+      'conf.toml': '# Zebra settings\nname = "zebra"\n',
+      'schema.sql':
+        '-- Zebras\nCREATE TABLE IF NOT EXISTS zebra (\n  id int\n);\ncreate or replace view zebras as select 1;\n',
+    };
+    for (const [name, content] of Object.entries(files)) {
+      await writeFile(path.join(root, name), content);
+    }
+    const h = handlersFor(root);
+    const map = text(await h.handleRepoMap({}));
+    for (const symbol of [
+      'export function runZebra()',
+      'function oldZebra()',
+      'zebra_up()',
+      'function zebra_down',
+      'CREATE TABLE IF NOT EXISTS zebra',
+      'create or replace view zebras',
+    ]) {
+      expect(map).toContain(symbol);
+    }
+    expect(map).not.toContain('One zebra');
+
+    filePrompts = [];
+    const found = text(await h.handleCodeSearch({ query: 'zebra', k: 20 }));
+    for (const name of Object.keys(files)) expect(found).toContain(name);
+    // A comment is no heading: it stays with the code below it.
+    expect(filePrompts).toContain('#!/usr/bin/env bash\n# One zebra\n# Two');
+  });
+
+  it('keeps ignored and secret files of the new kinds out', async () => {
+    const root = await makeRepo();
+    await writeFile(
+      path.join(root, '.gitignore'),
+      'secret/\n.env\nlogs/\nlocal.sql\n'
+    );
+    await writeFile(path.join(root, '.tls-index-ignore'), 'dump.sql\n');
+    const names = [
+      'local.sql',
+      'dump.sql',
+      'secrets.sh',
+      'Credentials.sql',
+      'my-secret.toml',
+      '.env.sh',
+    ];
+    for (const name of names) {
+      await writeFile(path.join(root, name), 'zebra() {\n}\n');
+    }
+    // Code that only handles secrets is ordinary source.
+    await writeFile(
+      path.join(root, 'scan-secrets.mjs'),
+      'export function zebra() {}\n'
+    );
+    await buildIndex(root);
+    const h = handlersFor(root);
+    const answers =
+      text(await h.handleRepoMap({})) +
+      text(await h.handleCodeSearch({ query: 'zebra', k: 20 }));
+    expect(answers).toContain('scan-secrets.mjs');
+    for (const name of names) expect(answers).not.toContain(name);
+    for (const name of ['secrets.sh', 'Credentials.sql']) {
+      const read = await h.handleReadRegion({ path: name });
+      expect(read.isError).toBe(true);
+    }
+  });
+
   it('refuses a folder that is not a git repository, naming the fix', async () => {
     const root = await tempDir('tls-nogit-');
     await writeFile(path.join(root, 'a.ts'), 'export const a = 1;\n');

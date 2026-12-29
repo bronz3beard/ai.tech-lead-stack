@@ -19,7 +19,7 @@ import { z } from 'zod';
 import { fitToContext, withRetry } from '../src/lib/ai/call-guards';
 import { anthropicBaseUrl, createModel } from '../src/lib/ai/model-registry';
 import { CRITIC_SYSTEM } from '../src/lib/ai/reflexion/prompts';
-import { CritiqueSchema } from '../src/lib/ai/reflexion/schema';
+import { CritiqueSchema, type Critique } from '../src/lib/ai/reflexion/schema';
 import { judgeCalibrationSchema } from '../src/lib/eval-harness/judge-calibration';
 import { findRepoRoot } from '../src/lib/skills/repo-root';
 import { parseFrontmatter } from '../src/lib/skills/safe-matter';
@@ -85,9 +85,10 @@ const askClaude: Judge = (plan) =>
     return output.passed;
   });
 
-const askLocal =
-  (modelId: string): Judge =>
-  (plan) =>
+/** The critic's whole answer from a model in Ollama. */
+export const critiqueLocally =
+  (modelId: string) =>
+  (plan: string): Promise<Critique> =>
     withRetry(async () => {
       const input = fitToContext({ input: inputFor(plan), modelId });
       const { output } = await generateText({
@@ -96,7 +97,7 @@ const askLocal =
         providerOptions: quickAnswer,
         ...input,
       });
-      return output.passed;
+      return output;
     });
 
 const THIS_FILE = 'packages/core/scripts/critic-labels.ts';
@@ -176,7 +177,9 @@ export async function measureCritic(
   }
   const rows = await labelsFor(
     readPlans(path.join(root, 'defect-library/plans')),
-    chosen.isLocal ? askLocal(chosen.id) : askClaude
+    chosen.isLocal
+      ? async (plan) => (await critiqueLocally(chosen.id)(plan)).passed
+      : askClaude
   );
   const labelsPath = path.join(root, labelsFile);
   for (const file of [labelsPath, calibrationPath])

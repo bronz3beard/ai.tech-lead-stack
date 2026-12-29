@@ -127,15 +127,6 @@ jobs:
         working-directory: packages/core
         run: node scripts/reflexion-issue-runner.cjs
 
-      # TEMPORARY debug step — remove once the artifact upload is confirmed working.
-      # The runner writes to $GITHUB_WORKSPACE/.reflexion-out (see OUT_DIR in
-      # packages/core/scripts/reflexion-issue-runner.cjs). This proves the files exist there.
-      - name: Debug — list reflexion output
-        if: always()
-        run: |
-          echo "GITHUB_WORKSPACE = $GITHUB_WORKSPACE"
-          ls -la "$GITHUB_WORKSPACE/.reflexion-out" 2>/dev/null || echo "(nothing at .reflexion-out)"
-
       - name: Upload State Artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

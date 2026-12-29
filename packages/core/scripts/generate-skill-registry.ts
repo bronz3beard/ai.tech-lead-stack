@@ -243,7 +243,7 @@ const originalRows: Record<string, string[]> = {
   'code-review-checklist': [
     'High-density pre-commit quality auditor for verifying functionality and G-Stack standards.',
     'Analyzes local diffs against 4 gates (Spec, SOLID, A11y, Evidence), ensuring zero `any` types and compliance.',
-    'Rapid local verification before running `rtk run create-pr`.',
+    'Rapid local verification before running `./.ai/rtk-run run create-pr`.',
   ],
   'clean-code': [
     'Architectural auditor enforcing SOLID principles and programmatic standards (KISS, DRY, YAGNI).',
@@ -453,7 +453,7 @@ function generateReadmeTable(skills: Skill[]): string {
 function injectTable(readmeContent: string, newTable: string): string {
   // If we placed [[TABLE_PLACEHOLDER]] with the helper script, simply replace it
   if (readmeContent.includes('[[TABLE_PLACEHOLDER]]')) {
-    return readmeContent.replace('[[TABLE_PLACEHOLDER]]', newTable);
+    return readmeContent.replace('[[TABLE_PLACEHOLDER]]', () => newTable);
   }
 
   // Otherwise try replacing the markers
@@ -465,7 +465,7 @@ function injectTable(readmeContent: string, newTable: string): string {
     readmeContent.includes(endMarker)
   ) {
     const regex = new RegExp(`${startMarker}[\\s\\S]*?${endMarker}`);
-    return readmeContent.replace(regex, newTable);
+    return readmeContent.replace(regex, () => newTable);
   }
 
   return readmeContent;

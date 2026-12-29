@@ -127,6 +127,18 @@ test('inventory covers a repository without TypeScript or JavaScript', () => {
   );
 });
 
+for (const [name, dir] of [
+  ['a missing folder', () => path.join(target, 'nope')],
+  ['a file', () => path.join(target, 'chat.ts')],
+])
+  test(`--root with ${name} exits 2 with one plain line`, () => {
+    for (const command of ['run', 'inventory', 'summary']) {
+      const r = run(command, '--root', dir());
+      assert.equal(r.status, 2, r.stderr);
+      assert.equal(r.stderr, `--root: no folder at ${dir()}\n`);
+    }
+  });
+
 test('inventory --model-class large prints full', () => {
   const r = run('inventory', '--root', target, '--model-class', 'large');
   assert.equal(r.status, 0, r.stderr);

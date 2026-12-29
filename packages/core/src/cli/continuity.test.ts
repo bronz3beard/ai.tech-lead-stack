@@ -559,6 +559,25 @@ describe('continuity: handover between local and cloud', () => {
     expect(fs.readFileSync(recordPath(w.storeLocal)).equals(newer)).toBe(true);
   });
 
+  it('refuses the record of another work item, also when the store has none', () => {
+    const w = buildWorld();
+    seed(w);
+    const incoming = path.join(w.root, 'incoming.md');
+    fs.copyFileSync(recordPath(w.storeLocal), incoming);
+    const wrong = path.join(path.dirname(recordPath(w.storeLocal)), 'CU-99.md');
+    const receive = (...more: string[]) =>
+      local(w, ['receive', '--item', 'CU-99', ...more]);
+
+    const result = receive('--file', incoming, '--accept', ...HUMAN);
+    expect(result.code).toBe(4);
+    expect(result.out).toContain('is for CU-42, not for CU-99');
+    expect(result.out).toContain('Nothing was written');
+    expect(fs.existsSync(wrong)).toBe(false);
+
+    fs.copyFileSync(incoming, wrong);
+    expect(receive().code).toBe(4);
+  });
+
   it('stops for a human when two sides changed the same revision', () => {
     const w = buildWorld();
     localToCloud(w);

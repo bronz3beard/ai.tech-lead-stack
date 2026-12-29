@@ -684,7 +684,8 @@ export class CodebaseHandlers {
           };
         }
 
-        newContent = newContent.replace(search, replace);
+        // A function: in a string, `$&` and `$$` would not stay as written.
+        newContent = newContent.replace(search, () => replace);
       }
 
       if (matches === 0) {
