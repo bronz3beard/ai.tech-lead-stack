@@ -28,7 +28,7 @@ export function copyClone(at) {
     'templates',
     '.ai',
     '.agents',
-    '.github/PULL_REQUEST_TEMPLATE.md',
+    '.github/pull_request_template.md',
     'packages/core/package.json',
     'packages/core/src/install',
   ])
