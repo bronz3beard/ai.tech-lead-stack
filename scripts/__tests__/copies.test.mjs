@@ -195,6 +195,7 @@ describe('the install record', () => {
       lastRefresh: null,
       packs: null,
       pendingNote: null,
+      choices: null,
     });
   });
 
@@ -243,6 +244,7 @@ describe('the install record', () => {
       lastRefresh: null,
       packs: ['developer'],
       pendingNote: null,
+      choices: null,
     };
     writeManifest(record, recordFile());
     assert.deepEqual(readManifest(recordFile()), record);

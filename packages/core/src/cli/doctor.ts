@@ -19,7 +19,6 @@ import { repoRoot, settingsError } from '../mcp-server/config.js';
 import { lockHolder } from '../install/lock.mjs';
 import { adoptLegacy } from '../install/refresh.mjs';
 import { RTK_VERSION } from '../install/rtk-pin.mjs';
-import { globalTargets } from '../install/targets.mjs';
 import {
   checkEventsToken,
   resolveEventsUrl,
@@ -49,7 +48,8 @@ import {
   formatReport,
   hasFailure,
 } from './doctor-checks.js';
-import { readEditorConfig } from './editor-config.js';
+import { readEditors } from './editor-config.js';
+import { decideChoices, recordedChoices } from './init-choices.js';
 import { resolveKiHome } from 'knowledge-items';
 import { copyOldKnowledgeItems } from '../lib/ki/ki-copy.js';
 import { folderIsFile } from './settings-file.js';
@@ -98,14 +98,30 @@ function settingsFile() {
 }
 
 export async function collectChecks(version: string): Promise<Check[]> {
-  const editors = globalTargets
-    .filter((t) => t.kind === 'mcp-entry' || t.kind === 'yaml-entry')
-    .map((t) =>
-      checkEditor(
-        { ...t, label: t.label.replace(' MCP registration', '') },
-        readEditorConfig(t)
-      )
-    );
+  // The editors and the choices as init sees them, so both say the same.
+  const states = readEditors();
+  const hookFacts = hookEditorFacts();
+  const { behindGateway, editors: chosen } = decideChoices({
+    asked: {},
+    recorded: recordedChoices(readManifest()),
+    states,
+    guarded: hookFacts.filter((h) => h.present).map((h) => h.editor),
+  });
+  const leftOut = (editor: string) =>
+    chosen !== 'auto' && !chosen.includes(editor);
+  const editors = states.map((s) =>
+    checkEditor(
+      {
+        ...s,
+        behindGateway: behindGateway !== null,
+        leftOut: leftOut(s.editor) ? s.editor : undefined,
+      },
+      s.config
+    )
+  );
+  const hooks = hookFacts.map((h) =>
+    checkHooks({ ...h, leftOut: leftOut(h.editor) })
+  );
 
   return [
     checkNode(process.version),
@@ -114,8 +130,8 @@ export async function collectChecks(version: string): Promise<Check[]> {
     ...checkFeatures(process.env),
     checkMetrics(await probeMetrics()),
     ...editors,
-    checkAnyEditor(editors),
-    ...hookEditorFacts().map(checkHooks),
+    checkAnyEditor([...editors, ...hooks]),
+    ...hooks,
     checkGuard(await guardFacts()),
     checkRtk({ installed: await rtkVersion(), pinned: RTK_VERSION }),
     checkCopies(await editorFilesState(version)),

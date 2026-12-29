@@ -27,9 +27,14 @@ const USAGE = `Usage: tech-lead-stack [command]
                                     product managers, recruiting). On a
                                     computer that is set up, each one adds its
                                     pack and asks nothing.
+                 A later init keeps --ide, --behind-gateway and --no-rtk, and
+                 says so. To go back: --ide auto, --no-behind-gateway, --rtk.
+                 From a clone, --ide and --no-rtk count for that run only.
   mcp-entry      Print the MCP server entry that starts the toolbox, to put
                  behind your gateway. Add --json for the entry alone.
-  doctor         Check your setup. Read-only. Add --json for AI assistants.
+  doctor         Check your setup. Changes no setting and no editor. It only
+                 copies old Antigravity knowledge items, if there are any, into
+                 your knowledge items folder. Add --json for AI assistants.
   uninstall      Undo what init did. Shows what it would remove; add --apply
                  to remove it. Your settings file and RTK are kept.
   usage          Sum up the local usage log: totals, the most-used skills and

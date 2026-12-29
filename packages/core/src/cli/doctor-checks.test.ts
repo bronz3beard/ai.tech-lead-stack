@@ -554,6 +554,12 @@ describe('checkGuard', () => {
     expect(check).toMatchObject({ status, fix: expect.any(String) });
     expect(check?.title).toContain(words);
   });
+
+  it('does not send a user with an old script to init, which leaves it', () => {
+    const check = checkGuard({ ...sound, current: false });
+    expect(check?.fix).toMatch(/^Restart your editor/);
+    expect(check?.fix).not.toContain('init');
+  });
 });
 
 describe('checkKnowledgeItems (old items copied into the store)', () => {

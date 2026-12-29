@@ -352,6 +352,14 @@ describe('settings file', () => {
     );
   });
 
+  it('saves a value with `$` signs as it was given', () => {
+    const value = "a$&b$$c$'d$1";
+    for (const before of ['# GEMINI_API_KEY=""\n', 'GEMINI_API_KEY=""\n', ''])
+      expect(withSettings(before, { GEMINI_API_KEY: value })).toContain(
+        `GEMINI_API_KEY="${value}"\n`
+      );
+  });
+
   it('validates answers before they are written', () => {
     const [url, token, anthropic] = SETTING_QUESTIONS;
     expect(url.name).toBe('TECH_LEAD_STACK_URL');

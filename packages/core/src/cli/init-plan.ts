@@ -13,6 +13,7 @@
  *      entry `mcp-entry` prints behind their gateway. tls never edits a
  *      gateway and knows none by name.
  *   4. Otherwise the toolbox is added as its own server.
+ * A later run keeps --behind-gateway without the flag (init-choices.ts).
  *
  * In editors that show MCP prompts as slash commands (PROMPT_COMMAND_EDITORS),
  * the skills come as prompts from an entry named "tls": a prompt proves the
@@ -239,6 +240,12 @@ function planOne(target: EditorState, options: PlanOptions): EditorChange {
         };
   }
   if (!nameFree) {
+    if (existing.some((e) => e.name === SERVER_NAME))
+      return {
+        action: 'keep',
+        target,
+        reason: `"${SERVER_NAME}" serves only the slash commands; delete that entry, then run init again to add the tools`,
+      };
     return {
       action: 'keep',
       target,

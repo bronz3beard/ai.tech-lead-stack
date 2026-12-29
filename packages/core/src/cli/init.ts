@@ -9,12 +9,14 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import { Writable } from 'node:stream';
+import { isDeepStrictEqual } from 'node:util';
 
 import {
   PACKS,
   packsOf,
   packsToSave,
   readManifest,
+  sourceOf,
   writeManifest,
 } from '../install/copies.mjs';
 import {
@@ -27,9 +29,17 @@ import { repoRoot } from '../mcp-server/config.js';
 import { readEditors } from './editor-config.js';
 import { cloneEntry, describeEntry } from './mcp-entry.js';
 import { removeServer, serverIn, setServer } from './editor-write.js';
-import { planSurfaces, projectDirOf } from './init-surfaces.js';
+import {
+  type AskedChoices,
+  choicesToSave,
+  decideChoices,
+  recordedChoices,
+} from './init-choices.js';
+import { findToolboxEntries } from './doctor-checks.js';
+import { noProjectNote, planSurfaces, projectDirOf } from './init-surfaces.js';
 import {
   type EditorChange,
+  type EditorState,
   describeChange,
   describeHooks,
   editorNames,
@@ -51,9 +61,8 @@ const SETTINGS_FILE = path.join(os.homedir(), '.tech-lead-stack', '.env');
 interface InitOptions {
   yes: boolean;
   dryRun: boolean;
-  editors: string[] | 'auto';
-  behindGateway: boolean;
-  rtk: boolean;
+  /** --ide, --behind-gateway and --rtk, or their opposites. */
+  asked: AskedChoices;
   project: boolean;
   usageLog: boolean;
   /** Packs named by --design, --pm and --hr. Developer needs no flag. */
@@ -76,14 +85,26 @@ function parseArgs(args: string[]): InitOptions {
     const i = args.indexOf(flag);
     return i >= 0 ? args[i + 1] : undefined;
   };
+  /** true or false as the flag says; undefined when neither was given. */
+  const chosen = (name: string) =>
+    args.includes(`--no-${name}`)
+      ? false
+      : args.includes(`--${name}`) || undefined;
   const ide = value('--ide');
+  const gateway = chosen('behind-gateway');
   return {
     yes: args.includes('--yes') || args.includes('-y'),
     dryRun: args.includes('--dry-run'),
-    editors:
-      ide && ide !== 'auto' ? ide.split(',').map((s) => s.trim()) : 'auto',
-    behindGateway: args.includes('--behind-gateway'),
-    rtk: !args.includes('--no-rtk'),
+    asked: {
+      editors:
+        ide && ide !== 'auto'
+          ? ide.split(',').map((s) => s.trim())
+          : ide === 'auto'
+            ? ide
+            : undefined,
+      behindGateway: gateway ? { passesPrompts: false } : gateway,
+      rtk: chosen('rtk'),
+    },
     project: !args.includes('--no-project'),
     usageLog: args.includes('--usage-log'),
     packs: PACKS.filter((p) => p !== 'developer' && args.includes(`--${p}`)),
@@ -254,6 +275,36 @@ function createSettingsFile(): boolean {
   }
 }
 
+/**
+ * The install the record names: the one whose MCP server keeps the editor files
+ * and the read guard current, and whose skill sources the guard refuses. That
+ * is the one init runs from; but init from npm never replaces a clone, so while
+ * an editor still starts the recorded clone, or a gateway may (init cannot see
+ * inside it), it stays.
+ */
+async function sourceAfter({
+  editors,
+  behindGateway,
+  recorded,
+}: {
+  editors: EditorState[];
+  behindGateway: boolean;
+  recorded: { kind?: unknown; root?: unknown } | null;
+}) {
+  const now = await sourceOf(repoRoot);
+  const cloneInUse =
+    now.kind === 'npm' &&
+    recorded?.kind === 'clone' &&
+    fs.existsSync(String(recorded.root)) &&
+    (behindGateway ||
+      editors.some(
+        (e) =>
+          e.config.state === 'read' &&
+          findToolboxEntries(e.config.config).some((t) => t.from === 'folder')
+      ));
+  return cloneInUse ? recorded : now;
+}
+
 export async function runInit({
   args,
   version,
@@ -288,8 +339,9 @@ export async function runInit({
 
   const editors = readEditors();
   const names = editorNames(editors, hooksOnlyNames);
-  if (options.editors !== 'auto') {
-    const unknown = options.editors.filter((e) => !names.includes(e));
+  const { asked } = options;
+  if (asked.editors && asked.editors !== 'auto') {
+    const unknown = asked.editors.filter((e) => !names.includes(e));
     if (unknown.length > 0) {
       console.error(
         `Unknown editor "${unknown.join('", "')}". Choose from: ${names.join(', ')}`
@@ -300,9 +352,12 @@ export async function runInit({
 
   const clone = cloneEntry();
   const server = toolboxServer({ version, cloneEntry: clone });
-  // Without an answer (--yes, --dry-run), the commands still work: "No".
-  let passesPrompts = false;
-  if (options.behindGateway) {
+  const manifest = readManifest();
+  const recorded = recordedChoices(manifest);
+  if (asked.behindGateway) {
+    // Without an answer (--yes, --dry-run): the earlier one, else "No", with
+    // which the commands still work.
+    let { passesPrompts } = recorded?.behindGateway || asked.behindGateway;
     console.log(`${describeEntry(server)}\n`);
     if (process.stdin.isTTY && !options.yes && !options.dryRun) {
       const question = createPrompt();
@@ -312,17 +367,24 @@ export async function runInit({
       passesPrompts = /^y/i.test(answer);
       question.close();
     }
+    asked.behindGateway = { passesPrompts };
   }
+  const hookFacts = hookEditorFacts();
+  const choices = decideChoices({
+    asked,
+    recorded,
+    states: editors,
+    guarded: hookFacts.filter((h) => h.present).map((h) => h.editor),
+  });
   const changes = planEditors(editors, {
-    ...options,
-    behindGateway: options.behindGateway ? { passesPrompts } : null,
+    editors: choices.editors,
+    behindGateway: choices.behindGateway,
     server,
     fromClone: clone !== null,
   });
   const settingsState = settingsFileState();
   const needsSettingsFile = settingsState === 'missing';
-  const hooks = planHooks(hookEditorFacts(), options.editors);
-  const manifest = readManifest();
+  const hooks = planHooks(hookFacts, choices.editors);
   // A pack flag on a machine that is set up adds the pack and asks nothing.
   const adding = options.packs.length > 0 && manifest.version !== null;
   // Because it asks nothing, it also sets up nothing else unless --yes says
@@ -335,13 +397,14 @@ export async function runInit({
   const hooksToApply = packOnly ? [] : pendingHooks;
   const packs = packsWith(manifest, options.packs);
   const packsChanged = packs.length !== packsOf(manifest).length;
+  const projectDir = options.project ? projectDirOf(process.cwd()) : null;
   const planFor = (only: boolean) =>
     planSurfaces({
       changes: only ? changes.filter((c) => c.action === 'keep') : changes,
       root: repoRoot,
-      projectDir: options.project ? projectDirOf(process.cwd()) : null,
+      projectDir,
       manifest,
-      rtk: options.rtk && !only,
+      rtk: choices.rtk && !only,
       packs,
     });
   const { steps, notes } = planFor(packOnly);
@@ -377,6 +440,9 @@ export async function runInit({
       '  • Turn on the local usage log: one line per skill you use, kept only on this computer'
     );
   for (const note of notes) console.log(`  · ${note}`);
+  if (options.project && !projectDir)
+    console.log(`  · ${noProjectNote(process.cwd())}`);
+  for (const line of packOnly ? [] : choices.kept) console.log(`  · ${line}`);
   if (waiting > 0)
     console.log(
       '  · This run only adds the pack. Other setup changes (a new editor, RTK, the read guard) wait for a normal `init`.'
@@ -433,8 +499,22 @@ export async function runInit({
     // A first init always leaves its record, so a later `init --pm` knows
     // this machine is set up.
     const recordOnly = steps.length === 0 && !packsChanged;
+    const next = {
+      source: await sourceAfter({
+        editors,
+        behindGateway: choices.behindGateway !== null,
+        recorded: manifest.source,
+      }),
+      // A run that only adds a pack sets up nothing its flags would limit.
+      choices: packOnly
+        ? recorded
+        : choicesToSave({ asked, recorded, fromClone: clone !== null }),
+    };
+    const recordChanged =
+      manifest.version === null ||
+      !isDeepStrictEqual(next, { source: manifest.source, choices: recorded });
     const lock =
-      !recordOnly || manifest.version === null
+      !recordOnly || recordChanged
         ? await waitForLock({
             onWait: () =>
               console.log(
@@ -472,6 +552,7 @@ export async function runInit({
             manifest.surfaces ??
             (Object.keys(manifest.files).length === 0 ? [] : null),
           packs: packsToSave(manifest, options.packs),
+          ...next,
         });
       else if (lock) {
         failed += 1;

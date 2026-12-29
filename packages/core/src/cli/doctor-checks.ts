@@ -191,11 +191,31 @@ export type EditorConfig =
   | { state: 'unreadable' }
   | { state: 'read'; config: unknown };
 
+/** The init that also sets up an editor an earlier --ide left out. */
+const initWith = (editor: string) => `${INIT} --ide ${editor}`;
+
 export function checkEditor(
-  { id, label, path }: { id: string; label: string; path: string },
+  {
+    id,
+    label,
+    path,
+    installed = false,
+    behindGateway = false,
+    leftOut,
+  }: {
+    id: string;
+    label: string;
+    path: string;
+    /** On this computer, also when it has no config file yet. */
+    installed?: boolean;
+    /** The user put the toolbox behind a gateway (init-choices.ts). */
+    behindGateway?: boolean;
+    /** Its --ide name, when an earlier --ide left it out. */
+    leftOut?: string;
+  },
   file: EditorConfig
 ): Check | null {
-  if (file.state === 'missing') return null;
+  if (file.state === 'missing' && !installed) return null;
   if (file.state === 'unreadable') {
     return {
       id,
@@ -205,7 +225,7 @@ export function checkEditor(
     };
   }
 
-  const found = findToolboxEntries(file.config);
+  const found = file.state === 'read' ? findToolboxEntries(file.config) : [];
   // A prompts-only entry serves the slash commands beside a gateway that serves
   // the tools; it lists no tool, so it is not a second connection.
   const entries = found.filter((e) => e.serves === 'all');
@@ -219,12 +239,19 @@ export function checkEditor(
       fix: 'Your gateway serves the tools: add the entry that `npx -y tech-lead-stack@latest mcp-entry` prints to it (see docs/mcp-proxy-setup.md), then restart this editor.',
     };
   }
+  if (entries.length === 0 && behindGateway) {
+    return {
+      id,
+      status: 'info',
+      title: `${label}: no toolbox entry of its own, because you put the toolbox behind your gateway (doctor cannot see inside it)`,
+    };
+  }
   if (entries.length === 0) {
     return {
       id,
       status: 'info',
       title: `${label}: installed, toolbox not added`,
-      fix: `Run: ${INIT}`,
+      fix: `Run: ${leftOut ? initWith(leftOut) : INIT}`,
     };
   }
   const describe = (e: ToolboxEntry) =>
@@ -255,6 +282,7 @@ export function checkEditor(
   };
 }
 
+/** `editorChecks`: every editor init would set up, hooks-only ones too. */
 export function checkAnyEditor(editorChecks: (Check | null)[]): Check | null {
   if (editorChecks.some(Boolean)) return null;
   return {
@@ -510,7 +538,7 @@ export function checkRtk({
       id: 'rtk',
       status: 'info',
       title: 'RTK: not installed, optional',
-      fix: `It cuts the tokens your assistant spends reading command output. Install it with: ${INIT}`,
+      fix: `It cuts the tokens your assistant spends reading command output. Install it with: ${INIT} --rtk`,
     };
   }
   if (!versionAtLeast(installed, pinned)) {
@@ -518,7 +546,7 @@ export function checkRtk({
       id: 'rtk',
       status: 'warn',
       title: `RTK ${installed} is older than the version this toolbox is tested with (${pinned.replace(/^v/, '')})`,
-      fix: `Update it with: ${INIT}`,
+      fix: `Update it with: ${INIT} --rtk`,
     };
   }
   return {
@@ -536,6 +564,8 @@ export function checkHooks(e: {
   hooksOnly: boolean;
   adapter: boolean;
   present: boolean;
+  /** An earlier --ide left it out. */
+  leftOut?: boolean;
 }): Check | null {
   if (!e.installed) return null;
   const id = `${e.editor}-hooks`;
@@ -549,7 +579,9 @@ export function checkHooks(e: {
     id,
     status: e.present ? 'ok' : 'info',
     title: `${e.label}: ${e.hooksOnly ? `${manual}; ` : ''}${guard}`,
-    ...(e.present ? {} : { fix: `Run: ${INIT}` }),
+    ...(e.present
+      ? {}
+      : { fix: `Run: ${e.leftOut ? initWith(e.editor) : INIT}` }),
   };
 }
 
@@ -585,7 +617,7 @@ export function checkGuard(g: {
       id: 'read-guard',
       status: 'warn',
       title: 'Read guard: its script is from another release',
-      fix: `Restart the MCP server, or run: ${INIT}`,
+      fix: 'Restart your editor: the MCP server copies the new script when it starts',
     };
   return {
     id: 'read-guard',
