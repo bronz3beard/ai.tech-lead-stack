@@ -35,6 +35,14 @@ import {
 import { skillSourceRefusal } from '../../lib/skills/skill-source-paths';
 import { scanStack } from '../../lib/stack/scan';
 import { stackLine } from '../../lib/stack/stack';
+import { untilAborted } from '../../lib/until-aborted';
+import { track } from '../in-progress';
+import {
+  ANSWER_WITHIN_MS,
+  ranOutOfTime,
+  scanInTime,
+  type ToolCall,
+} from '../tool-call';
 import { withoutNulls } from './without-nulls';
 
 const discoverStackArgs = z.object({ root: z.string().min(1).optional() });
@@ -77,6 +85,13 @@ const indexFailure = (tool: string, e: unknown) => ({
   ],
 });
 
+/** `<tool> was cut short after 100 s: <what is missing>`, for an answer. */
+const cutShort = (tool: string, missing: string) =>
+  `${tool} was cut short after ${ANSWER_WITHIN_MS / 1000} s, because this folder is very large or slow to read: ${missing}`;
+
+const NO_RESULT_YET =
+  'there is no result yet. Fix: call it again in a moment, list generated or vendored folders in .tls-index-ignore, or open a smaller folder as the project.';
+
 const outcomeText = (outcome: BuildOutcome) =>
   outcome.kind === 'held-elsewhere'
     ? `another process (pid ${outcome.pid ?? 'unknown'}) holds the build lock ${outcome.lockFile}`
@@ -84,16 +99,20 @@ const outcomeText = (outcome: BuildOutcome) =>
       ? outcome.message
       : 'built';
 
-/** `done`'s outcome, or null when it takes over INLINE_REEMBED_TIMEOUT_MS. */
+/**
+ * `done`'s outcome, or null when it takes over INLINE_REEMBED_TIMEOUT_MS.
+ * When `signal` aborts, only the waiting ends: the build may serve others.
+ */
 async function withinTime(
-  done: Promise<BuildOutcome>
+  done: Promise<BuildOutcome>,
+  signal: AbortSignal
 ): Promise<BuildOutcome | null> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), INLINE_REEMBED_TIMEOUT_MS);
   });
   try {
-    return await Promise.race([done, timeout]);
+    return await untilAborted(Promise.race([done, timeout]), signal);
   } finally {
     clearTimeout(timer);
   }
@@ -197,11 +216,12 @@ export class CodebaseHandlers {
    * project above the working directory, or the working directory, widened
    * to its git top-level. `requireGit`: refuse a folder git does not cover.
    */
-  private project(requireGit: boolean): Promise<Project> {
+  private project(requireGit: boolean, signal?: AbortSignal): Promise<Project> {
     return resolveProject({
       clientRoots: this.clientRoots,
       ancestorProject: this.ancestorProject,
       requireGit,
+      signal,
     });
   }
 
@@ -216,7 +236,21 @@ export class CodebaseHandlers {
    * else the chosen folder (chooseFolder) as it is, with no git check and no
    * widening, because it reads names only and needs no git listing.
    */
-  async handleDiscoverStack(args: Record<string, unknown>) {
+  async handleDiscoverStack(
+    args: Record<string, unknown>,
+    call: ToolCall = {}
+  ) {
+    return scanInTime({
+      call,
+      tool: 'discover_stack',
+      scan: (signal) => this.discoverStack(args, signal),
+    });
+  }
+
+  private async discoverStack(
+    args: Record<string, unknown>,
+    signal: AbortSignal
+  ) {
     const fail = (message: string) => ({
       isError: true,
       content: [{ type: 'text', text: `discover_stack: ${message}` }],
@@ -232,9 +266,18 @@ export class CodebaseHandlers {
                 clientRoots: this.clientRoots,
                 ancestorProject: this.ancestorProject,
               })
-            ).folder
+            ).folder,
+        signal
       );
-      const text = JSON.stringify({ summary: stackLine(stack), stack });
+      const missing =
+        'the counts cover only the files found until then. Fix: pass a smaller folder as `root`.';
+      const text = JSON.stringify({
+        summary: stackLine(stack),
+        stack,
+        ...(ranOutOfTime(signal) && {
+          incomplete: cutShort('discover_stack', missing),
+        }),
+      });
       return { isError: false, content: [{ type: 'text', text }] };
     } catch (error) {
       return fail((error as Error).message);
@@ -248,19 +291,31 @@ export class CodebaseHandlers {
    * needed), from files git would show only. Enforces a soft token budget to
    * protect context windows.
    */
-  async handleRepoMap(args: Record<string, unknown>) {
+  async handleRepoMap(args: Record<string, unknown>, call: ToolCall = {}) {
+    return scanInTime({
+      call,
+      tool: 'repo_map',
+      scan: (signal) => this.repoMap(args, signal),
+    });
+  }
+
+  private async repoMap(args: Record<string, unknown>, signal: AbortSignal) {
     const parsed = repoMapArgs.safeParse(withoutNulls(args));
     if (!parsed.success) {
       return indexFailure('repo_map', new Error(z.prettifyError(parsed.error)));
     }
     try {
       const budget = parsed.data.tokenBudget ?? 100000;
-      const project = await this.project(true);
-      const map = await ensureRepoMap(project.root);
+      const project = await this.project(true, signal);
+      const map = await ensureRepoMap(project.root, signal);
       const { selection } = map;
 
       let text = `${answerHead(project, selection)}\n`;
       if (map.note) text += `${map.note}\n`;
+      if (map.unread > 0) {
+        const kept = !map.note && !selection.cacheProblem;
+        text += `${cutShort('repo_map', `${map.unread} of ${selection.files.length} files were not read yet.`)}${kept ? ' Call repo_map again: it goes on from here.' : ''}\n`;
+      }
       text += '\nRepo Map:\n';
       for (const file of map.files) {
         text += `${file.path}:\n`;
@@ -278,6 +333,7 @@ export class CodebaseHandlers {
 
       return ok(text);
     } catch (e) {
+      if (ranOutOfTime(signal)) return ok(cutShort('repo_map', NO_RESULT_YET));
       return indexFailure('repo_map', e);
     }
   }
@@ -288,9 +344,22 @@ export class CodebaseHandlers {
    * background build for the project and returns text matches; with a few
    * changed files it re-embeds them first; with many it searches the existing
    * index, says so and refreshes in the background; with Ollama unreachable
-   * it says so and returns text matches.
+   * it says so and returns text matches. A cancelled call stops its own
+   * waiting and reading; the background build stops only with the server.
    */
-  async handleCodeSearch(args: Record<string, unknown>) {
+  async handleCodeSearch(args: Record<string, unknown>, call: ToolCall = {}) {
+    return scanInTime({
+      call,
+      tool: 'code_search',
+      scan: (signal) =>
+        this.codeSearch(args, { signal, stopping: call.stopping }),
+    });
+  }
+
+  private async codeSearch(
+    args: Record<string, unknown>,
+    { signal, stopping }: { signal: AbortSignal; stopping?: AbortSignal }
+  ) {
     const parsed = codeSearchArgs.safeParse(withoutNulls(args));
     if (!parsed.success) {
       return indexFailure(
@@ -300,16 +369,20 @@ export class CodebaseHandlers {
     }
     const { query, k = 5 } = parsed.data;
     try {
-      const project = await this.project(true);
-      const selection = await selectFiles(project.root);
+      const project = await this.project(true, signal);
+      const selection = await selectFiles(project.root, signal);
       const root = selection.root;
       const answer = (body: string) =>
         ok(`${answerHead(project, selection)}\n\n${body}`);
       const textAnswer = async (note: string) => {
-        const hits = await textSearch({ selection, query, limit: k * 4 });
+        const limit = k * 4;
+        const hits = await textSearch({ selection, query, limit, signal });
         const lines = hits.map((h) => `${h.path}:${h.line}: ${h.text}`);
+        const cut = ranOutOfTime(signal)
+          ? `\n${cutShort('code_search', 'not every file was searched.')}`
+          : '';
         return answer(
-          `${note}\n\n${lines.length > 0 ? lines.join('\n') : 'No text matches.'}`
+          `${note}${cut}\n\n${lines.length > 0 ? lines.join('\n') : 'No text matches.'}`
         );
       };
 
@@ -320,7 +393,7 @@ export class CodebaseHandlers {
       }
       let queryEmbedding: number[];
       try {
-        queryEmbedding = await embedText(query);
+        queryEmbedding = await embedText(query, signal);
       } catch (e) {
         if (!(e instanceof EmbeddingUnavailableError)) throw e;
         return textAnswer(
@@ -330,8 +403,13 @@ export class CodebaseHandlers {
 
       let index = await loadIndex(root);
       let note = '';
+      signal.throwIfAborted(); // a call that is over starts no build
       if (!index) {
-        const waiting = await this.startBuildNote(selection);
+        const waiting = await this.startBuildNote({
+          selection,
+          signal,
+          stopping,
+        });
         if (waiting) return textAnswer(waiting);
         index = await loadIndex(root);
         if (!index) {
@@ -346,8 +424,9 @@ export class CodebaseHandlers {
           const inline =
             stale <= INLINE_REEMBED_MAX_FILES && !runningBuild(root);
           const lastFailure = lastFailureText(root);
-          const ticket = requestBuild({ selection });
-          const outcome = inline ? await withinTime(ticket.done) : null;
+          const ticket = requestBuild({ selection, signal: stopping });
+          void track(ticket.done);
+          const outcome = inline ? await withinTime(ticket.done, signal) : null;
           if (outcome?.kind === 'built') {
             index = (await loadIndex(root)) ?? index;
           } else {
@@ -377,6 +456,8 @@ export class CodebaseHandlers {
         .join('\n\n---\n\n');
       return answer(note + text);
     } catch (e) {
+      if (ranOutOfTime(signal))
+        return ok(cutShort('code_search', NO_RESULT_YET));
       return indexFailure('code_search', e);
     }
   }
@@ -386,10 +467,16 @@ export class CodebaseHandlers {
    * Returns the note for a text-match answer while it runs, or null when the
    * build already finished and the index can be searched.
    */
-  private async startBuildNote(selection: Selection): Promise<string | null> {
+  private async startBuildNote(input: {
+    selection: Selection;
+    signal: AbortSignal;
+    stopping?: AbortSignal;
+  }): Promise<string | null> {
+    const { selection, signal, stopping } = input;
     const lastFailure = lastFailureText(selection.root);
-    const ticket = requestBuild({ selection });
-    const holder = await ticket.started;
+    const ticket = requestBuild({ selection, signal: stopping });
+    void track(ticket.done);
+    const holder = await untilAborted(ticket.started, signal);
     const suffix = 'results below are text matches.';
     if (holder) {
       return `semantic index is being built by another process (pid ${holder.heldByPid ?? 'unknown'}, lock ${holder.lockFile})${lastFailure}; ${suffix}`;

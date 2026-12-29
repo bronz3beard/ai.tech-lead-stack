@@ -487,7 +487,8 @@ describe('the approval guard in any working folder', () => {
       expect(askUser).toHaveBeenCalledWith(
         expect.objectContaining({
           message: expect.stringContaining('"own" skill (unknown phase)'),
-        })
+        }),
+        undefined // no signal: this call cannot be cancelled
       );
     });
 

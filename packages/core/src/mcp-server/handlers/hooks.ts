@@ -182,12 +182,14 @@ export class HookHandlers {
    * then the person approves, denies or answers in their editor. Refused when
    * the editor cannot show the question: never run without an answer.
    */
-  private async askPerson(
-    guard: any,
-    skillName: string,
-    phase: string,
-    reason: unknown
-  ) {
+  private async askPerson(input: {
+    guard: any;
+    skillName: string;
+    phase: string;
+    reason: unknown;
+    signal?: AbortSignal;
+  }) {
+    const { guard, skillName, phase, reason, signal } = input;
     if (typeof reason !== 'string' || reason.trim() === '') {
       return refusal({
         reason: `Starting "${skillName}" on your own needs the user's approval. Call again with \`reason\`: why this skill needs to run now, in detail, for the user to read.`,
@@ -197,7 +199,8 @@ export class HookHandlers {
     let answer;
     try {
       answer = await this.askUser(
-        approvalQuestion({ skillName, phase, reason })
+        approvalQuestion({ skillName, phase, reason }),
+        signal
       );
     } catch {
       answer = null;
@@ -218,11 +221,12 @@ export class HookHandlers {
   /**
    * @desc Evaluates hooks/guards for a given skill execution request. An
    * allowed skill comes back as `found`, for the loader to serve that very text:
-   * the file can change while the person decides.
+   * the file can change while the person decides. `signal`: see AskUser.
    */
   async evaluateHooks(
     toolName: string,
-    args: Record<string, unknown>
+    args: Record<string, unknown>,
+    signal?: AbortSignal
   ): Promise<GuardVerdict> {
     if (toolName !== 'get_skills') return { allowed: true };
     const read = readGetSkillArgs(args);
@@ -373,12 +377,13 @@ export class HookHandlers {
         if (guard.action === 'ask-user') {
           // Two guards without an `id` are not copies of each other.
           if (guard.id && approved.has(guard.id)) continue;
-          const refused = await this.askPerson(
+          const refused = await this.askPerson({
             guard,
-            safeSkillName,
-            unknownPhase ? 'unknown' : phase,
-            given.reason
-          );
+            skillName: safeSkillName,
+            phase: unknownPhase ? 'unknown' : phase,
+            reason: given.reason,
+            signal,
+          });
           if (refused) return refused;
           approved.add(guard.id);
         } else if (

@@ -214,7 +214,9 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
       answers: { directive: 'approve' },
     });
 
-    expect(runnerFromEnv).toHaveBeenCalledWith({ tier });
+    expect(runnerFromEnv).toHaveBeenCalledWith(
+      expect.objectContaining({ tier })
+    );
   });
 
   it('reflexion_resume says the limit was reached before it, in place of the verdict', async () => {

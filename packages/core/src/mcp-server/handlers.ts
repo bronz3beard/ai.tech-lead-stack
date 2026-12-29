@@ -5,6 +5,7 @@ import { FileSystemService } from '../lib/skills/fs-service.js';
 import { chooseFolder } from '../lib/code-index/project.js';
 import { Telemetry } from './telemetry.js';
 import type { AskUser } from './ask-user.js';
+import type { ToolCall } from './tool-call.js';
 
 import { AlignmentHandlers } from './handlers/alignment.js';
 import { CodebaseHandlers } from './handlers/codebase.js';
@@ -97,9 +98,10 @@ export class Handlers {
 
   async evaluateHooks(
     toolName: string,
-    args: Record<string, unknown>
+    args: Record<string, unknown>,
+    signal?: AbortSignal
   ): Promise<GuardVerdict> {
-    return this.hookHandlers.evaluateHooks(toolName, args);
+    return this.hookHandlers.evaluateHooks(toolName, args, signal);
   }
 
   /** How `ask-user` guards ask the person in their editor (set by index.ts). */
@@ -149,8 +151,8 @@ export class Handlers {
     return this.knowledgeHandlers.handleCreateKnowledgeItem(args);
   }
 
-  async handleReflexionResume(args: Record<string, any>) {
-    return this.reflexionHandlers.handleReflexionResume(args);
+  async handleReflexionResume(args: Record<string, any>, call?: ToolCall) {
+    return this.reflexionHandlers.handleReflexionResume(args, call);
   }
 
   async handleReflexionStatus(args: Record<string, any>) {
@@ -161,21 +163,21 @@ export class Handlers {
     return this.pipelineHandlers.handlePlanPipeline(args);
   }
 
-  async handleReflexionLoop(args: Record<string, any>) {
-    return this.reflexionHandlers.handleReflexionLoop(args);
+  async handleReflexionLoop(args: Record<string, any>, call?: ToolCall) {
+    return this.reflexionHandlers.handleReflexionLoop(args, call);
   }
 
-  async handleRepoMap(args: Record<string, any>) {
-    return this.codebaseHandlers.handleRepoMap(args);
+  async handleRepoMap(args: Record<string, any>, call?: ToolCall) {
+    return this.codebaseHandlers.handleRepoMap(args, call);
   }
 
   /** Delegates discover_stack to CodebaseHandlers. */
-  async handleDiscoverStack(args: Record<string, unknown>) {
-    return this.codebaseHandlers.handleDiscoverStack(args);
+  async handleDiscoverStack(args: Record<string, unknown>, call?: ToolCall) {
+    return this.codebaseHandlers.handleDiscoverStack(args, call);
   }
 
-  async handleCodeSearch(args: Record<string, any>) {
-    return this.codebaseHandlers.handleCodeSearch(args);
+  async handleCodeSearch(args: Record<string, any>, call?: ToolCall) {
+    return this.codebaseHandlers.handleCodeSearch(args, call);
   }
 
   async handleReadRegion(args: Record<string, any>) {

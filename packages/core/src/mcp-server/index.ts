@@ -52,6 +52,7 @@ console.log = (...args: any[]) => {
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
+  type CallToolRequest,
   CallToolRequestSchema,
   GetPromptRequestSchema,
   ListPromptsRequestSchema,
@@ -75,7 +76,9 @@ import { Handlers } from './handlers.js';
 import { serveMode } from './serve-mode.js';
 import { lastGoodRoots } from './client-roots.js';
 import { agentRepoRoot } from './git-context.js';
+import { finishWork, track } from './in-progress.js';
 import { setClientRoots, setMcpClient, Telemetry } from './telemetry.js';
+import { type ToolCall, toolCall } from './tool-call.js';
 
 // Initialize Services
 const telemetry = new Telemetry();
@@ -142,6 +145,9 @@ const server = new Server(
   }
 );
 
+/** Aborted once, when the server stops (shutDown). */
+const stopping = new AbortController();
+
 // The editor (or gateway) on the other end, recorded with each usage event.
 server.oninitialized = () => {
   const client = server.getClientVersion();
@@ -174,10 +180,11 @@ handlers.setClientRoots(clientRoots);
  * Asks the person in their editor (MCP elicitation, form mode) for `ask-user`
  * guards. Null when the editor does not show questions: the guard then refuses.
  * The person may take a while to read the agent's reason, so the wait is long.
+ * Cancelling the agent's call withdraws the question.
  */
-handlers.setAskUser(async (params) => {
+handlers.setAskUser(async (params, signal) => {
   if (!server.getClientCapabilities()?.elicitation) return null;
-  return server.elicitInput(params, { timeout: 10 * 60 * 1000 });
+  return server.elicitInput(params, { timeout: 10 * 60 * 1000, signal });
 });
 
 /**
@@ -189,12 +196,15 @@ server.setRequestHandler(ListPromptsRequestSchema, async () =>
 
 server.setRequestHandler(GetPromptRequestSchema, async (request) => {
   const client = server.getClientVersion();
-  return handlers.handleGetPrompt({
-    name: request.params.name,
-    context: request.params.arguments?.context,
-    client: client?.name,
-    projectRoot: (await clientRoots())[0],
-  });
+  const projectRoot = (await clientRoots())[0];
+  return track(
+    handlers.handleGetPrompt({
+      name: request.params.name,
+      context: request.params.arguments?.context,
+      client: client?.name,
+      projectRoot,
+    })
+  );
 });
 
 /**
@@ -568,7 +578,8 @@ const REFLEXION_LOOP_TOOL: Tool = {
  */
 const REFLEXION_RESUME_TOOL: Tool = {
   name: 'reflexion_resume',
-  description: 'Resumes a parked Reflexion Loop.',
+  description:
+    'Resumes a parked Reflexion Loop. It can take minutes: when the answer says the run is still running, follow it with reflexion_status.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -586,7 +597,8 @@ const REFLEXION_RESUME_TOOL: Tool = {
  */
 const REFLEXION_STATUS_TOOL: Tool = {
   name: 'reflexion_status',
-  description: 'Checks the status of an asynchronous Reflexion Loop run.',
+  description:
+    'Checks the status of an asynchronous Reflexion Loop run, and gives the final plan of a finished one.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -729,11 +741,15 @@ if (serveTools)
 /**
  * Handlers: Tool Execution
  */
-if (serveTools)
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+if (serveTools) {
+  const runTool = async (request: CallToolRequest, call: ToolCall) => {
     const { name, arguments: args } = request.params;
 
-    const hookCheck = await handlers.evaluateHooks(name, args || {});
+    const hookCheck = await handlers.evaluateHooks(
+      name,
+      args || {},
+      call.signal
+    );
     if (!hookCheck.allowed && hookCheck.refusalPayload) {
       return hookCheck.refusalPayload;
     }
@@ -789,11 +805,11 @@ if (serveTools)
     }
 
     if (name === 'reflexion_loop') {
-      return await handlers.handleReflexionLoop(args || {});
+      return await handlers.handleReflexionLoop(args || {}, call);
     }
 
     if (name === 'reflexion_resume') {
-      return await handlers.handleReflexionResume(args || {});
+      return await handlers.handleReflexionResume(args || {}, call);
     }
 
     if (name === 'reflexion_status') {
@@ -801,15 +817,15 @@ if (serveTools)
     }
 
     if (name === 'repo_map') {
-      return await handlers.handleRepoMap(args || {});
+      return await handlers.handleRepoMap(args || {}, call);
     }
 
     if (name === 'discover_stack') {
-      return await handlers.handleDiscoverStack(args || {});
+      return await handlers.handleDiscoverStack(args || {}, call);
     }
 
     if (name === 'code_search') {
-      return await handlers.handleCodeSearch(args || {});
+      return await handlers.handleCodeSearch(args || {}, call);
     }
 
     if (name === 'read_region') {
@@ -821,12 +837,42 @@ if (serveTools)
     }
 
     throw new Error(`Unknown tool: ${name}`);
-  });
+  };
+  server.setRequestHandler(CallToolRequestSchema, (request, extra) =>
+    track(runTool(request, toolCall(extra, stopping.signal)))
+  );
+}
 
 /**
  * Server Lifecycle
  */
+
+/**
+ * How long running work may take to end after the server is told to stop. A
+ * client may send SIGTERM 2 s after it closes the input.
+ */
+const FINISH_WITHIN_MS = 1000;
+
+/**
+ * Stops running calls, background runs and index builds, and exits. What they
+ * save is safe to cut off (temp file and rename), except a patch: that is why
+ * it waits a moment. A usage event on its way to disk is waited for too, but not
+ * its sending: an event on disk is sent later.
+ */
+async function shutDown() {
+  if (stopping.signal.aborted) return;
+  stopping.abort(new Error('the server stopped'));
+  // Aborts the running calls and withdraws open questions.
+  await server.close().catch(() => undefined);
+  await finishWork(FINISH_WITHIN_MS);
+  process.exit(0);
+}
+
 async function runServer() {
+  // The SDK's transport does not react when the client closes the input.
+  process.stdin.once('end', shutDown).once('close', shutDown);
+  process.once('SIGTERM', shutDown);
+  server.onclose = shutDown;
   // A skill pack that does not match its hash stops the start, with one line.
   await loadSkills(fsService.getRepoRoot());
   const transport = new StdioServerTransport();
@@ -843,10 +889,9 @@ async function runServer() {
   // Continue copies) up to this release. After connect, so requests are
   // answered meanwhile; it never throws and logs to stderr only.
   setImmediate(() => {
-    void refreshInstalledSurfaces({
-      root: repoRoot,
-      version: serverVersion,
-    }).catch((error: unknown) =>
+    void track(
+      refreshInstalledSurfaces({ root: repoRoot, version: serverVersion })
+    ).catch((error: unknown) =>
       console.error(
         '[tls] editor file refresh failed:',
         error instanceof Error ? error.message : String(error)
@@ -854,7 +899,7 @@ async function runServer() {
     );
     // Knowledge items written before the store existed move into it. Async,
     // never blocks a request; logs to stderr only.
-    void copyOldKnowledgeItems().catch((error: unknown) =>
+    void track(copyOldKnowledgeItems()).catch((error: unknown) =>
       console.error(
         '[tls] knowledge item copy failed:',
         error instanceof Error ? error.message : String(error)

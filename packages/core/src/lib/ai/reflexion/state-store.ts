@@ -35,7 +35,8 @@ export function resolveStateDir(dir: string): string {
 }
 
 export class FileStateStore implements StateStore {
-  private dir: string;
+  /** The folder the state is really kept in (resolveStateDir). */
+  readonly dir: string;
 
   constructor(dir: string) {
     this.dir = resolveStateDir(dir);

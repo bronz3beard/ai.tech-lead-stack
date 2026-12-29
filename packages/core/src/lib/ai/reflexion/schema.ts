@@ -44,6 +44,8 @@ export const StopReasonSchema = z.enum([
   'wallclock-exceeded',
   'max-revisions',
   'refine-contract-violation',
+  // A background run that failed (reflexion_loop, a long reflexion_resume).
+  'error',
 ]);
 export type StopReason = z.infer<typeof StopReasonSchema>;
 

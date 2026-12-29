@@ -23,6 +23,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 
+import { untilAborted } from '../until-aborted';
 import { tryAcquireBuildLock } from './build-lock';
 import {
   CodeIndexError,
@@ -139,7 +140,10 @@ async function readIfPresent(file: string): Promise<string | null> {
 }
 
 /** Why the index folder cannot be used, or null. */
-async function indexDirProblem(root: string): Promise<string | null> {
+async function indexDirProblem(
+  root: string,
+  signal?: AbortSignal
+): Promise<string | null> {
   const dir = path.join(root, INDEX_DIR);
   const info = await fs.lstat(dir).catch(() => null);
   if (info && (info.isSymbolicLink() || !info.isDirectory())) {
@@ -148,6 +152,7 @@ async function indexDirProblem(root: string): Promise<string | null> {
   const tracked = await git({
     cwd: root,
     args: ['ls-files', '-c', '-z', '--', INDEX_DIR],
+    signal,
   });
   if (tracked.length > 0) {
     return `git tracks files in ${dir}, so index files would be committed; untrack them with \`git rm -r --cached ${INDEX_DIR}\``;
@@ -255,15 +260,20 @@ const isEligible = (rel: string) =>
  * files only (no symbolic links), inside the project after resolving links,
  * under MAX_FILE_BYTES, then the first MAX_FILES in path order. Every
  * exclusion is counted. At most STAT_CONCURRENCY files are looked at at once.
+ * When `signal` aborts, it stops and throws the signal's reason.
  */
-export async function selectFiles(projectRoot: string): Promise<Selection> {
+export async function selectFiles(
+  projectRoot: string,
+  signal?: AbortSignal
+): Promise<Selection> {
   const root = await fs.realpath(projectRoot).catch(() => {
     throw new CodeIndexError(
       `the project folder ${projectRoot} does not exist. Open the MCP client in the project folder.`
     );
   });
   const skipped = { oversize: 0, link: 0, sensitive: 0, capped: 0 };
-  const names = (await listVisible(root)).filter(isEligible).filter((rel) => {
+  const visible = await listVisible({ root, signal });
+  const names = visible.filter(isEligible).filter((rel) => {
     if (!sensitiveReason(rel)) return true;
     skipped.sensitive += 1;
     return false;
@@ -272,6 +282,7 @@ export async function selectFiles(projectRoot: string): Promise<Selection> {
     names,
     STAT_CONCURRENCY,
     async (rel): Promise<SelectedFile | null> => {
+      signal?.throwIfAborted();
       const abs = path.join(root, rel);
       const info = await fs.lstat(abs).catch(() => null);
       if (!info) return null; // tracked but deleted
@@ -301,7 +312,7 @@ export async function selectFiles(projectRoot: string): Promise<Selection> {
     root,
     files: files.slice(0, MAX_FILES),
     skipped,
-    cacheProblem: await indexDirProblem(root),
+    cacheProblem: await indexDirProblem(root, signal),
   };
 }
 
@@ -421,12 +432,21 @@ export interface RepoMap {
   selection: Selection;
   /** Files read again because they were new or changed (0: map was current). */
   reread: number;
+  /** New or changed files not read yet, because the refresh was stopped. */
+  unread: number;
   /** Set when the map could not be saved; the map itself is current. */
   note: string | null;
 }
 
-async function refreshRepoMap(root: string): Promise<RepoMap> {
-  const selection = await selectFiles(root);
+/**
+ * When `signal` aborts while files are read, reading ends and what was read is
+ * saved and returned (`unread` counts the rest), so the next call goes on there.
+ */
+async function refreshRepoMap(
+  root: string,
+  signal: AbortSignal
+): Promise<RepoMap> {
+  const selection = await selectFiles(root, signal);
   const useCache = selection.cacheProblem === null;
   const old = mapFileSchema.safeParse(
     useCache ? await readJson(indexPath(root, MAP_FILE)) : null
@@ -434,10 +454,16 @@ async function refreshRepoMap(root: string): Promise<RepoMap> {
   const previous = old.success ? old.data.files : {};
   const files: Record<string, MapEntry> = {};
   let reread = 0;
+  let unread = 0;
   for (const file of selection.files) {
     const before = previous[file.rel];
     if (before?.mtimeMs === file.mtimeMs && before.size === file.size) {
       files[file.rel] = before;
+      continue;
+    }
+    if (signal.aborted) {
+      unread += 1;
+      if (before) files[file.rel] = before;
       continue;
     }
     const content = await readIfPresent(file.abs);
@@ -467,25 +493,68 @@ async function refreshRepoMap(root: string): Promise<RepoMap> {
       .map(([rel, entry]) => ({ path: rel, signatures: entry.signatures })),
     selection,
     reread,
+    unread,
     note,
   };
 }
 
-const mapRuns = new Map<string, Promise<RepoMap>>();
+interface MapRun {
+  map: Promise<RepoMap>;
+  /** The calls that wait for it. The last one to leave stops it. */
+  waiting: number;
+  stop: AbortController;
+}
+const mapRuns = new Map<string, MapRun>();
 
 /**
  * The current repo map: built when missing, and new or changed files (by
  * mtime and size, then content hash) read again before answering. No
  * embeddings are needed. Concurrent calls for one project (by real path)
- * share one refresh.
+ * share one refresh. When `signal` aborts, the call leaves: while others still
+ * wait it throws the signal's reason, else the refresh stops too and the map
+ * holds what it had read.
  */
-export async function ensureRepoMap(projectRoot: string): Promise<RepoMap> {
+export async function ensureRepoMap(
+  projectRoot: string,
+  signal?: AbortSignal
+): Promise<RepoMap> {
   const root = await fs
     .realpath(projectRoot)
     .catch(() => path.resolve(projectRoot));
-  const running = mapRuns.get(root);
-  if (running) return running;
-  const run = refreshRepoMap(root).finally(() => mapRuns.delete(root));
+  signal?.throwIfAborted();
+  let run = mapRuns.get(root);
+  // A refresh that is stopping saves what it read: wait, and go on from there.
+  while (run?.stop.signal.aborted) {
+    await untilAborted(Promise.allSettled([run.map]), signal);
+    run = mapRuns.get(root);
+  }
+  run ??= startMapRun(root);
+  return waitForMap(run, signal);
+}
+
+/** The run's map for one more call, which leaves when `signal` aborts. */
+function waitForMap(run: MapRun, signal?: AbortSignal): Promise<RepoMap> {
+  run.waiting += 1;
+  let leave = () => {};
+  const left = new Promise<never>((_, reject) => {
+    leave = () => {
+      run.waiting -= 1;
+      if (run.waiting > 0) reject(signal?.reason);
+      else run.stop.abort(signal?.reason);
+    };
+  });
+  signal?.addEventListener('abort', leave, { once: true });
+  return Promise.race([run.map, left]).finally(() =>
+    signal?.removeEventListener('abort', leave)
+  );
+}
+
+function startMapRun(root: string): MapRun {
+  const stop = new AbortController();
+  const map = refreshRepoMap(root, stop.signal).finally(() =>
+    mapRuns.delete(root)
+  );
+  const run: MapRun = { map, waiting: 0, stop };
   mapRuns.set(root, run);
   return run;
 }
@@ -504,20 +573,26 @@ const embeddingResponse = z.object({ embedding: z.array(z.number()).min(1) });
  * for 429, 500 and 502-504 (busy, failing, or choking on this input), and
  * EmbeddingUnavailableError for everything else: no connection, timeout,
  * model missing (404), auth (401, 403), no embedding in the answer. Each
- * names the fix that fits its cause.
+ * names the fix that fits its cause. When `signal` aborts, it throws the
+ * signal's reason.
  */
-export async function embedText(text: string): Promise<number[]> {
+export async function embedText(
+  text: string,
+  signal?: AbortSignal
+): Promise<number[]> {
   const url = ollamaUrl();
   const model = embedModel();
+  const timeout = AbortSignal.timeout(EMBED_TIMEOUT_MS);
   let response: Response;
   try {
     response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model, prompt: text }),
-      signal: AbortSignal.timeout(EMBED_TIMEOUT_MS),
+      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
     });
   } catch (e) {
+    signal?.throwIfAborted();
     const err = e as Error & { cause?: Error };
     throw new EmbeddingUnavailableError(
       `Ollama is not reachable at ${url} (${err.cause?.message ?? err.message}); fix: start it with \`ollama serve\`, or set OLLAMA_URL to where it runs.`
@@ -665,6 +740,7 @@ export const lastBuildOutcome = (root: string): BuildOutcome | undefined =>
 
 interface BuildInput {
   selection: Selection;
+  signal?: AbortSignal;
   progress: BuildProgress;
   log: (line: string) => void;
   markStarted: (
@@ -701,7 +777,7 @@ async function build(input: BuildInput): Promise<BuildOutcome> {
 async function embedAndWrite(
   input: BuildInput & { verify: () => Promise<boolean> }
 ): Promise<BuildOutcome> {
-  const { selection, progress, log } = input;
+  const { selection, progress, log, signal } = input;
   const root = selection.root;
   const index: IndexData = (await loadIndex(root)) ?? {
     version: FORMAT_VERSION,
@@ -718,6 +794,10 @@ async function embedAndWrite(
   let skipped = 0;
   let failure: Error | null = null;
   for (const file of changed) {
+    if (signal?.aborted) {
+      failure = new CodeIndexError('the build was stopped');
+      break; // keep what is done, as below
+    }
     const content = await readIfPresent(file.abs);
     if (content !== null) {
       const hash = sha256(content);
@@ -732,6 +812,7 @@ async function embedAndWrite(
             const embedding = await embedChunk({
               text: chunk.text,
               rel: file.rel,
+              signal,
             });
             chunks.push({ ...chunk, path: file.rel, embedding });
           }
@@ -743,6 +824,7 @@ async function embedAndWrite(
           failure = await fileFailureVerdict({
             error: e as Error,
             rel: file.rel,
+            signal,
           });
           if (failure) break; // keep what is done; the rest is retried next build
           const reason = (e as Error).message;
@@ -799,17 +881,20 @@ const RETRY_ALL_FIX = `delete ${INDEX_DIR}/index.json to retry all files`;
 async function embedChunk(input: {
   text: string;
   rel: string;
+  signal?: AbortSignal;
 }): Promise<number[]> {
+  const { text, rel, signal } = input;
   try {
-    return await embedText(input.text);
+    return await embedText(text, signal);
   } catch (e) {
     if (!(e instanceof EmbeddingServerError)) throw e;
-    const stop = await fileFailureVerdict({ error: e, rel: input.rel });
+    const stop = await fileFailureVerdict({ error: e, rel, signal });
     if (stop) throw stop;
-    await new Promise((resolve) =>
+    const pause = new Promise((resolve) =>
       setTimeout(resolve, SERVER_ERROR_RETRY_DELAY_MS)
     );
-    return embedText(input.text);
+    await untilAborted(pause, signal);
+    return embedText(text, signal);
   }
 }
 
@@ -824,6 +909,7 @@ async function embedChunk(input: {
 async function fileFailureVerdict(input: {
   error: Error;
   rel: string;
+  signal?: AbortSignal;
 }): Promise<Error | null> {
   const { error, rel } = input;
   const maybeTheFile =
@@ -831,7 +917,7 @@ async function fileFailureVerdict(input: {
     error instanceof EmbeddingServerError;
   if (!maybeTheFile) return error;
   try {
-    await embedText(PROBE_TEXT);
+    await embedText(PROBE_TEXT, input.signal);
   } catch (probe) {
     return new EmbeddingUnavailableError(
       `embedding ${rel} failed (${error.message}) and then a tiny probe failed too, so Ollama or the model is the problem, not the file; no file was marked skipped. Probe: ${(probe as Error).message}`
@@ -864,10 +950,12 @@ const failureText = (root: string, e: Error) =>
  * without recording a skip for that file), drops files
  * no longer selected, and writes the index atomically while holding the
  * project's build lock. When another process holds that lock, nothing is
- * built and `started` names it.
+ * built and `started` names it. `signal` stops the build, which then keeps what
+ * it has embedded; give the server's, never one call's: other calls join it.
  */
 export function requestBuild(input: {
   selection: Selection;
+  signal?: AbortSignal;
   log?: (line: string) => void;
 }): BuildTicket {
   const root = input.selection.root;
@@ -880,6 +968,7 @@ export function requestBuild(input: {
   const progress: BuildProgress = { done: 0, total: 0 };
   const done = build({
     selection: input.selection,
+    signal: input.signal,
     progress,
     log: input.log ?? (() => undefined),
     markStarted: (heldBy) => markStarted(heldBy),
@@ -941,10 +1030,12 @@ export interface TextHit {
 
 /**
  * Plain, case-insensitive matches over the selected files: lines holding the
- * whole query rank first, then lines by how many query words they hold.
+ * whole query rank first, then lines by how many query words they hold. When
+ * `signal` aborts, it stops and gives the matches found so far.
  */
 export async function textSearch(input: {
   selection: Selection;
+  signal?: AbortSignal;
   query: string;
   limit: number;
 }): Promise<TextHit[]> {
@@ -954,6 +1045,7 @@ export async function textSearch(input: {
   ];
   const hits: TextHit[] = [];
   for (const file of input.selection.files) {
+    if (input.signal?.aborted) break;
     const content = await readIfPresent(file.abs);
     if (content === null) continue;
     content.split('\n').forEach((text, i) => {

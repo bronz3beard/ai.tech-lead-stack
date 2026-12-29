@@ -52,6 +52,12 @@ an entry beside a gateway that serves the tools, see
 [docs/mcp-proxy-setup.md](mcp-proxy-setup.md#slash-commands-beside-a-gateway)).
 Any other value stops the server.
 
+**When the server stops.** It exits within 2 seconds after the editor or gateway
+closes its input or sends SIGTERM, also with work in progress. Running calls,
+background runs and index builds are stopped. A reflexion run can be resumed
+from its last saved step, an index build goes on at the next `code_search`, and
+a usage event that was not sent yet is on disk and goes out with a later one.
+
 ---
 
 **Path B — Through a gateway** Instead of pointing your IDE at the stack
