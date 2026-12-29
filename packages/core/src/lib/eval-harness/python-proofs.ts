@@ -38,6 +38,7 @@ import { type ReadFile } from './python-parts';
 import { settingsLeaveOut, type TestRun } from './python-settings';
 import { type Mode, withoutTypes } from './python-uses';
 import { type Call, pythonWays } from './python-ways';
+import type { Judged } from './python-weak';
 import { isEvalFile, isTestPath, STAND_IN_NAME } from './walk';
 
 /** `@unittest.skipIf(…)`, `pytest.skip(…)`, `pytest.mark.xfail`, a mark with no
@@ -155,6 +156,9 @@ export type Proves = (
     /** For a test that is no eval: whether it asks the model itself and judges
      * the answer, once it has all that it waits for. */
     isLive?: boolean;
+    /** For an eval that proves nothing: whether it only looks if there is an
+     * answer. */
+    isWeak?: boolean;
     run?: TestRun;
   }
 ) => (call: Place) => boolean;
@@ -465,7 +469,7 @@ export function pythonProofs({
       const by = (isScript ? own.blocks : blocks).map((b) =>
         nameIn(file, b.name)
       );
-      let comesTo: ((call: Call) => boolean) | undefined;
+      let comesTo: ((call: Call) => Judged) | undefined;
       return {
         block: blocks[0],
         names: blocks.map((b) => b.name).reverse(),
@@ -481,11 +485,15 @@ export function pythonProofs({
               // A class takes it over from the class that it extends.
               by.slice(1).some((n) => noTests.has(n)) ||
               (!hasAsync && has(blocks[0], /^\s*async\b/))),
-        proves: (call: Call) =>
-          (comesTo ??= comesFrom(blocks))(call) &&
-          !isReplaced(call, by) &&
-          // Of a live test only few come to a call, and this takes long.
-          (mode !== 'live' || !isReplaced(call, nodes)),
+        proves: (call: Call): Judged => {
+          const judged = (comesTo ??= comesFrom(blocks))(call);
+          const isProof =
+            judged &&
+            !isReplaced(call, by) &&
+            // Of a live test only few come to a call, and this takes long.
+            (mode !== 'live' || !isReplaced(call, nodes));
+          return isProof ? judged : null;
+        },
       };
     });
     return {
@@ -518,9 +526,9 @@ export function pythonProofs({
       tests,
     };
   });
-  const provenBy = (key: string, run?: TestRun): Set<Call> => {
+  const provenBy = (key: string, run?: TestRun): Map<Call, Judged> => {
     const own = readFile(key);
-    const proven = new Set<Call>();
+    const proven = new Map<Call, Judged>();
     if (!own || own.isOut) return proven;
     let tests = own.tests.filter((t) => !t.isOut);
     // A person starts an eval, with the options that it needs.
@@ -541,8 +549,11 @@ export function pythonProofs({
     let open = own.calls;
     for (const test of tests) {
       if (open.length === 0) break;
-      for (const call of open.filter(test.proves)) proven.add(call);
-      open = open.filter((c) => !proven.has(c));
+      for (const call of open) {
+        const judged = test.proves(call);
+        if (judged) proven.set(call, judged);
+      }
+      open = open.filter((c) => proven.get(c) !== 'sure');
     }
     return proven;
   };
@@ -550,9 +561,11 @@ export function pythonProofs({
   const provenIn = oncePerKey((key) => {
     const [own, by] = key.split('\n');
     const proven = provenBy(own, by ? runs.get(by) : undefined);
-    return new Set([...proven].map((c) => `${c.file}:${c.line}`));
+    return new Map(
+      [...proven].map(([c, judged]) => [`${c.file}:${c.line}`, judged])
+    );
   });
-  return (file, { isEval, isLive, run } = {}) => {
+  return (file, { isEval, isLive, isWeak, run } = {}) => {
     const by = run ? JSON.stringify(run) : '';
     if (run && !runs.has(by)) {
       if (runs.size >= MAX_RUNS) return () => false;
@@ -560,6 +573,8 @@ export function pythonProofs({
     }
     const mode: Mode = isEval ? 'eval' : isLive ? 'live' : 'test';
     const key = `${mode} ${file}\n${by}`;
-    return ({ file: to, line }) => provenIn(key).has(`${to}:${line}`);
+    const wanted: Judged = isWeak ? 'weak' : 'sure';
+    return ({ file: to, line }) =>
+      provenIn(key).get(`${to}:${line}`) === wanted;
   };
 }

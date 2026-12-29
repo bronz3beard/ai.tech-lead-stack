@@ -583,16 +583,16 @@ describe('a Python eval', () => {
   it.each<[string, string]>([
     [
       'reads its cases first',
-      'def main():\n    cases = open("cases.jsonl").read().splitlines()\n    if len(cases) < 3:\n        sys.exit("too few cases")\n    if not os.getenv("KEY"):\n        raise SystemExit("no key")\n    for q in cases:\n        assert run(q)\n' +
+      'def main():\n    cases = open("cases.jsonl").read().splitlines()\n    if len(cases) < 3:\n        sys.exit("too few cases")\n    if not os.getenv("KEY"):\n        raise SystemExit("no key")\n    for q in cases:\n        assert run(q) == "a"\n' +
         `${MAIN}main()\n`,
     ],
     [
       'ends with the result of its run',
-      `def main():\n    return 0 if run("q") else 1\n${MAIN}sys.exit(main())\n`,
+      `def main():\n    return 0 if run("q") == "a" else 1\n${MAIN}sys.exit(main())\n`,
     ],
     [
       'starts a loop',
-      `async def main():\n    assert await arun("q")\n${MAIN}asyncio.run(main())\n`,
+      `async def main():\n    assert await arun("q") == "a"\n${MAIN}asyncio.run(main())\n`,
     ],
     [
       'gives the function to a library',
@@ -610,27 +610,27 @@ describe('a Python eval', () => {
     [
       'may end without a word',
       'evals/answers.py',
-      `def main():\n    if not os.getenv("KEY"):\n        return\n    assert run("q")\n${MAIN}main()\n`,
+      `def main():\n    if not os.getenv("KEY"):\n        return\n    assert run("q") == "a"\n${MAIN}main()\n`,
     ],
     [
       'may end as if all was well',
       'evals/answers.py',
-      `def main():\n    if not os.getenv("KEY"):\n        sys.exit(0)\n    assert run("q")\n${MAIN}main()\n`,
+      `def main():\n    if not os.getenv("KEY"):\n        sys.exit(0)\n    assert run("q") == "a"\n${MAIN}main()\n`,
     ],
     [
       'asks only when it is told to',
       'evals/answers.py',
-      `def main():\n    if "--live" in sys.argv:\n        assert run("q")\n${MAIN}main()\n`,
+      `def main():\n    if "--live" in sys.argv:\n        assert run("q") == "a"\n${MAIN}main()\n`,
     ],
     [
       'is a test that may leave before the call',
       'evals/test_answers.py',
-      'def test_a():\n    if not os.getenv("KEY"):\n        pytest.skip("no key")\n    assert run("q")\n',
+      'def test_a():\n    if not os.getenv("KEY"):\n        pytest.skip("no key")\n    assert run("q") == "a"\n',
     ],
     [
       'is a test whose fixture may leave before the call',
       'evals/test_answers.py',
-      '@pytest.fixture\ndef key():\n    if not os.getenv("KEY"):\n        pytest.skip("no key")\n\n\ndef test_a(key):\n    assert run("q")\n',
+      '@pytest.fixture\ndef key():\n    if not os.getenv("KEY"):\n        pytest.skip("no key")\n\n\ndef test_a(key):\n    assert run("q") == "a"\n',
     ],
   ])('is no proof when it %s', async (_, file, text) => {
     expect(await evalState(file, text)).toBe(`unknown ${file}`);

@@ -47,6 +47,11 @@ describe('the note of an eval that is no proof says why', () => {
       'unknown',
     ],
     [
+      'it only looks whether there is an answer',
+      evalWith("expect(await ask('2 + 2?')).toBeTruthy();"),
+      'unknown',
+    ],
+    [
       'it has no cases, or their file was not found',
       evalWith(
         "for (const c of JSON.parse(readFileSync('evals/cases.json', 'utf8'))) expect(await ask(c.q)).toBe(c.a);"
@@ -151,6 +156,14 @@ def ask(q: str) -> str:
           'from svc.core import ask\nfor q in ["2 + 2?", "3 + 3?"]:\n    print(ask(q))\n',
       },
       'unknown evals/run.py: it was not seen to ask the real model and judge its answers',
+    ],
+    [
+      'an eval that only looks whether there is one',
+      {
+        'evals/run.py':
+          'from svc.core import ask\nfor q in ["2 + 2?", "3 + 3?"]:\n    assert ask(q)\n',
+      },
+      'unknown evals/run.py: it only looks whether there is an answer',
     ],
     [
       'an eval that judges',

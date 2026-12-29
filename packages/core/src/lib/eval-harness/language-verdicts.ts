@@ -41,7 +41,7 @@ import { addTo, closing } from './language-statements';
 import { type Helpers, helpersOf, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
 import { isUnwritten } from './not-written';
-import type { Note } from './note';
+import { type Note, ONLY_THERE } from './note';
 import type { PythonTests } from './python-tests';
 import { isParsed } from './required-controls';
 import { isTestPath, STAND_IN_NAME } from './walk';
@@ -513,6 +513,8 @@ interface EvalFile {
   isProduct: boolean;
   /** Whether it proves something about a call that it leads to. */
   proves: (call: Pick<Place['touchpoint'], 'file' | 'line'>) => boolean;
+  /** Python: whether it only looks if there is an answer. */
+  isWeak?: EvalFile['proves'];
 }
 function evalFile({
   id,
@@ -523,7 +525,7 @@ function evalFile({
 }: Pick<EvalFile, 'id' | 'language' | 'unit'> & {
   lexed: Lexed;
   hidesMarks?: boolean;
-}): Omit<EvalFile, 'isProduct' | 'proves'> {
+}): Omit<EvalFile, 'isProduct' | 'proves' | 'isWeak'> {
   const program = PROGRAMS[language];
   const code =
     language === 'php' || language === 'ruby'
@@ -612,7 +614,8 @@ function evalVerdict({
     // In Python the proof itself follows a script from its top.
     const starts = e.isProgram || e.language === 'python' || startsUse(e);
     if (!e.isTest && !starts) return 'nothing was found that runs it';
-    // `python-proofs.ts` says yes or no, and not why.
+    if (!e.proves(t) && e.isWeak?.(t)) return ONLY_THERE;
+    // `python-proofs.ts` does not say more.
     if (!e.proves(t))
       return e.language === 'python'
         ? 'it was not seen to ask the real model and judge its answers'
@@ -1024,6 +1027,10 @@ export function languageVerdicts({
       e.language === 'python'
         ? pythonProves(e.id, { isEval: true })
         : () => handed(e.id) !== 'its own',
+    isWeak:
+      e.language === 'python'
+        ? pythonProves(e.id, { isEval: true, isWeak: true })
+        : undefined,
   }));
   const pythonTestFiles = [...pythonLinks.keys()].filter(
     (f) => isTestPath(f) && !isEval.has(f)

@@ -351,7 +351,7 @@ export function namesIn(text: string): Found[] {
           ? {
               name: [root, ...chain].join('.'),
               at,
-              owner: name?.use.owner,
+              owner: name ? name.use.owner : before?.owner,
               within: piece.within,
             }
           : piece.within,
