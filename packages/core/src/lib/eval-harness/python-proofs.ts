@@ -305,11 +305,13 @@ export function pythonProofs({
   const dropping = leadingTo(
     (n) => linesAt(n).some((l) => mayLeaveOut(l, MAY_SKIP)) || doesAskKit(n)
   );
+  /** Taken once: a test may have thousands of lines that replace nothing. */
+  const replacedBy = oncePerKey((node) => [
+    ...new Set(replacedAt(node).flatMap(({ nodes }) => nodes)),
+  ]);
   const replacing = oncePerKey((to) =>
     leadingTo((n) =>
-      replacedAt(n).some(({ nodes }) =>
-        nodes.some((r) => r === ANYTHING || leads(to).has(r))
-      )
+      replacedBy(n).some((r) => r === ANYTHING || leads(to).has(r))
     )
   );
   /** An eval asks the model itself: so what the code on its way to a call calls,

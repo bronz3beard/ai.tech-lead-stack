@@ -1,0 +1,298 @@
+=== src/main/kotlin/shop/Digest.kt
+--- src/main/kotlin/shop/Digest.kt
+package shop
+
+import com.openai.client.OpenAIClient
+
+class Digest(private val client: OpenAIClient) {
+    fun summarize(text: String, most: Int = 60): String = when (text.length) {
+        in 0..19 -> text
+        in 20..most -> client.responses().create(paramsOf(text)).outputText()
+        else -> throw IllegalArgumentException("too long")
+    }
+}
+>>> no test tick: Kotlin, texts for the other arms
+--- src/test/kotlin/shop/DigestTest.kt
+package shop
+
+class DigestTest {
+    private val digest = Digest(mockk())
+
+    @Test
+    fun `short texts stay`() {
+        assertEquals("short", digest.summarize("short"))
+    }
+
+    @Test
+    fun `long texts are refused`() {
+        assertThrows<IllegalArgumentException> {
+            digest.summarize("one two three four five six seven eight nine ten eleven twelve")
+        }
+    }
+}
+>>> test tick: Kotlin, a test that sets the limit higher
+--- src/test/kotlin/shop/DigestTest.kt
+package shop
+
+class DigestTest {
+    private val digest = Digest(mockk())
+
+    @Test
+    fun `gives a summary`() {
+        assertEquals("Numbers", digest.summarize("one two three four five six seven eight nine ten eleven twelve", most = 90))
+    }
+}
+>>> test tick: Kotlin, a text for the arm of the call
+--- src/test/kotlin/shop/DigestTest.kt
+package shop
+
+class DigestTest {
+    private val digest = Digest(mockk())
+
+    @Test
+    fun `gives a summary`() {
+        assertEquals("Late", digest.summarize("My order is late and nobody calls."))
+    }
+}
+=== src/digest.rs
+--- Cargo.toml
+[package]
+name = "shop"
+--- src/lib.rs
+pub mod digest;
+--- src/digest.rs
+use async_openai::{Client, config::Config};
+
+pub async fn summarize<C: Config>(client: &Client<C>, text: &str) -> anyhow::Result<String> {
+    match text.len() {
+        0 => anyhow::bail!("nothing to do"),
+        1..=19 => return Ok(text.to_string()),
+        _ => {}
+    }
+    let res = client.chat().create(request(text)?).await?;
+    Ok(res.choices[0].message.content.clone().unwrap_or_default())
+}
+>>> no test tick: Rust, short texts at the parameters of a test
+--- tests/digest.rs
+use rstest::rstest;
+use shop::digest::summarize;
+
+#[rstest]
+#[case("short")]
+#[case("a few words")]
+#[tokio::test]
+async fn short_texts_stay(#[case] text: &str) {
+    assert_eq!(summarize(&fake(), text).await.unwrap(), text);
+}
+>>> test tick: Rust, a long text at the parameters of a test
+--- tests/digest.rs
+use rstest::rstest;
+use shop::digest::summarize;
+
+#[rstest]
+#[case("short")]
+#[case("My order is late and nobody answers the phone.")]
+#[tokio::test]
+async fn gives_a_summary(#[case] text: &str) {
+    assert!(!summarize(&fake(), text).await.unwrap().is_empty());
+}
+=== src/Digest.cs
+--- tests/Shop.Tests.csproj
+<Project Sdk="Microsoft.NET.Sdk" />
+--- src/Digest.cs
+using OpenAI.Chat;
+
+namespace Shop;
+
+public class Digest(ChatClient client)
+{
+    public async Task<string> SummarizeAsync(string text) => text.Length switch
+    {
+        0 => throw new ArgumentException("nothing to do"),
+        < 20 => text,
+        _ => await AskAsync(text),
+    };
+
+    public async Task<string> TitleAsync(string text, bool force)
+    {
+        if (!force && text is not { Length: >= 20 })
+        {
+            return text;
+        }
+        return await AskAsync(text);
+    }
+
+    private async Task<string> AskAsync(string text)
+    {
+        ChatCompletion done = await client.CompleteChatAsync(text);
+        return done.Content[0].Text;
+    }
+}
+>>> no test tick: C#, a short text
+--- tests/DigestTests.cs
+using Shop;
+
+public class DigestTests
+{
+    [Fact]
+    public async Task ShortTextsStay()
+    {
+        Assert.Equal("short", await new Digest(fake).SummarizeAsync("short"));
+    }
+}
+>>> test tick: C#, a long text
+--- tests/DigestTests.cs
+using Shop;
+
+public class DigestTests
+{
+    [Fact]
+    public async Task Summarizes()
+    {
+        Assert.Equal("Late", await new Digest(fake).SummarizeAsync("My order is late and nobody calls."));
+    }
+}
+>>> test tick: C#, a short text that is asked with force
+--- tests/DigestTests.cs
+using Shop;
+
+public class DigestTests
+{
+    [Fact]
+    public async Task Summarizes()
+    {
+        Assert.Equal("Short", await new Digest(fake).TitleAsync("short", true));
+    }
+}
+=== Sources/App/Digest.swift
+--- Package.swift
+let package = Package(name: "App", targets: [.target(name: "App"), .testTarget(name: "AppTests")])
+--- Sources/App/Digest.swift
+import Foundation
+
+struct Digest {
+    let session: URLSession
+
+    func summarize(_ text: String, least: Int = 20) async throws -> String {
+        switch text.count {
+        case ..<least:
+            return text
+        default:
+            let url = URL(string: "https://api.openai.com/v1/responses")!
+            let (data, _) = try await session.data(for: request(url, text))
+            return try JSONDecoder().decode(Reply.self, from: data).text
+        }
+    }
+}
+>>> no test tick: Swift, a text under the usual limit
+--- Tests/AppTests/DigestTests.swift
+@testable import App
+import Testing
+
+@Test func shortTextsStay() async throws {
+    #expect(try await Digest(session: .shared).summarize("short") == "short")
+}
+>>> test tick: Swift, the same text with a limit of its own
+--- Tests/AppTests/DigestTests.swift
+@testable import App
+import Testing
+
+@Test func summarizes() async throws {
+    #expect(try await Digest(session: .shared).summarize("short", least: 3) == "Short")
+}
+=== lib/digest.rb
+--- Gemfile
+gem "ruby-openai"
+--- lib/digest.rb
+require "openai"
+
+class Digest
+  def initialize(client)
+    @client = client
+  end
+
+  def summarize(text)
+    case text.length
+    when 0..19 then text
+    else ask(text)
+    end
+  end
+
+  def title(text)
+    return text if !text.end_with?("?") && text.length.between?(0, 19)
+
+    ask(text)
+  end
+
+  private
+
+  def ask(text)
+    @client.chat(parameters: { model: "gpt-5", messages: [{ role: "user", content: text }] })
+  end
+end
+>>> no test tick: Ruby, a short text
+--- spec/digest_spec.rb
+require "digest"
+
+RSpec.describe Digest do
+  it "leaves a short text" do
+    expect(Digest.new(double).summarize("short")).to eq "short"
+  end
+end
+>>> test tick: Ruby, a long text
+--- spec/digest_spec.rb
+require "digest"
+
+RSpec.describe Digest do
+  it "gives a summary" do
+    expect(Digest.new(double).summarize("My order is late and nobody calls.")).to eq "Late"
+  end
+end
+>>> test tick: Ruby, a short text that is a question
+--- spec/digest_spec.rb
+require "digest"
+
+RSpec.describe Digest do
+  it "answers a question" do
+    expect(Digest.new(double).title("Why?")).to eq "A question"
+  end
+end
+=== lib/shop/digest.ex
+--- lib/shop/digest.ex
+defmodule Shop.Digest do
+  def summarize(text) do
+    case String.length(text) do
+      n when n < 20 -> {:ok, text}
+      n when n > 60 -> {:error, :too_long}
+      _ -> ask(text)
+    end
+  end
+
+  defp ask(text) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{input: text})
+    {:ok, res.body["output_text"]}
+  end
+end
+>>> no test tick: Elixir, texts for the other arms
+--- test/shop/digest_test.exs
+defmodule Shop.DigestTest do
+  use ExUnit.Case
+
+  test "leaves a short text" do
+    assert {:ok, "short"} = Shop.Digest.summarize("short")
+  end
+
+  test "refuses a long one" do
+    text = "one two three four five six seven eight nine ten eleven twelve"
+    assert {:error, :too_long} = Shop.Digest.summarize(text)
+  end
+end
+>>> test tick: Elixir, a text between both
+--- test/shop/digest_test.exs
+defmodule Shop.DigestTest do
+  use ExUnit.Case
+
+  test "gives a summary" do
+    assert {:ok, "Late"} = Shop.Digest.summarize("My order is late and nobody calls.")
+  end
+end

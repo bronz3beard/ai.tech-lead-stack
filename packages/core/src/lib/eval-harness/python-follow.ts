@@ -54,7 +54,7 @@ export interface Statement {
   line: Line;
   /** `if` of `if a:` */
   word: string;
-  found: Found[];
+  found: readonly Found[];
   /** Of the function that starts here. */
   parameters: string[] | null;
 }

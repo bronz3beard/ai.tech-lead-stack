@@ -414,14 +414,15 @@ function byIndent(code: string, isPython: boolean): Statement[] {
 
 /** Splits at the commas outside brackets. */
 export function split(text: string, sign = ','): string[] {
+  if (!text.includes(sign)) return [text.trim()];
   const out: string[] = [];
   let depth = 0;
   let from = 0;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
-    if ('([{'.includes(c)) depth++;
-    else if (')]}'.includes(c)) depth--;
-    else if (depth === 0 && text.startsWith(sign, i)) {
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') depth--;
+    else if (depth === 0 && c === sign[0] && text.startsWith(sign, i)) {
       out.push(text.slice(from, i));
       from = i + sign.length;
     }
@@ -434,8 +435,9 @@ export function split(text: string, sign = ','): string[] {
 export function closing(text: string, open: number): number {
   let depth = 0;
   for (let i = open; i < text.length; i++) {
-    if ('([{'.includes(text[i])) depth++;
-    else if (')]}'.includes(text[i]) && --depth === 0) return i;
+    const c = text[i];
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if ((c === ')' || c === ']' || c === '}') && --depth === 0) return i;
   }
   return text.length;
 }

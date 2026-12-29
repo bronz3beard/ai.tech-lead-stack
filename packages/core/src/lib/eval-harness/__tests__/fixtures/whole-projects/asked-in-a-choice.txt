@@ -1,0 +1,153 @@
+=== src/main/java/shop/Writer.java
+--- src/main/java/shop/Writer.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+
+public class Writer {
+    private final OpenAIClient client;
+
+    public Writer(OpenAIClient client) {
+        this.client = client;
+    }
+
+    private String ask(String text) {
+        return client.responses().create(paramsOf(text)).outputText();
+    }
+
+    public String polish(String text, Style style) {
+        return style.isFormal() ? ask(text) : text;
+    }
+
+    public String answer(String text, Style style) {
+        return switch (style.name()) {
+            case "none" -> text;
+            default -> ask(text);
+        };
+    }
+}
+>>> test tick: Java, the call stands behind a question mark
+--- src/test/java/shop/WriterTest.java
+package shop;
+
+class WriterTest {
+    @Test
+    void polishes() {
+        assertEquals("Dear all", new Writer(mock(OpenAIClient.class)).polish("hi", Style.FORMAL));
+    }
+}
+>>> test tick: Java, the call stands in an arm
+--- src/test/java/shop/WriterTest.java
+package shop;
+
+class WriterTest {
+    @Test
+    void answers() {
+        assertEquals("Dear all", new Writer(mock(OpenAIClient.class)).answer("hi", Style.FORMAL));
+    }
+}
+=== src/Writer.cs
+--- tests/Shop.Tests.csproj
+<Project Sdk="Microsoft.NET.Sdk" />
+--- src/Writer.cs
+using OpenAI.Chat;
+
+namespace Shop;
+
+public class Writer(ChatClient client)
+{
+    private string Ask(string text)
+    {
+        ChatCompletion done = client.CompleteChat(text);
+        return done.Content[0].Text;
+    }
+
+    public string Polish(string text, Style style)
+    {
+        return style.IsFormal ? Ask(text) : text;
+    }
+}
+>>> test tick: C#, the call stands behind a question mark
+--- tests/WriterTests.cs
+using Shop;
+
+public class WriterTests
+{
+    [Fact]
+    public void Polishes()
+    {
+        Assert.Equal("Dear all", new Writer(fake).Polish("hi", Style.Formal));
+    }
+}
+=== lib/writer.dart
+--- pubspec.yaml
+name: shop
+--- lib/writer.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+class Writer {
+  Writer(this.client);
+  final http.Client client;
+
+  Future<String?> polish(String text, Style style) async {
+    return style.isFormal ? ask(text) : text;
+  }
+
+  Future<String?> ask(String text) async {
+    final res = await client.post(
+      Uri.parse('https://api.openai.com/v1/responses'),
+      body: jsonEncode({'input': text}),
+    );
+    return jsonDecode(res.body)['output_text'] as String?;
+  }
+}
+>>> test tick: Dart, the call stands behind a question mark
+--- test/writer_test.dart
+import 'package:shop/writer.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('polishes', () async {
+    expect(await Writer(fake).polish('hi', Style.formal), 'Dear all');
+  });
+}
+=== src/writer.rs
+--- Cargo.toml
+[package]
+name = "shop"
+--- src/lib.rs
+pub mod writer;
+--- src/writer.rs
+use async_openai::{Client, config::Config};
+
+pub async fn polish<C: Config>(client: &Client<C>, text: &str) -> anyhow::Result<String> {
+    let res = client.chat().create(request(text)?).await?;
+    Ok(res.choices[0].message.content.clone().unwrap_or_default())
+}
+>>> test tick: Rust, a test with marks at its parameters
+--- tests/writer.rs
+use rstest::rstest;
+use shop::writer::polish;
+
+#[rstest]
+#[case("hi", "Dear all")]
+#[case("bye", "Best regards")]
+#[tokio::test]
+async fn polishes(#[case] text: &str, #[case] want: &str) {
+    assert_eq!(polish(&fake(want), text).await.unwrap(), want);
+}
+>>> no test tick: Rust, such a test that may end before the call
+--- tests/writer.rs
+use rstest::rstest;
+use shop::writer::polish;
+
+#[rstest]
+#[case("hi", "Dear all")]
+#[tokio::test]
+async fn polishes(#[case] text: &str, #[case] want: &str) {
+    if missing_key() {
+        return;
+    }
+    assert_eq!(polish(&real(), text).await.unwrap(), want);
+}

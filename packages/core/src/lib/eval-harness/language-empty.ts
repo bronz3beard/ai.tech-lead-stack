@@ -1,15 +1,32 @@
 /**
- * Whether a test gives a function only an empty value, with which it may end
- * before it comes to the AI call, as in `if (text.isEmpty()) return "";`. For
- * the languages that are not parsed. Read with text patterns. Pure.
+ * Whether a test gives a function only an empty value, or a text too short or
+ * too long, with which it may end before it comes to the AI call, as in
+ * `if (text.isEmpty()) return "";`. For the languages that are not parsed. Read
+ * with text patterns. Pure.
  */
 import {
+  argumentFor,
+  argumentOf,
+  argumentsIn,
+  armsIn,
   around,
   assignmentIn,
+  boundIn,
   callsIn,
+  choiceIn,
   conditionOf,
+  joinedIn,
+  kept,
+  LABEL,
+  needsIn,
+  numberOfName,
+  once,
+  rebinds,
+  withSigns,
 } from './language-expressions';
+import { isOneOf, type Range, type Size, sizeOf } from './language-lengths';
 import { statementAt } from './language-shown';
+import { type Find, type NumberOf, rangesOf } from './language-sizes';
 import {
   type Code,
   closing,
@@ -18,6 +35,7 @@ import {
   split,
 } from './language-statements';
 import { LEAVES } from './language-ways';
+import { lowerBound } from './lex';
 
 /** No person writes more of them: signs before the call in one function, signs
  * of its arguments, values of one name or calls of one helper. */
@@ -28,17 +46,26 @@ const MAX_VALUES = 50;
 const MAX_CELLS = 1_000;
 /** Functions that hand a value on to each other before it is asked for. */
 const MAX_DEPTH = 5;
+/** Brackets in brackets of a condition. */
+const MAX_JOINED = 20;
 
 /** Nothing at all, or a text or a list with nothing in it. */
 const KINDS = ['none', 'text', 'list'] as const;
 type Kind = (typeof KINDS)[number];
-/** A parameter that may end a function when it is empty. */
+/** What a test gives, when that is known. */
+type Given = Kind | Size;
+const isSize = (given: Given): given is Size => given.startsWith('text ');
+const isRange = (kind: Kind | Range): kind is Range => kind.startsWith('ends ');
+/** A parameter that may end a function when it is empty, or surely does with
+ * some lengths. */
 export interface Stop {
   index: number;
   name: string;
   /** Those of all its parameters. */
   names: readonly string[];
-  kind: Kind;
+  kind: Kind | Range;
+  /** Those that a call must not give for it: they have a limit by default. */
+  without?: readonly string[];
 }
 /** Where a function is asked. */
 interface Asked {
@@ -50,9 +77,6 @@ interface Asked {
 }
 /** The code is null in a language that is not read, such as Scala. */
 type Open<T extends { code: Code }> = Omit<T, 'code'> & { code: Code | null };
-
-/** The functions of a name in all of the product. */
-export type Find = (name: string) => readonly { code: Code; fn: Fn }[];
 
 const NONE =
   /^(?:null|nil|None|undefined|(?:Optional\.|Option::?)[eN]\w+(?:\(\))?)$/;
@@ -82,10 +106,10 @@ const GOES_OVER = /\bEnum\.|\barray_\w+\(/;
 const CHECKS = /valid|check|verif|ensure|require|assert|struct$/i;
 const LOGS =
   /^(?:[\w$]+\.)*(?:\w*[lL]og\w*|\w*[pP]rint\w*|puts|pp?|echo|warn\w*|dump|dd|debug\w*|info)!?\b/;
-const IS_ELSE = /^(?:else|elsif)\b/;
-/** `let a = if text.is_empty() {`, `else if (…) {`, `elsif …` */
+const IS_ELSE = /^(?:else|else?if)\b/;
+/** `let a = if text.is_empty() {`, `else if (…) {`, `elsif …`, `elseif (…) {` */
 const TEST =
-  /(?:^|=\s*|\breturn\s+|\belse\s+|\bels)(if|unless)\b\s*([\s\S]*?)(?:\{\}|\bthen\b|,?\s*\bdo\b|$)/;
+  /(?:^|=\s*|\breturn\s+|\belse\s+|\belse?)(if|unless)\b\s*([\s\S]*?)(?:\{\}|\bthen\b|,?\s*\bdo\b|$)/;
 /** `for (String text : history) {`; over nothing it runs no time and goes on. */
 const LOOP = /^(?:await\s+)?for(?:each)?\b/;
 /** The names on which something is asked: `text?.let`, `list.forEach`. */
@@ -93,27 +117,19 @@ const ON = /(?<![\w.@])([\p{L}_]\w*)[?!]?\s*\./gu;
 const CHOOSES = /\b(?:when|cond|case|match|switch)\b/;
 const HAS_CHOICE = /\?(?![.\w])|&&|\|\||\?:|\b(?:if|unless|else|then|and|or)\b/;
 
-/** The signs for "not" before a part of a condition. */
-const NOTS = /^(?:[\s(]*(?:!|not\b))+/;
-const isTurned = (part: string) =>
-  (NOTS.exec(part)?.[0].match(/!|not/g) ?? []).length % 2 === 1;
 /** Whether a part of a condition holds for a value that is empty; null when
  * nobody can tell. */
-function holdsFor(q: {
+function holdsFor({
+  part: source,
+  kind,
+  isTrue,
+  isAbout,
+}: {
   part: string;
   kind: Kind;
   isTrue: boolean;
   isAbout: (text: string) => boolean;
 }): boolean | null {
-  const says = saysFor({ ...q, part: q.part.replace(NOTS, '') });
-  return says === null ? null : says !== isTurned(q.part);
-}
-function saysFor({
-  part: source,
-  kind,
-  isTrue,
-  isAbout,
-}: Parameters<typeof holdsFor>[0]): boolean | null {
   const part = source
     .trim()
     .replace(/\.(?:[eE]quals|eql\?)\(([^()]*)\)/, ' == $1');
@@ -215,6 +231,7 @@ function readFor({
   });
 }
 
+const namesIn = kept((text) => text.match(/(?<![\w.@])[\p{L}_]\w*/gu) ?? []);
 /** Whether a function may end before `at` when one parameter is empty. */
 function mayEnd({
   code,
@@ -223,7 +240,7 @@ function mayEnd({
   name,
   type,
   kind,
-  next,
+  next = [],
   wants,
   find,
   depth,
@@ -234,8 +251,8 @@ function mayEnd({
   /** Null for all of the function: does it fail? */
   at: number | null;
   kind: Kind;
-  /** What is asked at `at`. */
-  next?: Pick<Asked, 'name' | 'stops'>;
+  /** What is asked at `at` gets this. */
+  next?: ReturnType<typeof givenAt>;
   wants?: Wants;
   find: Find;
   depth: number;
@@ -253,10 +270,9 @@ function mayEnd({
   const little = new Set<string>();
   /** Nobody fails for an empty list, unless it is asked for in so many words. */
   const isList = kind === 'list' || (kind === 'none' && LISTS.test(type));
-  const has = (text: string, names: ReadonlySet<string>) =>
-    [...text.matchAll(/(?<![\w.@])[\p{L}_]\w*/gu)].some((m) => names.has(m[0]));
-  const isAbout = (text: string) =>
-    [same, made, little].some((names) => has(text, names));
+  const has = (text: string, ...all: ReadonlySet<string>[]) =>
+    namesIn(text).some((name) => all.some((names) => names.has(name)));
+  const isAbout = (text: string) => has(text, same, made, little);
   const holdsIt = (value: string) => same.has(SAME.exec(value)?.[1] ?? '');
   /** What the functions say that get the value in this code; null when nobody
    * can read one of them. */
@@ -264,9 +280,9 @@ function mayEnd({
     // Ruby, Elixir: `check history`
     const own = isTrue ? text.replace(BARE, '$1($2)') : text;
     const says = callsIn(own).flatMap(({ name, args }) => {
-      const all = split(args).map((a) => a.trim());
-      const index = all.findIndex((a) => holdsIt(a.replace(LABEL, '')));
-      const label = LABEL.exec(all[index])?.[1] ?? '';
+      const all = argumentsIn(args);
+      const index = all.findIndex((a) => holdsIt(a.value));
+      const label = all[index]?.label ?? '';
       const given = { label, index };
       const q = { code, name, given, kind, wants, find, depth: depth + 1 };
       return index < 0 ? [] : [readFor(q)];
@@ -295,25 +311,27 @@ function mayEnd({
   };
   // An empty text is true there.
   const isTrue = /^(?:ruby|elixir)$/.test(syntax);
-  const words = syntax === 'csharp' ? /&&|\|\|/g : /&&|\|\||\b(?:and|or)\b/g;
-  /** Whether a test may say `wanted` for the empty value. */
-  const maySay = (test: string, wanted: boolean) => {
-    const own = test.trim();
-    const isWhole = own.startsWith('(') && closing(own, 0) === own.length - 1;
-    const parts = (isWhole ? own.slice(1, -1) : own).replace(words, ',');
-    return split(parts)
-      .filter(isAbout)
-      .some((part) => {
-        const q = { part, isTrue, isAbout };
-        if (has(part, made))
-          return holdsFor({ ...q, kind }) !== false || !/[<>]/.test(part);
-        const isNone = has(part, little) || TAKES_ONE.test(part);
-        const says = holdsFor({ ...q, kind: isNone ? 'none' : kind });
-        // `!isStarted(history)`
-        if (isList && says === null)
-          return read(part, isTurned(part) !== wanted) === true;
-        return isList || isNone ? says === wanted : says !== !wanted;
-      });
+  /** Whether a test may say `wanted` for the empty value. What is about
+   * something else may say the other. */
+  const maySay = (test: string, wanted: boolean) =>
+    saysIn(withSigns(test, syntax), wanted, 0);
+  const saysIn = (part: string, wanted: boolean, depth: number): boolean => {
+    const joined = depth < MAX_JOINED ? joinedIn(part, syntax) : null;
+    if (joined) {
+      const { sign, parts } = joined;
+      const own = wanted !== (sign === '!');
+      const says = (x: string) => saysIn(x, own, depth + 1);
+      return (sign === '||') === own ? parts.some(says) : parts.every(says);
+    }
+    if (!isAbout(part)) return false;
+    const q = { part, isTrue, isAbout };
+    if (has(part, made))
+      return holdsFor({ ...q, kind }) !== !wanted || !/[<>]/.test(part);
+    const isNone = has(part, little) || TAKES_ONE.test(part);
+    const says = holdsFor({ ...q, kind: isNone ? 'none' : kind });
+    // `isStarted(history)`
+    if (isList && says === null) return read(part, wanted) === true;
+    return isList || isNone ? says === wanted : says !== !wanted;
   };
   const [, way] = WAYS.find(([x]) => x === wants)!;
   const ends = (text: string) => way.test(text) || THROWS.test(text);
@@ -359,6 +377,10 @@ function mayEnd({
     }
     // `for line in text.lines()`, `text?.let {`, `switch (text) {`, or an arm
     // before that of the call: `text.isEmpty() -> ""`.
+    if (choiceIn(statements[parent].text, syntax) === '') {
+      if (armsIn(text).some((arm) => maySay(arm.pattern, true))) return true;
+      continue;
+    }
     const isArm = /->|=>/.test(text) && CHOOSES.test(statements[parent].text);
     const isOver = [LOOP, CHOOSES, GOES_OVER].some((x) => x.test(text));
     const isOn = [...text.matchAll(ON)].some((m) => isAbout(m[1]));
@@ -415,24 +437,15 @@ function mayEnd({
   const start =
     i === fn ? closing(code.text, code.text.indexOf('(', from)) + 1 : from;
   const before = code.text.slice(start, at);
-  const c = conditionOf(code, i);
-  // `if (text.isEmpty()) return ask("Hello");`
-  const test = closing(before, before.indexOf('(')) + 1;
-  const isBehind = c && test < before.length;
-  if (isBehind && maySay(c.test, !c.isIf)) return true;
-  const own = isBehind ? before.slice(test) : before;
-  if (HAS_CHOICE.test(own) && isAbout(own)) return true;
-  const behind =
-    syntax === 'ruby' &&
-    /\s(if|unless)\s([\s\S]+)$/.exec(code.text.slice(at, end));
-  if (behind && maySay(behind[2], behind[1] !== 'if')) return true;
+  const after = code.text.slice(at, end);
+  const needs = needsIn({ before, after, syntax });
+  const isUnread = needs.length
+    ? needs.some((x) => !x.test)
+    : HAS_CHOICE.test(before);
+  if (isUnread && isAbout(before)) return true;
+  if (needs.some(({ isIf, test }) => maySay(test, !isIf))) return true;
   // It hands the empty value on to a function that may end with it.
-  return (
-    !!next &&
-    getsNothing({ ...next, code, at }, (value) =>
-      holdsIt(value) ? [kind] : null
-    )
-  );
+  return endsWith(next, (value) => (holdsIt(value) ? [kind] : null));
 }
 
 /** Where the name of a function stands: not the `d` of `void d(String x)`. */
@@ -469,16 +482,14 @@ function argumentsAt({ code, at, name }: Omit<Asked, 'stops'>): string[] {
   const own = code.statements[statementAt(code, at)];
   if (!own || (!start[1] && !/^(?:ruby|elixir)$/.test(syntax))) return out;
   // `"" |> Ask.ask()`
-  const piped = /([^|=(\n]*)\|>\s*[\w.]*$/.exec(
-    lexed.uncommented.slice(Math.max(0, at - 200), at)
-  )?.[1];
-  if (piped !== undefined) out.push(piped.trim());
+  const near = lexed.uncommented.slice(Math.max(0, at - 200), at);
+  const piped = near.includes('|>') && /([^|=(\n]*)\|>\s*[\w.]*$/.exec(near);
+  if (piped) out.push(piped[1].trim());
   const parts = partsAt(code, at + name.length + start[0].length, own.end);
   // C#: `null!`
   out.push(...parts.map((p) => p.value.replace(/!+$/, '')));
   return out;
 }
-const LABEL = /^(\w+)\s*(?::(?!:)|=(?!=))\s*/;
 /** What kind of nothing a written value is; null for all else. */
 function kindOf(value: string): Kind | null {
   if (NONE.test(value)) return 'none';
@@ -493,41 +504,118 @@ function kindOf(value: string): Kind | null {
   return KINDS.slice(1).find((kind) => kinds.includes(kind)) ?? null;
 }
 
-/** What was found for a name in a file: a test file asks again and again. */
-const once = <T>(find: (code: Code, name: string) => T) => {
-  const files = new WeakMap<Code, Map<string, T>>();
-  return (code: Code, name: string): T => {
-    const known = files.get(code) ?? new Map<string, T>();
-    files.set(code, known);
-    if (!known.has(name)) known.set(name, find(code, name));
-    return known.get(name)!;
-  };
-};
 /** Where a file calls something by its name. */
 const callsOf = once((code, name) =>
   [
     ...code.text.matchAll(new RegExp(`(?<!\\w)${name}(?=\\s{0,9}\\()`, 'g')),
   ].map((m) => m.index)
 );
+/** Where it names something. */
+const placesOf = once((code, name) =>
+  [...code.text.matchAll(new RegExp(`(?<![\\w.])${name}(?!\\w)`, 'g'))].map(
+    (m) => m.index
+  )
+);
+interface Written {
+  value: string;
+  at: number;
+  end: number;
+  /** Nothing is put to it, as in `"a" + more` or `["a"].concat(more)`. */
+  isWhole: boolean;
+}
+/** The rest of a value, on its line or on the next one. */
+const GOES_ON = /[ \t]*[^\s,;})\]]|\s*(?:[+.'"]|<>)/y;
+function goesOn(source: string, at: number): boolean {
+  GOES_ON.lastIndex = at;
+  return GOES_ON.test(source);
+}
+/** What makes a list of the texts in its brackets, before them. */
+const MAKES_LIST =
+  /(?:^|[^\w)\]]|\b(?:\w*[oO]f|\w*[aA]rray\w*|asList|new\s?\w*))(?:<[^<>\n]{0,40}>)?(?:\[\][\w.]*)?\s?$/;
 /** The values that a file may give to a name, as they are written. */
-const valuesOf = once(({ lexed: { uncommented: source } }, name) => {
-  const LIST = '[^\\n]{0,20}?(?:\\[\\][\\w.]+)?([\\[({][^\\n]{0,200}[\\])}])';
-  const out: string[] = [];
+const valuesOf = once((code, name) => {
+  const source = code.lexed.uncommented;
+  const LIST =
+    '[^\\n]{0,20}?(?:new\\s?\\w*\\[\\]\\s?|\\[\\][\\w.]+)?([\\[({][^\\n]{0,200}[\\])}])';
+  const out: Written[] = [];
   const all = (pattern: string) => source.matchAll(new RegExp(pattern, 'gm'));
   // `text = ""`, `text := ""`, `val text: String = ""`, `let(:text) { "" }`
-  for (const [, a, b] of all(
+  for (const m of all(
     `(?<![\\w.])${name}\\s*(?::[^=\\n;(]{1,60})?(?::=|=(?![=>~]))(?!\\s*range\\b)\\s*([^\\n;]{0,300})|\\blet!?\\(:${name}\\)\\s*\\{([^{}\\n]{0,300})\\}`
-  ))
-    out.push((a ?? b).trim());
-  // `for text in ["", " "]`, `["", nil].each do |text|`, `listOf("").forEach { it`
-  for (const [, a, b, c] of all(
-    `\\bfor\\b[^;\\n]{0,40}?\\b${name}\\)?\\s*(?::=\\s*range|in|:|of|<-)\\s${LIST}|([[(][^\\n]{0,200}[\\])])\\.\\w*[eE]ach\\w*[\\s({]*(?:do\\s*)?\\|?${name === 'it' ? '' : `${name}\\b`}|\\beach\\(([[(][^\\n]{0,200}[\\])]),\\s*fn\\s+${name}\\b`
   )) {
-    const list = a ?? b ?? c;
-    out.push(...split(list.slice(1, closing(list, 0))));
+    const end = m.index + m[0].length;
+    const isWhole = !goesOn(source, end);
+    out.push({ value: (m[1] ?? m[2]).trim(), at: m.index, end, isWhole });
+  }
+  // `for text in ["", " "]`, `["", nil].each do |text|`, `listOf("").forEach { it`
+  for (const m of all(
+    `\\bfor(?:each)?\\b[^;\\n]{0,40}?\\b${name}\\)?\\s*(?::=\\s*range|in|:|of|<-)\\s${LIST}|\\bforeach\\s?\\((\\[[^\\n]{0,200}\\])\\sas\\s\\$${name}\\b|([[(][^\\n]{0,200}[\\])])\\.\\w*[eE]ach\\w*[\\s({]*(?:do\\s*)?\\|?${name === 'it' ? '' : `${name}\\b`}|\\beach\\(([[(][^\\n]{0,200}[\\])]),\\s*fn\\s+${name}\\b`
+  )) {
+    const list = m.slice(1).find(Boolean)!;
+    const [at, end] = [m.index, m.index + m[0].length];
+    const from = m[1] ? end - list.length : at + m[0].indexOf(list);
+    const last = closing(code.text.slice(from, from + list.length), 0) + 1;
+    const rest = source.slice(
+      from + last,
+      m[1] ? end + 20 : from + list.length
+    );
+    const isWhole =
+      MAKES_LIST.test(source.slice(Math.max(0, from - 60), from)) &&
+      (m[1] ? !/^\s*(?:[-+.&|*]|<>)/.test(rest) : rest === '');
+    for (const { value } of partsAt(code, from + 1))
+      out.push({ value, at, end, isWhole });
   }
   return out.slice(0, MAX_VALUES);
 });
+/** Whether a file changes what a name holds: `text += more`, `text << more`,
+ * `text, err := load()`. */
+const isChanged = once((code, name) =>
+  new RegExp(
+    `(?<![\\w.])${name}\\s{0,9}(?:(?:[-+*/.|&%]|<<|\\|\\||\\?\\?)=|<<|,\\s{0,9}\\w+\\s{0,9}:=|\\.\\s{0,9}(?:append|push|concat|prepend|insert|replace|\\w+!))`
+  ).test(code.text)
+);
+/** The first place in a statement that names something, and whether it sets the
+ * name to one of the values that were found; null for a place that only uses
+ * it. */
+const firstOf = once((code, key) => {
+  const [n, name] = key.split(' ');
+  const places = placesOf(code, name);
+  const at = places[lowerBound(places, code.statements[Number(n)].at)] ?? NaN;
+  const isFound = valuesOf(code, name).some((v) => v.at <= at && at < v.end);
+  const { text = '' } = code.statements[statementAt(code, at)] ?? {};
+  const isSet =
+    isFound ||
+    rebinds(text, name) ||
+    boundIn(text, code.syntax).includes(name) ||
+    !!assignmentIn(text)?.names.includes(name) ||
+    // `let(:text) do`, `each(function (string $text) {`, `forEach((text) {`
+    new RegExp(
+      `\\blet!?\\(:${name}\\)|\\([^()]{0,200}\\b${name}\\b[^()]{0,200}\\)[^(){}]{0,20}\\{\\}`
+    ).test(text);
+  return { at, isFound: isSet ? isFound : null };
+});
+/** Whether a name surely holds one of the values that were found for it: a loop
+ * or a function that nobody can read may set it too. */
+function isFound(
+  { code, at }: Pick<Asked, 'code' | 'at'>,
+  name: string,
+  outwards: readonly number[]
+): boolean {
+  const { statements, heads } = code;
+  const values = valuesOf(code, name);
+  if (values.length === MAX_VALUES || isChanged(code, name)) return false;
+  // Kotlin: it is that of the block around.
+  if (name === 'it')
+    return values.some((v) => outwards.includes(statementAt(code, v.at)));
+  for (const n of outwards) {
+    const { at: from, end } = statements[n];
+    if (heads.get(n)?.params.some((p) => p.name === name))
+      return !values.some((v) => v.at > from && v.at < end);
+    const first = firstOf(code, `${n} ${name}`);
+    if (first.at < at && first.isFound !== null) return first.isFound;
+  }
+  return true;
+}
 /** The values of a field in the cases of a file, for `tt.text` and `c[:text]`:
  * `{text: ""}`, or in Go `[]struct{ name, text string }{{"a", ""}}`. */
 const cellsOf = once((code, field) => {
@@ -536,9 +624,11 @@ const cellsOf = once((code, field) => {
     `(?<![\\w.])["':]?${field}["']?\\s*(?::(?![:=])|=>|=(?![=~>]))\\s*(${written})`,
     'g'
   );
-  const out = [...code.lexed.uncommented.matchAll(label)].map((m) => ({
+  const source = code.lexed.uncommented;
+  const out = [...source.matchAll(label)].map((m) => ({
     at: m.index,
     value: m[1].trim(),
+    isWhole: !goesOn(source, m.index + m[0].length),
   }));
   const tables = code.text.matchAll(/\bstruct\s*\{([^{}]*)\}\s*\{/g);
   for (const m of tables) {
@@ -547,9 +637,12 @@ const cellsOf = once((code, field) => {
     if (index < 0) continue;
     for (const { at, value } of partsAt(code, m.index + m[0].length)) {
       // One that is cut off or of another form may be anything.
-      if (!/^(?:\{[\s\S]*\})?$/.test(value)) out.push({ at, value: '?' });
+      const isWhole = true;
+      if (!/^(?:\{[\s\S]*\})?$/.test(value))
+        out.push({ at, value: '?', isWhole });
       const cell = partsAt(code, code.text.indexOf('{', at) + 1)[index];
-      if (value && cell && !LABEL.test(cell.value)) out.push(cell);
+      if (value && cell && !LABEL.test(cell.value))
+        out.push({ ...cell, isWhole });
     }
   }
   return out;
@@ -559,32 +652,50 @@ const DATA =
   /(?:\b(?:ValueSource|InlineData|TestCase|Values?|arguments:|case))\s*[([][^\n]*/g;
 const ANY_SOURCE =
   /@\w*Source\b|\bMemberData\b|\bClassData\b|\bTestCaseSource\b/g;
-function givenBy(marks: string): string[] {
-  const texts = [...marks.matchAll(DATA)].flatMap(
-    ([data]) =>
+/** Words in such a mark that hold no other value. */
+const OF_DATA = /^(?:strings|String|new|null|nil|None|true|false)$/;
+function givenBy(marks: string, code: string) {
+  let isWhole = true;
+  const texts = [...marks.matchAll(DATA)].flatMap(({ 0: data, index }) => {
+    const open = index + data.search(/[([]/);
+    const end = closing(code, open);
+    const words =
+      code.slice(open, end).match(/\b[\p{L}_]\w*\b(?!\s*=)/gu) ?? [];
+    // On more lines than one, `LONG_TEXT`, `arguments: ["a"], [2]`
+    isWhole &&=
+      end < index + data.length &&
+      words.every((word) => OF_DATA.test(word)) &&
+      !(data.startsWith('arguments') && /^\s*[,+.]/.test(code.slice(end + 1)));
+    return (
       data.match(/(["'])(?:(?!\1)[^\\\n]|\\.)*\1|\b(?:null|nil|None)\b/g) ?? [
         '?',
       ]
-  );
+    );
+  });
   for (const [source] of marks.matchAll(ANY_SOURCE))
     if (/Null|Empty/.test(source)) texts.push('""');
     else if (!source.endsWith('ValueSource')) texts.push('?');
-  return texts;
+  return { texts, isWhole };
 }
-/** The kinds of values that are all nothing; null when one is not. */
-function allOf(values: readonly (Kind | null)[]): Kind[] | null {
+/** What is known of a written value: that it is nothing, or a text's length. */
+const givenAs = (
+  { value, isWhole }: Pick<Written, 'value' | 'isWhole'>,
+  { syntax }: Code
+): Given | null => kindOf(value) ?? (isWhole ? sizeOf(value, syntax) : null);
+/** What is known of all values; null when one may be anything. */
+function allOf(values: readonly (Given | null)[]): Given[] | null {
   const kinds = values.filter((k) => k !== null);
   return kinds.length > 0 && kinds.length === values.length ? kinds : null;
 }
-/** What kinds of nothing a test gives for an argument; null when it may give
- * something. */
+/** What kinds of nothing a test gives for an argument, or texts of which
+ * lengths; null when it may give something else. */
 function kindsIn(
   { code, at }: Pick<Asked, 'code' | 'at'>,
   value: string,
   depth = 0
-): readonly Kind[] | null {
+): readonly Given[] | null {
   const { statements, heads } = code;
-  const own = kindOf(value);
+  const own = givenAs({ value, isWhole: true }, code);
   if (own) return [own];
   const [, name, field] =
     /^[&$@]?(\w+)(?:(?:\.|\[["':])(\w+)["']?\]?)?$/.exec(value) ?? [];
@@ -597,25 +708,39 @@ function kindsIn(
     // The cases stand in the nearest one that has the field.
     for (const { at: from, end } of outwards.map((n) => statements[n])) {
       const own = cells.filter((c) => c.at >= from && c.at < end);
-      if (own.length > 0) return allOf(own.map((c) => kindOf(c.value)));
+      if (own.length > 0) return allOf(own.map((c) => givenAs(c, code)));
     }
     return null;
   }
   const fn = outwards.find((n) => heads.has(n)) ?? -1;
-  return kindsOfName(code, [fn, name, depth].join(' '));
+  const kinds = kindsOfName(code, [fn, name, depth].join(' '));
+  const isKnown = !kinds?.some(isSize) || isFound({ code, at }, name, outwards);
+  return isKnown ? kinds : null;
 }
 /** Those of a name in a function: many calls ask for the same one. */
-const kindsOfName = once((code, key): readonly Kind[] | null => {
+const kindsOfName = once((code, key): readonly Given[] | null => {
   const { statements, heads, lexed, text } = code;
   const [place, name, by] = key.split(' ');
   const [fn, depth] = [Number(place), Number(by)];
   const head = heads.get(fn);
   const index = head?.params.findIndex((p) => p.name === name) ?? -1;
-  const values: (Kind | null)[] = [];
+  const values: (Given | null)[] = [];
   if (head && index >= 0) {
     const header = nameAt(code, fn);
     const from = Math.max(statements[fn].at, header - MAX_ARGS);
-    values.push(...givenBy(lexed.uncommented.slice(from, header)).map(kindOf));
+    const [marks, blank] = [lexed.uncommented, text].map((x) =>
+      x.slice(from, header)
+    );
+    const { texts, isWhole } = givenBy(marks, blank);
+    // `texts.forEach(this::run)`: nobody knows what it gets.
+    const isHanded = new RegExp(
+      `(?<!\\w)${head.name.replace('?', '\\?')}(?!\\w|\\s{0,9}\\()`
+    ).test(text);
+    values.push(
+      ...texts.map((value) =>
+        givenAs({ value, isWhole: isWhole && !isHanded }, code)
+      )
+    );
     // What the tests give to a helper of theirs.
     const calls = callsOf(code, head.name);
     if (calls.length > MAX_VALUES) return null;
@@ -623,36 +748,60 @@ const kindsOfName = once((code, key): readonly Kind[] | null => {
       if (place === header) continue;
       const given = argumentsAt({ code, at: place, name: head.name })[index];
       const kinds = kindsIn({ code, at: place }, given ?? '?', depth + 1);
-      values.push(...(kinds ?? [null]));
+      const isLost = isHanded && kinds?.some(isSize);
+      values.push(...((isLost ? null : kinds) ?? [null]));
     }
-  } else values.push(...valuesOf(code, name).map(kindOf));
+  } else values.push(...valuesOf(code, name).map((v) => givenAs(v, code)));
   return allOf(values);
 });
 
-/** The argument for a parameter, by its name or its place; '' without one. */
-function valueOf(
-  all: readonly string[],
-  q: Pick<Stop, 'index' | 'name' | 'names'>
-) {
-  const labelOf = (text = '') => LABEL.exec(text)?.[1] ?? '';
-  const own = all.find((a) => labelOf(a) === q.name) ?? all[q.index] ?? '';
-  const label = labelOf(own);
-  const isOther = label !== q.name && q.names.includes(label);
-  return isOther ? '' : own.replace(LABEL, '');
+/** Whether a call gives one of the parameters that it must not give. */
+const givesOneOf = (
+  all: Parameters<typeof argumentFor>[0],
+  { names, without = [] }: Stop
+) =>
+  without.some((name) =>
+    argumentFor(all, { index: names.indexOf(name), name, names })
+  );
+/** What a call gives to each parameter that may end it, with the ways to end. */
+function givenAt({ stops, ...at }: Asked) {
+  const all = stops.length > 0 ? argumentsAt(at).map(argumentOf) : [];
+  const out = new Map<number, { value: string; stops: Stop[] }>();
+  for (const stop of stops) {
+    const own = out.get(stop.index) ?? {
+      value: argumentFor(all, stop),
+      stops: [],
+    };
+    out.set(stop.index, own);
+    if (!givesOneOf(all, stop)) own.stops.push(stop);
+  }
+  return [...out.values()];
 }
-/** Whether what is asked gets only empty values with which it may end. */
-export function getsNothing(
-  { stops, code, ...at }: Open<Asked>,
-  kindsOf = (value: string) => code && kindsIn({ code, ...at }, value)
-): boolean {
-  const all = code && stops.length > 0 ? argumentsAt({ code, ...at }) : [];
-  return stops.some(({ index, name, names }) => {
-    const value = valueOf(all, { index, name, names });
-    return kindsOf(value)?.every((kind) =>
-      stops.some((s) => s.index === index && s.kind === kind)
-    );
-  });
-}
+/** Whether one of these values can only be what ends it. */
+const endsWith = (
+  all: ReturnType<typeof givenAt>,
+  kindsOf: (value: string) => readonly Given[] | null
+) =>
+  all.some(({ value, stops }) =>
+    kindsOf(value)?.every((given) =>
+      stops.some(
+        ({ kind }) =>
+          kind === given ||
+          (isRange(kind) &&
+            // What is empty is a short text too.
+            (given === 'text'
+              ? isOneOf('text 0 0 0 0', kind)
+              : isSize(given) && isOneOf(given, kind)))
+      )
+    )
+  );
+/** Whether what is asked gets only empty values with which it may end, or texts
+ * with whose length it surely does. */
+export const getsNothing = ({ stops, code, ...at }: Open<Asked>): boolean =>
+  !!code &&
+  endsWith(givenAt({ stops, code, ...at }), (value) =>
+    kindsIn({ code, ...at }, value)
+  );
 
 /** The parameters of the function around `at` that may end it before that. */
 export function stopsOf({
@@ -660,9 +809,11 @@ export function stopsOf({
   at,
   next,
   find = () => [],
+  numberOf = numberOfName,
 }: Open<Pick<Asked, 'code' | 'at'>> & {
   next?: Pick<Asked, 'name' | 'stops'>;
   find?: Find;
+  numberOf?: NumberOf;
 }): Stop[] {
   if (!code) return [];
   const { statements, heads, named, syntax } = code;
@@ -683,11 +834,20 @@ export function stopsOf({
       return o.index < fn && kindOf(args[index] ?? '') === kind;
     });
   const names = head.params.map((p) => p.name);
+  const all = next ? argumentsAt({ code, at, name: next.name }) : [];
+  const gets = next ? givenAt({ ...next, code, at }) : [];
+  const given = gets.flatMap(({ value, stops }) =>
+    stops.flatMap(({ kind }) => (isRange(kind) ? [{ value, range: kind }] : []))
+  );
+  const asked = { code, fn: head, at, args: all, given, find, numberOf };
   return head.params.flatMap((param, index) =>
-    KINDS.filter(
-      (kind) =>
-        isTaken(index, kind) ||
-        mayEnd({ code, fn, at, ...param, kind, next, find, depth: 0 })
-    ).map((kind) => ({ index, name: param.name, names, kind }))
+    [
+      ...KINDS.filter(
+        (kind) =>
+          isTaken(index, kind) ||
+          mayEnd({ code, fn, at, ...param, kind, next: gets, find, depth: 0 })
+      ).map((kind) => ({ kind })),
+      ...rangesOf({ ...asked, name: param.name }),
+    ].map((stop) => ({ index, name: param.name, names, ...stop }))
   );
 }

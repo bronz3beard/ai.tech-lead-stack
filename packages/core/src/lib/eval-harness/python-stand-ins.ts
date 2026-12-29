@@ -263,8 +263,12 @@ export function pythonStandIns({
       return !!part && gives.every((l) => /\bNone\s*$/.test(l.text));
     };
     /** The arguments that take the place of something that leads there. */
-    const others: { part: Part; found: Found[]; from: number; to: number }[] =
-      [];
+    const others: {
+      part: Part;
+      found: readonly Found[];
+      from: number;
+      to: number;
+    }[] = [];
     for (const part of own)
       for (const { text, found, call, end, taking } of givingIn(part))
         for (let from = call + 1; from < end;) {

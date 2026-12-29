@@ -49,9 +49,9 @@ export const LEAVES =
   /(?<![.\w$@:])(?:return|break|continue|goto)\b|(?<![.\w$@:])next\s{0,9}(?:$|if\b|unless\b)|\b(?:[eE]xit|die)\s{0,9}(?:\(|$|if\b|unless\b)/;
 /** Runs what it is given only when there is a value. */
 const WITH_A_VALUE = '\\bOptional\\.|\\.(?:ifPresent|and_then|map_or)';
-/** What stands inside may not run. */
+/** What stands inside may not run. In Rust `#[case]` marks a parameter. */
 const CONDITION = new RegExp(
-  `(?<![.\\w$@])(?:if|unless|els?e?if|else|switch|case|when|match|guard|catch|rescue)\\b|\\bcond\\s{1,9}do\\b|\\bdefault\\s{0,9}:(?!:)|\\bwith\\b[\\s\\S]*<-|\\?\\.\\w+\\s{0,9}$|${WITH_A_VALUE}|(?:&&|\\|\\||\\?\\??|\\?:)\\s{0,9}$`
+  `(?<![.\\w$@]|#\\[)(?:if|unless|els?e?if|else|switch|case|when|match|guard|catch|rescue)\\b|\\bcond\\s{1,9}do\\b|\\bdefault\\s{0,9}:(?!:)|\\bwith\\b[\\s\\S]*<-|\\?\\.\\w+\\s{0,9}$|${WITH_A_VALUE}|(?:&&|\\|\\||\\?\\??|\\?:)\\s{0,9}$`
 );
 /** What leaves one of these leaves what is around it too. */
 const PLAIN_BLOCK =
@@ -100,7 +100,7 @@ const SOMETIMES = new RegExp(
   `(?:[\\w)\\]"'\`]|^)\\s{0,9}(?:&&|\\|\\|)|\\?(?:[?:]|\\.\\w+\\()|${WITH_A_VALUE}|(?:^|[\\s)])\\?\\s|^\\s*:\\s|(?<![.\\w])(?:and|or|else|then|catch|rescue)\\b`
 );
 const ASKS =
-  /(?<![.\w$@])(?:if|unless|while|until|switch|case|match|when|guard|els?e?if)\b/g;
+  /(?<![.\w$@]|#\[)(?:if|unless|while|until|switch|case|match|when|guard|els?e?if)\b/g;
 /** Statements that only show or compare a value: nothing is called with it. */
 export const SHOWS =
   /(?:(?<![a-zA-Z])|(?=[A-Z]))(?:[aA]ssert|[eE]xpect|[rR]equire|[sS]hould|[eE]quals?|[vV]erify|[cC]heck|[SF]?[pP]rint|[lL]og|[eE]rror|[fF]atal|[fF]ail|[dD]iff|[pP]anic|[tT]hrow)(?:f|ln|s|ed)?(?![a-z])|\bnil\b/;
