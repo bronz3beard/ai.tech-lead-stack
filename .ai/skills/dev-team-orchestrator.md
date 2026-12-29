@@ -8,7 +8,8 @@ description: >
   [DEV-TEAM · FULL · MCP] The flagship orchestration skill: an agent-agnostic
   "dev team" you manage as a technical product manager. Sizes the crew to the
   task, runs multiple task lanes in parallel without collision, interviews the
-  human only at gates, and files friction defects automatically on its own repo.
+  human only at gates, and drafts an issue for your repo when the team
+  struggles.
 cost: ~4000 tokens
 modes: [read-only, write, mcp]
 surface: public
@@ -252,9 +253,9 @@ lane may only invoke skills whose modes include read-only delivery.
 **Reviewer Rules:** The Reviewer NEVER shares the developer's context. The
 Reviewer must ACT, not read: run the stated verification gates and paste hard
 evidence. **Loop Hardening:** For L/XL sizes, the plan gate SHOULD (L) or MUST
-(XL) be hardened via `rtk run reflexion-loop` before execution. Note that the
-reflexion loop is the stack's one declared non-agnostic feature (refer to
-`reflexion-loop.md` wording).
+(XL) be hardened via `./.ai/rtk-run run reflexion-loop` before execution. Note
+that the reflexion loop is the stack's one declared non-agnostic feature (refer
+to `reflexion-loop.md` wording).
 
 **Visual Fidelity Gate (MANDATORY for any UI-facing slice — BLOCKING):** A UI
 slice does NOT close on `check-types` + passing tests; those prove the code

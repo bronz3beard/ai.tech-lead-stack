@@ -76,9 +76,9 @@ Use the `sequential-thinking` tool to initialize your session context:
    given, the Figma frame URL, the pull request link and the Chromatic build.
    Ask once for the component if it is missing.
 2. **Thought 2** — Open the session file the skill defines
-   (`scratch/design-review/<project-name>/session-<YYYY-MM-DD>.md`, gitignored):
-   restore the iteration, status and Figma URL from it, or create it from the
-   skill's template.
+   (`.tls/output/design-system-review/session-<YYYY-MM-DD>.md`, which git
+   ignores): restore the iteration, status and Figma URL from it, or create it
+   from the skill's template.
 3. **Thought 3** — Confirm: "Session initialized. Iteration N. Status: X."
 
 ### Phase 2: Existing KI Check
@@ -149,8 +149,7 @@ On **any** session completion (pass or escalation):
 - **Status**: ESCALATED
 - **Alignment Score**: N%
 - **Unresolved Gates**: <list>
-- **Session file**:
-  `scratch/design-review/<project-name>/session-<YYYY-MM-DD>.md`
+- **Session file**: `.tls/output/design-system-review/session-<YYYY-MM-DD>.md`
 - **Action Required**: Manual designer review
 ```
 
@@ -198,11 +197,11 @@ into the session file below.
 Before doing ANY analysis:
 
 1. **Check for existing session file:**
-   - Path pattern:
-     `scratch/design-review/<project-name>/session-<YYYY-MM-DD>.md`
+   - Path pattern: `.tls/output/design-system-review/session-<YYYY-MM-DD>.md`
    - If a file for today exists, READ it to restore iteration count and
      component state.
-   - If no file exists, CREATE it with this template:
+   - If no file exists, CREATE it with this template. If `.tls/.gitignore` is
+     missing, create it too, holding the one line `*`:
 
 ```markdown
 # Design Review Session
@@ -340,12 +339,12 @@ instruction. Build to the frame; the prose is a hint, the frame is the spec.
 
 - **Trigger:** Only runs if the user has connected a Chromatic build.
 - **Credential Protocol:**
-  1. Prompt: "To run Chromatic validation, I need your
-     `CHROMATIC_PROJECT_TOKEN`. Please paste it here (it will only be used for
-     this session and not stored)."
+  1. Prompt: "To run Chromatic validation, set `CHROMATIC_PROJECT_TOKEN` in your
+     own terminal, run Chromatic there and paste only the link to the build.
+     Never paste the token here."
   2. **PAUSE** — do not proceed until user responds.
-  3. On receipt: use the token to reference the build; report the build URL and
-     whether all stories passed visual review.
+  3. On receipt: report the build link and whether all stories passed visual
+     review, as the user or the build page says. Never ask for the token.
   4. If user declines: mark Chromatic gate as "SKIPPED — manual review
      required."
 
@@ -361,7 +360,7 @@ instruction. Build to the frame; the prose is a hint, the frame is the spec.
    - 🔴 **Critical** — Accessibility failure or token violation blocking release
    - 🟡 **Recommended** — Code consistency and design alignment
    - 🟢 **Advisory** — Nice-to-have improvements
-3. Update session file `Iteration 1 — Findings` section.
+3. Update session file `Iteration 1 — Findings` section and set `iteration: 2`.
 4. Ask: "I've completed Iteration 1. Apply these fixes, then reply
    `/design-system-review iterate` to trigger Iteration 2 verification."
 
@@ -369,7 +368,8 @@ instruction. Build to the frame; the prose is a hint, the frame is the spec.
 
 1. Re-read session file to confirm we're at Iteration 2.
 2. Re-run only the **failed** gates from Iteration 1.
-3. Calculate alignment score: `(gates_passed / total_gates) * 100`.
+3. Calculate alignment score: `(gates_passed / gates_run) * 100`. A SKIPPED gate
+   is not counted as run.
 4. **Decision branch:**
    - **Score ≥ 90%** → Mark as `READY_FOR_DESIGNER_GATE`:
      - Update session file `status: READY_FOR_DESIGNER_GATE`

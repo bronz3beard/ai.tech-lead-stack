@@ -117,7 +117,8 @@ is this skill's own: the sections below set out each step.
 
 1. **Ecosystem Audit**: Use `repo_map` to understand the root structure and
    `read_region` for config files.
-2. **Culture Audit**: `rtk run git-parse` to extract branch/commit trends.
+2. **Culture Audit**: `git branch -a` and `git log --oneline -50` to extract
+   branch/commit trends.
 3. **Local Audit**: Inspect `scripts` or `Taskfile` for entry points using
    `read_region`.
 4. **Pattern Audit**: Use `code_search` for common imports/abstractions instead

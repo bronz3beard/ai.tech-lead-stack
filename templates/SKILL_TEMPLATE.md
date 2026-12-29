@@ -1,9 +1,16 @@
 ---
 name: new-skill
+# summary: what the `/` menu shows; at most 80 characters with the category
+summary: Says in a few words what the skill does
 description: Describe the skill here.
-cost: ~10 tokens
+# cost: the file's size in bytes divided by 4; at most 25% off
+cost: ~500 tokens
 modes: [read-only, write, mcp]
 surface: public
+# category: the heading in the `/` menu; reuse one of another skill when it fits
+category: Everyday engineering
+# audience: developer | pm | designer | qa | admin | hr
+audience: [developer]
 # phase: intent | specify | plan | build | maintain | review | scale | deploy | polish
 phase: build
 # kind: skill | orchestrator | policy | report

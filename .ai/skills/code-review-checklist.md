@@ -13,9 +13,10 @@ surface: public
 category: Everyday engineering
 audience: [developer, qa]
 how:
-  'Analyzes local diffs against 4 gates (Spec, SOLID, A11y, Evidence), ensuring
-  zero `any` types and compliance.'
-useCase: 'Rapid local verification before running `rtk run create-pr`.'
+  'Analyzes local diffs against 5 checks (Spec, Architecture, A11y, Performance,
+  Evidence), ensuring zero `any` types and compliance.'
+useCase:
+  'Rapid local verification before running `./.ai/rtk-run run create-pr`.'
 phase: review
 kind: skill
 domain: eng
@@ -125,7 +126,8 @@ is this skill's own: the sections below set out each step.
 
 ## 🛠 Outcome Actions
 
-- **Suggested:** Proceed to create a PR (e.g., `rtk run create-pr`) if required.
+- **Suggested:** Proceed to create a PR (e.g., `./.ai/rtk-run run create-pr`) if
+  required.
 - **On Fail:** Fix issues and re-run this checklist.
 
 ## 🔁 Independent Review for Critical Fixes

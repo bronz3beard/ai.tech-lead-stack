@@ -163,8 +163,9 @@ If the next step depends on them, commit and push them in the project repository
 first.
 
 A cloud agent usually has no `/tls:` commands: they are installed on your
-machine, and the project's `.ai` folder is a link to this toolbox on your disk.
-Give it this prompt instead:
+machine. In a project linked from a clone, `.ai/rtk-run`, `.ai/policies`,
+`.ai/hooks` and `.agents` are links to the toolbox on your disk. Give it this
+prompt instead:
 
 ```text
 Resume handover <item> for this repository. First load and obey your own
@@ -235,12 +236,12 @@ revision on by one.
 
 `continuity receive` compares a record with the store and with your repository:
 
-| Exit | Meaning                                                                                                                   |
-| :--- | :------------------------------------------------------------------------------------------------------------------------ |
-| `0`  | Fresh (or the store's own record) and consistent with this repository.                                                    |
-| `3`  | **Stale**: the store already has newer state. Nothing is written.                                                         |
-| `4`  | **Conflict**: two sides changed the same revision, or it is another work item. You decide.                                |
-| `5`  | **Discrepancy**: the base commit is missing here, the sender's uncommitted work did not travel, or it is another project. |
+| Exit | Meaning                                                                                                                                                                                           |
+| :--- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `0`  | Fresh (or the store's own record) and consistent with this repository.                                                                                                                            |
+| `3`  | **Stale**: the store already has newer state. Nothing is written.                                                                                                                                 |
+| `4`  | **Conflict**: two sides changed the same revision, or the store's record for this item is for another work item or project. You decide.                                                           |
+| `5`  | **Discrepancy**: the base commit is missing here or is not in the current code, the sender's uncommitted work did not travel, or it is another project and the store has no record for this item. |
 
 Warnings (not stops): changed instruction files (the receiver's apply), extra
 commits after the base, a different branch, verified slices whose evidence is
@@ -253,7 +254,8 @@ handover repository is behind its remote as of the last fetch: pull it first.
 
 `evidence` runs only the project's own checks. It refuses git that changes
 anything, `gh`, anything that pushes or publishes, and `sh -c` one-liners, so a
-record can never be used to slip a push past your agent's rules.
+record is no easy way to slip a push past your agent's rules. It is a guard, not
+a sandbox.
 
 ## Commands you run (agents never push)
 

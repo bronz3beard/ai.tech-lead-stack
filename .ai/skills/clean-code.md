@@ -127,16 +127,16 @@ is this skill's own: the sections below set out each step.
 ### 2. Structural Integrity Check
 
 - **Detect:** Unreachable code, circular dependencies, and misplaced files.
-- **Action:** Run the project's native `lint` or `test` commands via `rtk run`.
+- **Action:** Run the project's native `lint` or `test` commands via `rtk`.
 
-## 🛠 Execution Layer (RTK Tool Mapping)
+## 🛠 Execution Layer (Commands per Role)
 
-| Agent Role    | RTK Validation Command  |
-| ------------- | ----------------------- |
-| **Tech Lead** | `rtk run gatekeeper`    |
-| **Security**  | `rtk run security-scan` |
-| **Quality**   | `rtk run eval`          |
-| **Any Role**  | `rtk run validate`      |
+| Agent Role    | Validation Command                                                                     |
+| ------------- | -------------------------------------------------------------------------------------- |
+| **Tech Lead** | All of the project's own checks: type check, lint and tests                            |
+| **Security**  | The project's own dependency audit (e.g. `npm audit`)                                  |
+| **Quality**   | The project's own tests; in the tech-lead-stack checkout also `./.ai/rtk-run run eval` |
+| **Any Role**  | The project's own type check and lint                                                  |
 
 ## 🔴 Script Output Handling (READ → SUMMARIZE → ASK)
 

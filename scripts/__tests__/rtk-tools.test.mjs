@@ -1,13 +1,13 @@
 // Every `rtk.tools` command must point at files that exist once rtk-run.sh
 // rewrites its stack-relative paths (the replace in scripts/rtk-run.sh). The
-// same holds for the files that the package.json scripts run.
+// same holds for the files that the package.json scripts run, and every tool
+// that a skill tells an agent to run must be one of these commands.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { repoFiles, root } from '../lib/text-guard.mjs';
 
-const root = fileURLToPath(new URL('../..', import.meta.url));
 const pkg = JSON.parse(
   fs.readFileSync(path.join(root, 'package.json'), 'utf8')
 );
@@ -33,6 +33,62 @@ test('no rtk tool prints a skill file', () => {
       typeof cmd !== 'string' || !/\.ai\/(pm-|hr-)?skills\//.test(cmd),
       `rtk tool "${name}" prints a skill file: ${cmd}`
     );
+});
+
+// The texts an agent or a reader follows; the dated designs stay as they were. `rtk run <tool>` works only with the shell alias
+// that install.sh adds, which an agent's shell does not load, and the real
+// `rtk` has a `run` of its own: the tool runner is always `./.ai/rtk-run`.
+const AGENT_TEXTS = [
+  '.ai/agents.md',
+  '.ai/skills',
+  '.ai/pm-skills',
+  '.ai/hr-skills',
+  '.ai/policies',
+  '.ai/maintainer',
+  '.agents',
+  'templates',
+  'defect-library/README.md',
+  'docs',
+  ':!docs/designs',
+  'README.md',
+  'ONBOARDING.md',
+];
+
+// One line per tool in `text` that is no command, and per `rtk run`.
+function toolProblems(file, text) {
+  const flat = text.replace(/\s*\n[>\s]*/g, ' '); // a command may be wrapped
+  return [
+    ...[...flat.matchAll(/rtk-run run ([a-z][\w-]*)/g)]
+      .filter(([, tool]) => typeof tools[tool] !== 'string')
+      .map(([, tool]) => `${file} runs ${tool}, no command in rtk.tools`),
+    ...[...flat.matchAll(/(?<![\w./-])rtk (?:run|list)\b/g)].map(
+      ([old]) => `${file} says "${old}"; write ./.ai/rtk-run`
+    ),
+  ];
+}
+
+test('an unknown tool, a skill run as a tool and the alias are found', () => {
+  assert.deepEqual(
+    toolProblems(
+      'x.md',
+      '`./.ai/rtk-run run\n> nope`, `./.ai/rtk-run run security-audit`, `rtk run eval`'
+    ),
+    [
+      'x.md runs nope, no command in rtk.tools',
+      'x.md runs security-audit, no command in rtk.tools',
+      'x.md says "rtk run"; write ./.ai/rtk-run',
+    ]
+  );
+  const fine =
+    '`./.ai/rtk-run run <tool>`, `./.ai/rtk-run list`, `./.ai/rtk-run run eval`, `rtk npm test`';
+  assert.deepEqual(toolProblems('x.md', fine), []);
+});
+
+test('skills, launchers, policies, templates and docs run tools that exist', () => {
+  const problems = repoFiles(AGENT_TEXTS).flatMap((file) =>
+    toolProblems(file, fs.readFileSync(path.join(root, file), 'utf8'))
+  );
+  assert.equal(problems.length, 0, `\n${problems.join('\n')}`);
 });
 
 // A file in a script command: an optional `./`, any folders, then a folder
