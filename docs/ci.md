@@ -91,7 +91,9 @@ first, then change the pattern.
 
 ## Run the evals with a key, with Ollama, or not at all
 
-An eval sends the cases to a real model. It is optional, and CI does not run it.
+An eval sends the cases to a real model. It is optional, and no pull request
+runs it. Only `reflexion:eval` also runs by itself,
+[once a week](../defect-library/README.md#8-the-weekly-job-evaluator-calibration).
 
 ```bash
 pnpm run prompt:eval                                         # every prompt
@@ -99,6 +101,7 @@ pnpm run prompt:eval --prompt hr-jd-drafter                  # one prompt
 pnpm run prompt:eval --prompt hr-jd-drafter --model <name>   # on this model
 pnpm run critic:eval                                         # the reflexion critic
 pnpm run critic:eval --model <name>                          # on this model
+pnpm run reflexion:eval                                      # the critic on the defect library
 ```
 
 `prompt:eval` sends each case with the prompt as system text and prints `PASS`
@@ -121,12 +124,12 @@ A local model answers both with thinking off.
 [`packages/core/scripts/eval-model.ts`](../packages/core/scripts/eval-model.ts)
 chooses the model:
 
-| On this computer                                                | What happens                                                                                                                                                          |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An API key is set (for `critic:eval`, only `ANTHROPIC_API_KEY`) | The cloud model is used, and Ollama is never called. This costs money.                                                                                                |
-| No key, Ollama is there                                         | A warning, then the local model with the most parameters. It is loaded if needed, which can take minutes; when it does not load, the next one is tried. This is free. |
-| No key, no Ollama                                               | Two warnings. Nothing is measured, and that is not an error.                                                                                                          |
-| `--model <name>`                                                | Exactly that model, even when a key is set. An unknown name lists the choices.                                                                                        |
+| On this computer                                                                                                | What happens                                                                                                                                                          |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An API key is set (for `critic:eval`, only `ANTHROPIC_API_KEY`; for `reflexion:eval`, that or `GEMINI_API_KEY`) | The cloud model is used, and Ollama is never called. This costs money.                                                                                                |
+| No key, Ollama is there                                                                                         | A warning, then the local model with the most parameters. It is loaded if needed, which can take minutes; when it does not load, the next one is tried. This is free. |
+| No key, no Ollama                                                                                               | Two warnings. Nothing is measured, and that is not an error.                                                                                                          |
+| `--model <name>`                                                                                                | Exactly that model, even when a key is set. An unknown name lists the choices.                                                                                        |
 
 It never stops a model. It respects `OLLAMA_HOST`, tells the toolbox the
 address, name and context length of the local model for that one run, and never
@@ -158,7 +161,7 @@ tech-lead-stack/
 │   ├── autoeval-check.mjs
 │   ├── cleanup.sh
 │   ├── gh-pr-create.sh
-│   └── upload-evidence.mjs
+│   └── upload-evidence.mjs (and the other scripts)
 ├── templates/
 │   └── PULL_REQUEST_TEMPLATE.md
 ├── .env (yours, ignored by git)

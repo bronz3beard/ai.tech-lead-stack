@@ -1353,7 +1353,7 @@ flowchart LR
   json --> report
   json --> show["10. summary, show"]
   recipes --> show
-  show --> model["11. Full mode only:<br/>a model looks at five entries"]
+  show --> model["11. Full mode only: a model<br/>looks at up to five entries"]
   model --> report
 ```
 

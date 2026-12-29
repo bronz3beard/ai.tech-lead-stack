@@ -11,7 +11,8 @@ mobile device.
    `reflexion:run` label.
 2. **Review Feedback:** The automated loop runs (generator & critic) and leaves
    a comment on the issue, then uploads an artifact with its findings. The
-   comment includes the adjudicator verdict and interview questions.
+   comment includes the adjudicator verdict and interview questions, or says
+   that the plan did not pass before the revisions ran out.
 3. **Resume the Loop:** Over coffee, reply to the issue starting with
    `/reflexion answers`, and include your filled-in YAML block based on the
    provided answers template.

@@ -5,7 +5,8 @@
 `retro` looks back at one finished run and proposes at most five changes to the
 agent environment (a check, a reviewer rule, a skill edit), each with evidence.
 You approve each one yourself, in your own terminal. Approved items become issue
-drafts in `.dev-team/inbox.md`; nothing else is stored.
+drafts in `.dev-team/inbox.md`. The digest and the proposals stay in
+`.dev-team/retro/`, which git must ignore.
 
 ![The retro flow: digest, passes, assemble, then your gate](images/retro-flow.svg)
 

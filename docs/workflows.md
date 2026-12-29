@@ -5,8 +5,8 @@
 There are 60 workflows available across four [packs](packs.md). An install gives
 you the Developer pack; `--design`, `--pm` and `--hr` (on `init` or
 [`install.sh`](../install.sh)) add the design, product manager and recruiting
-workflows. In Continue, `install.sh` links the engineering workflows below,
-design included, and never the `pm-` and `hr-` ones; `init` follows your packs.
+workflows. Continue gets the prompts of your packs too, from `init` and from
+`install.sh`.
 
 Each workflow file (a launcher) is a short stub that `npm run generate:registry`
 writes: it tells the agent to load the skill with the `get_skills` tool and

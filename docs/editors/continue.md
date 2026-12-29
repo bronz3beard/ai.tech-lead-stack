@@ -30,8 +30,9 @@ MCP and slash commands available across all projects.
 ## Step 3: Verify the Global Config
 
 The installer safely merges a server named `tls` into the `mcpServers` list in
-your global `~/.continue/config.yaml` and symlinks each `.agents/workflows/*.md`
-into `~/.continue/prompts/` as a `.prompt` file.
+your global `~/.continue/config.yaml` and links the launchers of your packs into
+`~/.continue/prompts/` as `.prompt` files. A prompt file of your own with the
+same name is left alone.
 
 `tech-lead-stack init` copies the launchers of your [packs](../packs.md): the
 Developer pack, plus the design, product manager and recruiting launchers once

@@ -40,8 +40,11 @@ Use `--ide-only` when you only want the skills available in your editor, when
 adding an editor to a project you linked previously, or when you cannot write
 into the target repo. Nothing is created inside the project.
 
-If a real `AGENTS.md` already exists in your project, the installer leaves it
-alone rather than replacing it with a symlink.
+If your project already has its own `AGENTS.md`, a file or a link of yours, the
+installer leaves it alone. The same holds for the pull request template: the
+project's own is kept, and the install report gives the command to take the
+toolbox's. An editor config that is not valid JSON (one with comments, for
+example) is left as it is, and the report says how to continue.
 
 When it links a project (every mode but `--ide-only`), it links only what runs
 from the project: `.ai/rtk-run`, `.ai/policies`, `.ai/hooks` and `.agents`. It
@@ -56,7 +59,9 @@ inside it (`.agents/.agents`); over a file, it would delete the file.
 
 The target folder must already exist. A path that does not (a typo, for example)
 stops the installer with `Target folder does not exist` before it changes
-anything.
+anything. It must be a project, not a toolbox clone: the installer refuses a
+clone (`--ide-only` works from anywhere). Linking a project needs
+[pnpm](https://pnpm.io/installation), whatever the project itself uses.
 
 ## Running stack tools: `./.ai/rtk-run`
 
@@ -122,7 +127,8 @@ into the clone. Nothing reads them any more, and they can be deleted:
 
 ## Command reference
 
-**Installing**
+**Installing** (run these in your project, with the path of your clone in place
+of `./install.sh`)
 
 | Command                                   | What it does                                      |
 | :---------------------------------------- | :------------------------------------------------ |
@@ -229,17 +235,23 @@ Specifically:
   a server you renamed with `--mcp-name` is still found. Other servers in the
   same config file are left untouched, as are your account and session state.
 - **Generated command directories** are deleted outright, since the installer
-  owns them completely.
-- **Symlinked skills and prompts** are removed only when the link actually
-  points into your checkout. Anything else in those directories stays.
+  owns them completely, unless another install (npm, or another clone) wrote
+  them.
+- **Symlinked skills and prompts** are removed only when the link points into
+  your checkout; copies `init` made from it, only when you did not change them.
+  Anything else in those directories stays.
+- **The install record** (`~/.tech-lead-stack/installed.json`) is removed when
+  it is this clone's. If `init` copied files into projects, those files stay,
+  the record keeps only them, and the output names the command that removes
+  them.
 - **The `rtk` shell alias** is stripped from `~/.zshrc` and `~/.bashrc`.
 
-Every JSON file it edits is backed up to `<file>.bak` first, unless a `.bak` is
-already there (the installer makes one too): that older copy is kept. The file
-keeps its permissions (a private file stays private), and the preview is the
-default so you always see this list before anything on it is deleted. The
-project you run it in is unlinked at once, also in that preview: add `--dry-run`
-to preview both.
+Every JSON file it edits is backed up to `<file>.bak` first; an older `.bak` is
+kept as `<file>.bak.1`, `.bak.2` and so on. A file that cannot be backed up is
+not changed. The file keeps its permissions (a private file stays private), and
+the preview is the default so you always see this list before anything on it is
+deleted. The project you run it in is unlinked at once, also in that preview:
+add `--dry-run` to preview both.
 
 Afterwards, restart your editor so it drops the removed MCP servers, and open a
 new terminal so the removed alias disappears.
@@ -290,7 +302,8 @@ installer after an update:
 `lead-clean` refuses to run against your home directory, the filesystem root, or
 the tech-lead-stack repository itself. A copied file you have since edited, such
 as a customised pull request template, is kept and reported rather than deleted.
-In the project, any symlink with one of the toolbox's names (such as
-`AGENTS.md`, `.agents` or `.ai`) is removed, wherever it points: make a link of
-your own again afterwards. A real file or folder, such as your own `.ai`
-directory, is kept.
+In the project, a symlink with one of the toolbox's names (such as `AGENTS.md`,
+`.agents` or `.ai`) is removed only when it points into a toolbox clone. A link
+of your own (`AGENTS.md` to `CLAUDE.md`) stays. So does a link that points
+nowhere, for example after you moved the clone: the report gives the command to
+delete it. A real file or folder, such as your own `.ai` directory, is kept.

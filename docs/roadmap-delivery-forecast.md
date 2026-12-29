@@ -154,7 +154,7 @@ flowchart TD
   H["Finished items with a done date and assignees"] --> W["Counts per whole week"]
   W --> C{"Is the day agent-assisted work began known?"}
   C -- "yes" --> B1["Baseline: up to 8 weeks before that day; the 2 weeks after it count for neither period when at least 5 whole weeks are left after them"]
-  C -- "no" --> B2["Baseline: the slowest 8 weeks in a row"]
+  C -- "no" --> B2["Baseline: the slowest 8 weeks in a row (needs 16 whole weeks of history)"]
   B1 --> CUR["Current period: the latest weeks, same length"]
   B2 --> CUR
   CUR --> N{"Is the baseline work named?"}

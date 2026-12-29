@@ -161,8 +161,8 @@ offers to take your keys.
 
 Your apps are done, so in each other project from step 4 this only adds the
 workflow files and `.ai/rtk-run`. Run it in the top folder of the project's git
-repository, with the options you used the first time (such as `--behind-gateway`
-or `--no-rtk`): `init` does not remember them.
+repository. `init` keeps your `--behind-gateway`, `--no-rtk` and `--ide` choices
+from the first time and says so.
 
 ```bash
 cd ~/code/another-app

@@ -102,13 +102,13 @@ STEP 5 - SET IT UP
    node "<folder>/packages/core/dist/mcp-server.mjs" uninstall, and after my yes add --apply. It removes what init
    copied, in every project, and its entries in my apps; linking a project to the clone needs those names free.
    If I use more than one Claude Code profile, do this once per profile.
-2. From a project folder (the top folder of a git repository; anywhere else init copies no project files and does not say
-   so), run npx -y tech-lead-stack@latest init --dry-run and explain the plan in plain words. Add the
-   options that fit my answers: --behind-gateway if I want the toolbox behind my gateway (then run
-   npx -y tech-lead-stack@latest mcp-entry and help me add the entry it prints to my gateway, the way the gateway's own
-   guide says), --no-rtk if I don't want RTK,
-   --ide <names> to limit it to some apps, --pm if I want product and project management help, --hr for hiring, --design
-   for design and UI work (see PACKS in FACTS), and --usage-log if I want a list of the skills I use, kept on my computer.
+2. From a project folder (the top folder of a git repository; anywhere else init copies no project files, and says so),
+   run npx -y tech-lead-stack@latest init --dry-run and explain the plan in plain words. Add the options that fit my
+   answers: --behind-gateway if I want the toolbox behind my gateway (then run npx -y tech-lead-stack@latest mcp-entry
+   and help me add the entry it prints to my gateway, the way the gateway's own guide says), --no-rtk if I don't want
+   RTK, --ide <names> to limit it to some apps, --pm if I want product and project management help, --hr for hiring,
+   --design for design and UI work (see PACKS in FACTS), and --usage-log if I want a list of the skills I use, kept on
+   my computer.
    With a clone, --no-project matters: item 4 below links my projects instead, and the files init copies would block that.
    If my gateway already starts the toolbox some other way, init leaves the gateway alone: run mcp-entry and help me
    replace the gateway's toolbox entry with the one it prints.
@@ -122,17 +122,17 @@ STEP 5 - SET IT UP
    otherwise ask me for the server's address and the model's exact name. These three are not secrets, so I may tell
    you them in chat. Show me the three finished lines, and wait for "done" after I have added them.
 4. With npm: for each other project I work in, run npx -y tech-lead-stack@latest init --yes from the top folder of that
-   project, with the same --behind-gateway, --no-rtk and --ide options as in item 2: init does not remember them, and
-   without them it would add what I said no to. It adds the workflow files and .ai/rtk-run there; everything else is
-   already done.
+   project. It keeps the --behind-gateway, --no-rtk and --ide choices of item 2 and says so; to change one, add
+   --no-behind-gateway, --rtk or --ide auto. If the toolbox was set up here before, give --no-rtk and --ide once more.
+   It adds the workflow files and .ai/rtk-run there; everything else is already done.
    With a clone: in each project, run bash "<folder>/install.sh" --link . --ide none. Tell me first what it does: it
-   links .ai/rtk-run, .ai/policies, .ai/hooks, .agents and AGENTS.md (unless I have my own) to the clone, replaces
-   .github/PULL_REQUEST_TEMPLATE.md with the toolbox's, installs the GitHub CLI (with Homebrew) and RTK if they are
-   missing, runs rtk init in the project (it adds RTK instructions to the project's CLAUDE.md and a .rtk folder, even if I
-   said no to RTK), installs the clone's packages and builds it again, adds an rtk shortcut to my shell, and connects
-   Claude Desktop to the clone if it is installed and not connected
-   yet (if I use a gateway in Claude Desktop, check afterwards that the tools are not listed twice). If I am not signed
-   in to the GitHub CLI it waits up to two minutes, then carries on. If it stops because a name is taken, show me the
+   links .ai/rtk-run, .ai/policies, .ai/hooks, .agents and AGENTS.md (unless I have my own) to the clone, copies the
+   toolbox's pull request template to .github/PULL_REQUEST_TEMPLATE.md (unless the project has its own), installs the
+   GitHub CLI (with Homebrew) and RTK if they are missing, runs rtk init in the project (it adds RTK instructions to the
+   project's CLAUDE.md and a .rtk folder, even if I said no to RTK), installs the clone's packages and builds it again,
+   adds an rtk shortcut to my shell, and connects Claude Desktop to the clone if it is installed and not connected yet
+   (if I use a gateway in Claude Desktop, check afterwards that the tools are not listed twice). If I am not signed in
+   to the GitHub CLI it waits up to two minutes, then carries on. If it stops because a name is taken, show me the
    message and let me decide; delete nothing. It ends by printing an MCP settings block: ignore it, my apps are already
    connected.
 
@@ -140,9 +140,10 @@ STEP 6 - CHECK IT WORKS
 Run npx -y tech-lead-stack@latest doctor --json again. Do this once per Claude Code profile I use. For every check with
 status "fail" or "warn", follow its "fix" and run doctor again, until none are left, or tell me clearly which ones need
 me. One exception: if my gateway keeps the toolbox in its own settings, doctor cannot see it there, and says that only the
-slash commands are set up or that the toolbox is not added. If the app can list the tech-lead-stack skills, all is well:
-do not run plain init, which would add the tools a second time. Then ask me to restart my apps and try it: in Claude
-Code, type /tls: to see the commands (marked "(MCP)"); in any other app, ask it to "list the tech-lead-stack skills".
+slash commands are set up or that an app has no toolbox entry of its own. If the app can list the tech-lead-stack
+skills, all is well: do not run init without --behind-gateway, which could add the tools a second time. Then ask me to
+restart my apps and try it: in Claude Code, type /tls: to see the commands (marked "(MCP)"); in any other app, ask it to
+"list the tech-lead-stack skills".
 
 STEP 7 - HAND OVER
 Give me a short "start here" summary:
@@ -301,7 +302,7 @@ With more than one Claude Code profile: `echo "$CLAUDE_CONFIG_DIR"`, and `CLAUDE
 With a clone also: `git --version`, `pnpm --version`, `git clone https://github.com/bronz3beard/ai.tech-lead-stack.git "<folder>"`, `git -C "<folder>" pull`,
 `pnpm --dir "<folder>" install`, `pnpm --dir "<folder>" mcp:build`, `bash "<folder>/install.sh"`, and
 `node "<folder>/packages/core/dist/mcp-server.mjs"` (also with `--version`) in place of `npx -y tech-lead-stack@latest`.
-init options: `--yes`, `--dry-run`, `--ide`, `--behind-gateway`, `--no-rtk`, `--usage-log`, `--design`, `--pm`, `--hr`, `--no-project`. doctor options: `--json`.
+init options: `--yes`, `--dry-run`, `--ide`, `--behind-gateway`, `--no-behind-gateway`, `--no-rtk`, `--rtk`, `--usage-log`, `--design`, `--pm`, `--hr`, `--no-project`. doctor options: `--json`.
 mcp-entry options: `--json`.
 uninstall options: `--apply`. usage options: `--days`. cleanup.sh options: `--global`, `--apply`, `--dry-run`.
 install.sh options: `--link`, `--ide`.
