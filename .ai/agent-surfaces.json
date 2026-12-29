@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-28T04:20:42.989Z",
+  "generatedAt": "2026-12-29T01:02:40.690Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -187,7 +187,7 @@
       "fetchName": "design-system-review",
       "skill": "design-system-review",
       "cost": "~4850 tokens",
-      "costTokens": 4902,
+      "costTokens": 4899,
       "domain": "eng",
       "domainKey": "eng",
       "description": "AI-augmented design review with a 2-iteration guard, sequential memory, and KI persistence.",
@@ -387,7 +387,7 @@
       "fetchName": "handovers-guide",
       "skill": "handovers-guide",
       "cost": "~3300 tokens",
-      "costTokens": 3277,
+      "costTokens": 3287,
       "domain": "eng",
       "domainKey": "eng",
       "description": "How handovers work: the private handover repository, its one-time setup, the local-to-cloud and cloud-to-local flows, slice states, what the checks catch, and the commands only the human runs.",

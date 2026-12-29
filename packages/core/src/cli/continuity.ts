@@ -710,7 +710,7 @@ function transferReview(input: {
     `git -C "${item.store}" push`,
     '```',
     '',
-    'The receiving agent then pulls the store and runs /tls:handover-resume.',
+    'The receiving agent then pulls the store, loads the handover-resume skill with get_skills, and follows it.',
   ];
   return lines.join('\n');
 }

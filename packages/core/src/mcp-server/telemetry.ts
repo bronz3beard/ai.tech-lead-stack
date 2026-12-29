@@ -114,8 +114,7 @@ export class Telemetry implements ITelemetry {
       try {
         const { gitBranch, prNumber } = await resolveGitContext({
           env: process.env,
-          // process.cwd(): the folder used when no root is named; see agentRepoRoot.
-          root: agentRepoRoot(await roots, process.cwd()),
+          root: agentRepoRoot(await roots),
         });
         await mcpEventClient.send({
           mcpMethod: overrides?.mcpMethod ?? 'tools/call',

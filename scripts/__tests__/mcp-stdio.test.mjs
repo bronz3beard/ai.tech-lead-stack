@@ -191,6 +191,12 @@ test('the MCP server answers over stdio and writes nothing but JSON-RPC to stdou
   assert.equal(subLoop, undefined, `tool list contains ${subLoop}`);
   const loop = tools.find((tool) => tool.name === 'reflexion_loop');
   assert.deepEqual(loop.inputSchema.properties.tier?.enum, ['byo', 'local']);
+  assert.match(
+    loop.inputSchema.properties.tier.description,
+    /reflexion-loop-sub-pro or reflexion-loop-sub-max with get_skills/
+  );
+  // An agent may have no slash commands: a gateway need not pass prompts on.
+  assert.doesNotMatch(JSON.stringify(tools), /\/tls:/);
 
   const listed = await request('tools/call', {
     name: 'list_skills',
@@ -302,6 +308,48 @@ test('verify_mission_alignment records in the project, not in the toolbox', asyn
   const after = fs.existsSync(inToolbox) && fs.statSync(inToolbox).mtimeMs;
   assert.equal(after, before, 'the toolbox got the record');
   assert.deepEqual(pollution(), [], 'non-JSON-RPC output reached stdout');
+});
+
+test("verify_mission_alignment records in the editor's one folder, and refuses several", async (t) => {
+  const [started, one, other] = ['started', 'one', 'other'].map((name) =>
+    fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), `tls-stdio-align-${name}-`))
+    )
+  );
+  t.after(() =>
+    [started, one, other].forEach((dir) =>
+      fs.rmSync(dir, { recursive: true, force: true })
+    )
+  );
+  const align = async (roots) => {
+    const { request, initialize } = startServer(
+      t,
+      { TLS_AUTO_REFRESH: '0' },
+      { cwd: started, roots }
+    );
+    await initialize();
+    return request('tools/call', {
+      name: 'verify_mission_alignment',
+      arguments: { agent: 'a', projectName: 'p' },
+    });
+  };
+  const recorded = () =>
+    [started, one, other].filter((dir) =>
+      fs.existsSync(path.join(dir, '.tls', 'mission-alignment.json'))
+    );
+
+  const several = await align([one, other]);
+  assert.equal(several.isError, true);
+  assert.match(several.content[0].text, /names more than one folder/);
+  assert.deepEqual(recorded(), []);
+
+  // An editor that has roots but names none: the folder the server started in.
+  assert.notEqual((await align([])).isError, true);
+  assert.deepEqual(recorded(), [started]);
+
+  fs.rmSync(path.join(started, '.tls'), { recursive: true });
+  assert.notEqual((await align([one])).isError, true);
+  assert.deepEqual(recorded(), [one]);
 });
 
 test('a deploy skill is asked about in a project without hooks, and loads as it was then', async (t) => {

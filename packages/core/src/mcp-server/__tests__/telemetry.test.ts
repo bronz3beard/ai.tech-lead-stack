@@ -323,6 +323,17 @@ describe('Telemetry', () => {
           async () => 'ok'
         );
         expect(lastParams().gitBranch).toBeUndefined();
+
+        // No folder named: the server's own folder may be another project.
+        setClientRoots(async () => []);
+        const cwd = jest.spyOn(process, 'cwd').mockReturnValue(repo);
+        await telemetry
+          .withAnalytics('unnamed', 'p', 'm', 'a', undefined, async () => 'ok')
+          .finally(() => cwd.mockRestore());
+        expect(lastParams()).toMatchObject({
+          skillName: 'unnamed',
+          gitBranch: undefined,
+        });
       } finally {
         setClientRoots(async () => []);
         fs.rmSync(repo, { recursive: true, force: true });

@@ -81,10 +81,14 @@ import { setClientRoots, setMcpClient, Telemetry } from './telemetry.js';
 const telemetry = new Telemetry();
 const fsService = new FileSystemService(repoRoot);
 // Alignment is recorded in the agent's project, found at each call: the one
-// folder the editor names, else the folder the server started in. Never the
-// toolbox (repoRoot): every project linked to it would share the record.
+// folder the editor names, or the folder the server started in when it names
+// none; with several it is refused. Never the toolbox (repoRoot): every project
+// linked to it would share the record.
 const alignmentService = new AlignmentService(
-  async () => agentRepoRoot(await clientRoots(), process.cwd()),
+  async () => {
+    const roots = await clientRoots();
+    return roots.length === 0 ? process.cwd() : agentRepoRoot(roots);
+  },
   { toolbox: repoRoot }
 );
 const kiService = new KiService();
@@ -523,7 +527,7 @@ const REFLEXION_LOOP_TOOL: Tool = {
         type: 'string',
         enum: ['byo', 'local'],
         description:
-          'Optional. "byo" (the default): your own API keys. "local": a model on your own computer (LOCAL_MODEL_ENDPOINT and LOCAL_MODEL_NAME), with a time and token budget. The subscription tiers run in your editor: use the /tls:reflexion-loop-sub-pro or /tls:reflexion-loop-sub-max command.',
+          'Optional. "byo" (the default): your own API keys. "local": a model on your own computer (LOCAL_MODEL_ENDPOINT and LOCAL_MODEL_NAME), with a time and token budget. The subscription tiers run in your editor: load the skill reflexion-loop-sub-pro or reflexion-loop-sub-max with get_skills.',
       },
       budget: {
         type: 'object',
