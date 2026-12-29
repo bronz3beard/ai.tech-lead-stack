@@ -63,6 +63,13 @@ it is saved again with `create_knowledge_item`. Some hook rules in `.ai/hooks`
 ask for an approved item before a skill runs. To delete an item, delete its
 folder.
 
+A `story` or `slice` passed to `get_skills` is saved as the item `feature-spec`
+or `atomic-batches`, by the same rules: not approved until a person approves it.
+Versions before this one saved both as `human-approved`, also when an agent
+wrote the text, and that label stays until the text changes. If you have these
+two items, read them, and set the label back to `draft` with
+`approve_knowledge_item` when you did not approve them.
+
 ## Format, version 1
 
 `metadata.json` is one JSON object: `summary`, `createdAt` and `updatedAt` are

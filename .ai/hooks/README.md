@@ -44,6 +44,10 @@ nor answer it. When the editor cannot show it (no elicitation support, or a
 gateway that does not pass it on), the call is refused and the agent is told to
 ask the person to start the skill themselves.
 
+`warn` stops nothing. Its message stands above the skill in the answer, as
+`[guard warning] <message> (Guard: <id>)`, also for a skill picked as an MCP
+prompt. At a commit it is printed as `[HOOK WARNING]`.
+
 ## Ownership Axis
 
 Guards map strongly to the ownership axis:
@@ -52,8 +56,10 @@ Guards map strongly to the ownership axis:
   first (`no-ai-approve-deploy`, action `ask-user`). In an editor, a person
   starting the skill is the approval: no review knowledge item is required
   (`deploy-requires-review` was removed on 2026-12-19, #253).
-- They enforce strict phase transitions (e.g. `build` cannot proceed if the
-  upstream specification KI is not `human-approved`).
+- They enforce strict phase transitions: a build skill does not start while the
+  knowledge item `plan` exists and is not `human-approved`
+  (`build-requires-approved-spec`; its name is older than what it checks).
+  Without that item it starts, because knowledge items are optional.
 - They enforce protective boundaries around critical paths (auth, payments).
 
 ## Which guards apply where
@@ -123,7 +129,7 @@ them is not checked.
   pass `USER` too. A skill picked as an MCP prompt (a `/tls:<name> (MCP)` slash
   command) goes through the same guards with the actor `USER`, set by the server
   because the prompt itself shows a person picked it (`handlers/prompts.ts`):
-  this guard passes, the build-phase spec gate still applies, and it is recorded
+  this guard passes, the build-phase plan gate still applies, and it is recorded
   as started by you. A refused prompt returns the guard's reason and records
   nothing. `scripts/enforce-hooks.mjs` ignores this condition, so the guard
   never fires at commit or in CI.

@@ -149,7 +149,68 @@ describe('the approval guard in any working folder', () => {
     const { call } = serverAt();
     expect((await call('clean-code')).allowed).toBe(true);
     await linkHooks();
-    expect((await call('clean-code')).text).toContain('not human-approved');
+    expect((await call('clean-code')).text).toContain(
+      'the plan is not human-approved'
+    );
+  });
+
+  describe('a guard with the action warn', () => {
+    const warn = (id: string, extra = {}) => ({
+      id,
+      appliesToPhase: ['plan'],
+      condition: { requireKi: 'plan', requireKiStatus: 'human-approved' },
+      action: 'warn',
+      message: `Message of ${id}.`,
+      ...extra,
+    });
+    const load = async (args = {}) => {
+      const { handlers } = serverAt();
+      const given = { skillName: 'planning-expert', ...args };
+      const verdict = await handlers.evaluateHooks('get_skills', given);
+      expect(verdict.allowed).toBe(true);
+      const loaded = await handlers.handleGetSkill(
+        'get_skills',
+        { ...given, projectName: 'demo', model: 'm', agent: 'a' },
+        verdict
+      );
+      return loaded.content[0].text;
+    };
+
+    it('lets the skill load and shows its message above it, once', async () => {
+      await write(folder, {
+        '.ai/hooks/a.json': warn('guard-a'),
+        '.ai/hooks/b.json': warn('guard-b', { message: 'Message of guard-a.' }),
+        '.ai/hooks/copy.json': warn('guard-a'),
+        '.ai/hooks/other.json': warn('guard-c', { appliesToPhase: ['build'] }),
+      });
+      const lines = (await load()).split('\n');
+      expect(lines.slice(0, 2).sort()).toEqual([
+        '[guard warning] Message of guard-a. (Guard: guard-a)',
+        '[guard warning] Message of guard-a. (Guard: guard-b)',
+      ]);
+      const rest = lines.slice(2).join('\n');
+      expect(rest).not.toContain('guard warning');
+      expect(rest).toContain('name: planning-expert');
+    });
+
+    it('shows nothing when it is not triggered', async () => {
+      await write(folder, {
+        '.ai/hooks/a.json': warn('guard-a', {
+          condition: { actorTypeNot: 'USER' },
+        }),
+      });
+      expect(await load({ actorType: 'USER' })).not.toContain('guard warning');
+      expect(await load()).toContain('guard warning');
+    });
+
+    it('shows its message in a skill picked as a prompt', async () => {
+      await write(folder, { '.ai/hooks/a.json': warn('guard-a') });
+      const { handlers } = serverAt();
+      const prompt = await handlers.handleGetPrompt({ name: 'plan' });
+      expect(prompt.messages[0].content.text).toContain(
+        '[guard warning] Message of guard-a. (Guard: guard-a)'
+      );
+    });
   });
 
   describe('a server that runs outside the project', () => {

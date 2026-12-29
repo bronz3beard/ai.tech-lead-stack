@@ -119,6 +119,8 @@ async function main() {
       ) {
         console.error(`[HOOK BLOCKED] ${guard.message} (Guard: ${guard.id})`);
         blocked = true;
+      } else if (guard.action === 'warn') {
+        console.error(`[HOOK WARNING] ${guard.message} (Guard: ${guard.id})`);
       }
     }
   }

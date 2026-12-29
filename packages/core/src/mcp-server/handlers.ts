@@ -15,7 +15,7 @@ import { KnowledgeHandlers } from './handlers/knowledge-items.js';
 import { PipelineHandlers } from './handlers/pipeline.js';
 import { PromptHandlers, type PromptRequest } from './handlers/prompts.js';
 import { ReflexionHandlers } from './handlers/reflexion.js';
-import { SkillHandlers, type FoundSkill } from './handlers/skills.js';
+import { SkillHandlers } from './handlers/skills.js';
 
 /**
  * Handlers manages the execution logic for all MCP tools.
@@ -118,13 +118,16 @@ export class Handlers {
     return this.skillHandlers.handleListSkills();
   }
 
-  /** `found`: what evaluateHooks judged for this call, so that is what loads. */
+  /** `verdict`: evaluateHooks's for this call. What it judged is what loads. */
   async handleGetSkill(
     name: string,
     args: Record<string, unknown>,
-    found?: FoundSkill
+    verdict?: GuardVerdict
   ) {
-    return this.skillHandlers.handleGetSkill(name, args, { found });
+    return this.skillHandlers.handleGetSkill(name, args, {
+      found: verdict?.found,
+      warnings: verdict?.warnings,
+    });
   }
 
   async handleVerifyMissionAlignment(args: Record<string, unknown>) {
