@@ -97,7 +97,7 @@ describe('judgeControl', () => {
         rung: 'CL-JUDGE',
         file: 'scripts/judge.ts',
         evidence:
-          'model-a: TPR 0.50, TNR 1.00 (4 positive, 3 negative), measured 2026-12-01',
+          'model-a: TPR 0.50, TNR 1.00 (4 positive, 3 negative): it refuses 50% of the good answers (false rejects) and lets 0% of the bad ones pass (false accepts), measured 2026-12-01',
         attachedTo: ['src/chat.ts#generateText:1'],
       },
     });
@@ -120,7 +120,7 @@ describe('judgeControl', () => {
       'a judge that always says yes',
       [record('model-a')],
       [...'abcdef'].map((id) => row(id, id < 'd', true)),
-      'TPR 1.00, TNR 0.00 (3 positive, 3 negative). That proves nothing: together they are not more than 1, and a judge that always says yes gets 1',
+      'TPR 1.00, TNR 0.00 (3 positive, 3 negative): it refuses 0% of the good answers (false rejects) and lets 100% of the bad ones pass (false accepts). That proves nothing: TPR and TNR together are not more than 1, and a judge that always says yes gets 1',
     ],
     [
       'missing labels',

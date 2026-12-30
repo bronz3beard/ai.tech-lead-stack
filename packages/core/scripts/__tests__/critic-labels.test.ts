@@ -9,18 +9,37 @@ import {
 
 const plans = path.join(__dirname, '../../../../defect-library/plans');
 
-it('gives one row per plan the critic can judge', async () => {
+it('gives one row per run of each plan the critic can judge', async () => {
   const cases = readPlans(plans);
-  const rows = await labelsFor(cases, async () => false);
-  expect(rows).toHaveLength(cases.length);
+  const rows = await labelsFor({ cases, judge: async () => false, runs: 2 });
+  expect(rows).toHaveLength(cases.length * 2);
   expect(rows.map((r) => r.id)).not.toContain('DL-008');
   expect(rows.map((r) => r.id)).not.toContain('DL-009');
   expect(rows.find((r) => r.id === 'DL-007')).toEqual({
     id: 'DL-007',
+    run: 1,
     human: true,
     judge: false,
   });
+  expect(rows.filter((r) => r.id === 'DL-007').map((r) => r.run)).toEqual([
+    1, 2,
+  ]);
   expect(rows.some((r) => !r.human)).toBe(true);
+});
+
+it('carries the mark of a held-out plan into its rows', async () => {
+  const cases = readPlans(plans);
+  const rows = await labelsFor({ cases, judge: async () => true, runs: 1 });
+  const heldOut = rows.filter((r) => r.heldOut);
+  expect(heldOut.map((r) => r.id)).toEqual([
+    'DL-013',
+    'DL-014',
+    'DL-015',
+    'DL-016',
+    'DL-017',
+    'DL-018',
+  ]);
+  expect(heldOut.filter((r) => r.human)).toHaveLength(3);
 });
 
 it('gives the critic the plan without its right answer', () => {

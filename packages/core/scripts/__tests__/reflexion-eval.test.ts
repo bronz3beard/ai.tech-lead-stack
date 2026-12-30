@@ -8,8 +8,14 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { runnerFromEnv } from '../../src/lib/ai/reflexion/providers-env';
 import type { Ollama } from '../eval-model';
 import { evaluatePlans } from '../reflexion-eval';
+
+jest.mock('../../src/lib/ai/reflexion/providers-env', () => {
+  const actual = jest.requireActual('../../src/lib/ai/reflexion/providers-env');
+  return { ...actual, runnerFromEnv: jest.fn(actual.runnerFromEnv) };
+});
 
 /** An Ollama that has one model, which is loaded. */
 const TABLES: Record<string, string> = {
@@ -135,6 +141,57 @@ it('in GitHub Actions the warning is an annotation', async () => {
   expect(await evaluatePlans([], noOllama)).toBe(0);
   expect(warned()).toMatch(/^::warning::12 of 12 plans were not graded/m);
 });
+
+it('leaves out the held-out plans, and --case still runs one', async () => {
+  await evaluatePlans([], noOllama);
+  const ids = report().map((r: { id: string }) => r.id);
+  const folder = path.join(root, 'defect-library/plans');
+  const heldOut = readdirSync(folder)
+    .filter((f) =>
+      /^heldOut:/m.test(readFileSync(path.join(folder, f), 'utf8'))
+    )
+    .map((f) => f.slice(0, 6));
+  expect(heldOut).toHaveLength(6);
+  expect(ids.filter((id: string) => heldOut.includes(id))).toEqual([]);
+  // Their checks without a model hold.
+  for (const id of heldOut) {
+    expect(await evaluatePlans(['--case', id], noOllama)).toBe(0);
+    expect(report()).toMatchObject([{ id, errors: [] }]);
+  }
+});
+
+it('says that a spare model graded, and not the model it stood in for', async () => {
+  const { runnerFromEnv: real } = jest.requireActual<
+    typeof import('../../src/lib/ai/reflexion/providers-env')
+  >('../../src/lib/ai/reflexion/providers-env');
+  jest
+    .mocked(runnerFromEnv)
+    .mockImplementationOnce((o) => ({ ...real(o), wasDegraded: () => true }));
+  await evaluatePlans(['--case', 'DL-007', '--auto-escalate'], withOllama);
+  expect(warned()).toContain('A spare model graded, but it has no record in');
+  expect(warned()).not.toContain('small:4b graded');
+});
+
+it.each(['--json', '--auto-escalate'])(
+  'warns when the model that graded was never measured (%s)',
+  async (flag) => {
+    const args = ['--case', 'DL-007', flag];
+    const file = path.join(root, '.ai/judge-calibration.json');
+    const notMeasured = 'small:4b graded, but it has no record in';
+    expect(await evaluatePlans(args, withOllama)).toBe(0);
+    expect(warned()).toContain(notMeasured);
+
+    cpSync(
+      path.join(__dirname, '../../../../.ai/judge-calibration.json'),
+      file
+    );
+    const text = readFileSync(file, 'utf8');
+    writeFileSync(file, text.replace('qwen4:35b-a3b', 'small:4b'));
+    jest.mocked(console.warn).mockClear();
+    expect(await evaluatePlans(args, withOllama)).toBe(0);
+    expect(warned()).not.toContain(notMeasured);
+  }
+);
 
 it('without a key the strongest model in Ollama grades', async () => {
   const code = await evaluatePlans(['--case', 'DL-007'], withOllama);

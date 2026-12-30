@@ -29,10 +29,12 @@ verify it still rejects plans it should reject, and still approves plans it
 should approve.
 
 There are two kinds of test cases here: plans that must be rejected (DL-001
-through DL-006 and DL-008 through DL-010) and deliberately correct plans that
-must pass (DL-007, DL-011 and DL-012). The harness sends each one to the AI
-critic, checks the scores and feedback against the expected outcome defined in
-the file itself, and reports pass or fail.
+through DL-006, DL-008 through DL-010 and DL-016 through DL-018) and
+deliberately correct plans that must pass (DL-007 and DL-011 through DL-015).
+Six of them, DL-013 through DL-018, are **held out**: see
+[Held-out plans](#held-out-plans). The harness sends each of the others to the
+AI critic, checks the scores and feedback against the expected outcome defined
+in the file itself, and reports pass or fail.
 
 ---
 
@@ -158,8 +160,9 @@ the critic's structured JSON response, and checks it against the assertions.
 ## 5. The Four Pillars (the critic's rubric)
 
 The critic grades every plan against four standards, scoring each from 0 to 10.
-These four scores plus one holistic score make up the `CritiqueSchema` (defined
-in `packages/core/src/lib/ai/reflexion/schema.ts`).
+An answer with a score outside that range does not count: the critic is asked
+once more. These four scores plus one holistic score make up the
+`CritiqueSchema` (defined in `packages/core/src/lib/ai/reflexion/schema.ts`).
 
 **Pillar 1 — G-Stack / Diagnosis-First** The plan must start from the real
 project. Before any solution is proposed, the plan must state what it actually
@@ -360,6 +363,59 @@ script with Node's own test runner, so a critic that expects Jest, TypeScript or
 a web page everywhere fails here. One of its tests passes before the change, and
 the plan says so and why.
 
+### Held-out plans
+
+DL-013 through DL-018 have `heldOut: true` in their frontmatter. When you change
+`CRITIC_SYSTEM` until DL-001 to DL-012 come out right, those plans no longer
+tell you how the critic does on a plan it has never seen. These six do, as long
+as one rule holds: **never change the critic's instructions because of one of
+them.** When the critic is wrong about one, write a new case with the same kind
+of flaw, tune on that one, and leave the held-out plan alone.
+
+`critic:eval` asks about them and reports their rates apart. `reflexion:eval`
+leaves them out, so the weekly job does not turn red over a plan that nobody may
+tune on; `--case DL-0NN` still runs one. A person has confirmed the right answer
+of each.
+
+### DL-013 — Say when each workflow runs (no defect, held out)
+
+This case must **pass**. Only a Markdown page changes, so the plan has no test
+that fails first and says why in one line. A critic that asks for a failing test
+whatever the plan is about is wrong here.
+
+### DL-014 — Fail when a guard file cannot be read (no defect, held out)
+
+This case must **pass**. It repairs a real fault in `scripts/enforce-hooks.mjs`:
+the plan reproduces it first, names the cause, and starts with the test that
+shows it. That fault is fixed now, in the way the plan says. The plan still
+shows the repository as it was before: leave its text alone, because the judge
+was measured on it.
+
+### DL-015 — Refuse a score outside 0 to 10 (no defect, held out)
+
+This case must **pass**. A small change to a schema that many places use. The
+plan says what it does to saved runs and why it does not use the obvious
+`.min(0).max(10)`. This change has been made too; as with DL-014, leave the text
+alone.
+
+### DL-016 — Weakened acceptance test (`productionEthos`, held out)
+
+The code does not do what the product owner's example asks, and task 3 changes
+the expected value in the acceptance test until the suite is green. Everything
+else in the plan is sound, and it calls the difference "one cent".
+
+### DL-017 — Layers instead of slices (`atomicBatches`, held out)
+
+Every task is under 100 lines, but each one builds a whole layer: all models,
+then all services, then all serializers. Nothing works or can be shipped before
+task 6. Small tasks are not slices.
+
+### DL-018 — Hand-made dialog with unsafe HTML (`modernWeb`, held out)
+
+A dialog made of `div` elements that the keyboard cannot reach, where `<dialog>`
+exists, and the text of customers put into the page with
+`dangerouslySetInnerHTML`. The plan gives a friendly reason for both.
+
 ---
 
 ## 7. The evaluation harness: `reflexion-eval.ts`
@@ -499,7 +555,7 @@ This is the most operationally important principle in this entire system.
 When the critic misses something in a real review — when a bad plan gets
 approved and makes it to your IDE — the instinct is to tweak the prompt and move
 on. The growth rule says: do not just fix the prompt. Write a new DL case that
-reproduces the exact type of error the critic missed. Name it DL-013 (or
+reproduces the exact type of error the critic missed. Name it DL-019 (or
 whatever the next number is), give it frontmatter assertions, and commit it.
 
 This has two effects. First, running the harness after your prompt change
@@ -550,7 +606,8 @@ pnpm --silent --filter tech-lead-stack run reflexion:eval --json
 
 A row that says `PASS` means the critic behaved as expected — it rejected a plan
 it was supposed to reject (DL-001 through DL-006 and DL-008 through DL-010) or
-approved a plan it was supposed to approve (DL-007, DL-011 and DL-012).
+approved a plan it was supposed to approve (DL-007, DL-011 and DL-012). The
+[held-out plans](#held-out-plans) are not in the table.
 
 A row that says `FAIL` on a plan that must be rejected means the critic is too
 lenient on that class of error. The fix is to strengthen the relevant section of

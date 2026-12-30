@@ -227,7 +227,8 @@ describe('collectControls', () => {
         id: 'P15',
         subject: 'scripts/judge.ts#generateText:1',
         computed: true,
-        detail: 'm1: TPR 1.00, TNR 1.00 (3 positive, 3 negative)',
+        detail:
+          'm1: TPR 1.00, TNR 1.00 (3 positive, 3 negative): it refuses 0% of the good answers (false rejects) and lets 0% of the bad ones pass (false accepts)',
       },
       {
         id: 'P21',
@@ -257,7 +258,7 @@ describe('collectControls', () => {
         subject: 'scripts/judge.ts#generateText:1',
         computed: true,
         detail:
-          'm1: TPR 1.00, TNR 0.00 (3 positive, 3 negative). That proves nothing: together they are not more than 1, and a judge that always says yes gets 1',
+          'm1: TPR 1.00, TNR 0.00 (3 positive, 3 negative): it refuses 0% of the good answers (false rejects) and lets 100% of the bad ones pass (false accepts). That proves nothing: TPR and TNR together are not more than 1, and a judge that always says yes gets 1',
       },
     ]);
   });
@@ -282,6 +283,28 @@ describe('collectControls', () => {
       },
     ]);
   });
+
+  it.each([
+    ['m1', ['P21 same-model judge (m1)']],
+    ['m2', []],
+  ])(
+    'compares the measured model %s of a judge that takes its model at run time',
+    (modelId, flagged) => {
+      const [record] = meta(modelId).calibration;
+      const { checks } = collectControls({
+        touchpoints: [tp('scripts/judge.ts', null), tp('src/chat.ts', 'm1')],
+        sources,
+        tests: [],
+        meta: {
+          ...meta(modelId),
+          calibration: [{ ...record, chosenAtRun: true }],
+        },
+      });
+      expect(
+        checks.filter((c) => c.id === 'P21').map((c) => `${c.id} ${c.detail}`)
+      ).toEqual(flagged);
+    }
+  );
 
   it('flags a same-model judge (P21) without a calibration record', () => {
     const { checks } = collectControls({

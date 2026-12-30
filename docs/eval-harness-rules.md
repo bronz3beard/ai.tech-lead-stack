@@ -839,19 +839,28 @@ its `judgeFile`; without one it may be a judge (see below). A judge counts as
    `{ "id": string, "human": boolean, "judge": boolean }` rows for at least 3
    answers that a person marked good and 3 marked bad. Each id counts once, and
    as wrong when the judge was wrong about it in one of its rows. The record
-   holds no rates, so they cannot be typed in.
+   holds no rates, so they cannot be typed in. A row may also have `"run"` (1
+   for the first time the judge was asked, 2 for the second) and
+   `"heldOut": true` for an answer that nobody tunes the judge on. Files without
+   them stay valid.
 4. TPR and TNR add up to more than 1. A guess gives 1, and so does a judge that
-   always says yes (TPR 1, TNR 0): that proves nothing.
+   always says yes (TPR 1, TNR 0): that proves nothing. Held-out answers do not
+   count in these two rates. They get their own when 3 good and 3 bad ones are
+   held out, and then those must add up to more than 1 as well. When every
+   answer is held out, they are the only rates.
 
 Otherwise the judge gives no control. The checks section has one P15 row per
-judge: its computed TPR and TNR, with the words "That proves nothing" when they
-are no better than guessing, or why there are none
-(`model id not pinned in code`,
+judge: its computed TPR and TNR, the false rejects (1 - TPR) and false accepts
+(1 - TNR) in percent, the rates on held-out answers, and for ids with more than
+one row the share for which the judge said the same each time. It has the words
+"That proves nothing" when rates are no better than guessing, or says why there
+are none (`model id not pinned in code`,
 `uncalibrated for <model id> (records exist for: …)`, or a labels file that is
 unreadable or has too few answers: then the row says how many good and bad ones
 are missing). A place missing from the record's `guards` simply gets no control.
-P21 flags a judge that uses the same literal model id as a place it judges. A
-judge never counts as `CL-GATE`. A place in a file that looks like an eval
+P21 flags a judge that uses the same literal model id as a place it judges; for
+a judge that takes its model at run time, the id in its record counts. A judge
+never counts as `CL-GATE`. A place in a file that looks like an eval
 (`evals/judge.ts`, a file that a script for evals only may run), or in a helper
 in the folder of one that only such files import, or in a file that an `audit`
 script runs, may be a judge as well, unless the app imports the file: its

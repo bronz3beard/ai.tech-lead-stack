@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { parse as parseYaml } from 'yaml';
 
+import { MODELS } from '../../ai/constants';
 import type { TouchpointClass } from '../inventory-schema';
 import { judgeCalibrationSchema } from '../judge-calibration';
 import { commentMark, lex } from '../lex';
@@ -2251,26 +2252,38 @@ describe('the judge', () => {
     const { files } = solutionFor({ place, requirement: 'CL-JUDGE' });
     return Object.fromEntries(files.map((f) => [f.path, f.code]));
   };
-  /** Runs the judge on `marked` answers; its stand-in model likes "good". */
-  const judge = (marked: object[]) =>
+  /** Runs the judge on `marked` answers; its stand-in model likes "good". It
+   * asks Claude, for which `hasKey` sets a key, or `local` in Ollama. */
+  const judge = (
+    marked: object[],
+    {
+      local,
+      hasKey = local === undefined,
+    }: { local?: string; hasKey?: boolean } = {}
+  ) =>
     runNode(
       {
         ...filesOf(),
         'package.json': PKG,
         'evals/judge-src--f-answers.json': JSON.stringify(marked),
         'node_modules/ai/index.mjs':
-          'export const Output = { object: () => 0 };\nexport const generateText = async ({ prompt }) => ({ output: { good: prompt.includes("good") } });',
+          'let calls = 0;\nexport const Output = { object: () => 0 };\nexport const generateText = async ({ model, prompt }) => {\n  calls += 1;\n  if (calls === 1) console.log("asks", model, prompt);\n  // The SDK throws for a bad answer where it is read.\n  const isBad = prompt.includes("badly once") && calls === 1;\n  return { get output() { if (isBad) throw new Error("bad shape"); return { good: prompt.split("Answer:")[1].includes("good") }; } };\n};',
         'node_modules/ai/package.json': '{"main":"index.mjs"}',
         'node_modules/zod/index.mjs':
           'export const z = { object: () => 0, string: () => 0, boolean: () => 0 };',
         'node_modules/zod/package.json': '{"main":"index.mjs"}',
         'node_modules/@ai-sdk/anthropic/index.mjs':
-          'export const anthropic = () => 0;',
+          'export const anthropic = (id) => `Claude ${id}`;',
         'node_modules/@ai-sdk/anthropic/package.json': '{"main":"index.mjs"}',
+        'node_modules/@ai-sdk/openai/index.mjs':
+          'export const createOpenAI = ({ baseURL }) => ({ chat: (id) => `${id} at ${baseURL}` });',
+        'node_modules/@ai-sdk/openai/package.json': '{"main":"index.mjs"}',
         'run.mjs':
+          `${hasKey ? "process.env.ANTHROPIC_API_KEY = 'k';" : 'delete process.env.ANTHROPIC_API_KEY;'}\n` +
           "import { readFileSync } from 'node:fs';\nawait import('./evals/judge-src--f.mts');\nconsole.log(readFileSync('evals/judge-src--f-labels.jsonl', 'utf8'));",
       },
-      'run.mjs'
+      'run.mjs',
+      ...(local === undefined ? [] : [local])
     );
   const answers = (count: number) =>
     Array.from({ length: count }, (_, i) => ({
@@ -2297,11 +2310,61 @@ describe('the judge', () => {
     expect(sameId.output).toContain('Give each answer its own id');
   });
 
-  it('writes one label per answer and says how often they agree', () => {
+  it('writes one label per run of each answer and says how often they agree', () => {
     const { status, output } = judge(answers(20));
     expect(status).toBe(0);
     expect(output).toContain('agrees with the person on 20 of 20');
-    expect(output).toContain('{"id":"1","human":false,"judge":false}');
+    expect(output).toContain('says the same in all 3 runs for 20');
+    for (const run of [1, 2, 3])
+      expect(output).toContain(
+        `{"id":"1","run":${run},"human":false,"judge":false}`
+      );
+  });
+
+  it('asks Claude with a key, and a model in Ollama that is named', () => {
+    const claude = judge(answers(20));
+    expect(claude.output).toContain(`asks Claude ${MODELS.CLAUDE} `);
+    // A local model does not see the shape, so the text has to explain it.
+    expect(claude.output).toContain('Set "good" to true when');
+    expect(claude.output).toContain(`Set modelId to ${MODELS.CLAUDE} and`);
+    for (const hasKey of [true, false]) {
+      const { status, output } = judge(answers(20), {
+        local: 'small:4b',
+        hasKey,
+      });
+      expect(status).toBe(0);
+      expect(output).toContain('asks small:4b at http://localhost:11434/v1 ');
+      expect(output).toContain('Set modelId to small:4b and measuredAt to');
+    }
+  });
+
+  it('says what to do with no key and no model, and asks nothing', () => {
+    const { status, output } = judge(answers(20), { hasKey: false });
+    expect(status).toBe(1);
+    expect(output).toContain('npm run judge-src--f:eval -- <model>');
+    expect(output).not.toContain('asks');
+  });
+
+  it('stops at an empty model name, with a key too, before it costs money', () => {
+    const { status, output } = judge(answers(20), { local: '', hasKey: true });
+    expect(status).toBe(1);
+    expect(output).toContain('The name of the model is empty');
+    expect(output).not.toContain('asks');
+  });
+
+  it('gives a local model a second try, and never an answer that is too long', () => {
+    const [first, ...others] = answers(20);
+    const local = 'small:4b';
+    const once = judge([{ ...first, question: 'badly once' }, ...others], {
+      local,
+    });
+    expect(once.output).toContain('agrees with the person on 20 of 20');
+    const long = { ...first, answer: 'good '.repeat(4000) };
+    const tooLong = judge([long, ...others], { local });
+    expect(tooLong.status).toBe(1);
+    expect(tooLong.output).toContain('the limit is 3000');
+    // Claude reads it whole.
+    expect(judge([long, ...others]).status).toBe(0);
   });
 
   it('asks for all that the model saw, so that the judge knows its rules', () => {
@@ -2321,28 +2384,22 @@ describe('the judge', () => {
     expect(await gapsIn(built)).toContain(`${F} CL-JUDGE`);
   });
 
-  it('asks for a limit and a second try of its own when its model is a small one', async () => {
+  it('has the limit and the second try that a small model needs', async () => {
     const row = ROWS.find((r) => r.requirement === 'CL-JUDGE')!;
     const built = row.written!(
       paste(row, solutionFor({ place, requirement: 'CL-JUDGE' }))
     );
     const file = 'evals/judge-src--f.mts';
-    expect(built[file]).toContain('ANTHROPIC_API_KEY');
-    expect(built[file].replace(/\s*\/\/ /g, ' ')).toContain(
-      'A small model needs a limit on its input and a second try here too: scan again'
-    );
     const askedOf = async (code: string) =>
       (await gapsIn({ ...built, [file]: code })).filter((gap) =>
         gap.startsWith(file)
       );
     expect(await askedOf(built[file])).toEqual([]);
-    const small = built[file]
-      .replace(
-        "{ anthropic } from '@ai-sdk/anthropic'",
-        "{ ollama } from 'ollama-ai-provider-v2'"
-      )
-      .replace(/anthropic\('.*?'\)/, "ollama('qwen3.5:9b')");
-    expect((await askedOf(small)).sort()).toEqual([
+    // Without them the report asks for both.
+    const bare = built[file]
+      .replace(/isLocal \? fitToContext\((.*?), \w+\) : \1/, '$1')
+      .replace(/withRetry\(ask\)/, 'ask()');
+    expect((await askedOf(bare)).sort()).toEqual([
       `${file} LR7-context-budget`,
       `${file} LR7-retry`,
     ]);

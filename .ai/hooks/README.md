@@ -97,7 +97,8 @@ also an `action` other than `ask-user`, `block`, `require-human-approve` or
 `warn`, a phase that is neither one of the nine nor `commit`, an unknown kind,
 and a guard that names no phase, kind or changed files. Only a folder without
 `.ai/hooks` has no guards of its own; a link to a folder that is gone is not the
-same.
+same. At a commit and in CI, such a link fails the check, and so does a file
+that cannot be read or is not JSON; it is named.
 
 ## What each guard covers
 

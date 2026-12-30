@@ -221,7 +221,8 @@ function rateCheck(record: CalibrationRecord, meta: RepoMeta) {
 
 /** `CL-JUDGE` controls and the P15/P21 checks, judge by judge. A judge's
  * subjects are those its file reaches by import and those its record guards;
- * P21 compares literal model ids, so it needs no calibration. */
+ * P21 compares literal model ids, so it needs no calibration; a judge without
+ * one has the model of its record. */
 function judgeResults({
   touchpoints,
   meta,
@@ -236,6 +237,8 @@ function judgeResults({
   for (const judge of touchpoints.filter((t) => t.role === 'judge')) {
     const found = calibrationFor({ judge, records: meta.calibration });
     const guards = 'record' in found ? found.record.guards : [];
+    const judgeModel =
+      judge.modelId ?? ('record' in found ? found.record.modelId : null);
     const subjects = touchpoints.filter(
       (t) =>
         t.role === 'subject' &&
@@ -250,12 +253,12 @@ function judgeResults({
         : { computed: false, detail: found.reason }),
     });
     for (const target of subjects) {
-      if (judge.modelId !== null && target.modelId === judge.modelId)
+      if (judgeModel !== null && target.modelId === judgeModel)
         checks.push({
           id: 'P21',
           subject: `${judge.id} → ${target.id}`,
           computed: true,
-          detail: `same-model judge (${judge.modelId})`,
+          detail: `same-model judge (${judgeModel})`,
         });
       if (!guards.includes(target.file)) continue;
       const result = judgeControl({

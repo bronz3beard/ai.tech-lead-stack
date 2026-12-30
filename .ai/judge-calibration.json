@@ -5,7 +5,7 @@
       "judgeFile": "packages/core/scripts/critic-labels.ts",
       "modelId": "qwen4:35b-a3b",
       "labelsFile": "defect-library/critic-labels/qwen4-35b-a3b.jsonl",
-      "measuredAt": "2026-12-26",
+      "measuredAt": "2026-12-30",
       "guards": [
         "packages/core/src/lib/ai/reflexion/providers-env.ts"
       ],

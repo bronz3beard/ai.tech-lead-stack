@@ -101,6 +101,7 @@ pnpm run prompt:eval --prompt hr-jd-drafter                  # one prompt
 pnpm run prompt:eval --prompt hr-jd-drafter --model <name>   # on this model
 pnpm run critic:eval                                         # the reflexion critic
 pnpm run critic:eval --model <name>                          # on this model
+pnpm run critic:eval --runs 1                                # once per plan, not three times
 pnpm run reflexion:eval                                      # the critic on the defect library
 ```
 
@@ -109,15 +110,34 @@ or `FAIL`. Under a `FAIL` it shows the rule and the whole answer, so you can see
 whether the prompt is weak, the answer is wrong, or the check refuses a right
 answer. It ends with exit code 1 when a case failed.
 
-`critic:eval` asks the critic of the reflexion loop about ten plans in
+`critic:eval` asks the critic of the reflexion loop about sixteen plans in
 [`defect-library/plans/`](../defect-library/plans) and compares its answers with
-the right ones. With a key that is ten paid calls to Claude; it asks no other
-cloud model. It prints how many it got right, writes one row per plan to
-`defect-library/critic-labels/<model>.jsonl`, and names the model in
+the right ones. It asks about each plan three times (`--runs <n>` changes that),
+because a critic can change its mind; a plan it judged wrongly once counts as
+wrong. **With a key that is 48 paid calls to Claude**, where it was ten before,
+and `--runs 1` makes it sixteen; it asks no other cloud model. It prints the
+number of calls before the first one.
+
+It then says how many plans it got right and gives:
+
+- **TPR and TNR**: the share of good plans it let pass and of bad ones it
+  refused. Beside them stand the false rejects (good plans it refused) and the
+  false accepts (bad plans it let pass), in percent.
+- **Agreement**: for how many plans it said the same in every run. Runs in a row
+  can agree while a later measurement does not: a local model judged one plan
+  right three times, and the next time wrong three times.
+- **The rates on held-out plans** (DL-013 to DL-018), apart from the others.
+  Nobody may tune the critic's instructions on these six, so they show whether
+  it is good at plans in general or only at the ones it was tuned on.
+
+It writes one row per plan and run to
+`defect-library/critic-labels/<model>.jsonl` and names the model in
 [`.ai/judge-calibration.json`](../.ai/judge-calibration.json), which
-[eval-harness](eval-harness.md) reads. Never edit those two by hand. A result
-holds for the model it names and says nothing about another one. Ten plans is a
-small sample, and it measures the critic, not the texts the loop writes.
+[eval-harness](eval-harness.md) reads. Never edit those two by hand: a test in
+CI fails when a record has no labels file, names a plan that is not there, or
+has rates that prove nothing. A result holds for the model it names and says
+nothing about another one. Sixteen plans is a small sample, and it measures the
+critic, not the texts the loop writes.
 
 `reflexion:eval` checks every plan's frontmatter before it asks a model: a
 broken one gives exit code 1 and no call. An answer that is not a critique is
@@ -139,6 +159,12 @@ chooses the model:
 It never stops a model. It respects `OLLAMA_HOST`, tells the toolbox the
 address, name and context length of the local model for that one run, and never
 prints a key.
+
+`reflexion:eval` leaves the held-out plans out, and warns when the model that
+graded has no record in `.ai/judge-calibration.json`. It is only a warning:
+`critic:eval` can measure Claude (the model named in
+[`critic-labels.ts`](../packages/core/scripts/critic-labels.ts)) and models in
+Ollama, and nobody has to have a key.
 
 ## Pro-Tip: The "Profile Locked" Error
 

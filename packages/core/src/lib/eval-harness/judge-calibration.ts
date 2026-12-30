@@ -43,6 +43,10 @@ export const labelRowSchema = z.strictObject({
   id: z.string().min(1),
   human: z.boolean(),
   judge: z.boolean(),
+  /** Which time the judge was asked about this answer. */
+  run: z.number().int().positive().optional(),
+  /** Nobody may tune the judge on this answer: its rates stand apart. */
+  heldOut: z.literal(true).optional(),
 });
 export type LabelRow = z.infer<typeof labelRowSchema>;
 
@@ -74,14 +78,24 @@ export function computeRates(given: readonly LabelRow[]) {
   };
 }
 
-/** The rates of a judge in words, and whether they prove something: a guess gives
- * rates that add up to 1, and so does a judge that always says yes. A few answers
- * give no rates. */
-export function ratesIn(rows: readonly LabelRow[]): {
-  computed: boolean;
-  isProof: boolean;
-  detail: string;
-} {
+/** Of the answers the judge was asked about more than once, the share for which
+ * it said the same each time; null when there is none. */
+export function agreementIn(rows: readonly LabelRow[]) {
+  const said = new Map<string, boolean[]>();
+  for (const { id, judge } of rows)
+    said.set(id, [...(said.get(id) ?? []), judge]);
+  const repeated = [...said.values()].filter((all) => all.length > 1);
+  if (repeated.length === 0) return null;
+  const same = repeated.filter((all) => new Set(all).size === 1).length;
+  return { repeated: repeated.length, share: same / repeated.length };
+}
+
+const percent = (share: number) => `${Math.round(share * 100)}%`;
+
+/** The rates of these answers in words, and whether they prove something: a guess
+ * gives rates that add up to 1, and so does a judge that always says yes. A few
+ * answers give no rates. */
+function ratesOf(rows: readonly LabelRow[]) {
   const { tpr, tnr, positives, negatives } = computeRates(rows);
   const missing = [
     { count: MIN_OF_EACH_KIND - positives, kind: 'good' },
@@ -93,13 +107,46 @@ export function ratesIn(rows: readonly LabelRow[]): {
       isProof: false,
       detail: `labels need ${MIN_OF_EACH_KIND} different answers that a person marked good and ${MIN_OF_EACH_KIND} marked bad; still missing: ${missing.map(({ count, kind }) => `${count} ${kind}`).join(' and ')}`,
     };
-  const rates = `TPR ${tpr.toFixed(2)}, TNR ${tnr.toFixed(2)} (${positives} positive, ${negatives} negative)`;
+  const rates = `TPR ${tpr.toFixed(2)}, TNR ${tnr.toFixed(2)} (${positives} positive, ${negatives} negative): it refuses ${percent(1 - tpr)} of the good answers (false rejects) and lets ${percent(1 - tnr)} of the bad ones pass (false accepts)`;
   // The sum of two rounded fractions can be a little more than 1.
   const isProof = tpr + tnr > 1 + 1e-9;
   const detail = isProof
     ? rates
-    : `${rates}. That proves nothing: together they are not more than 1, and a judge that always says yes gets 1`;
+    : `${rates}. That proves nothing: TPR and TNR together are not more than 1, and a judge that always says yes gets 1`;
   return { computed: true, isProof, detail };
+}
+
+/** What the labels say about a judge. Held-out answers have rates of their own,
+ * and when these are no better than a guess, nothing is proven: the judge was
+ * only tuned to the other answers. */
+export function ratesIn(rows: readonly LabelRow[]): {
+  computed: boolean;
+  isProof: boolean;
+  detail: string;
+} {
+  // By id: older rows of a held-out answer may lack the mark.
+  const marked = new Set(rows.filter((r) => r.heldOut).map((r) => r.id));
+  const others = rows.filter((r) => !marked.has(r.id));
+  const heldOut = rows.filter((r) => marked.has(r.id));
+  const main = ratesOf(others.length > 0 ? others : heldOut);
+  const apart =
+    others.length > 0 && heldOut.length > 0 ? ratesOf(heldOut) : null;
+  const agreement = main.computed ? agreementIn(rows) : null;
+  return {
+    computed: main.computed,
+    isProof: main.isProof && (!apart?.computed || apart.isProof),
+    detail: [
+      main.detail,
+      ...(apart
+        ? [`On held-out answers, which it was not tuned on: ${apart.detail}`]
+        : []),
+      ...(agreement
+        ? [
+            `Asked more than once about ${agreement.repeated} answers, it said the same each time for ${percent(agreement.share)} of them`,
+          ]
+        : []),
+    ].join('. '),
+  };
 }
 
 type Judge = { id: string; file: string; modelId: string | null };

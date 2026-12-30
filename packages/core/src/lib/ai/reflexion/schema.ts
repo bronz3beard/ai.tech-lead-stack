@@ -115,32 +115,28 @@ export const UsageSnapshotSchema = z.object({
 });
 export type UsageSnapshot = z.infer<typeof UsageSnapshotSchema>;
 
+/** `refine`, not `min` and `max`: those would go to the provider with the shape,
+ * and not every one accepts them. */
+const pillarScore = z
+  .number()
+  .refine((n) => n >= 0 && n <= 10, 'must be between 0 and 10');
+
 export const CritiqueSchema = z.object({
-  gstackDiagnosis: z
-    .number()
-    .describe(
-      'Pillar 1 (G-Stack / Diagnosis-First): did the plan do Phase-0 stack discovery and ground every decision in the ACTUAL project rather than generic advice? Score between 0 and 10.'
-    ),
-  atomicBatches: z
-    .number()
-    .describe(
-      'Pillar 2 (MinimumCD): are steps atomic (<100 LOC), vertically sliced, independently deployable, each with a verification gate? Penalise any "big bang" integration. Score between 0 and 10.'
-    ),
-  productionEthos: z
-    .number()
-    .describe(
-      'Pillar 3 (Production-Grade Ethos): senior-engineer discipline. No "add tests later", no shortcuts, evidence required at every gate. Score between 0 and 10.'
-    ),
-  modernWeb: z
-    .number()
-    .describe(
-      'Pillar 4 (Modern Web Guidance): modern, performant, accessible, secure APIs over legacy workarounds. Score between 0 and 10.'
-    ),
-  score: z
-    .number()
-    .describe(
-      'Overall quality 0-10. Holistic, NOT the average of sub-scores. One fatal flaw scores low even if other pillars are perfect. Score between 0 and 10.'
-    ),
+  gstackDiagnosis: pillarScore.describe(
+    'Pillar 1 (G-Stack / Diagnosis-First): did the plan do Phase-0 stack discovery and ground every decision in the ACTUAL project rather than generic advice? Score between 0 and 10.'
+  ),
+  atomicBatches: pillarScore.describe(
+    'Pillar 2 (MinimumCD): are steps atomic (<100 LOC), vertically sliced, independently deployable, each with a verification gate? Penalise any "big bang" integration. Score between 0 and 10.'
+  ),
+  productionEthos: pillarScore.describe(
+    'Pillar 3 (Production-Grade Ethos): senior-engineer discipline. No "add tests later", no shortcuts, evidence required at every gate. Score between 0 and 10.'
+  ),
+  modernWeb: pillarScore.describe(
+    'Pillar 4 (Modern Web Guidance): modern, performant, accessible, secure APIs over legacy workarounds. Score between 0 and 10.'
+  ),
+  score: pillarScore.describe(
+    'Overall quality 0-10. Holistic, NOT the average of sub-scores. One fatal flaw scores low even if other pillars are perfect. Score between 0 and 10.'
+  ),
   passed: z
     .boolean()
     .describe('True only if the plan is genuinely ready to hand to engineers.'),
