@@ -1,10 +1,17 @@
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
-import { generateText, Output } from 'ai';
+import {
+  APICallError,
+  generateText,
+  Output,
+  RetryError,
+  type LanguageModel,
+} from 'ai';
 import * as dotenv from 'dotenv';
 import fs from 'fs';
-import matter from 'gray-matter';
 import path from 'path';
+import { z } from 'zod';
+import { isBadShape, withRetry } from '../src/lib/ai/call-guards';
 import { MODELS } from '../src/lib/ai/constants';
 import { anthropicBaseUrl } from '../src/lib/ai/model-registry';
 import {
@@ -20,6 +27,7 @@ import {
   type Critique,
 } from '../src/lib/ai/reflexion/schema';
 import { assessTask, enforceTier } from '../src/lib/ai/tier-policy';
+import { parseFrontmatter } from '../src/lib/skills/safe-matter';
 import { findRepoRoot } from '../src/lib/skills/repo-root';
 import { critiqueLocally } from './critic-labels';
 import { evalModel, type Ollama } from './eval-model';
@@ -44,7 +52,7 @@ dotenv.config({
   quiet: true,
 });
 
-// This is the critic side of runnerFromEnv, minimally exported, falling back to Gemini if Claude fails
+// This is the critic side of runnerFromEnv, minimally exported, falling back to Gemini if Claude cannot be asked
 export function buildCriticRunner() {
   const claudeKey = process.env.ANTHROPIC_API_KEY?.trim();
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
@@ -64,22 +72,40 @@ export function buildCriticRunner() {
   const criticModelClaude = process.env.REFLEXION_CRITIC_MODEL || MODELS.CLAUDE;
   const criticModelGemini = MODELS.GEMINI_FALLBACK_CRITIC;
 
+  const ask = (model: LanguageModel, plan: string) => async () => {
+    const { output } = await generateText({
+      model,
+      output: Output.object({ schema: CritiqueSchema }),
+      system: CRITIC_SYSTEM,
+      prompt: `Please critique this plan:\n\n${plan}`,
+    });
+    return output;
+  };
+
   return {
     /** The model asked first. */
     modelId: anthropic ? criticModelClaude : criticModelGemini,
-    async critique(plan: string): Promise<Critique> {
+    /** `onBadAnswer`: see `withRetry`. */
+    async critique(
+      plan: string,
+      onBadAnswer?: (error: unknown) => void
+    ): Promise<Critique> {
       let lastErr: unknown;
 
       if (anthropic) {
+        let answeredBadly = false;
         try {
-          const { output } = await generateText({
-            model: anthropic(criticModelClaude),
-            output: Output.object({ schema: CritiqueSchema }),
-            system: CRITIC_SYSTEM,
-            prompt: `Please critique this plan:\n\n${plan}`,
-          });
-          return output;
+          return await withRetry(
+            ask(anthropic(criticModelClaude), plan),
+            (error) => {
+              answeredBadly = true;
+              onBadAnswer?.(error);
+            }
+          );
         } catch (err: unknown) {
+          // An answer that does not fit is a result about Claude: another
+          // model's answer would hide it.
+          if (answeredBadly) throw err;
           lastErr = err;
           // Continue to fallback
         }
@@ -87,13 +113,10 @@ export function buildCriticRunner() {
 
       if (google) {
         try {
-          const { output } = await generateText({
-            model: google(criticModelGemini),
-            output: Output.object({ schema: CritiqueSchema }),
-            system: CRITIC_SYSTEM,
-            prompt: `Please critique this plan:\n\n${plan}`,
-          });
-          return output;
+          return await withRetry(
+            ask(google(criticModelGemini), plan),
+            onBadAnswer
+          );
         } catch (err: unknown) {
           lastErr = err;
         }
@@ -104,26 +127,67 @@ export function buildCriticRunner() {
   };
 }
 
-interface ExpectedResult {
-  passed: boolean;
-  maxOverallScore?: number;
-  pillarBelow?: Record<string, number>;
-  fixMustMentionAnyOf?: string[];
-  expectedStructuralPass?: boolean;
-  expectedTierRefusal?: boolean;
-}
+/** The right answer of a plan. Strict: a mistyped rule would check nothing. */
+const ExpectedSchema = z.strictObject({
+  passed: z.boolean(),
+  maxOverallScore: z.number().optional(),
+  pillarBelow: CritiqueSchema.pick({
+    gstackDiagnosis: true,
+    atomicBatches: true,
+    productionEthos: true,
+    modernWeb: true,
+  })
+    .partial()
+    .strict()
+    .optional(),
+  fixMustMentionAnyOf: z.array(z.string()).optional(),
+  expectedStructuralPass: z.boolean().optional(),
+  expectedTierRefusal: z.boolean().optional(),
+});
+type ExpectedResult = z.infer<typeof ExpectedSchema>;
 
-interface FrontMatter {
-  id: string;
-  title: string;
-  class: string;
-  expected: ExpectedResult;
-}
+/** Other keys may stand beside these: another script may read them. */
+const FrontMatterSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  class: z.string(),
+  expected: ExpectedSchema,
+});
+type FrontMatter = z.infer<typeof FrontMatterSchema>;
 
 interface EvalCase {
   file: string;
   frontmatter: FrontMatter;
   plan: string;
+}
+
+/** The plans to run, and one line for each fault in their frontmatter. */
+function readCases(plansDir: string, caseToRun: string) {
+  const cases: EvalCase[] = [];
+  const faults: string[] = [];
+  for (const file of fs
+    .readdirSync(plansDir)
+    .filter((f) => f.endsWith('.md'))
+    .sort()) {
+    try {
+      const { data, content } = parseFrontmatter(
+        fs.readFileSync(path.join(plansDir, file), 'utf-8')
+      );
+      if (caseToRun && data.id !== caseToRun) continue;
+      const head = FrontMatterSchema.safeParse(data);
+      if (head.success)
+        cases.push({ file, frontmatter: head.data, plan: content });
+      else
+        for (const { path: field, message } of head.error.issues)
+          faults.push(`${file}: ${field.join('.')}: ${message}`);
+    } catch (err: unknown) {
+      // Its id cannot be read, but a plan's file name starts with it.
+      if (caseToRun && !file.startsWith(`${caseToRun}-`)) continue;
+      const reason = err instanceof Error ? err.message : String(err);
+      faults.push(`${file}: the frontmatter cannot be read: ${reason}`);
+    }
+  }
+  return { cases, faults };
 }
 
 interface EvalResult {
@@ -210,8 +274,14 @@ export function evaluateCritique(
   return { success: errors.length === 0, errors };
 }
 
+/** The model could not be asked: not reachable, busy, no key or no credit. */
 function isProviderBillingOrQuotaError(err: unknown): boolean {
   if (!err) return false;
+  // After its own tries the SDK wraps the last error.
+  if (RetryError.isInstance(err))
+    return isProviderBillingOrQuotaError(err.lastError);
+  // No status: the call never reached the server.
+  if (APICallError.isInstance(err) && err.statusCode === undefined) return true;
   const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
   const statusCode =
     typeof err === 'object' && err !== null && 'statusCode' in err
@@ -296,23 +366,12 @@ export async function evaluatePlans(
 
   const repoRoot = findRepoRoot(currentDir);
   const plansDir = path.join(repoRoot, 'defect-library', 'plans');
-  const files = fs.readdirSync(plansDir).filter((f) => f.endsWith('.md'));
-
-  const cases: EvalCase[] = [];
-  for (const file of files) {
-    const filePath = path.join(plansDir, file);
-    const content = fs.readFileSync(filePath, 'utf-8');
-    const parsed = matter(content);
-
-    if (caseToRun && parsed.data.id !== caseToRun) {
-      continue;
-    }
-
-    cases.push({
-      file,
-      frontmatter: parsed.data as FrontMatter,
-      plan: parsed.content,
-    });
+  const { cases, faults } = readCases(plansDir, caseToRun);
+  if (faults.length > 0) {
+    console.error(
+      `No plan was judged, because these are broken:\n${faults.join('\n')}`
+    );
+    return 1;
   }
 
   if (cases.length === 0) {
@@ -332,6 +391,7 @@ export async function evaluatePlans(
     chosen && isLocal
       ? { critique: critiqueLocally(chosen.id) }
       : chosen && cloudRunner;
+  let ungraded = 0;
   const results: EvalResult[] = [];
   let allSuccess = true;
 
@@ -343,6 +403,7 @@ export async function evaluatePlans(
     }
 
     let critique: Critique | undefined;
+    let badAnswer: unknown;
     let finalPlan = evalCase.plan;
 
     if (criticRunner) {
@@ -375,12 +436,18 @@ export async function evaluatePlans(
           critique = lastRound.critique;
           finalPlan = lastRound.draft;
         } else {
-          critique = await criticRunner.critique(evalCase.plan);
+          critique = await criticRunner.critique(evalCase.plan, (error) => {
+            badAnswer = error;
+          });
         }
       } catch (err: unknown) {
+        // With --auto-escalate the loop's own critic asks again itself.
+        if (isBadShape(err)) badAnswer = err;
         // A model on this computer is optional too: when it cannot answer,
         // the plan is not graded.
-        if (isLocal || isProviderBillingOrQuotaError(err)) {
+        if (badAnswer) {
+          // Counted as a failed check below.
+        } else if (isLocal || isProviderBillingOrQuotaError(err)) {
           const errMsg = err instanceof Error ? err.message : String(err);
           console.warn(
             `\n⚠️  [reflexion-eval] API error on ${evalCase.frontmatter.id} (${errMsg}). This plan is not graded.`
@@ -448,6 +515,14 @@ export async function evaluatePlans(
       errors.push(tierError);
     }
 
+    if (!critique && badAnswer) {
+      const reason =
+        badAnswer instanceof Error ? badAnswer.message : String(badAnswer);
+      errors.push(`The critic's answer did not fit its schema: ${reason}`);
+    } else if (!critique) {
+      ungraded++;
+    }
+
     if (critique) {
       const evaluation = evaluateCritique(
         evalCase.frontmatter.expected,
@@ -479,7 +554,6 @@ export async function evaluatePlans(
 
   const failed = results.filter((r) => r.errors.length > 0).length;
   const passed = results.filter((r) => r.success).length;
-  const ungraded = results.filter((r) => !r.graded).length;
 
   if (jsonOutput) {
     console.log(JSON.stringify(results, null, 2));

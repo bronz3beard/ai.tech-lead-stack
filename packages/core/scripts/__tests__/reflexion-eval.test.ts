@@ -1,4 +1,11 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Ollama } from '../eval-model';
@@ -24,10 +31,40 @@ const CRITIQUE = JSON.stringify({
   actionableFix: '',
 });
 
+const localAnswer = (text: string) =>
+  Response.json({
+    id: 'r',
+    created_at: 0,
+    model: 'small:4b',
+    output: [
+      {
+        type: 'message',
+        role: 'assistant',
+        id: 'm',
+        content: [{ type: 'output_text', text, annotations: [] }],
+      },
+    ],
+    usage: { input_tokens: 1, output_tokens: 1 },
+  });
+const claudeAnswer = (text: string) =>
+  Response.json({
+    id: 'r',
+    type: 'message',
+    role: 'assistant',
+    model: 'claude',
+    content: [{ type: 'text', text }],
+    stop_reason: 'end_turn',
+    usage: { input_tokens: 1, output_tokens: 1 },
+  });
+/** JSON, but not a critique. */
+const MALFORMED = JSON.stringify({ verdict: 'looks fine' });
+const LOCAL = 'localhost:11434';
+const CLAUDE = 'api.anthropic.com';
+
 const saved = process.env;
 let root: string;
 let asked: string[];
-let answer: () => Response;
+let answer: (host: string) => Response;
 beforeEach(() => {
   // The run writes its report into this copy, never into the repository.
   root = mkdtempSync(path.join(os.tmpdir(), 'reflexion-eval-'));
@@ -39,6 +76,7 @@ beforeEach(() => {
   process.env = { ...saved, TECH_LEAD_STACK_ROOT: root };
   for (const name of [
     'ANTHROPIC_API_KEY',
+    'ANTHROPIC_BASE_URL',
     'GEMINI_API_KEY',
     'GITHUB_ACTIONS',
     'OLLAMA_HOST',
@@ -46,24 +84,11 @@ beforeEach(() => {
   ])
     delete process.env[name];
   asked = [];
-  answer = () =>
-    Response.json({
-      id: 'r',
-      created_at: 0,
-      model: 'small:4b',
-      output: [
-        {
-          type: 'message',
-          role: 'assistant',
-          id: 'm',
-          content: [{ type: 'output_text', text: CRITIQUE, annotations: [] }],
-        },
-      ],
-      usage: { input_tokens: 1, output_tokens: 1 },
-    });
+  answer = () => localAnswer(CRITIQUE);
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-    asked.push(new URL(String(url)).host);
-    return answer();
+    const { host } = new URL(String(url));
+    asked.push(host);
+    return answer(host);
   });
   jest.spyOn(console, 'log').mockImplementation(() => {});
   jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -79,6 +104,18 @@ const report = () =>
   JSON.parse(
     readFileSync(path.join(root, 'defect-library/report.json'), 'utf8')
   );
+
+/** Changes the plan in the copy and returns its file name. */
+function changePlan(id: string, change: (text: string) => string): string {
+  const folder = path.join(root, 'defect-library/plans');
+  const name = readdirSync(folder).find((f) => f.startsWith(id))!;
+  const file = path.join(folder, name);
+  const text = readFileSync(file, 'utf8');
+  const changed = change(text);
+  expect(changed).not.toBe(text);
+  writeFileSync(file, changed);
+  return name;
+}
 
 it('without a key and without Ollama no row is a pass, and it says so', async () => {
   expect(await evaluatePlans([], noOllama)).toBe(0);
@@ -142,12 +179,7 @@ it('--json prints JSON alone', async () => {
 });
 
 it('a check that needs no model still fails the run', async () => {
-  const file = path.join(root, 'defect-library/plans');
-  const { readdirSync, writeFileSync } = jest.requireActual('node:fs');
-  const [name] = readdirSync(file).filter((f: string) => /^DL-008/.test(f));
-  const text = readFileSync(path.join(file, name), 'utf8');
-  writeFileSync(
-    path.join(file, name),
+  changePlan('DL-008', (text) =>
     text.replace(
       /expectedStructuralPass: false/,
       'expectedStructuralPass: true'
@@ -174,3 +206,150 @@ it.each(['--case', '--model'])(
     expect(asked).toEqual([]);
   }
 );
+
+describe('a broken test plan stops the run before any model is asked', () => {
+  let said: jest.SpyInstance;
+  beforeEach(() => {
+    said = jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  const errors = () => said.mock.calls.join('\n');
+
+  it.each([
+    ['no title', /^title: .*\n/m, '', 'title'],
+    ['a word for a number', /Score: 6/, 'Score: six', 'expected.maxOverall'],
+    ['a mistyped rule', /maxOverallScore/, 'maxScore', 'maxScore'],
+    ['a mistyped pillar', /atomicBatches: 6/, 'atomicBatch: 6', 'atomicBatch'],
+    ['no expected', /^expected:[^]*?(?=^---)/m, '', 'expected'],
+    ['YAML that cannot be read', /^title: /m, 'title: [', 'cannot be read'],
+  ])('%s', async (_, find, put, field) => {
+    const name = changePlan('DL-001', (text) => text.replace(find, put));
+    expect(await evaluatePlans([], withOllama)).toBe(1);
+    expect(asked).toEqual([]);
+    expect(errors()).toContain(name);
+    expect(errors()).toContain(field);
+  });
+
+  it('every broken plan is named, not only the first', async () => {
+    const names = ['DL-001', 'DL-012'].map((id) =>
+      changePlan(id, (text) => text.replace(/^class: .*\n/m, ''))
+    );
+    expect(await evaluatePlans([], withOllama)).toBe(1);
+    for (const name of names) expect(errors()).toContain(name);
+  });
+
+  it('--case does not stop on another plan that cannot be read', async () => {
+    changePlan('DL-001', (text) => text.replace(/^title: /m, 'title: ['));
+    expect(await evaluatePlans(['--case', 'DL-007'], withOllama)).toBe(0);
+    expect(await evaluatePlans(['--case', 'DL-001'], withOllama)).toBe(1);
+    expect(asked).toEqual([LOCAL]);
+  });
+
+  it('a key this script does not know is allowed at the top', async () => {
+    changePlan('DL-007', (text) => text.replace(/^id:/m, 'note: x\nid:'));
+    expect(await evaluatePlans(['--case', 'DL-007'], withOllama)).toBe(0);
+    expect(asked).toEqual([LOCAL]);
+  });
+});
+
+describe('an answer that is not a critique', () => {
+  it.each([
+    ['a local model', {}, LOCAL, localAnswer],
+    [
+      'Claude, and Gemini is not asked',
+      { ANTHROPIC_API_KEY: 'x', GEMINI_API_KEY: 'x' },
+      CLAUDE,
+      claudeAnswer,
+    ],
+  ])('fails the plan: %s', async (_, env, host, reply) => {
+    Object.assign(process.env, env);
+    answer = () => reply(MALFORMED);
+    expect(await evaluatePlans(['--case', 'DL-007'], withOllama)).toBe(1);
+    expect(asked).toEqual([host, host]);
+    expect(out()).toContain('0 passed, 1 failed, 0 not graded.');
+    expect(warned()).not.toContain('not graded');
+    expect(report()).toMatchObject([
+      {
+        graded: false,
+        success: false,
+        errors: [expect.stringContaining('did not fit')],
+      },
+    ]);
+  });
+
+  it('counts when the second answer fits', async () => {
+    answer = () => localAnswer(asked.length === 1 ? MALFORMED : CRITIQUE);
+    expect(await evaluatePlans(['--case', 'DL-007'], withOllama)).toBe(0);
+    expect(asked).toEqual([LOCAL, LOCAL]);
+  });
+
+  it.each([
+    ['a local model', {}, LOCAL, localAnswer],
+    [
+      'Claude, and Gemini is not asked',
+      { ANTHROPIC_API_KEY: 'x', GEMINI_API_KEY: 'x' },
+      CLAUDE,
+      claudeAnswer,
+    ],
+  ])(
+    'fails when the second call has no credit: %s',
+    async (_, env, host, reply) => {
+      Object.assign(process.env, env);
+      answer = () =>
+        asked.length === 1
+          ? reply(MALFORMED)
+          : Response.json(
+              {
+                type: 'error',
+                error: { type: 'x', message: 'credit balance' },
+              },
+              { status: 400 }
+            );
+      expect(await evaluatePlans(['--case', 'DL-007'], withOllama)).toBe(1);
+      expect(asked).toEqual([host, host]);
+    }
+  );
+
+  it('fails with --auto-escalate too', async () => {
+    answer = () => localAnswer(MALFORMED);
+    const args = ['--case', 'DL-007', '--auto-escalate'];
+    expect(await evaluatePlans(args, withOllama)).toBe(1);
+    expect(asked).toEqual([LOCAL, LOCAL]);
+    expect(out()).toContain('0 passed, 1 failed, 0 not graded.');
+    expect(report()[0].errors.join()).toContain('did not fit');
+  });
+
+  it('the other plans still run and the report is written', async () => {
+    // The first plan gets two malformed answers.
+    answer = () => localAnswer(asked.length <= 2 ? MALFORMED : CRITIQUE);
+    expect(await evaluatePlans([], withOllama)).toBe(1);
+    expect(report().length).toBeGreaterThan(1);
+    expect(asked).toHaveLength(report().length + 1);
+    const row = (id: string) =>
+      report().find((r: { id: string }) => r.id === id);
+    expect(row('DL-001').errors.join()).toContain('did not fit');
+    expect(row('DL-007')).toMatchObject({ success: true });
+  });
+});
+
+it.each([
+  ['overloaded', () => new Response('busy', { status: 503 })],
+  [
+    'not reachable',
+    () =>
+      Promise.reject(
+        new TypeError('fetch failed', { cause: new Error('ECONNREFUSED') })
+      ),
+  ],
+])('a plan is not graded by a cloud model that is %s', async (_, reply) => {
+  process.env.ANTHROPIC_API_KEY = 'x';
+  answer = reply as () => Response;
+  // The SDK waits between its own tries.
+  jest.useFakeTimers();
+  const run = evaluatePlans(['--case', 'DL-007'], noOllama);
+  const code = expect(run).resolves.toBe(0);
+  await jest.advanceTimersByTimeAsync(60_000);
+  jest.useRealTimers();
+  await code;
+  expect(asked.length).toBeGreaterThan(1);
+  expect(out()).toContain('0 passed, 0 failed, 1 not graded.');
+});
