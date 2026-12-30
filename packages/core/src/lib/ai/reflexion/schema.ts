@@ -149,6 +149,13 @@ export const CritiqueSchema = z.object({
 
 export type Critique = z.infer<typeof CritiqueSchema>;
 
+/** The loop's one rule for a pass, also for the evals that measure the critic:
+ * it says yes, or its score reaches the threshold of the run. */
+export const critiquePasses = (
+  { passed, score }: Pick<Critique, 'passed' | 'score'>,
+  passThreshold = LoopParamsSchema.parse({}).passThreshold
+) => passed || score >= passThreshold;
+
 export const ReflexionStateV2Schema = z.object({
   version: z.literal(2),
   runId: z.string(),

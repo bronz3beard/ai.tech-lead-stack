@@ -33,7 +33,11 @@ import {
   wholeFlag,
 } from '../src/lib/ai/reflexion/limits';
 import { runnerFromEnv } from '../src/lib/ai/reflexion/providers-env';
-import { Answers, ReflexionStateV2 } from '../src/lib/ai/reflexion/schema';
+import {
+  Answers,
+  critiquePasses,
+  ReflexionStateV2,
+} from '../src/lib/ai/reflexion/schema';
 import { FileStateStore } from '../src/lib/ai/reflexion/state-store';
 import { assessTask, enforceTier, TierSchema } from '../src/lib/ai/tier-policy';
 import { loadSettingsFiles } from '../src/lib/settings-files';
@@ -246,7 +250,7 @@ async function main(): Promise<number> {
           const c = e.critique;
           console.error(
             `[reflexion] rev ${e.revision}: ${c.score}/10 ` +
-              `[gstack ${c.gstackDiagnosis} | atomic ${c.atomicBatches} | ethos ${c.productionEthos} | web ${c.modernWeb}] passed=${c.passed}`
+              `[gstack ${c.gstackDiagnosis} | atomic ${c.atomicBatches} | ethos ${c.productionEthos} | web ${c.modernWeb}] passed=${critiquePasses(c, state.params.passThreshold)}`
           );
         } else {
           console.error(`[reflexion] phase: ${e.phase}`);
@@ -337,7 +341,7 @@ async function main(): Promise<number> {
           const c = e.critique;
           console.error(
             `[reflexion] rev ${e.revision}: ${c.score}/10 ` +
-              `[gstack ${c.gstackDiagnosis} | atomic ${c.atomicBatches} | ethos ${c.productionEthos} | web ${c.modernWeb}] passed=${c.passed}`
+              `[gstack ${c.gstackDiagnosis} | atomic ${c.atomicBatches} | ethos ${c.productionEthos} | web ${c.modernWeb}] passed=${critiquePasses(c, passThreshold)}`
           );
         } else {
           console.error(`[reflexion] phase: ${e.phase}`);

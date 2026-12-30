@@ -1,6 +1,7 @@
 import { asSchema } from 'ai';
 import { z } from 'zod';
 import {
+  critiquePasses,
   CritiqueSchema,
   InterviewSchema,
   LoopParamsPatchSchema,
@@ -78,5 +79,20 @@ describe('schema.ts additions', () => {
       questions,
     };
     expect(() => InterviewSchema.parse(validInterview)).not.toThrow();
+  });
+});
+
+describe('critiquePasses', () => {
+  it.each([
+    { passed: true, score: 7, passes: true },
+    { passed: false, score: 8.5, passes: true },
+    { passed: false, score: 8, passes: true },
+    { passed: false, score: 7.9, passes: false },
+  ])('passed=$passed with $score: $passes', ({ passes, ...critique }) => {
+    expect(critiquePasses(critique)).toBe(passes);
+  });
+
+  it('takes the threshold of the run', () => {
+    expect(critiquePasses({ passed: false, score: 8.5 }, 9)).toBe(false);
   });
 });

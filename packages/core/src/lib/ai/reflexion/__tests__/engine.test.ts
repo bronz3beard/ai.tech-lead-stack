@@ -207,6 +207,69 @@ describe('engine v2', () => {
     expect(res.stopReason).toBe('passed');
   });
 
+  it.each([
+    { said: 'no with 8.5', score: 8.5, passes: true, stop: 'passed' },
+    { said: 'no with 7', score: 7, passes: false, stop: 'max-revisions' },
+  ])(
+    "$said: the report and the adjudicator get the loop's own answer",
+    async (row) => {
+      const { score, passes, stop } = row;
+      const critique = { passed: false, score, actionableFix: 'x' } as Critique;
+      const runner = createMockRunner('plan', critique as never);
+      const limits = { maxRevisions: 0, maxStructuralRepairs: 0 };
+      const cfg = { brief: 't', mode: 'auto', ...limits } as const;
+      const res = await runReflexion(runner, cfg);
+      expect(res.stopReason).toBe(stop);
+      expect(res.finalPassed).toBe(passes);
+      expect(jest.mocked(runner.adjudicate).mock.calls[0][0]).toContain(
+        `| PASSED: ${passes}\n`
+      );
+    }
+  );
+
+  describe('a plan accepted with "no" and 8.5, in a later session', () => {
+    const state = (over: Partial<ReflexionStateV2> = {}) =>
+      ({
+        version: 2,
+        runId: '1',
+        brief: 't',
+        phase: 'AWAITING_ANSWERS',
+        plan: 'p',
+        critiques: [{ passed: false, score: 8.5, actionableFix: 'x' }],
+        revision: 0,
+        params: { passThreshold: 8, maxRevisions: 0, maxStructuralRepairs: 0 },
+        usage: { totalTokens: 0, costUsd: 0, perPhase: [] },
+        ...over,
+      }) as ReflexionStateV2;
+
+    it.each([
+      { passThreshold: 8, passes: true },
+      { passThreshold: 9, passes: false },
+    ])('approved by the user at $passThreshold: $passes', async (row) => {
+      const { passes, passThreshold } = row;
+      const params = { ...state().params, passThreshold };
+      const answers = { runId: '1', decisions: [], directive: 'approve' };
+      const res = await resumeReflexion(
+        createMockRunner(),
+        state({ params }),
+        answers as Answers,
+        { brief: 't' }
+      );
+      expect(res.finalPassed).toBe(passes);
+    });
+
+    it('is still reported as passed when a limit stops the session', async () => {
+      const res = await runReflexion(
+        createMockRunner(),
+        { brief: 't', mode: 'auto', budget: { maxTotalTokens: 1 } },
+        undefined,
+        state({ phase: 'ADJUDICATING' })
+      );
+      expect(res.stopReason).toBe('budget-exceeded');
+      expect(res.finalPassed).toBe(true);
+    });
+  });
+
   it('interview mode full pass', async () => {
     const runner = createMockRunner();
     const cfg: ReflexionConfig = { brief: 'test', mode: 'interview' };

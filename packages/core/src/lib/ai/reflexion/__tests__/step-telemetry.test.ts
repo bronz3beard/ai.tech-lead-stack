@@ -15,6 +15,7 @@ describe('reflexionStepTelemetry', () => {
     const params = reflexionStepTelemetry({
       event: { phase: 'scored', revision: 2, critique },
       loopRunId: 'run-1',
+      passThreshold: 8,
       revision: 2,
       intentPhase: 'plan',
     });
@@ -29,6 +30,22 @@ describe('reflexionStepTelemetry', () => {
     expect(params.teamRole).toBe('critic');
   });
 
+  it('says that a plan passed when the loop accepts it, by its threshold', () => {
+    const passedAt = (passThreshold: number) =>
+      reflexionStepTelemetry({
+        event: {
+          phase: 'scored',
+          revision: 0,
+          critique: { ...critique, score: 8.5 },
+        },
+        loopRunId: 'run-1',
+        revision: 0,
+        passThreshold,
+      }).metadata?.passed;
+    expect(passedAt(8)).toBe(true);
+    expect(passedAt(9)).toBe(false);
+  });
+
   it('carries provider usage when the step made an LLM call', () => {
     const params = reflexionStepTelemetry({
       event: {
@@ -41,6 +58,7 @@ describe('reflexionStepTelemetry', () => {
         },
       },
       loopRunId: 'run-1',
+      passThreshold: 8,
       revision: 1,
     });
 
@@ -58,6 +76,7 @@ describe('reflexionStepTelemetry', () => {
     const params = reflexionStepTelemetry({
       event: { phase: 'adjudicate' },
       loopRunId: 'run-1',
+      passThreshold: 8,
       revision: 3,
     });
 

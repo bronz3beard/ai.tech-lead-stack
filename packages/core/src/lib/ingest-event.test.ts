@@ -105,6 +105,7 @@ describe('toIngestEvent', () => {
       } as never,
       loopRunId: 'run-1',
       revision: 2,
+      passThreshold: 8,
       projectName: 'alpha',
       userEmail: 'me@example.com',
     });

@@ -14,6 +14,7 @@ import {
 import {
   Answers,
   Critique,
+  critiquePasses,
   Interview,
   LoopParams,
   LoopParamsPatchSchema,
@@ -416,6 +417,7 @@ export async function runReflexion(
     existingState?.critiques?.[existingState.critiques.length - 1]?.score || 0;
   let last: Critique | null =
     existingState?.critiques?.[existingState.critiques.length - 1] || null;
+  const lastPasses = () => !!last && critiquePasses(last, passThreshold);
   let stopReason: StopReason | undefined = existingState?.stopReason;
   let phase = existingState?.phase || 'INIT';
   let interviewResult: Interview | undefined = existingState?.interview;
@@ -631,7 +633,7 @@ export async function runReflexion(
       await saveState('ADJUDICATING');
 
       // Router: pass OR cap -> stop. Otherwise loop carrying the single fix.
-      if (crit.passed || score >= passThreshold) break;
+      if (critiquePasses(crit, passThreshold)) break;
       if (revision >= maxRevisions) break;
 
       if (cfg.autoEscalate && shouldEscalate(scores, passThreshold)) {
@@ -658,10 +660,11 @@ export async function runReflexion(
       await saveState(`STOPPED(${stopReason})`);
     } else {
       onStep?.({ phase: 'adjudicate' });
+      let hasPassed = lastPasses();
       const adjudicatorPrompt =
         `ORIGINAL BRIEF:\n${cfg.brief}\n\n` +
         `SCORE PER REVISION: ${JSON.stringify(scores)}\n` +
-        `PASS THRESHOLD: ${passThreshold}/10 | REVISIONS USED: ${rounds.length - 1}/${maxRevisions} | PASSED: ${last?.passed}\n\n` +
+        `PASS THRESHOLD: ${passThreshold}/10 | REVISIONS USED: ${rounds.length - 1}/${maxRevisions} | PASSED: ${hasPassed}\n\n` +
         `FINAL CRITIQUE: ${JSON.stringify(last)}\n\n` +
         `FINAL PLAN:\n---\n${draft}\n---`;
 
@@ -685,7 +688,6 @@ export async function runReflexion(
         },
       });
 
-      let hasPassed = Boolean(last?.passed || score >= passThreshold);
       // The adjudicator's call can pass a limit; the interview is a call too.
       const bStop4 =
         mode === 'interview' ? budgetStop(runner, cfg, startTime) : null;
@@ -742,7 +744,7 @@ export async function runReflexion(
             rounds,
             scores,
             finalScore: score,
-            finalPassed: Boolean(last?.passed),
+            finalPassed: hasPassed,
             revisionsUsed: rounds.length - 1,
             verdict,
             idePrompt: '', // Empty while parked
@@ -765,7 +767,7 @@ export async function runReflexion(
         rounds,
         scores,
         finalScore: score,
-        finalPassed: Boolean(last?.passed),
+        finalPassed: hasPassed,
         revisionsUsed: rounds.length - 1,
         verdict,
         idePrompt: buildIdeHandoffPrompt(cfg.brief, draft, score),
@@ -783,7 +785,7 @@ export async function runReflexion(
     rounds,
     scores,
     finalScore: score,
-    finalPassed: Boolean(last?.passed),
+    finalPassed: lastPasses(),
     revisionsUsed: Math.max(0, rounds.length - 1),
     verdict: stopReason || 'unknown',
     idePrompt:
@@ -848,7 +850,7 @@ export async function resumeReflexion(
       })),
       scores: state.critiques.map((c) => c.score),
       finalScore: last?.score || 0,
-      finalPassed: last?.passed || false,
+      finalPassed: !!last && critiquePasses(last, state.params.passThreshold),
       revisionsUsed: state.revision,
       verdict: 'Approved by user',
       idePrompt: buildIdeHandoffPrompt(

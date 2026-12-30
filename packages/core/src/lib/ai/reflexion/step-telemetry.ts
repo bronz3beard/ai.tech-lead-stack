@@ -1,5 +1,6 @@
 import type { RecordEventParams } from '../../telemetry-types';
 import type { StepEvent } from './engine';
+import { critiquePasses } from './schema';
 
 const TEAM_ROLE: Partial<Record<StepEvent['phase'], string>> = {
   critique: 'critic',
@@ -23,6 +24,8 @@ export function reflexionStepTelemetry(input: {
   loopRunId: string;
   /** Latest revision seen in this run; marker events such as `adjudicate` carry none. */
   revision: number;
+  /** The run's own, so the event says what the loop decided. */
+  passThreshold: number;
   intentPhase?: string;
   criticDegraded?: boolean;
   projectName?: string;
@@ -54,7 +57,7 @@ export function reflexionStepTelemetry(input: {
       revision: input.revision,
       totalSteps: input.revision,
       score: critique?.score,
-      passed: critique?.passed,
+      passed: critique && critiquePasses(critique, input.passThreshold),
       criticFallback: input.criticDegraded ? true : undefined,
       intentPhase: input.intentPhase,
     },

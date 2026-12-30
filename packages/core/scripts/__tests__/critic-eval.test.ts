@@ -19,7 +19,7 @@ const TABLES: Record<string, string> = {
 };
 const run: Ollama = ([verb]) => TABLES[verb] ?? null;
 /** A critic that lets every plan pass. */
-const CRITIQUE = JSON.stringify({
+const LETS_PASS = JSON.stringify({
   gstackDiagnosis: 9,
   atomicBatches: 9,
   productionEthos: 9,
@@ -34,8 +34,10 @@ const OLD = '{"version":1,"records":[]}';
 
 const saved = process.env;
 let root: string;
+let critique: string;
 let calls: { url: string; body: { model: string; reasoning?: unknown } }[];
 beforeEach(() => {
+  critique = LETS_PASS;
   // The run writes into this copy, never into the repository.
   root = mkdtempSync(path.join(os.tmpdir(), 'critic-eval-'));
   cpSync(
@@ -59,7 +61,7 @@ beforeEach(() => {
             type: 'message',
             id: 'm',
             model: JUDGE_MODEL,
-            content: [{ type: 'text', text: CRITIQUE }],
+            content: [{ type: 'text', text: critique }],
             stop_reason: 'end_turn',
             usage,
           }
@@ -73,7 +75,7 @@ beforeEach(() => {
                 role: 'assistant',
                 id: 'm',
                 content: [
-                  { type: 'output_text', text: CRITIQUE, annotations: [] },
+                  { type: 'output_text', text: critique, annotations: [] },
                 ],
               },
             ],
@@ -117,6 +119,22 @@ it('--model asks the local model only, even with a key, and writes what it said'
     /small:4b is right on 6 of 16 plans. Wrong on: DL-001, /
   );
 });
+
+it.each([
+  { model: 'small:4b', args: ['--model', 'small:4b'] },
+  { model: JUDGE_MODEL, args: [] },
+])(
+  'counts a "no" with a high score of $model as the loop does',
+  async (row) => {
+    critique = JSON.stringify({
+      ...JSON.parse(LETS_PASS),
+      score: 8.5,
+      passed: false,
+    });
+    await measureCritic([...row.args, '--runs', '1'], run);
+    expect(said()).toContain(`${row.model} is right on 6 of 16 plans.`);
+  }
+);
 
 it('asks three times about each plan, and says so before the first call', async () => {
   await measureCritic(['--model', 'small:4b'], run);

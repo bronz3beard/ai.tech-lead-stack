@@ -20,7 +20,11 @@ import { z } from 'zod';
 import { fitToContext, withRetry } from '../src/lib/ai/call-guards';
 import { anthropicBaseUrl, createModel } from '../src/lib/ai/model-registry';
 import { CRITIC_SYSTEM } from '../src/lib/ai/reflexion/prompts';
-import { CritiqueSchema, type Critique } from '../src/lib/ai/reflexion/schema';
+import {
+  critiquePasses,
+  CritiqueSchema,
+  type Critique,
+} from '../src/lib/ai/reflexion/schema';
 import {
   judgeCalibrationSchema,
   type LabelRow,
@@ -110,7 +114,7 @@ const askClaude: Judge = (plan) =>
       output: Output.object({ schema: CritiqueSchema }),
       ...input,
     });
-    return output.passed;
+    return critiquePasses(output);
   });
 
 /** The critic's whole answer from a model in Ollama. `onBadAnswer`: see
@@ -232,7 +236,7 @@ export async function measureCritic(
   const rows = await labelsFor({
     cases,
     judge: chosen.isLocal
-      ? async (plan) => (await critiqueLocally(chosen.id)(plan)).passed
+      ? async (plan) => critiquePasses(await critiqueLocally(chosen.id)(plan))
       : askClaude,
     runs,
   });

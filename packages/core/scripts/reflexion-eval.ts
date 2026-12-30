@@ -22,8 +22,8 @@ import { validatePlanContract } from '../src/lib/ai/reflexion/plan-contract';
 import { CRITIC_SYSTEM } from '../src/lib/ai/reflexion/prompts';
 import { runnerFromEnv } from '../src/lib/ai/reflexion/providers-env';
 import {
+  critiquePasses,
   CritiqueSchema,
-  LoopParamsSchema,
   type Critique,
 } from '../src/lib/ai/reflexion/schema';
 import { assessTask, enforceTier } from '../src/lib/ai/tier-policy';
@@ -211,11 +211,9 @@ export function evaluateCritique(
   autoEscalate: boolean = false
 ): { success: boolean; errors: string[] } {
   const errors: string[] = [];
-  // Same pass rule as the reflexion engine (engine.ts): the critic's flag OR a
-  // score at the loop's pass threshold. Grading the raw flag alone made the
-  // harness stricter than the product it calibrates.
-  const actualPassed =
-    actual.passed || actual.score >= LoopParamsSchema.parse({}).passThreshold;
+  // Grading the raw flag alone made the harness stricter than the product it
+  // calibrates.
+  const actualPassed = critiquePasses(actual);
 
   if (actualPassed !== expected.passed) {
     if (autoEscalate && !expected.passed && actualPassed) {
