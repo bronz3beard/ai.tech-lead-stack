@@ -118,14 +118,17 @@ wrong. **With a key that is 48 paid calls to Claude**, where it was ten before,
 and `--runs 1` makes it sixteen; it asks no other cloud model. It prints the
 number of calls before the first one.
 
+A plan counts as accepted when the loop would accept it: the critic says yes, or
+its score is 8 or more. Records made with version 3.2.1 or older counted only
+the yes, so a plan the loop accepts could stand there as refused.
+
 It then says how many plans it got right and gives:
 
 - **TPR and TNR**: the share of good plans it let pass and of bad ones it
   refused. Beside them stand the false rejects (good plans it refused) and the
   false accepts (bad plans it let pass), in percent.
 - **Agreement**: for how many plans it said the same in every run. Runs in a row
-  can agree while a later measurement does not: a local model judged one plan
-  right three times, and the next time wrong three times.
+  can agree while a later measurement does not.
 - **The rates on held-out plans** (DL-013 to DL-018), apart from the others.
   Nobody may tune the critic's instructions on these six, so they show whether
   it is good at plans in general or only at the ones it was tuned on.

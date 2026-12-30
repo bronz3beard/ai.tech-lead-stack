@@ -22,9 +22,9 @@
 {"id":"DL-010","run":1,"human":false,"judge":false}
 {"id":"DL-010","run":2,"human":false,"judge":false}
 {"id":"DL-010","run":3,"human":false,"judge":false}
-{"id":"DL-011","run":1,"human":true,"judge":false}
-{"id":"DL-011","run":2,"human":true,"judge":false}
-{"id":"DL-011","run":3,"human":true,"judge":false}
+{"id":"DL-011","run":1,"human":true,"judge":true}
+{"id":"DL-011","run":2,"human":true,"judge":true}
+{"id":"DL-011","run":3,"human":true,"judge":true}
 {"id":"DL-012","run":1,"human":true,"judge":true}
 {"id":"DL-012","run":2,"human":true,"judge":true}
 {"id":"DL-012","run":3,"human":true,"judge":true}
