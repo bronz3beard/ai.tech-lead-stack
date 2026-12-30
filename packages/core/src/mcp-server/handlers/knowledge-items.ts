@@ -9,7 +9,13 @@ import {
 } from 'knowledge-items';
 import { z } from 'zod';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
+import {
+  itemApprovalQuestion,
+  itemNotApproved,
+  type AskUser,
+} from '../ask-user.js';
 import { agentRepoRoot } from '../git-context.js';
+import type { ToolCall } from '../tool-call.js';
 import { withoutNulls } from './without-nulls.js';
 
 const slugArg = z.string().min(1);
@@ -56,11 +62,35 @@ const refused = (error: z.ZodError): CallToolResult => ({
   isError: true,
 });
 
+const mismatch = (slug: string) =>
+  `"${slug}" was not changed: its summary or artifacts do not match its contentHash, so nobody can tell what would be approved. Read it, check the text, save it again with create_knowledge_item (same slug), then approve.`;
+
+/** A person's decision is missing: the item stays as it was, and why. */
+const notApproved = (text: string): CallToolResult => ({
+  content: [{ type: 'text', text }],
+  isError: true,
+});
+
+/**
+ * How a person approves without the question. The package's own command asks at
+ * a terminal; npx runs it for a clone and for an npm install alike. It does not
+ * read the toolbox's settings files or the editor's MCP entry, so a KI_HOME set
+ * there has to be given.
+ */
+const approveInTerminal = (slug: string) =>
+  `Ask the user to read the item and approve it themselves, in a terminal: npx -y knowledge-items@1 approve ${slug} --status human-approved` +
+  (process.env.KI_HOME
+    ? ' (with the environment variable KI_HOME set as it is for this server: in the toolbox settings file, or in the MCP entry of their editor)'
+    : '') +
+  '. Do not run it for them.';
+
 export class KnowledgeHandlers {
   private kiService: KiService;
   private fsService: FileSystemService;
   /** The MCP client's roots (set by index.ts through Handlers). */
   private clientRoots: () => Promise<string[]>;
+  /** Asks the person in their editor (set by index.ts through Handlers). */
+  private askUser: AskUser = async () => null;
 
   constructor(deps: {
     kiService: KiService;
@@ -70,6 +100,10 @@ export class KnowledgeHandlers {
     this.kiService = deps.kiService;
     this.fsService = deps.fsService;
     this.clientRoots = deps.clientRoots;
+  }
+
+  setAskUser(askUser: AskUser) {
+    this.askUser = askUser;
   }
 
   /**
@@ -112,16 +146,85 @@ export class KnowledgeHandlers {
   }
 
   /**
+   * `human-approved` is a person's word, and this call comes from an agent: it
+   * shows them the item and saves the label only on Approve, and only while the
+   * item is what they were shown. Returns why it did not, else undefined.
+   */
+  private async approveAsPerson(input: {
+    slug: string;
+    by?: string;
+    signal?: AbortSignal;
+  }): Promise<CallToolResult | undefined> {
+    const { slug, by, signal } = input;
+    const item = await this.kiService.readKnowledgeItem(slug);
+    if (!item) return notApproved(`Knowledge item "${slug}" not found.`);
+    const { summary, contentHash, updatedAt } = item.metadata;
+    if (item.integrity === 'mismatch') return notApproved(mismatch(slug));
+    if (!contentHash)
+      return notApproved(
+        `"${slug}" was not changed: it has no contentHash, so a change to it while the user decides could not be noticed. Read it, save it again with create_knowledge_item (same slug, same text), then approve.`
+      );
+
+    const question = itemApprovalQuestion({
+      slug,
+      summary,
+      artifacts: item.artifacts.map((a) => a.name),
+      by,
+    });
+    // No answer in time, or an editor that fails to ask, is no approval either.
+    const answer = await this.askUser(question, signal).catch(() => null);
+    if (signal?.aborted)
+      return notApproved(`"${slug}" was not changed: the call was cancelled.`);
+    if (!answer)
+      return notApproved(
+        `"${slug}" was not changed: it needs the user's approval, and their editor could not show the question or got no answer (it does not support MCP elicitation, or a gateway does not pass it on). ${approveInTerminal(slug)}`
+      );
+    const refusal = itemNotApproved(slug, answer);
+    if (refusal) return notApproved(refusal);
+
+    try {
+      await this.kiService.setApprovalIfUnchanged({
+        slug,
+        status: 'human-approved',
+        by,
+        seen: { contentHash, updatedAt },
+      });
+    } catch (error) {
+      const now = await this.kiService
+        .readKnowledgeItem(slug)
+        .catch(() => null);
+      const same =
+        now?.metadata.updatedAt === updatedAt &&
+        now.metadata.contentHash === contentHash &&
+        !now.integrity;
+      if (same) throw error;
+      return notApproved(
+        `"${slug}" was not approved: it changed while the user was deciding, so it is not what they were shown. Read it, then ask again.`
+      );
+    }
+  }
+
+  /**
    * Logic for the 'approve_knowledge_item' tool.
    */
   async handleApproveKnowledgeItem(
-    args: Record<string, unknown>
+    args: Record<string, unknown>,
+    call?: ToolCall
   ): Promise<CallToolResult> {
     const parsed = approveArgs.safeParse(withoutNulls(args));
     if (!parsed.success) return refused(parsed.error);
     const { slug, status, by } = parsed.data;
     try {
-      await this.kiService.setApproval(slug, status, by);
+      if (status === 'human-approved') {
+        const refusal = await this.approveAsPerson({
+          slug,
+          by,
+          signal: call?.signal,
+        });
+        if (refusal) return refusal;
+      } else {
+        await this.kiService.setApproval(slug, status, by);
+      }
 
       return {
         content: [
@@ -138,12 +241,7 @@ export class KnowledgeHandlers {
         .readKnowledgeItem(slug)
         .catch(() => null);
       if (error instanceof KiError && item?.integrity === 'mismatch')
-        return failed(
-          'approve knowledge item',
-          new Error(
-            `"${slug}" was not changed: its summary or artifacts do not match its contentHash, so nobody can tell what would be approved. Read it, check the text, save it again with create_knowledge_item (same slug), then approve.`
-          )
-        );
+        return failed('approve knowledge item', new Error(mismatch(slug)));
       return failed('approve knowledge item', error);
     }
   }

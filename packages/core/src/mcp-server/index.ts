@@ -178,7 +178,8 @@ handlers.setClientRoots(clientRoots);
 
 /**
  * Asks the person in their editor (MCP elicitation, form mode) for `ask-user`
- * guards. Null when the editor does not show questions: the guard then refuses.
+ * guards and before a knowledge item becomes `human-approved`. Null when the
+ * editor does not show questions: the call is then refused.
  * The person may take a while to read the agent's reason, so the wait is long.
  * Cancelling the agent's call withdraws the question.
  */
@@ -401,11 +402,12 @@ const CREATE_KI_TOOL: Tool = {
 
 /**
  * Allows the system to change the approval status of a Knowledge Item (e.g., from 'draft' to 'human-approved').
- * This is used to mark when a human has reviewed and signed off on important documentation.
+ * This is used to mark when a human has reviewed and signed off on important documentation: the person is asked first.
  */
 const APPROVE_KI_TOOL: Tool = {
   name: 'approve_knowledge_item',
-  description: 'Sets the approval state of a Knowledge Item.',
+  description:
+    'Sets the approval state of a Knowledge Item. For human-approved, the user is asked in their editor.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -793,7 +795,7 @@ if (serveTools) {
     }
 
     if (name === 'approve_knowledge_item') {
-      return await handlers.handleApproveKnowledgeItem(args || {});
+      return await handlers.handleApproveKnowledgeItem(args || {}, call);
     }
 
     if (name === 'plan_pipeline') {

@@ -54,7 +54,7 @@ item: items are plain files that every connected agent can read.
 | `list_knowledge_items`   | Slugs and summaries, 50 a page; `limit`, `offset`, `projectName`. |
 | `read_knowledge_item`    | One item's metadata and artifacts.                                |
 | `create_knowledge_item`  | Adds an item, or updates one with the same slug.                  |
-| `approve_knowledge_item` | Sets the label: `draft`, `human-approved` or `rejected`.          |
+| `approve_knowledge_item` | Sets the label. For `human-approved` it asks you first.           |
 
 Add or change items only with `create_knowledge_item`; never write the files by
 hand. An update keeps every field it is not asked to change (so a field another
@@ -73,6 +73,35 @@ Versions before this one saved both as `human-approved`, also when an agent
 wrote the text, and that label stays until the text changes. If you have these
 two items, read them, and set the label back to `draft` with
 `approve_knowledge_item` when you did not approve them.
+
+### Only you approve
+
+The label is `draft`, `human-approved` or `rejected`. An agent can set `draft`
+and `rejected`. For `human-approved` the server asks you in your editor: it
+shows the slug, the summary and the artifact names, and you pick **Approve**,
+**Deny** or **Other** with a note for the agent. Only Approve changes the item.
+Nothing changes when you close the question, when the agent's call is cancelled,
+or when the item changed while you were deciding.
+
+An editor without MCP elicitation, or a gateway that does not pass it on, cannot
+show the question. Nothing changes then either, and the agent tells you to
+approve the item yourself. Read it, then run this in a terminal, whether you use
+tls from npm or from a clone:
+
+```bash
+npx -y knowledge-items@1 approve <slug> --status human-approved
+```
+
+It asks you to type the slug. It does not read the toolbox's settings: if
+`KI_HOME` is set in a settings file or in your editor's MCP entry for tls, set
+it in that terminal too, or the item is not found.
+
+An item with no `contentHash` (written before content hashes, such as one copied
+from Antigravity) has to be saved again with `create_knowledge_item` before the
+server can ask about it. The terminal command approves it as it is.
+
+The label is not a lock: a program that can write the store folder can write the
+label too.
 
 ## Format, version 1
 
@@ -119,7 +148,8 @@ not run tls. It reads and writes the same folder. Register it as a stdio server:
 command `node`, argument `/path/to/knowledge-items/dist/mcp-server.js`, and
 optionally the environment `KI_HOME=/path/to/your/store`. It offers
 `approve_knowledge_item` only when started with `--allow-approve`; tls's own
-approve tool has no such switch. Its README gives the command for each editor.
+approve tool has no such switch, because it asks you. Its README gives the
+command for each editor.
 
 `tech-lead-stack doctor` names Codex, Gemini CLI and Antigravity (the app, the
 IDE and `agy`) when they are on your computer with neither entry, with the

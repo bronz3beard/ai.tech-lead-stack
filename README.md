@@ -148,9 +148,10 @@ It judges the skill that will really load, by whatever name the call uses. For
 the toolbox's own skills it takes what a skill reads from the toolbox's skill
 graph, never from a project's copy. When an agent starts a deploy or scale skill
 on its own, the server asks you in your editor first (with the agent's reason:
-Approve, Deny or Other), also in a project without `.ai/hooks`. Knowledge items
-(KIs) are stored in one folder for every project on your computer: `KI_HOME`,
-default `~/.knowledge-items`
+Approve, Deny or Other), also in a project without `.ai/hooks`. It asks you the
+same way before an agent marks a knowledge item `human-approved`. Knowledge
+items (KIs) are stored in one folder for every project on your computer:
+`KI_HOME`, default `~/.knowledge-items`
 ([docs/knowledge-items.md](docs/knowledge-items.md)). They are optional: with no
 folder and no items, everything works. `verify_mission_alignment` writes
 `.tls/mission-alignment.json` into your project: the one folder your editor
@@ -189,7 +190,7 @@ flowchart LR
   you -->|"pick a slash command<br/>(prompts/get)"| mcp
   mcp -->|"get_skills and slash commands:<br/>finds the skill first, then checks it,<br/>can refuse"| hooks
   mcp -->|"an agent's call is checked<br/>against these too"| own
-  mcp -.->|"agent starts a deploy or scale skill:<br/>asks you (Approve · Deny · Other)"| you
+  mcp -.->|"agent starts a deploy or scale skill,<br/>or approves a knowledge item:<br/>asks you (Approve · Deny · Other)"| you
   mcp -->|"reads skills, graph, policies"| toolbox
   mcp -.->|"reads, if a client project is found"| project
   mcp -->|"writes .tls/mission-alignment.json"| project

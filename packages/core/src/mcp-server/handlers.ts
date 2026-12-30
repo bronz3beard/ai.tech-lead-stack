@@ -104,9 +104,10 @@ export class Handlers {
     return this.hookHandlers.evaluateHooks(toolName, args, signal);
   }
 
-  /** How `ask-user` guards ask the person in their editor (set by index.ts). */
+  /** How the server asks the person in their editor (set by index.ts). */
   setAskUser(askUser: AskUser) {
     this.hookHandlers.setAskUser(askUser);
+    this.knowledgeHandlers.setAskUser(askUser);
   }
 
   /** The MCP client's roots, which the code tools try first (set by index.ts). */
@@ -141,9 +142,10 @@ export class Handlers {
   }
 
   async handleApproveKnowledgeItem(
-    args: Record<string, unknown>
+    args: Record<string, unknown>,
+    call?: ToolCall
   ): Promise<CallToolResult> {
-    return this.knowledgeHandlers.handleApproveKnowledgeItem(args);
+    return this.knowledgeHandlers.handleApproveKnowledgeItem(args, call);
   }
 
   async handleReadKnowledgeItem(args: Record<string, unknown>) {

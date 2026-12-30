@@ -381,7 +381,7 @@
       "consumes": [],
       "emits": [],
       "surface": "internal",
-      "cost": "~1650 tokens"
+      "cost": "~1750 tokens"
     },
     {
       "name": "planning-expert",

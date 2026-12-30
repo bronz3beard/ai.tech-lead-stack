@@ -263,7 +263,7 @@ Input you supply directly is used as it is, so `plan`, the reflexion `loop`, and
 `dev-team` can each be run standalone with pasted input. It is also saved as a
 KI, but **not as approved**: the call comes from the agent, so the server cannot
 tell your text from the agent's own. To approve it, read the item and ask for
-`approve_knowledge_item`; your approval then holds until the text changes. An approval **hook** stops a build skill while the item `plan` exists and is not approved, in projects that have `.ai/hooks`. Another asks you first: when an agent starts a deploy or scale skill on its own.
+`approve_knowledge_item`: your editor asks you, and only your Approve counts. Your approval then holds until the text changes. An approval **hook** stops a build skill while the item `plan` exists and is not approved, in projects that have `.ai/hooks`. Another asks you first: when an agent starts a deploy or scale skill on its own.
 
 ### Dynamic Policies & Execution Targets
 

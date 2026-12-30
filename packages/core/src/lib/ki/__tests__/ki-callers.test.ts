@@ -54,6 +54,11 @@ describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
       new KiService()
     );
     handlers.setClientRoots(async () => [client.root]);
+    // The person approves every question.
+    handlers.setAskUser(async () => ({
+      action: 'accept',
+      content: { decision: 'approve' },
+    }));
   });
 
   afterEach(() => {
