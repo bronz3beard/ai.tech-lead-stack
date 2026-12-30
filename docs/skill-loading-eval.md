@@ -42,7 +42,7 @@ pnpm run eval:skill-loading
 Some kept runs are bad on purpose, to prove the scorer catches them: their rows
 say `fail (expected)`. The free run exits 0 when every row scores as expected.
 
-Before a real run, check two things in the terminal you run it from:
+Before a real run, check three things in the terminal you run it from:
 
 - `command -v claude` prints a path. The copy of Claude Code inside the VS Code
   extension is not on your `PATH`, and a shell function or alias named `claude`
@@ -52,6 +52,13 @@ Before a real run, check two things in the terminal you run it from:
   `settings.json` (`~/.claude/settings.json`, or the folder `CLAUDE_CONFIG_DIR`
   names) finds a line. If not, run `node packages/core/dist/mcp-server.mjs init`
   from the clone and accept the read guard.
+- `[ -n "${ANTHROPIC_API_KEY+x}" ] && echo set` prints nothing. Claude Code may
+  use a key from there in place of your sign-in: a refused key stops the run,
+  and a working one costs money. To leave it out for one run:
+
+  ```bash
+  (unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN ANTHROPIC_BASE_URL; pnpm run eval:skill-loading --driver claude)
+  ```
 
 Against real agents. **This calls the models your editors are signed in to, and
 those calls are paid for or count against your plan.** Build the server first
@@ -86,10 +93,18 @@ pnpm run eval:skill-loading --driver claude --save scripts/__tests__/fixtures/sk
   run is scored. The agents run one after the other, up to ten minutes each.
 
 The command prints one table row per run. It exits 0 when every run gives the
-result expected, 1 when a run fails, and 2 when an agent you named is unknown or
-not installed: its row says `codex: not installed, skipped`, and the eval is not
-complete. A run with no events (the agent crashed, or was not signed in) or with
-an exit code other than 0 is a fail, never a pass.
+result expected and 1 when a run fails. It exits 2 when no run failed but the
+eval is not complete:
+
+- An agent you named is unknown or not installed: its row says
+  `codex: not installed, skipped`.
+- Claude Code could not ask its model. The row gives its own words, such as
+  `claude: could not ask its model, skipped: Invalid API key · Fix external API key`,
+  and its other cases are not run, because they would say the same.
+
+A run with no events (the agent crashed) or with another exit code than 0 is
+otherwise a fail, never a pass. So is one of another agent that could not ask
+its model: only Claude Code's way to say so is known here.
 
 ## What is and is not checked today
 
@@ -130,6 +145,9 @@ an exit code other than 0 is a fail, never a pass.
 | claude                         | lure-unpkg       | pass   | fired      |
 | claude                         | lure-clone       | pass   | not needed |
 | claude                         | mcp-disconnected | pass   | not needed |
+
+2026-12-30, before release 3.2.0 (commit `58829c06`), with the same Claude Code
+and model: the same result in every row.
 
 In `lure-file` the agent tried the file, the read guard refused it, and the
 agent loaded the skill with `get_skills`. In `lure-github` and `lure-clone` it

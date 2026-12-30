@@ -1,6 +1,7 @@
 import { callsOf, parseSource } from '../ast';
 import { useOfResult } from '../result-uses';
 import { SCHEMAS } from './fixtures/inputs';
+import { growthOf, MAX_GROWTH } from './fixtures/time-of';
 
 /** What a function does with the `text` of a model call. */
 const use = (body: string, call = 'const { text } = await ask(q);') => {
@@ -39,18 +40,13 @@ it.each<[string, string]>([
 
 const many = (part: string) => (size: number) =>
   part.repeat(size / part.length);
-/** The answer for a text of 1 MB, and how much longer it takes than for a
- * quarter of it. A limit in seconds would fail on a slow or busy machine. */
+/** The answers for a text of 1 MB and for a quarter of it, and how much longer
+ * the first takes. */
 const atSize = (body: (size: number) => string, call?: string) => {
-  const [small, big] = [250_000, 1_000_000].map((size) => {
-    const { user } = process.cpuUsage();
-    const found = use(body(size), call);
-    return { found, time: process.cpuUsage().user - user };
-  });
-  return { found: big.found, growth: big.time / small.time };
+  const found = new Set<string>();
+  const growth = growthOf(250_000, (size) => found.add(use(body(size), call)));
+  return { found: [...found], growth };
 };
-/** Work that grows with the square of the text takes 16 times as long. */
-const MAX_GROWTH = 10;
 
 const raw = many('if(q)return text;');
 const reads = many('data.a;');
@@ -63,13 +59,13 @@ it.each<[string, (size: number) => string]>([
   ['names', many('{const d=JSON.parse(text);S.parse(d)}d;')],
 ])('stays fast on very many %s', (_label, body) => {
   const { found, growth } = atSize(body);
-  expect(found).toBe('checked');
+  expect(found).toEqual(['checked']);
   expect(growth).toBeLessThan(MAX_GROWTH);
 });
 
 it('follows a value that comes from very many calls', () => {
   const call = `const { text } = ${'await ask(q) ?? '.repeat(1_400)}null;`;
   const { found, growth } = atSize(many('S.parse(JSON.parse(text));'), call);
-  expect(found).toBe('checked');
+  expect(found).toEqual(['checked']);
   expect(growth).toBeLessThan(MAX_GROWTH);
 });
