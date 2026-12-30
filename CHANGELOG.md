@@ -4,6 +4,13 @@ All notable changes to this project are recorded here. From 1.1.0 on,
 release-please writes each entry from the commit messages on `main` (see
 [docs/releasing.md](docs/releasing.md)); nobody edits this file by hand.
 
+## [3.2.2](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v3.2.1...v3.2.2) (2026-12-30)
+
+
+### Fixed
+
+* **reflexion:** use one pass rule in the loop, its report and the evals ([#397](https://github.com/bronz3beard/ai.tech-lead-stack/issues/397)) ([f92010d](https://github.com/bronz3beard/ai.tech-lead-stack/commit/f92010d7a626fd9aea1ab97e1ecfe23ca254c503))
+
 ## [3.2.1](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v3.2.0...v3.2.1) (2026-12-30)
 
 
