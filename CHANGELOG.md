@@ -4,6 +4,23 @@ All notable changes to this project are recorded here. From 1.1.0 on,
 release-please writes each entry from the commit messages on `main` (see
 [docs/releasing.md](docs/releasing.md)); nobody edits this file by hand.
 
+## [3.2.0](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v3.1.0...v3.2.0) (2026-12-30)
+
+
+### Added
+
+* **design:** check measurable budgets in the design review ([#394](https://github.com/bronz3beard/ai.tech-lead-stack/issues/394)) ([58829c0](https://github.com/bronz3beard/ai.tech-lead-stack/commit/58829c063002bcc5cc353468718853b7d35bd8c4))
+* **evals:** measure judges on repeat runs and held-out plans ([#392](https://github.com/bronz3beard/ai.tech-lead-stack/issues/392)) ([b13844d](https://github.com/bronz3beard/ai.tech-lead-stack/commit/b13844d8e5c30e3a9c594f44dc61f29d750ddbee))
+* **mcp:** ask a person before an agent approves a knowledge item ([#393](https://github.com/bronz3beard/ai.tech-lead-stack/issues/393)) ([cf11be0](https://github.com/bronz3beard/ai.tech-lead-stack/commit/cf11be0d3c6bea56aef464b21f55b27e337f793b))
+
+
+### Fixed
+
+* **evals:** fail a malformed answer or test plan ([#390](https://github.com/bronz3beard/ai.tech-lead-stack/issues/390)) ([03c8e57](https://github.com/bronz3beard/ai.tech-lead-stack/commit/03c8e57accd60e3773969a81fbdbce75f8bc40e7))
+* **harness:** let the judge recipe run on a model in Ollama ([b13844d](https://github.com/bronz3beard/ai.tech-lead-stack/commit/b13844d8e5c30e3a9c594f44dc61f29d750ddbee))
+* **hooks:** fail when a guard file cannot be read ([b13844d](https://github.com/bronz3beard/ai.tech-lead-stack/commit/b13844d8e5c30e3a9c594f44dc61f29d750ddbee))
+* **reflexion:** refuse a critic score outside 0 to 10 ([b13844d](https://github.com/bronz3beard/ai.tech-lead-stack/commit/b13844d8e5c30e3a9c594f44dc61f29d750ddbee))
+
 ## [3.1.0](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v3.0.1...v3.1.0) (2026-12-29)
 
 
