@@ -49,6 +49,7 @@ export const SHIPPED_SCRIPTS = [
   'slice-baseline.mjs',
   'check-story.mjs',
   'check-slice.mjs',
+  'check-design-budgets.mjs',
   'slice',
   'lib/is-main.mjs',
   'lib/skill-text.mjs',
