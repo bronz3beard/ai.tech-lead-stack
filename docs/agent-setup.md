@@ -265,6 +265,11 @@ says so if the token has expired: then I need a new one from the metrics server.
 ~/.tech-lead-stack/events and go out later. Never print the token or paste it into the chat.
 Knowledge items (optional): short notes an assistant saves with create_knowledge_item and reads back in later sessions,
 in any app. One folder holds them for every project: KI_HOME, default ~/.knowledge-items. With none, everything works.
+Only I approve one: when you call approve_knowledge_item with human-approved, my app shows me its slug, summary and
+artifact names (not the text: I read that first) and I choose Approve, Deny or Other. If my app or gateway cannot show
+that question, nothing changes: I read the item and run this myself, in a terminal, with npm or a clone:
+npx -y knowledge-items@1 approve <slug> --status human-approved. It asks me to type the slug. If KI_HOME is set in my settings
+file or in my app's MCP entry, I set it in that terminal too. Never run that command for me.
 My repository: skills that file issues (such as the dev team's friction reports) use TLS_REPO (owner/name) from the
 project's .env, then from my settings file, then the project's git origin. npx -y tech-lead-stack@latest repo, run in the
 project folder, prints the one it finds.

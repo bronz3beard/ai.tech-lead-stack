@@ -136,7 +136,8 @@ matching API keys (for example `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`).
 
 Knowledge items, the notes agents save with `create_knowledge_item` and read in
 later sessions, live in one folder for every project: `KI_HOME`, default
-`~/.knowledge-items`. They are optional; with none, everything works. See
+`~/.knowledge-items`. They are optional; with none, everything works. Before an
+agent marks one as approved, your editor asks you. See
 [Configuration](https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/configuration.md).
 
 ## Usage metrics

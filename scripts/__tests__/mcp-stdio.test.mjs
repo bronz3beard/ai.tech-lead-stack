@@ -629,6 +629,59 @@ test(
   }
 );
 
+test(
+  'a cancelled approval of a knowledge item changes nothing; Approve approves',
+  LIMIT,
+  async (t) => {
+    let asked;
+    const question = new Promise((resolve) => (asked = resolve));
+    let withdrawn;
+    const cancelled = new Promise((resolve) => (withdrawn = resolve));
+    let answer;
+    const home = scratchFolder(t);
+    const store = path.join(home, 'store');
+    const { request, initialize, cancelLast, pollution } = startServer(
+      t,
+      {
+        TLS_AUTO_REFRESH: '0',
+        HOME: home,
+        USERPROFILE: home,
+        KI_HOME: store,
+      },
+      {
+        cwd: scratchFolder(t),
+        answerQuestion: (_, id) => (asked(id), answer),
+        onNotification: withdrawn,
+      }
+    );
+    await initialize();
+    const call = (name, args) =>
+      request('tools/call', { name, arguments: { slug: 'plan', ...args } });
+    await call('create_knowledge_item', {
+      summary: 'The plan',
+      artifacts: [{ name: 'plan.md', content: 'Step 1' }],
+    });
+    const file = path.join(store, 'plan', 'metadata.json');
+    const before = fs.readFileSync(file, 'utf8');
+
+    const approval = { status: 'human-approved' };
+    const first = call('approve_knowledge_item', approval);
+    const id = await Promise.race([question, first]);
+    assert.equal(fs.readFileSync(file, 'utf8'), before, 'approved unasked');
+    cancelLast();
+    await first;
+    assert.equal((await cancelled).params.requestId, id);
+    assert.equal(fs.readFileSync(file, 'utf8'), before);
+
+    answer = { action: 'accept', content: { decision: 'approve' } };
+    const done = await call('approve_knowledge_item', approval);
+    assert.notEqual(done.isError, true, done.content[0].text);
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.equal(saved.approval.status, 'human-approved');
+    assert.deepEqual(pollution(), [], 'non-JSON-RPC output reached stdout');
+  }
+);
+
 test('a usage event is on disk when the server stops during the call', async (t) => {
   const home = scratchFolder(t);
   const metrics = await silentModel(t); // takes the event and never answers

@@ -44,6 +44,11 @@ nor answer it. When the editor cannot show it (no elicitation support, or a
 gateway that does not pass it on), the call is refused and the agent is told to
 ask the person to start the skill themselves.
 
+The server asks the same way, with no guard file, before
+`approve_knowledge_item` sets `human-approved`: the label that `requireKiStatus`
+and `consumesApprovedKi` look for is a person's, never an agent's
+([guide](../../docs/knowledge-items.md#only-you-approve)).
+
 `warn` stops nothing. Its message stands above the skill in the answer, as
 `[guard warning] <message> (Guard: <id>)`, also for a skill picked as an MCP
 prompt. At a commit it is printed as `[HOOK WARNING]`.
