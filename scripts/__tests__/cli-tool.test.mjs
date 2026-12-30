@@ -98,7 +98,7 @@ describe('tech-lead-stack tool <name>', () => {
       assert.deepStrictEqual([run.status, run.stdout], [2, '']);
       assert.match(
         run.stderr,
-        /^Give one of these tools: ai-impact-baseline, check-slice, check-story, delivery-forecast, eval-harness, slice-baseline\.$/m
+        /^Give one of these tools: ai-impact-baseline, check-design-budgets, check-slice, check-story, delivery-forecast, eval-harness, slice-baseline\.$/m
       );
     }
   });

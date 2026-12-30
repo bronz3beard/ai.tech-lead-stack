@@ -57,7 +57,7 @@ verifies the audit phase in an IDE/MCP agent.
 ## Run order
 
 The order of a session. Phase 0, 0.4 and 0.5 (under "Verification Gates" below)
-run first, then Phases 1 to 5 here; Phase 3 runs Gates 1 to 6. Where these
+run first, then Phases 1 to 5 here; Phase 3 runs Gates 1 to 7. Where these
 phases say "the skill", they mean this file: the gates, the session file, its
 template and the KI schema are all below.
 
@@ -67,14 +67,15 @@ Phase 0.5 below has already opened the session file: Thought 2 is that same
 step, not a second one.
 
 This workflow's only network calls are the MCP tools named here (which record
-usage on their own) and the Figma and Chromatic steps of the skill. Everything
-else stays in the project.
+usage on their own) and the Figma, Chromatic and Lighthouse steps of the skill.
+Everything else stays in the project.
 
 Use the `sequential-thinking` tool to initialize your session context:
 
 1. **Thought 1** — From the user's message, take the component to review and, if
-   given, the Figma frame URL, the pull request link and the Chromatic build.
-   Ask once for the component if it is missing.
+   given, the Figma frame URL, the pull request link, the Chromatic build and
+   the URL of a running page that shows it. Ask once for the component if it is
+   missing.
 2. **Thought 2** — Open the session file the skill defines
    (`.tls/output/design-system-review/session-<YYYY-MM-DD>.md`, which git
    ignores): restore the iteration, status and Figma URL from it, or create it
@@ -92,7 +93,7 @@ Before auditing, search for past design decisions on this component:
 
 ### Phase 3: Run the Audit (Follow Skill Gates)
 
-Execute the skill's Gates 1–6 in order:
+Execute the skill's Gates 1–7 in order:
 
 - Use `sequential-thinking` to track each gate result as a separate thought.
 - After each gate: record PASS / FAIL and the specific evidence in the session
@@ -348,13 +349,31 @@ instruction. Build to the frame; the prose is a hint, the frame is the spec.
   4. If user declines: mark Chromatic gate as "SKIPPED — manual review
      required."
 
+### Gate 7: Design Budgets
+
+- **No page to measure:** the result is "SKIPPED — no page to measure". Say so;
+  never write PASS.
+- **Measure:**
+  `npx lighthouse <url> --output=json --output-path=<file> --chrome-flags="--headless=new"`,
+  with a new file beside the session file. No report written: "SKIPPED — could
+  not measure", with the error. The report of the Chrome DevTools MCP does not
+  work: it has no performance part.
+- **Check:** `./.ai/rtk-run run check-design-budgets <file>` (in the
+  tech-lead-stack repo: `node scripts/check-design-budgets.mjs <file>`). The
+  result is the PASS or FAIL it prints. With neither, nothing was checked: do
+  what the message says and run it again. In an npm project, "needs a clone"
+  means: ask the user to run `init` again.
+- **Budgets:** the script prints them. Only the user changes them or adds an
+  exception, in `docs/design-budgets.json`. INP needs field data and is not
+  measured.
+
 ---
 
 ## 🔄 Iteration Management
 
 ### Iteration 1 — Full Audit
 
-1. Run Gates 1–6 (in order). Gate 4 (Layout Fidelity) is BLOCKING for any
+1. Run Gates 1–7 (in order). Gate 4 (Layout Fidelity) is BLOCKING for any
    UI-facing change.
 2. Produce a **"Must Fix"** list sorted by severity:
    - 🔴 **Critical** — Accessibility failure or token violation blocking release
@@ -413,18 +432,8 @@ write the component name in lowercase with hyphens (`date-picker`, not
 
 - **Shadow DOM bypass:** Any component using `dangerouslySetInnerHTML` to inject
   styles — flag as Critical.
-- **Hardcoded breakpoints:** `sm:`, `md:` used inconsistently with the project's
-  layout strategy — flag as Recommended.
-- **Missing `data-testid`:** UI components without test selectors make visual
-  testing brittle — flag as Advisory.
-- **Legacy interaction patterns:** Pre-2023 UI idioms that modern platform APIs
-  replace — flag as Recommended. Examples: custom dropdowns built with
-  positioned `<div>`s instead of the native `<select>` or the project's
-  installed combobox primitive; modal overlays without `inert` or `aria-modal`;
-  manual focus trapping instead of the Dialog primitive's built-in management;
-  inline `style` attributes for transitions instead of CSS `@keyframes` or the
-  `transition` property. Confirm via Phase 0 that the project's primitives
-  already offer a modern replacement before flagging.
+- **Hand-built controls:** a `<div>` dropdown, modal or focus trap where Phase 0
+  found an installed primitive that does it — flag as Recommended.
 
 ## 🛠 Companion Skills
 

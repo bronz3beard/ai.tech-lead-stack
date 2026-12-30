@@ -223,6 +223,60 @@ command. It never reports a pass it did not see. `check-story` and `check-slice`
 also run in a project set up from npm; the ClickUp command above and
 `check-discoveries` below need a clone.
 
+## Design budgets
+
+The `check-design-budgets` script is Gate 7 of `design-system-review`. It reads
+a Lighthouse report of a running page and says whether the page is fast and
+accessible enough. Make the report first (this needs Chrome), then check it:
+
+```bash
+npx lighthouse <url> --output=json --output-path=report.json --chrome-flags="--headless=new"
+```
+
+| Where                   | Command                                           |
+| :---------------------- | :------------------------------------------------ |
+| A linked or npm project | `./.ai/rtk-run run check-design-budgets <report>` |
+| This repository         | `node scripts/check-design-budgets.mjs <report>`  |
+
+| What is checked                                                  | Key in the budget file        | Default |
+| :--------------------------------------------------------------- | :---------------------------- | :------ |
+| LCP: when the largest part of the page is visible                | `largest-contentful-paint`    | 2500 ms |
+| CLS: how much the page jumps while it loads                      | `cumulative-layout-shift`     | 0.1     |
+| TBT: how long the page cannot react while it loads               | `total-blocking-time`         | 200 ms  |
+| Accessibility audits that failed, as the Lighthouse report shows | `failed-accessibility-audits` | 0       |
+
+INP (how fast the page reacts to a click) needs data from real visitors. A
+Lighthouse report does not hold it, so it is not measured.
+
+It prints `PASS` or `FAIL` and exits 0 (pass), 1 (over budget, or an exception
+that does not hold) or 2 (usage, or a report or budget file it cannot use). A
+number that is missing from the report is an error, never a pass. So is a page
+that redirects elsewhere, to a login for example: the numbers would be those of
+another page. The result names each limit and where the limits come from. The
+report of the Chrome DevTools MCP has no speed numbers, so it gives that error
+too.
+
+**Your own limits.** A project can have a `docs/design-budgets.json`. Both parts
+are optional, and a number you leave out keeps its default:
+
+```json
+{
+  "budgets": { "largest-contentful-paint": 3000 },
+  "exceptions": [
+    {
+      "audit": "color-contrast",
+      "reason": "The new brand colours arrive in January",
+      "approver": "Sam, design lead",
+      "expires": "2027-01-31"
+    }
+  ]
+}
+```
+
+An exception lets one Lighthouse audit through, by its id; the three speed
+numbers are audits too. It holds through its last day (UTC). An exception that
+has expired, or lacks one of its four fields, fails the check.
+
 ## Discovery records, lock and guard
 
 While a plan is built, the work shows things the plan did not know. Each one is

@@ -15,7 +15,7 @@ for tool execution.
 - **The Human Side**: When you run `./.ai/rtk-run run <tool>`, the
   [rtk-run.sh](../scripts/rtk-run.sh) script looks for that key in your
   project's `package.json` first, then in the toolbox's. In a project set up
-  from npm, it runs only the six tools the package ships.
+  from npm, it runs only the seven tools the package ships.
 - **The Synergy**: This ensures that even if you aren't using an AI agent, you
   can run any of the stack's script tools from the terminal yourself, the same
   ones the agent runs. In a project linked from a clone, an agent must first

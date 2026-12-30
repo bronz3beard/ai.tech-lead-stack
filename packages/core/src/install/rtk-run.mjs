@@ -19,6 +19,7 @@ export const SWITCH_DOC = 'docs/switch-to-npm.md#run-stack-tools-from-a-clone';
 // and is in the package's dist/ folder.
 export const NPM_TOOLS = {
   'ai-impact-baseline': 'ai-impact-baseline.mjs',
+  'check-design-budgets': 'check-design-budgets.mjs',
   'check-slice': 'check-slice.mjs',
   'check-story': 'check-story.mjs',
   'delivery-forecast': 'delivery-forecast.mjs',

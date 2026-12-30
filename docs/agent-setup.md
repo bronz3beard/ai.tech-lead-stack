@@ -237,12 +237,16 @@ limit on the input, a person who approves), and gives the code or the steps for 
 not tell it lists apart, with the file to look at. It works after npx init and from a clone, needs no setup, no key and no
 model, and writes only in .tls/output/eval-harness/. It never changes my code. Bring this up only if I ask about evals, or
 about checks around the AI in my code.
+Design budgets: Gate 7 of /tls:design-system-review checks the speed and the accessibility of a running page. It is in
+every clone, and in an npm setup made with init --design. It needs Chrome and the address of a page; with no page it says
+SKIPPED, which is not a fault. My project can set its own limits in docs/design-budgets.json; never write that file unless
+I ask. Bring this up only if I ask about design reviews or page speed.
 Stack tools: ./.ai/rtk-run runs the stack's script tools in a clone itself and in projects linked to it (install.sh). In
-a project set up with npm init it runs the six tools the npm package ships; for any other it prints a link to the
+a project set up with npm init it runs the seven tools the npm package ships; for any other it prints a link to the
 switch guide and exits 2. That is expected, not a broken setup: tell me the tool needs a clone and give me the link.
-If one of those six (ai-impact-baseline, check-slice, check-story, delivery-forecast, eval-harness, slice-baseline) says
-it needs a clone, the project's ./.ai/rtk-run is from an older version: tell me to run npx -y tech-lead-stack@latest init
-in that project again, with the options I used the first time.
+If one of those seven (ai-impact-baseline, check-design-budgets, check-slice, check-story, delivery-forecast,
+eval-harness, slice-baseline) says it needs a clone, the project's ./.ai/rtk-run is from an older version: tell me to
+run npx -y tech-lead-stack@latest init in that project again, with the options I used the first time.
 Handovers (optional, NOT needed for setup): /tls:project-status, /tls:project-resume, /tls:handover-prepare and
 /tls:handover-resume let me switch between local and cloud agents or models halfway through a task, and pick work up in
 a fresh session from records instead of chat memory. They keep one record per work item in a private GitHub repository I

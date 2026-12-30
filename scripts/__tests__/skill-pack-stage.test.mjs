@@ -85,3 +85,17 @@ test('the staged check-story and check-slice find their template with no skill f
   assert.equal(gaps.status, 1, gaps.stdout + gaps.stderr);
   assert.doesNotMatch(gaps.stdout + gaps.stderr, /ENOENT/);
 });
+
+test('the staged check-design-budgets runs with only what the package ships', (t) => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-budgets-'));
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+  const staged = node([path.join(root, 'scripts/stage-npm-package.mjs'), out]);
+  assert.equal(staged.status, 0, staged.stderr);
+  const report = path.join(
+    root,
+    'scripts/__tests__/fixtures/lighthouse-pass.json'
+  );
+  const script = path.join(out, 'scripts/check-design-budgets.mjs');
+  const { status, stdout, stderr } = node([script, report]);
+  assert.equal(status, 0, stdout + stderr);
+});
