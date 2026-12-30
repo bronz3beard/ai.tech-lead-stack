@@ -380,12 +380,20 @@ ever change `CRITIC_SYSTEM`, the harness immediately tests the updated version.
 validated with `CritiqueSchema` from
 `packages/core/src/lib/ai/reflexion/schema.ts` — the same schema used in
 production. If the response does not conform (missing fields, wrong types), the
-harness fails with a schema error, not a silent incorrect result.
+harness asks the same model once more. When the second answer does not fit
+either, that case counts as **failed**, the reason is in its row, and the run
+ends with exit code 1. The answer never goes to another model, which would hide
+the fault, and the other cases still run.
 
-The harness runs each case through Claude, or through Gemini when Claude fails
-or only `GEMINI_API_KEY` is set. Without a key it warns and uses the strongest
-model in Ollama; `--model <name>` picks one. It collects the structured
-response, and checks it against the frontmatter assertions:
+**It reads every test case before it asks a model.** The frontmatter is checked
+first. A missing field, a wrong type or a mistyped rule under `expected` stops
+the run with exit code 1, names the file and the field, and costs nothing.
+Unknown keys beside `expected` are allowed.
+
+The harness runs each case through Claude, or through Gemini when Claude cannot
+be asked or only `GEMINI_API_KEY` is set. Without a key it warns and uses the
+strongest model in Ollama; `--model <name>` picks one. It collects the
+structured response, and checks it against the frontmatter assertions:
 
 - `expected.passed` → must match the loop's own rule: `critique.passed`, or a
   score at the pass threshold (8) or above
@@ -404,8 +412,8 @@ failed. Any non-zero exit code means that at least one case behaved
 unexpectedly.
 
 **A case is not always graded.** Without a key and without Ollama, or when the
-model cannot answer (for a cloud model: a billing, quota or server error), only
-the structure and tier checks run. The row says `NOT GRADED`, `report.json` has
+model cannot be asked (not reachable, no credit, or a server error), only the
+structure and tier checks run. The row says `NOT GRADED`, `report.json` has
 `"graded": false`, and a warning gives the number. It is never a pass and does
 not fail the run.
 

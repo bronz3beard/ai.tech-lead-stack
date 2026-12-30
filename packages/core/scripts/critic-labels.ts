@@ -85,10 +85,11 @@ const askClaude: Judge = (plan) =>
     return output.passed;
   });
 
-/** The critic's whole answer from a model in Ollama. */
+/** The critic's whole answer from a model in Ollama. `onBadAnswer`: see
+ * `withRetry`. */
 export const critiqueLocally =
   (modelId: string) =>
-  (plan: string): Promise<Critique> =>
+  (plan: string, onBadAnswer?: (error: unknown) => void): Promise<Critique> =>
     withRetry(async () => {
       const input = fitToContext({ input: inputFor(plan), modelId });
       const { output } = await generateText({
@@ -98,7 +99,7 @@ export const critiqueLocally =
         ...input,
       });
       return output;
-    });
+    }, onBadAnswer);
 
 const THIS_FILE = 'packages/core/scripts/critic-labels.ts';
 const GUARDS = ['packages/core/src/lib/ai/reflexion/providers-env.ts'];

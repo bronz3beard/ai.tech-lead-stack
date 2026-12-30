@@ -119,7 +119,12 @@ cloud model. It prints how many it got right, writes one row per plan to
 holds for the model it names and says nothing about another one. Ten plans is a
 small sample, and it measures the critic, not the texts the loop writes.
 
-A local model answers both with thinking off.
+`reflexion:eval` checks every plan's frontmatter before it asks a model: a
+broken one gives exit code 1 and no call. An answer that is not a critique is
+asked for once more, from the same model, and then fails that plan (exit code
+1). A model that cannot be asked leaves the plan "not graded" (exit code 0).
+
+A local model answers all of them with thinking off.
 
 [`packages/core/scripts/eval-model.ts`](../packages/core/scripts/eval-model.ts)
 chooses the model:

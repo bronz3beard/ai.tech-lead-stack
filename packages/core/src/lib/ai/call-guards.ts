@@ -46,7 +46,8 @@ export function fitToContext<T extends object>({
   return input;
 }
 
-const isBadShape = (error: unknown) =>
+/** The model answered, but the answer did not fit the schema. */
+export const isBadShape = (error: unknown) =>
   NoObjectGeneratedError.isInstance(error) ||
   NoOutputGeneratedError.isInstance(error);
 
