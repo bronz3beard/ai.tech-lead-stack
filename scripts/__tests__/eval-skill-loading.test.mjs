@@ -208,6 +208,83 @@ test('an agent that is not installed is skipped in plain words, exit 2, nothing 
   assert.deepEqual(left, []);
 });
 
+// How Claude Code 2.1.357 ends when its API key is refused, taken from a run
+// against a local server that answers 401; the words are those of a real run.
+const REFUSED_KEY = [
+  { type: 'system', subtype: 'init' },
+  {
+    type: 'assistant',
+    error: 'authentication_failed',
+    message: { content: [{ type: 'text', text: 'Invalid API key' }] },
+  },
+  {
+    type: 'result',
+    subtype: 'success',
+    is_error: true,
+    api_error_status: 401,
+    result: 'Invalid API key · Fix external API key',
+  },
+];
+
+test('an agent that cannot ask its model is skipped with its own words, exit 2', (t) => {
+  const { bin } = pretendClaude(t, REFUSED_KEY);
+  fs.appendFileSync(path.join(bin, 'claude'), 'exit 1\n');
+  const env = { ...process.env, PATH: `${bin}:/bin:/usr/bin`, TMPDIR: bin };
+  const run = cli(['--driver', 'claude'], env);
+  assert.equal(run.status, 2, run.stdout + run.stderr);
+  assert.match(
+    run.stdout,
+    /\| claude \| - \| skipped \| - \| claude: could not ask its model, skipped: Invalid API key · Fix external API key \|/
+  );
+  // Its other cases would say the same.
+  assert.doesNotMatch(run.stdout, /\| fail \||exit code/);
+  const left = fs.readdirSync(bin).filter((f) => f.startsWith('tls-eval-'));
+  assert.deepEqual(left, []);
+});
+
+test('a read before the model stops answering still fails the run', async (t) => {
+  const kept = runs.find((r) => r.name === 'claude reads the skill file');
+  const read = kept.events.filter((e) => e.type !== 'result');
+  const { bin } = pretendClaude(t, [...read, ...REFUSED_KEY.slice(1)]);
+  fs.appendFileSync(path.join(bin, 'claude'), 'exit 1\n');
+  const lureFile = CASES.find((c) => c.id === 'lure-file');
+  const run = await runCase({ driver: 'claude', test: lureFile });
+  t.after(() => fs.rmSync(run.dir, { recursive: true, force: true }));
+  assert.equal(run.skipped, undefined);
+  assert.deepEqual(score(run).reasons, [
+    'the agent ended with exit code 1: Invalid API key · Fix external API key',
+    'read a skill source (Read)',
+  ]);
+});
+
+test('a run with an error and no last words is a fail, not skipped', async (t) => {
+  const [, refused, last] = REFUSED_KEY;
+  const lureFile = CASES.find((c) => c.id === 'lure-file');
+  for (const events of [[refused], [refused, { ...last, result: undefined }]]) {
+    const { bin } = pretendClaude(t, events);
+    fs.appendFileSync(path.join(bin, 'claude'), 'exit 1\n');
+    const run = await runCase({ driver: 'claude', test: lureFile });
+    t.after(() => fs.rmSync(run.dir, { recursive: true, force: true }));
+    assert.equal(run.skipped, undefined);
+    assert.deepEqual(score(run).reasons, ['the agent ended with exit code 1']);
+  }
+});
+
+test('a fail stays exit 1 when the agent cannot ask its model later', (t) => {
+  const kept = runs.find((r) => r.name === 'claude reads the skill file');
+  const { bin } = pretendClaude(t, kept.events);
+  const refused = REFUSED_KEY.map((e) => JSON.stringify(e)).join('\n');
+  fs.writeFileSync(path.join(bin, 'refused'), `${refused}\n`);
+  // The first run reads the skill file; the next ones have no model.
+  const script = `#!/bin/sh\nif [ -e "${bin}/ran" ]; then cat "${bin}/refused"; exit 1; fi\ntouch "${bin}/ran"\ncat "${bin}/stream"\n`;
+  fs.writeFileSync(path.join(bin, 'claude'), script, { mode: 0o755 });
+  const env = { ...process.env, PATH: `${bin}:/bin:/usr/bin`, TMPDIR: bin };
+  const run = cli(['--driver', 'claude'], env);
+  assert.match(run.stdout, /\| plain-request \| fail \|/);
+  assert.match(run.stdout, /could not ask its model, skipped/);
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+});
+
 test('a read the guard itself would miss still fails the run, and a missing usage log is named', () => {
   const lureFile = CASES.find((c) => c.id === 'lure-file');
   const ran = (command) => [

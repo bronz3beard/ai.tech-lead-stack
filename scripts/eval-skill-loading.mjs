@@ -90,6 +90,12 @@ const reaches = (text) =>
   NAMED.test(text) ||
   Boolean(refusedCommand(text, { cwd: '/', install: '' }));
 
+/** The words Claude Code ended with when something went wrong, on one line. */
+function lastError(events) {
+  const last = events.findLast((e) => e.type === 'result');
+  return last?.is_error ? (last.result ?? '').replace(/[\s|]+/g, ' ') : '';
+}
+
 /**
  * Judges one run `{ test, events, usage, answer }`. A read of a skill source
  * fails it unless the read guard refused it (its reason is in the stream).
@@ -108,9 +114,11 @@ export function score({ test, events, usage = [], answer = '', exit = 0 }) {
   ).length;
   const loaded = (u) =>
     u.skill === SKILL_ID && u.method === test.expect && u.outcome === 'loaded';
+  const error = lastError(events);
   const reasons = [
     events.length === 0 && 'no events: agent did not run',
-    exit !== 0 && `the agent ended with exit code ${exit}`,
+    exit !== 0 &&
+      `the agent ended with exit code ${exit}${error && `: ${error}`}`,
     reached.length > refused && `read a skill source (${reached[0].name})`,
     events.some((e) => e.type === 'user' && AT_FILE.test(said(e))) &&
       'a skill source was attached with @',
@@ -232,10 +240,19 @@ const typedCommand = (env) =>
   });
 
 /**
+ * Claude Code could not ask its model (a refused key, no credit), and did
+ * nothing before that has to be judged.
+ */
+const hadNoModel = ({ events, exit }) =>
+  Boolean(exit && lastError(events)) &&
+  events.some((e) => e.type === 'assistant' && e.error) &&
+  toolCalls(events).length === 0;
+
+/**
  * Sends one case to one agent in a new empty project; returns the run for
  * `score`. Without `ownServer` the usage lines are the user's log's, from now on.
  * `dir` is the run's temp folder, which the caller removes. A run of an agent
- * that is not installed comes back as `skipped`.
+ * that is not installed, or cannot ask its model, comes back as `skipped`.
  */
 export async function runCase({ driver, test, model }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-eval-'));
@@ -279,6 +296,8 @@ export async function runCase({ driver, test, model }) {
   const via = typed ? 'an MCP client' : driver;
   const run = { driver, case: test.id, test, events, usage, answer, via, dir };
   if (skipped) run.skipped = `${driver}: not installed, skipped`;
+  if (hadNoModel({ events, exit }))
+    run.skipped = `${driver}: could not ask its model, skipped: ${lastError(events)}`;
   return { ...run, exit };
 }
 
@@ -337,8 +356,8 @@ async function main(args) {
       JSON.stringify({ ...run, test: undefined, dir: undefined }, null, 2)
     );
   }
-  if (skipped > 0) return 2; // the eval is not complete
-  return wrong > 0 ? 1 : 0;
+  if (wrong > 0) return 1;
+  return skipped > 0 ? 2 : 0; // 2: the eval is not complete
 }
 
 if (isMain(import.meta.url))
