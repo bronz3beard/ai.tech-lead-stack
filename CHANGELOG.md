@@ -4,6 +4,13 @@ All notable changes to this project are recorded here. From 1.1.0 on,
 release-please writes each entry from the commit messages on `main` (see
 [docs/releasing.md](docs/releasing.md)); nobody edits this file by hand.
 
+## [3.2.1](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v3.2.0...v3.2.1) (2026-12-30)
+
+
+### Fixed
+
+* **evals:** say why an agent could not run, and steady two speed tests ([#395](https://github.com/bronz3beard/ai.tech-lead-stack/issues/395)) ([0ee4e30](https://github.com/bronz3beard/ai.tech-lead-stack/commit/0ee4e30ee317a82a5ebeeb234168768b27a7895b))
+
 ## [3.2.0](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v3.1.0...v3.2.0) (2026-12-30)
 
 
