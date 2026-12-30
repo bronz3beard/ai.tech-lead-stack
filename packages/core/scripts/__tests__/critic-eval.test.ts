@@ -89,20 +89,22 @@ afterEach(() => {
   jest.restoreAllMocks();
   rmSync(root, { recursive: true, force: true });
 });
+const said = () => jest.mocked(console.log).mock.calls.join('\n');
 const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
 const record = () => JSON.parse(read('.ai/judge-calibration.json')).records[0];
 
 it('--model asks the local model only, even with a key, and writes what it said', async () => {
-  await measureCritic(['--model', 'small:4b'], run);
-  expect(calls).toHaveLength(10);
+  await measureCritic(['--model', 'small:4b', '--runs', '1'], run);
+  expect(calls).toHaveLength(16);
   for (const { url, body } of calls) {
     expect(new URL(url).host).toBe('localhost:11434');
     expect(body.reasoning).toEqual({ effort: 'none' });
   }
   const rows = read('defect-library/critic-labels/small-4b.jsonl').trim();
-  expect(rows.split('\n')).toHaveLength(10);
+  expect(rows.split('\n')).toHaveLength(16);
   expect(JSON.parse(rows.split('\n')[0])).toEqual({
     id: 'DL-001',
+    run: 1,
     human: false,
     judge: true,
   });
@@ -111,10 +113,38 @@ it('--model asks the local model only, even with a key, and writes what it said'
     chosenAtRun: true,
     labelsFile: 'defect-library/critic-labels/small-4b.jsonl',
   });
-  expect(jest.mocked(console.log).mock.calls.join('\n')).toMatch(
-    /small:4b is right on 3 of 10 plans. Wrong on: DL-001, /
+  expect(said()).toMatch(
+    /small:4b is right on 6 of 16 plans. Wrong on: DL-001, /
   );
 });
+
+it('asks three times about each plan, and says so before the first call', async () => {
+  await measureCritic(['--model', 'small:4b'], run);
+  expect(calls).toHaveLength(48);
+  expect(said()).toContain('16 plans, 3 runs: 48 calls to small:4b');
+  const rows = read('defect-library/critic-labels/small-4b.jsonl').trim();
+  expect(rows.split('\n')).toHaveLength(48);
+  expect(said()).toContain('small:4b is right on 6 of 16 plans.');
+  expect(said()).toContain('lets 100% of the bad ones pass (false accepts)');
+  expect(said()).toContain('On held-out answers');
+  expect(said()).toContain('it said the same each time for 100% of them');
+});
+
+it('says that calls with a key cost money', async () => {
+  await measureCritic(['--runs', '1'], run);
+  expect(said()).toContain('16 plans, 1 run: 16 calls');
+  expect(said()).toContain('This costs money.');
+});
+
+it.each(['0', '-1', '1.5', 'x', ''])(
+  '--runs %p stops before the first call',
+  async (runs) => {
+    await expect(measureCritic([`--runs=${runs}`], run)).rejects.toThrow(
+      '--runs needs a whole number'
+    );
+    expect(calls).toEqual([]);
+  }
+);
 
 it('--model with an unknown name stops: no call, nothing written', async () => {
   await expect(measureCritic(['--model', 'nope'], run)).rejects.toThrow(

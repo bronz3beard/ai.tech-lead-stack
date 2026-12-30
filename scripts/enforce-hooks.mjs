@@ -28,18 +28,28 @@ async function flagForReview(guard, files) {
 async function main() {
   const hooksDir = path.join(process.cwd(), '.ai', 'hooks');
 
-  let guards = [];
+  let files;
   try {
-    const files = await fs.readdir(hooksDir);
-    for (const file of files) {
-      if (file.endsWith('.json')) {
-        const content = await fs.readFile(path.join(hooksDir, file), 'utf-8');
-        guards.push(JSON.parse(content));
-      }
+    files = await fs.readdir(hooksDir);
+  } catch (cause) {
+    // A project without guards has nothing to check. A link to a folder that is
+    // gone is no missing folder.
+    const isLink = await fs.lstat(hooksDir).then(
+      () => true,
+      () => false
+    );
+    if (cause.code === 'ENOENT' && !isLink) return;
+    throw new Error('The guards in .ai/hooks cannot be read', { cause });
+  }
+  const guards = [];
+  for (const file of files.filter((name) => name.endsWith('.json'))) {
+    try {
+      const content = await fs.readFile(path.join(hooksDir, file), 'utf-8');
+      guards.push(JSON.parse(content));
+    } catch (cause) {
+      // Never skipped: it may be the guard that says no.
+      throw new Error(`The guard .ai/hooks/${file} cannot be read`, { cause });
     }
-  } catch {
-    // no hooks dir, silently pass
-    return;
   }
 
   // Determine current context (e.g. commit, build, deploy)

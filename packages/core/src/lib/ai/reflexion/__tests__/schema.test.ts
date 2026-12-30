@@ -1,5 +1,39 @@
+import { asSchema } from 'ai';
 import { z } from 'zod';
-import { InterviewSchema, LoopParamsPatchSchema } from '../schema';
+import {
+  CritiqueSchema,
+  InterviewSchema,
+  LoopParamsPatchSchema,
+} from '../schema';
+
+const SCORES = [
+  'gstackDiagnosis',
+  'atomicBatches',
+  'productionEthos',
+  'modernWeb',
+  'score',
+] as const;
+
+describe('the scores of a critique', () => {
+  const critique = {
+    ...Object.fromEntries(SCORES.map((field) => [field, 8])),
+    passed: true,
+    actionableFix: '',
+  };
+
+  it.each(SCORES)('%s is a number from 0 to 10', (field) => {
+    const isAccepted = (value: number) =>
+      CritiqueSchema.safeParse({ ...critique, [field]: value }).success;
+    for (const value of [85, -1, 10.5]) expect(isAccepted(value)).toBe(false);
+    for (const value of [0, 7.5, 10]) expect(isAccepted(value)).toBe(true);
+  });
+
+  it('sends no limits to the provider, because not every one accepts them', async () => {
+    const sent = JSON.stringify(await asSchema(CritiqueSchema).jsonSchema);
+    expect(sent).toContain('Score between 0 and 10');
+    expect(sent).not.toMatch(/"(minimum|maximum)"/);
+  });
+});
 
 describe('schema.ts additions', () => {
   it('LoopParamsPatch rejects unknown keys', () => {

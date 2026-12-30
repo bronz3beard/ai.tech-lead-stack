@@ -189,8 +189,11 @@ quote the line. The report stays as the script wrote it, in the same order.
 
 A judge counts as `CL-JUDGE` only when `.ai/judge-calibration.json` has a record
 for its literal model id with a labels file, from which the script computes TPR
-and TNR. "Uncalibrated" means no control, not a weak one. When the report says
-"same-model judge", repeat that.
+and TNR, the false rejects and false accepts in percent, how often repeated runs
+agree, and the rates on held-out answers. Repeat these in plain words. Held-out
+answers are never used to tune the judge; when it does no better on them than a
+guess, it is no control. "Uncalibrated" means no control, not a weak one. When
+the report says "same-model judge", repeat that.
 
 ## Offer to build
 

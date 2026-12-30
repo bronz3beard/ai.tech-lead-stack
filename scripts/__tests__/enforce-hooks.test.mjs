@@ -64,7 +64,7 @@ describe(
     });
     after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-    const run = ({ staged, id, extraEnv = {} }) => {
+    const run = ({ staged, id, extraEnv = {}, cwd = dir }) => {
       const list = path.join(dir, `staged-${id}.txt`);
       fs.writeFileSync(list, staged.map((f) => `${f}\n`).join(''));
       const home = path.join(dir, 'home');
@@ -74,7 +74,7 @@ describe(
       }
       Object.assign(env, extraEnv);
       env.PATH = `${path.join(dir, 'bin')}${path.delimiter}${process.env.PATH}`;
-      return spawnSync('node', [script], { cwd: dir, env, encoding: 'utf8' });
+      return spawnSync('node', [script], { cwd, env, encoding: 'utf8' });
     };
 
     const cases = [
@@ -119,6 +119,33 @@ describe(
       } finally {
         fs.rmSync(guard);
       }
+    });
+
+    test('a guard file that cannot be read fails, and is named', () => {
+      const guard = path.join(dir, '.ai/hooks/broken.json');
+      fs.writeFileSync(guard, '{ "id":');
+      try {
+        const res = run({ staged: [], id: 'broken' });
+        assert.strictEqual(res.status, 1, res.stdout);
+        assert.match(res.stderr, /broken\.json/);
+      } finally {
+        fs.rmSync(guard);
+      }
+    });
+
+    test('a project without .ai/hooks passes', () => {
+      const cwd = path.join(dir, 'home');
+      const res = run({ staged: ['src/auth/login.ts'], id: 'no-hooks', cwd });
+      assert.strictEqual(res.status, 0, res.stderr);
+    });
+
+    test('a .ai/hooks link to a folder that is gone fails', () => {
+      const cwd = path.join(dir, 'linked');
+      fs.mkdirSync(path.join(cwd, '.ai'), { recursive: true });
+      fs.symlinkSync(path.join(dir, 'gone'), path.join(cwd, '.ai/hooks'));
+      const res = run({ staged: [], id: 'gone', cwd });
+      assert.strictEqual(res.status, 1, res.stdout);
+      assert.match(res.stderr, /\.ai\/hooks/);
     });
 
     // Pull request mode (ci.yml): HOOK_DIFF_BASE lists the PR's changes and

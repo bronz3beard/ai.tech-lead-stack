@@ -79,6 +79,18 @@ describe('reflexion-eval critic runner', () => {
     });
   });
 
+  it('names the model that gave the last answer', async () => {
+    mockGenerateText
+      .mockRejectedValueOnce(new Error('anthropic down'))
+      .mockResolvedValue({ output: critique });
+    const runner = buildCriticRunner()!;
+    expect(runner.modelId).toBe(MODELS.CLAUDE);
+    await runner.critique('the plan');
+    expect(runner.modelId).toBe(MODELS.GEMINI_FALLBACK_CRITIC);
+    await runner.critique('the next plan');
+    expect(runner.modelId).toBe(MODELS.CLAUDE);
+  });
+
   it('returns null when no API keys are configured', () => {
     delete process.env.ANTHROPIC_API_KEY;
     delete process.env.GEMINI_API_KEY;

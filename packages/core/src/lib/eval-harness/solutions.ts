@@ -653,14 +653,34 @@ for (const { input, must } of cases) {
 process.exitCode = failed > 0 ? 1 : 0;
 `;
 
+/** A helper as part of a program: the same code, not in a file of its own. */
+const inline = (code: string) => code.replace(/^export /m, '');
+
 const judge = (name: string) => `// Run it with: npm run ${name}:eval
-// Needs the packages "ai", "zod" and "@ai-sdk/anthropic", Node 22.18 or later, and a key in
-// ANTHROPIC_API_KEY.
+// With a key in ANTHROPIC_API_KEY it asks Claude, and you pay for each call. Without a key, name
+// a model in Ollama ("ollama list" shows yours). That is free: npm run ${name}:eval -- <model>
+// Needs the packages "ai", "zod", "@ai-sdk/anthropic" and "@ai-sdk/openai", and Node 22.18 or
+// later.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { anthropic } from '@ai-sdk/anthropic';
+import { createOpenAI } from '@ai-sdk/openai';
 import { generateText, Output } from 'ai';
 import { z } from 'zod';
 
+const local = process.argv[2];
+if (local === '') throw new Error('The name of the model is empty.');
+if (!local && !process.env.ANTHROPIC_API_KEY)
+  throw new Error('Set ANTHROPIC_API_KEY, or name a model in Ollama: npm run ${name}:eval -- <model>');
+const isLocal = Boolean(local);
+const modelId = local || '${MODELS.CLAUDE}';
+const ollama = createOpenAI({ baseURL: 'http://localhost:11434/v1', apiKey: 'ollama' });
+const model = isLocal ? ollama.chat(modelId) : anthropic(modelId);
+// 3000 is for a local model that reads 4096 tokens. Take the size yours runs with (CONTEXT in
+// "ollama ps") and leave room for the answer.
+const LIMIT = 3000;
+
+${inline(FIT_TO_CONTEXT)}
+${inline(WITH_RETRY)}
 type Marked = { id: string; question: string; answer: string; human: boolean };
 const marked: Marked[] = JSON.parse(readFileSync('evals/${name}-answers.json', 'utf8'));
 const good = marked.filter((m) => m.human).length;
@@ -669,23 +689,39 @@ if (marked.length < 20 || good < ${MIN_OF_EACH_KIND} || marked.length - good < $
 if (new Set(marked.map((m) => m.id)).size < marked.length)
   throw new Error('Give each answer its own id: each id counts once.');
 
+// A judge can change its mind, so it is asked about each answer three times: with a key, three
+// paid calls for each answer. An answer it got wrong once counts as wrong.
+const RUNS = 3;
 const rows: string[] = [];
 let agreed = 0;
+let steady = 0;
 for (const { id, question, answer, human } of marked) {
-  const { output } = await generateText({
-    // One model, named here: a measurement holds for that model only. Use another one if
-    // you like, and put the same name in .ai/judge-calibration.json. A small model needs a
-    // limit on its input and a second try here too: scan again after the change.
-    model: anthropic('${MODELS.CLAUDE}'),
-    output: Output.object({ schema: z.object({ why: z.string(), good: z.boolean() }) }),
-    prompt: \`Is the answer right and complete?\\n\\nQuestion:\\n\${question}\\n\\nAnswer:\\n\${answer}\`,
-  });
-  rows.push(JSON.stringify({ id, human, judge: output.good }));
-  if (output.good === human) agreed += 1;
+  // A model in Ollama does not see the shape below, so the text says what goes in it.
+  const text = \`Judge the answer to the question. First say why in one sentence. Set "good" to true when the answer is right and leaves out nothing that the question asks for; a short answer can be good. Otherwise set it to false.\\n\\nQuestion:\\n\${question}\\n\\nAnswer:\\n\${answer}\`;
+  const prompt = isLocal ? fitToContext(text, LIMIT) : text;
+  const ask = async () => {
+    const { output } = await generateText({
+      model,
+      // No long thinking on a local model.
+      providerOptions: isLocal ? { openai: { reasoningEffort: 'none', forceReasoning: true } } : {},
+      output: Output.object({ schema: z.object({ why: z.string(), good: z.boolean() }) }),
+      prompt,
+    });
+    return output.good;
+  };
+  const said: boolean[] = [];
+  for (let run = 1; run <= RUNS; run += 1) {
+    const judged = await withRetry(ask);
+    rows.push(JSON.stringify({ id, run, human, judge: judged }));
+    said.push(judged);
+  }
+  if (said.every((good) => good === human)) agreed += 1;
+  if (new Set(said).size === 1) steady += 1;
 }
 writeFileSync('evals/${name}-labels.jsonl', \`\${rows.join('\\n')}\\n\`);
 const today = new Date().toISOString().slice(0, 10);
-console.log(\`The judge agrees with the person on \${agreed} of \${marked.length}. Set measuredAt to \${today}.\`);
+console.log(\`The judge agrees with the person on \${agreed} of \${marked.length}, and says the same in all \${RUNS} runs for \${steady}.\`);
+console.log(\`In .ai/judge-calibration.json: Set modelId to \${modelId} and measuredAt to \${today}.\`);
 `;
 
 const MARKED_ANSWERS = `[
@@ -708,14 +744,17 @@ const recordOf = ({
   JSON.stringify(
     {
       version: 1,
-      records: [{ ...judge, measuredAt: '<YYYY-MM-DD>', guards }],
+      records: [
+        { ...judge, measuredAt: '<YYYY-MM-DD>', guards, chosenAtRun: true },
+      ],
     },
     null,
     2
   );
 const judgeRecord = (file: string, name: string) =>
-  `// If this file exists, keep it and add only the record to its "records". Take these
-// two lines out: JSON has no comments.
+  `// If this file exists, keep it and add only the record to its "records". A measurement holds
+// for one model: the run prints the "modelId" and the day to put in. Take these three lines
+// out: JSON has no comments.
 ${recordOf({
   judgeFile: `evals/${name}.mts`,
   modelId: MODELS.CLAUDE,
@@ -853,7 +892,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
         }),
       ];
     },
-    doneWhen: `A person has marked at least 20 real answers, each with its own id, and at least ${MIN_OF_EACH_KIND} of them are good and ${MIN_OF_EACH_KIND} bad. The judge has run and written its labels file (never write it by hand), and the day of that run is noted. Its two rates, P15 in the report, add up to more than 1.`,
+    doneWhen: `A person has marked at least 20 real answers, each with its own id, and at least ${MIN_OF_EACH_KIND} of them are good and ${MIN_OF_EACH_KIND} bad. The judge has run and written its labels file (never write it by hand), and the model and the day of that run are noted. Its two rates, P15 in the report, add up to more than 1.`,
   },
   'CL-GATE': {
     need: 'harness',

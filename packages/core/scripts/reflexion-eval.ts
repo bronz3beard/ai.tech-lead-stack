@@ -29,7 +29,7 @@ import {
 import { assessTask, enforceTier } from '../src/lib/ai/tier-policy';
 import { parseFrontmatter } from '../src/lib/skills/safe-matter';
 import { findRepoRoot } from '../src/lib/skills/repo-root';
-import { critiqueLocally } from './critic-labels';
+import { critiqueLocally, isMeasured, readPlans } from './critic-labels';
 import { evalModel, type Ollama } from './eval-model';
 
 const currentFilePath =
@@ -83,7 +83,7 @@ export function buildCriticRunner() {
   };
 
   return {
-    /** The model asked first. */
+    /** The model that gives the answer: the one asked first, until it fails. */
     modelId: anthropic ? criticModelClaude : criticModelGemini,
     /** `onBadAnswer`: see `withRetry`. */
     async critique(
@@ -92,6 +92,7 @@ export function buildCriticRunner() {
     ): Promise<Critique> {
       let lastErr: unknown;
 
+      this.modelId = anthropic ? criticModelClaude : criticModelGemini;
       if (anthropic) {
         let answeredBadly = false;
         try {
@@ -112,6 +113,7 @@ export function buildCriticRunner() {
       }
 
       if (google) {
+        this.modelId = criticModelGemini;
         try {
           return await withRetry(
             ask(google(criticModelGemini), plan),
@@ -379,6 +381,14 @@ export async function evaluatePlans(
     return 1;
   }
 
+  // Held-out plans measure the critic in critic:eval. A failure here each week
+  // would end in CRITIC_SYSTEM being tuned on them, so only --case runs one.
+  const heldOut = new Set(
+    caseToRun
+      ? []
+      : readPlans(plansDir).flatMap((p) => (p.heldOut ? [p.id] : []))
+  );
+
   const cloudRunner = buildCriticRunner();
   const chosen = evalModel({
     wanted,
@@ -389,13 +399,15 @@ export async function evaluatePlans(
   const isLocal = chosen?.isLocal ?? false;
   const criticRunner =
     chosen && isLocal
-      ? { critique: critiqueLocally(chosen.id) }
+      ? { modelId: chosen.id, critique: critiqueLocally(chosen.id) }
       : chosen && cloudRunner;
   let ungraded = 0;
   const results: EvalResult[] = [];
   let allSuccess = true;
 
+  const graders = new Set<string>();
   for (const evalCase of cases) {
+    if (heldOut.has(evalCase.frontmatter.id)) continue;
     if (!jsonOutput) {
       console.log(
         `Evaluating ${evalCase.frontmatter.id} - ${evalCase.frontmatter.title}...`
@@ -406,6 +418,7 @@ export async function evaluatePlans(
     let badAnswer: unknown;
     let finalPlan = evalCase.plan;
 
+    let loopCritic: string | undefined;
     if (criticRunner) {
       try {
         if (autoEscalate) {
@@ -435,6 +448,10 @@ export async function evaluatePlans(
           if (!lastRound) throw new Error('No rounds generated');
           critique = lastRound.critique;
           finalPlan = lastRound.draft;
+          // Which role used its spare is not known: then say that one did.
+          loopCritic = envRunner.wasDegraded()
+            ? 'A spare model'
+            : envRunner.models.critic;
         } else {
           critique = await criticRunner.critique(evalCase.plan, (error) => {
             badAnswer = error;
@@ -456,6 +473,7 @@ export async function evaluatePlans(
           throw err;
         }
       }
+      if (critique) graders.add(loopCritic ?? criticRunner.modelId);
     }
 
     const structuralReport = validatePlanContract(finalPlan);
@@ -582,6 +600,11 @@ export async function evaluatePlans(
     warn(
       `${ungraded} of ${results.length} plans were not graded: no model judged them, so this run does not show that the critic works.`
     );
+  for (const id of graders)
+    if (!isMeasured(repoRoot, id))
+      warn(
+        `${id} graded, but it has no record in .ai/judge-calibration.json: how often it is right is not known. docs/ci.md says which models critic:eval can measure.`
+      );
 
   if (process.env.TEST_SWAP_MATRIX && allSuccess) {
     console.log('\n--- Running Swap Matrix (DL-007) ---');

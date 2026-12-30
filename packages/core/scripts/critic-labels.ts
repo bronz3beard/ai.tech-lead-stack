@@ -1,8 +1,9 @@
 /**
  * Asks the critic about every plan in the defect library and writes what it
  * said beside the right answer: how often is the critic right?
+ * Each plan is asked about several times, because a critic can change its mind.
  * Which model that is, and what it costs: docs/ci.md, "Run the evals …".
- * Run: pnpm run critic:eval [--model <name>]
+ * Run: pnpm run critic:eval [--model <name>] [--runs <n>]
  */
 import {
   existsSync,
@@ -20,7 +21,11 @@ import { fitToContext, withRetry } from '../src/lib/ai/call-guards';
 import { anthropicBaseUrl, createModel } from '../src/lib/ai/model-registry';
 import { CRITIC_SYSTEM } from '../src/lib/ai/reflexion/prompts';
 import { CritiqueSchema, type Critique } from '../src/lib/ai/reflexion/schema';
-import { judgeCalibrationSchema } from '../src/lib/eval-harness/judge-calibration';
+import {
+  judgeCalibrationSchema,
+  type LabelRow,
+  ratesIn,
+} from '../src/lib/eval-harness/judge-calibration';
 import { findRepoRoot } from '../src/lib/skills/repo-root';
 import { parseFrontmatter } from '../src/lib/skills/safe-matter';
 import { hasKey } from './aristotle/models';
@@ -33,6 +38,8 @@ export const JUDGE_MODEL = 'claude-sonnet-5-5';
 const NOT_FOR_THE_CRITIC = new Set(['DL-008', 'DL-009']);
 const planHead = z.object({
   id: z.string(),
+  /** Nobody tunes CRITIC_SYSTEM on this plan; its rates stand apart. */
+  heldOut: z.literal(true).optional(),
   expected: z.object({ passed: z.boolean() }),
 });
 
@@ -40,6 +47,7 @@ export interface PlanCase {
   id: string;
   human: boolean;
   plan: string;
+  heldOut: boolean;
 }
 export type Judge = (plan: string) => Promise<boolean>;
 
@@ -51,16 +59,36 @@ export function readPlans(folder: string): PlanCase[] {
       const { data, content } = parseFrontmatter(
         readFileSync(path.join(folder, f), 'utf8')
       );
-      const { id, expected } = planHead.parse(data);
-      return { id, human: expected.passed, plan: content };
+      const { id, expected, heldOut } = planHead.parse(data);
+      return {
+        id,
+        human: expected.passed,
+        plan: content,
+        heldOut: heldOut === true,
+      };
     });
 }
 
-/** One row per plan: the right answer and the critic's. */
-export async function labelsFor(cases: PlanCase[], judge: Judge) {
-  const rows: { id: string; human: boolean; judge: boolean }[] = [];
-  for (const { id, human, plan } of cases)
-    rows.push({ id, human, judge: await judge(plan) });
+/** One row per plan and run: the right answer and the critic's. */
+export async function labelsFor({
+  cases,
+  judge,
+  runs,
+}: {
+  cases: PlanCase[];
+  judge: Judge;
+  runs: number;
+}) {
+  const rows: LabelRow[] = [];
+  for (const { id, human, plan, heldOut } of cases)
+    for (let run = 1; run <= runs; run++)
+      rows.push({
+        id,
+        run,
+        human,
+        judge: await judge(plan),
+        ...(heldOut && { heldOut: true as const }),
+      });
   return rows;
 }
 
@@ -104,6 +132,21 @@ export const critiqueLocally =
 const THIS_FILE = 'packages/core/scripts/critic-labels.ts';
 const GUARDS = ['packages/core/src/lib/ai/reflexion/providers-env.ts'];
 
+const CALIBRATION = '.ai/judge-calibration.json';
+
+/** Whether the critic was measured with this model. A calibration file that
+ * cannot be read measures nothing. */
+export function isMeasured(root: string, modelId: string): boolean {
+  try {
+    const text = readFileSync(path.join(root, CALIBRATION), 'utf8');
+    return judgeCalibrationSchema
+      .parse(JSON.parse(text))
+      .records.some((r) => r.judgeFile === THIS_FILE && r.modelId === modelId);
+  } catch {
+    return false;
+  }
+}
+
 /** The calibration file with this model's record replaced; others stay. */
 export function withRecord({
   text,
@@ -145,8 +188,14 @@ export async function measureCritic(
 ): Promise<void> {
   const { values } = parseArgs({
     args: argv,
-    options: { model: { type: 'string' } },
+    options: {
+      model: { type: 'string' },
+      runs: { type: 'string', default: '3' },
+    },
   });
+  if (!/^[1-9]\d*$/.test(values.runs))
+    throw new Error('--runs needs a whole number above 0.');
+  const runs = Number(values.runs);
   const chosen = evalModel({
     wanted: values.model,
     cloud: hasKey(JUDGE_MODEL) ? JUDGE_MODEL : undefined,
@@ -156,8 +205,7 @@ export async function measureCritic(
   if (!chosen) return;
   const root = findRepoRoot();
   const labelsFile = `defect-library/critic-labels/${chosen.id.replace(/[^\w.-]+/g, '-')}.jsonl`;
-  const calibrationFile = '.ai/judge-calibration.json';
-  const calibrationPath = path.join(root, calibrationFile);
+  const calibrationPath = path.join(root, CALIBRATION);
   // Built before the first call, so a broken file costs nothing.
   let calibration: string;
   try {
@@ -172,16 +220,22 @@ export async function measureCritic(
     });
   } catch (cause) {
     throw new Error(
-      `${calibrationFile} cannot be read, so no plan was judged. Correct the file, then run this again.`,
+      `${CALIBRATION} cannot be read, so no plan was judged. Correct the file, then run this again.`,
       { cause }
     );
   }
-  const rows = await labelsFor(
-    readPlans(path.join(root, 'defect-library/plans')),
-    chosen.isLocal
-      ? async (plan) => (await critiqueLocally(chosen.id)(plan)).passed
-      : askClaude
+  const cases = readPlans(path.join(root, 'defect-library/plans'));
+  console.log(
+    `${cases.length} plans, ${runs} run${runs === 1 ? '' : 's'}: ${cases.length * runs} calls to ${chosen.id}.` +
+      (chosen.isLocal ? '' : ' This costs money.')
   );
+  const rows = await labelsFor({
+    cases,
+    judge: chosen.isLocal
+      ? async (plan) => (await critiqueLocally(chosen.id)(plan)).passed
+      : askClaude,
+    runs,
+  });
   const labelsPath = path.join(root, labelsFile);
   for (const file of [labelsPath, calibrationPath])
     mkdirSync(path.dirname(file), { recursive: true });
@@ -190,11 +244,15 @@ export async function measureCritic(
     rows.map((row) => `${JSON.stringify(row)}\n`).join('')
   );
   writeFileSync(calibrationPath, calibration);
-  const wrong = rows.filter((r) => r.human !== r.judge).map((r) => r.id);
+  // Wrong once is wrong.
+  const wrong = [
+    ...new Set(rows.filter((r) => r.human !== r.judge).map((r) => r.id)),
+  ];
   console.log(
-    `${chosen.id} is right on ${rows.length - wrong.length} of ${rows.length} plans.` +
+    `${chosen.id} is right on ${cases.length - wrong.length} of ${cases.length} plans.` +
       (wrong.length ? ` Wrong on: ${wrong.join(', ')}.` : '')
   );
+  console.log(`${ratesIn(rows).detail}.`);
 }
 
 if (process.argv[1]?.endsWith('/critic-labels.ts'))
