@@ -470,7 +470,7 @@ const RECORD_INQUIRY_OUTCOME_TOOL: Tool = {
       model: {
         type: 'string',
         description:
-          'The model id you are running as, exactly as your client names it (e.g. claude-sonnet-5-5, gpt-oss:120b)',
+          'The model id you are running as, exactly as your client names it (e.g. claude-sonnet-5-5, qwen4:35b-a3b)',
       },
       agent: { type: 'string', description: 'Name of the agent or editor' },
       outcome: {

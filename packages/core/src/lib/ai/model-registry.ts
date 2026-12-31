@@ -124,7 +124,7 @@ export type ModelLocation = 'local' | 'cloud' | 'unknown';
 
 /**
  * A model server's `name:tag` id, as Ollama and LM Studio write them:
- * `gpt-oss:120b`, `qwen3.5:4b`, `llama3.1:latest`. The tag must hold a letter,
+ * `gpt-finetune:7b`, `qwen3.5:4b`, `llama3.1:latest`. The tag must hold a letter,
  * which keeps out hosted ids that end in a bare revision (`...-v2:0`).
  */
 function isLocalTaggedId(id: string): boolean {
@@ -147,7 +147,7 @@ function isLocalTaggedId(id: string): boolean {
  * SENT and so only trusts LOCAL_MODEL_ENDPOINT + LOCAL_MODEL_NAME. An editor
  * agent reports its own model name to the MCP server, and that server may have
  * no local settings at all, so the shape of the id is used as well. Without
- * this, `gpt-oss:120b` is read as an OpenAI cloud model because of its prefix.
+ * this, `gpt-finetune:7b` is read as an OpenAI cloud model because of its prefix.
  */
 export function modelLocation(
   modelId: string | null | undefined

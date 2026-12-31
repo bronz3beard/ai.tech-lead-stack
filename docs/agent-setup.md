@@ -210,7 +210,7 @@ a confirmation step. byo = your own Anthropic and Gemini API keys, no size limit
 LOCAL MODEL (the local tier): three lines in my settings file describe a model I run myself with Ollama, LM Studio or
 any other server that speaks the OpenAI API. LOCAL_MODEL_ENDPOINT is the server's address ending in /v1 (Ollama:
 http://localhost:11434/v1, LM Studio: http://localhost:1234/v1). LOCAL_MODEL_NAME is the model's exact name with its
-tag, as ollama list prints it (for example gpt-oss:120b); a name that starts with gpt, claude or gemini and doesn't
+tag, as ollama list prints it (for example qwen4:35b-a3b); a name that starts with gpt, claude or gemini and doesn't
 match exactly is sent to that company's cloud instead of my computer. LOCAL_MODEL_CLASS is the model's size: small
 (under 10B parameters), mid (10B to 35B) or large (over 35B). plan_pipeline leaves out skills that need a bigger model
 than that; for example /tls:aristotle needs mid, /tls:ask works on small. LOCAL_MODEL_CONTEXT_TOKENS is

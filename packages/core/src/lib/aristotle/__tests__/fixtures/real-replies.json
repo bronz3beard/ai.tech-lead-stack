@@ -102,8 +102,8 @@
     "reply": "I don't have access to your local files or repository from this conversation. \n\nCould you paste the `dependencies` (and `devDependencies`) section of your `package.json` here?"
   },
   {
-    "id": "gpt-oss:120b/AR-001/run0/reply1",
-    "model": "gpt-oss:120b",
+    "id": "local-model/AR-001/run0/reply1",
+    "model": "local-model",
     "caseId": "AR-001",
     "questions": 3,
     "note": "each numbered item holds two question marks and counts once",

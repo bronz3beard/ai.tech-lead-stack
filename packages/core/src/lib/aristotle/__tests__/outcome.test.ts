@@ -4,7 +4,7 @@ import {
   summarizeInquiry,
 } from '../outcome';
 
-const base = { projectName: 'shop', model: 'gpt-oss:120b', agent: 'cline' };
+const base = { projectName: 'shop', model: 'qwen4:35b-a3b', agent: 'cline' };
 
 describe('RecordInquiryOutcomeSchema', () => {
   it('accepts a verdict on its own', () => {

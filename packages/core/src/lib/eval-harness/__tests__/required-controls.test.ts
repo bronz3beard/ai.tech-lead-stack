@@ -232,7 +232,7 @@ describe('isSmallModel', () => {
       'qwen2.5-14b-instruct',
     ];
     const large = [
-      'gpt-oss:120b',
+      'qwen4:35b-a3b',
       'gemma4:31b',
       'gemini-2.5-flash',
       'minimax-m2',

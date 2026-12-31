@@ -23,7 +23,7 @@ describe('modelLocation', () => {
     }
   );
 
-  it.each(['gpt-oss:120b', 'qwen3.5:4b', 'llama3.1:latest'])(
+  it.each(['gpt-finetune:7b', 'qwen3.5:4b', 'llama3.1:latest'])(
     'reads the tagged id %s as local with no local settings at all',
     (id) => {
       delete process.env.LOCAL_MODEL_NAME;
@@ -39,7 +39,7 @@ describe('modelLocation', () => {
   });
 
   it('reads a model served from a model server cloud tag as cloud', () => {
-    expect(modelLocation('gpt-oss:120b-cloud')).toBe('cloud');
+    expect(modelLocation('gpt-finetune:7b-cloud')).toBe('cloud');
   });
 
   it('does not guess for a hosted id with a bare revision or an unknown name', () => {
