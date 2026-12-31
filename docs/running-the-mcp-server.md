@@ -121,6 +121,24 @@ plus extras:
 > routing/filtering/aggregation → **Path B** (a gateway). All three run the same
 > built artifact underneath.
 
+## Claude Desktop extension
+
+Claude Desktop can install the server from one file, with nothing else on the
+computer: [Easy setup](easy-setup.md). The app runs it on its own Node.js, so
+the Node.js 26 rule for the npm package does not apply to the extension; CI runs
+the built file on Node 20, 22 and 24, on Linux, macOS and Windows. Its settings
+screen becomes the server's environment (`TLS_PACKS`, `TLS_USAGE_LOG`,
+`TECH_LEAD_STACK_URL`, `TECH_LEAD_API_KEY`). An extension and an `init` entry
+for Claude Desktop would list every tool twice: use one.
+
+Each release also has `tls.zip`, a plugin that adds the recruiting, product and
+design commands to the `/` menu (Plugins, Add, Upload plugin). Its commands only
+load skills through the extension, so install that first. A plugin added to a
+claude.ai account also appears in Claude Code, where `init` already gives the
+same commands: switch the plugin off there.
+
+Both are built from [integrations/claude](../integrations/claude/README.md).
+
 ## 🔌 Consuming the MCP server
 
 The MCP server logic is built as a standalone artifact that can be consumed by

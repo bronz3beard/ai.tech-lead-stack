@@ -21,6 +21,13 @@ Developer, `.ai/pm-skills` is Product managers, `.ai/hr-skills` is Recruiting).
 
 ## Adding a pack
 
+**Just ask.** In any app connected to the toolbox, type "add the recruiting
+skills" (or "product manager", or "design"). The agent calls the `add_pack`
+tool, which records the pack. No terminal is needed. If the new commands do not
+show in the menu, restart the app. There is no tool to remove a pack.
+
+### With `init`
+
 At the first install, name the packs you want. The flags combine:
 
 ```bash
@@ -47,6 +54,9 @@ project's folder:
 
 A plain `init` never removes a pack. Your packs are recorded in
 `~/.tech-lead-stack/installed.json`, under `packs`.
+
+Without `init`, the app's own settings can name packs:
+[`TLS_PACKS`](configuration.md#packs-from-the-apps-settings).
 
 ## What a pack changes
 

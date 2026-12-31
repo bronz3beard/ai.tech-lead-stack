@@ -64,8 +64,14 @@ import { fileURLToPath } from 'node:url';
 import './config.js';
 import { repoRoot, settingsError } from './config.js';
 
+import { addPack } from '../install/add-pack.mjs';
 import { refreshInstalledSurfaces } from '../install/refresh.mjs';
 import { packageVersion } from '../install/version.mjs';
+import {
+  handleAddPack,
+  OPTIONAL_PACKS,
+  SERVER_INSTRUCTIONS,
+} from './handlers/packs.js';
 import { copyOldKnowledgeItems } from '../lib/ki/ki-copy.js';
 import { DEFAULT_LIST_LIMIT, KiService, MAX_LIST_LIMIT } from 'knowledge-items';
 import { AlignmentService } from '../lib/skills/alignment-service.js';
@@ -74,6 +80,7 @@ import { setUsageEditor } from '../lib/usage-log.js';
 import { loadSkills } from '../lib/skills/skill-pack.js';
 import { Handlers } from './handlers.js';
 import { serveMode } from './serve-mode.js';
+import { startUpdateCheck } from './update-notice.js';
 import { lastGoodRoots } from './client-roots.js';
 import { agentRepoRoot } from './git-context.js';
 import { finishWork, track } from './in-progress.js';
@@ -140,8 +147,9 @@ const server = new Server(
   },
   {
     capabilities: serveTools
-      ? { tools: { listChanged: true }, prompts: {} }
+      ? { tools: { listChanged: true }, prompts: { listChanged: true } }
       : { prompts: {} },
+    ...(serveTools ? { instructions: SERVER_INSTRUCTIONS } : {}),
   }
 );
 
@@ -712,6 +720,17 @@ const APPLY_PATCH_TOOL: Tool = {
   },
 };
 
+const ADD_PACK_TOOL: Tool = {
+  name: 'add_pack',
+  description:
+    'Turns on an optional skill pack when the user asks for it: hr (recruiting), pm (product managers) or design (design and UI). Its skills then show in the command menu.',
+  inputSchema: {
+    type: 'object',
+    properties: { pack: { type: 'string', enum: [...OPTIONAL_PACKS] } },
+    required: ['pack'],
+  },
+};
+
 /**
  * Handlers: Tool Listing
  */
@@ -736,6 +755,7 @@ if (serveTools)
         CODE_SEARCH_TOOL,
         READ_REGION_TOOL,
         APPLY_PATCH_TOOL,
+        ADD_PACK_TOOL,
       ],
     };
   });
@@ -757,7 +777,20 @@ if (serveTools) {
     }
 
     if (name === 'list_skills') {
-      return await handlers.handleListSkills();
+      const listed = await handlers.handleListSkills();
+      const notice = await updates?.take();
+      if (!notice) return listed;
+      return {
+        ...listed,
+        content: [...listed.content, { type: 'text', text: notice.trim() }],
+      };
+    }
+
+    if (name === 'add_pack') {
+      return await handleAddPack(args, {
+        addPack: (pack) => addPack(pack),
+        onChanged: () => server.sendPromptListChanged(),
+      });
     }
 
     if (name === 'get_skills') {
@@ -870,6 +903,9 @@ async function shutDown() {
   process.exit(0);
 }
 
+/** Set once the server runs; the first `list_skills` answer carries its line. */
+let updates: ReturnType<typeof startUpdateCheck> | undefined;
+
 async function runServer() {
   // The SDK's transport does not react when the client closes the input.
   process.stdin.once('end', shutDown).once('close', shutDown);
@@ -887,6 +923,10 @@ async function runServer() {
   // A prompts-only process sits beside one that serves the tools; that one
   // refreshes the editor files.
   if (!serveTools) return;
+  updates = startUpdateCheck({
+    url: process.env.TLS_UPDATE_URL,
+    version: serverVersion,
+  });
   // Bring the editor files the user installed (/tls:* commands, Cursor and
   // Continue copies) up to this release. After connect, so requests are
   // answered meanwhile; it never throws and logs to stderr only.

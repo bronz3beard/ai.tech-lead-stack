@@ -132,6 +132,23 @@ Ollama). Every skill whose `targets` include `local` then runs on it the usual
 way: `/tls:ask` or `/tls:aristotle` in Claude Code, or by asking for the skill
 by name in other apps.
 
+## Packs from the app's settings
+
+`TLS_PACKS` turns on [packs](packs.md) without running `init`: set it in the
+`env` block of the toolbox's entry in your app, or in your settings file. It is
+a comma list such as `hr,pm`; `name=value` also works, where `true` or `1` is on
+and anything else is off. It only adds packs: one that `init` recorded stays on.
+A name the toolbox does not know is reported on stderr and ignored.
+
+## A newer download
+
+The Claude Desktop extension cannot update itself. While its "Tell me about new
+versions" box is ticked, the server reads the address of the latest download
+from GitHub once per start (`TLS_UPDATE_URL`), and the first `list_skills`
+answer names a newer version and its link. The request sends nothing about you
+or your work. Untick the box, or leave the variable unset, and nothing is
+requested. npm installs do not use it.
+
 ## Local usage log
 
 Off unless you turn it on. Each line records one skill you used: its name, the

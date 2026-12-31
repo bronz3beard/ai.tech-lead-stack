@@ -42,6 +42,13 @@ so "the acquired skill" is this one: the sections below set out its workflow.
 **Phase 2: Sourcing**: Follow the acquired skill's workflow to produce a
 compliance-checked, match-scored sourcing longlist of passive candidates.
 
+## Not connected
+
+If no tool can reach Ashby or LinkedIn, say so first. Ask the user to paste the
+job description, the people already in the pipeline and any profiles to score.
+Without profiles, give copy-ready search strings and the scorecard. Never claim
+a search was run, and never invent a person.
+
 ## 🎯 Verification Gates (Match & Compliance)
 
 ### Phase 0: ATS Discovery (MANDATORY)

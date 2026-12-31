@@ -15,7 +15,11 @@ const READ =
 test('env-documented: every variable the toolbox reads is in .env.example', () => {
   const example = fs.readFileSync(path.join(root, '.env.example'), 'utf8');
   const problems = new Set();
-  for (const file of repoFiles(['packages/core/src', 'scripts']))
+  for (const file of repoFiles([
+    'packages/core/src',
+    'scripts',
+    'integrations',
+  ]))
     if (CODE.test(file) && !SKIPPED.test(file))
       for (const m of fs
         .readFileSync(path.join(root, file), 'utf8')

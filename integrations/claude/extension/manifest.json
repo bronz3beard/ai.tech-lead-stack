@@ -1,0 +1,78 @@
+{
+  "manifest_version": "0.3",
+  "name": "tech-lead-stack",
+  "display_name": "Tech-Lead Stack",
+  "version": "0.0.0",
+  "description": "Step-by-step skills for recruiting, product, design and engineering work.",
+  "long_description": "Adds the Tech-Lead Stack skills to Claude. Ask in plain words, for example \"write a job description\". Tick the boxes for the skills you want.",
+  "license": "MIT",
+  "server": {
+    "type": "node",
+    "entry_point": "start.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/start.mjs"],
+      "env": {
+        "TLS_AUTO_REFRESH": "0",
+        "TLS_PACKS": "hr=${user_config.hr},pm=${user_config.pm},design=${user_config.design}",
+        "TLS_USAGE_LOG": "${user_config.usage_log}",
+        "TECH_LEAD_STACK_URL": "${user_config.metrics_url}",
+        "TECH_LEAD_API_KEY": "${user_config.metrics_token}",
+        "TLS_UPDATE_NOTICE": "${user_config.updates}"
+      }
+    }
+  },
+  "tools_generated": true,
+  "prompts_generated": true,
+  "user_config": {
+    "hr": {
+      "type": "boolean",
+      "title": "Recruiting skills",
+      "description": "Job briefs, job descriptions, sourcing, interviews, shortlists.",
+      "default": false
+    },
+    "pm": {
+      "type": "boolean",
+      "title": "Product manager skills",
+      "description": "Stories, estimates, risks, client updates.",
+      "default": false
+    },
+    "design": {
+      "type": "boolean",
+      "title": "Design skills",
+      "description": "Screen drafts and design system reviews.",
+      "default": false
+    },
+    "usage_log": {
+      "type": "boolean",
+      "title": "Keep a list of the skills I use",
+      "description": "Stays on this computer. It never holds what you typed.",
+      "default": false
+    },
+    "metrics_url": {
+      "type": "string",
+      "title": "Usage server address (optional)",
+      "description": "Only if your team collects usage. Fill in both this and the token, or leave both empty to send nothing.",
+      "default": "",
+      "required": false
+    },
+    "metrics_token": {
+      "type": "string",
+      "title": "Usage server token (optional)",
+      "description": "The token your team gives you for the address above.",
+      "sensitive": true,
+      "default": "",
+      "required": false
+    },
+    "updates": {
+      "type": "boolean",
+      "title": "Tell me about new versions",
+      "description": "Asks GitHub for the newest version when the app starts. Sends nothing about you.",
+      "default": true
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin", "win32"],
+    "runtimes": { "node": ">=20.0.0" }
+  }
+}

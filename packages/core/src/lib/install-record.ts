@@ -21,14 +21,39 @@ export const INSTALL_RECORD_FILE = path.join(
 
 const recordSchema = z.object({ packs: z.array(z.unknown()).optional() });
 
+/** Values that turn a `name=value` entry of TLS_PACKS on. */
+const ON = ['true', '1'];
+
 /**
- * The packs installed on this machine, in the order `packEnum` lists them.
- * Developer is always one of them. With no record (a clone where `init` never
- * ran), an unreadable one, or one written before packs existed, it is the only
- * one. A name this version does not know is ignored.
+ * The packs named by TLS_PACKS, the way an app's start settings pick them when
+ * no `init` ran: a comma list of `name` (on) or `name=value` (on for `true` or
+ * `1`), which is what tick boxes send. A name this version does not know is
+ * reported on stderr and ignored.
+ */
+function packsFromSettings(value: string): Pack[] {
+  return value.split(',').flatMap((entry) => {
+    const [name, state = 'true'] = entry
+      .split('=')
+      .map((part) => part.trim().toLowerCase());
+    if (!name) return [];
+    const pack = packEnum.safeParse(name);
+    if (!pack.success) {
+      console.error(`TLS_PACKS: there is no pack called "${name}"; ignored.`);
+      return [];
+    }
+    return ON.includes(state) ? [pack.data] : [];
+  });
+}
+
+/**
+ * The packs installed on this machine, plus those TLS_PACKS names, in the order
+ * `packEnum` lists them. Developer is always one of them. With no record (a
+ * clone where `init` never ran), an unreadable one, or one written before packs
+ * existed, the record adds none. A name this version does not know is ignored.
  */
 export async function readInstalledPacks(
-  file: string = INSTALL_RECORD_FILE
+  file: string = INSTALL_RECORD_FILE,
+  settings: string = process.env.TLS_PACKS ?? ''
 ): Promise<Pack[]> {
   const text = await readFile(file, 'utf8').catch(() => null);
   let recorded: unknown[] = [];
@@ -37,8 +62,9 @@ export async function readInstalledPacks(
   } catch {
     recorded = [];
   }
+  const named: unknown[] = [...recorded, ...packsFromSettings(settings)];
   return packEnum.options.filter(
-    (pack) => pack === 'developer' || recorded.includes(pack)
+    (pack) => pack === 'developer' || named.includes(pack)
   );
 }
 
@@ -98,7 +124,7 @@ export async function takeUpgradeNote(
           `- ${count} file${count === 1 ? '' : 's'} of the design, product-manager and recruiting skills, and of skills that no longer ship, ${count === 1 ? 'was' : 'were'} removed.`,
         ]
       : []),
-    '- Design, product-manager and recruiting skills are optional packs. Add one with `tech-lead-stack init --design` (design and UI), `tech-lead-stack init --pm` (product managers) or `tech-lead-stack init --hr` (recruiting).',
+    '- Design, product-manager and recruiting skills are optional packs. Add one with `tech-lead-stack init --design` (design and UI), `tech-lead-stack init --pm` (product managers) or `tech-lead-stack init --hr` (recruiting). Or just ask: "add the recruiting skills".',
     ...(note.kept.length > 0
       ? [`- Kept, because you changed them: ${note.kept.join(', ')}.`]
       : []),

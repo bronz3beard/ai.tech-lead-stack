@@ -175,6 +175,23 @@ npm pack ./.tmp/npm-package --pack-destination .tmp
 node scripts/smoke-npm-package.mjs .tmp/tech-lead-stack-<version>.tgz
 ```
 
+## The Claude Desktop download
+
+Each release also builds `tech-lead-stack.mcpb`, the one-file extension for
+Claude Desktop, runs it, and attaches it to the release with the same
+attestation as the other assets. It also zips the Claude plugin, `tls.zip`.
+
+For a release that is not a release candidate, the workflow then copies both
+files to one fixed release tagged `desktop` and sets that release's title to
+`Claude Desktop download v<version>`. The download links in
+[Easy setup](easy-setup.md) point there, so they work while a new version is
+still building. The first run creates the `desktop` release. Do not delete it,
+and if a ruleset limits who may create tags, let the release workflow create
+`desktop`.
+
+To build them locally, see
+[the Claude folder](../integrations/claude/README.md).
+
 ## Verifying a release
 
 Anyone can confirm that a downloaded asset was built by this repository's

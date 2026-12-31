@@ -49,6 +49,8 @@ RULES
 
 STEP 1 - WHO YOU'RE HELPING
 Ask me one question: "How comfortable are you with the terminal: never used it, a little, or every day?"
+If I never used one, ask which app I use. For Claude Desktop on a Mac or Windows, give me the download in EXTENSION (see FACTS),
+tell me to double-click it, tick the skills I want and then ask in plain words, and stop here: run no commands.
 
 STEP 2 - LOOK AROUND
 Run these and tell me, in a short plain list, what they show:
@@ -173,8 +175,17 @@ hook covers reads and shell commands, and Codex's covers shell commands only.
 PACKS: everyone gets the Developer pack (engineering, planning, the dev team, handovers, reports). Three more are
 optional: init --design (design and UI), init --pm (the pm- skills for product managers) and init --hr (the hr- skills
 for recruiting). The flags combine. On a computer that is already set up, init --pm (for example) adds that pack and
-asks nothing. Commands like /tls:pm-progress-translator and /tls:hr-jd-drafter appear only with their pack. In the menu
+asks nothing. In any connected app I can also just ask, for example "add the recruiting skills" (the add_pack tool);
+tell a person who never used a terminal this first. Commands like /tls:pm-progress-translator and /tls:hr-jd-drafter appear only with their pack. In the menu
 each command reads "<category> · <summary>", for example "Planning · A full, step-by-step implementation plan".
+EXTENSION (Claude Desktop only): each release also has tech-lead-stack.mcpb, one file that installs the toolbox in
+Claude Desktop on a Mac or Windows, with no terminal and no Node.js. It is opened by double-click, the packs are tick boxes on its
+settings screen, and no usage data is collected unless a box or the server fields there are filled in. It asks GitHub
+once per start whether a newer download is out, and a box turns that off. It does not add the toolbox to other apps. Do
+not use it together with init for Claude Desktop: every tool would be listed twice. For the recruiting, product and
+design commands in the / menu, the release also has tls.zip, added under Plugins in Claude. It needs the extension. In
+Claude Code, switch that plugin off: init already gives the same commands. The newest one is always at
+https://github.com/bronz3beard/ai.tech-lead-stack/releases/download/desktop/tech-lead-stack.mcpb
 PROFILES (Claude Code only): Claude Code keeps its settings in ~/.claude, or in the folder CLAUDE_CONFIG_DIR names, so
 one computer can have several profiles, for example ~/.claude-work for a work account. init, doctor, uninstall and
 cleanup.sh --global see one profile per run. Run them once without CLAUDE_CONFIG_DIR, and once per other profile with it
@@ -296,6 +307,7 @@ Guides:
 - Handovers, questions and answers: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/handovers-faq.md
 - Gateways: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/mcp-proxy-setup.md
 - All skills: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/skills.md
+- Setting up without a terminal: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/easy-setup.md
 - Settings: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/configuration.md
 - Installing, linking a clone and uninstalling: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/install-and-uninstall.md
 - Claude Code: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/editors/claude-code.md
@@ -318,10 +330,10 @@ install.sh options: `--link`, `--ide`.
 App names for --ide: `claude-code`, `claude-desktop`, `cursor`, `continue`, `gemini`, `cline`, `codex`, `antigravity`.
 Settings: `TECH_LEAD_STACK_URL`, `TECH_LEAD_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`,
 `LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `LOCAL_MODEL_CONTEXT_TOKENS`, `DOWNSTREAM_MCP`, `TLS_SERVE`, `TLS_HANDOVER_STORE`, `TLS_USAGE_LOG`, `TLS_USAGE_LOG_PROJECT`, `TLS_USAGE_LOG_FILE`,
-`KI_HOME`, `TLS_REPO`.
+`KI_HOME`, `TLS_REPO`, `TLS_PACKS` (a comma list of `design`, `pm`, `hr`: packs for an app init did not set up).
 Toolbox tools: `list_skills`, `get_skills`, `verify_mission_alignment`, `list_knowledge_items`,
 `read_knowledge_item`, `create_knowledge_item`, `approve_knowledge_item`, `plan_pipeline`, `record_inquiry_outcome`,
-`reflexion_loop`, `reflexion_resume`, `reflexion_status`, `repo_map`, `discover_stack`,
+`reflexion_loop`, `reflexion_resume`, `reflexion_status`, `add_pack`, `repo_map`, `discover_stack`,
 `code_search`, `read_region`, `apply_patch`.
 Tiers: `local`, `sub-pro`, `sub-max`, `byo`.
 Anything not in this list does not exist. If you think something is missing, send me to

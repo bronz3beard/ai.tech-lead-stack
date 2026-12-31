@@ -42,6 +42,12 @@ so "the acquired skill" is this one: the sections below set out its workflow.
 translate recent ATS pipeline movement into a clear, client-facing recruitment
 status update.
 
+## Not connected
+
+If no tool can reach Ashby, say so first. Ask the user to paste what moved since
+the last update. Give the update as copy-ready text for them to send. Never claim
+it was sent, and never add movement they did not report.
+
 ## 🎯 Verification Gates (Clarity & Impact)
 
 ### Phase 0: ATS Discovery (MANDATORY)

@@ -30,6 +30,15 @@ automated testing.
 > checks your computer, asks what you want help with, sets everything up, and
 > answers your questions afterwards.
 
+## Not a developer? Start here
+
+With the Claude Desktop app on a Mac or Windows computer, you download one file,
+double-click it and tick the skills you want: recruiting, product or design. No
+terminal and nothing else to install.
+**[Easy setup, no terminal](docs/easy-setup.md)**
+
+The rest of this page is for developers.
+
 ## What's in this repository
 
 This repository holds the toolbox, and only the toolbox:
@@ -602,8 +611,9 @@ npx -y tech-lead-stack@latest init
 
 That installs the Developer pack. Add `--design`, `--pm` or `--hr` for the
 design, product manager or recruiting pack, now or later
-([Packs](docs/packs.md)). Add `--usage-log` to keep a list of the skills you
-use, on this computer only; `tech-lead-stack usage` sums it up.
+([Packs](docs/packs.md)), or just ask your assistant to "add the recruiting
+skills". Add `--usage-log` to keep a list of the skills you use, on this
+computer only; `tech-lead-stack usage` sums it up.
 
 Behind a gateway, add the entry that `tech-lead-stack mcp-entry` prints to your
 gateway, then run `init --behind-gateway`: it never edits the gateway, and adds
