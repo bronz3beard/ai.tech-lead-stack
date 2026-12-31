@@ -4,6 +4,13 @@ All notable changes to this project are recorded here. From 1.1.0 on,
 release-please writes each entry from the commit messages on `main` (see
 [docs/releasing.md](docs/releasing.md)); nobody edits this file by hand.
 
+## [3.2.3](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v3.2.2...v3.2.3) (2026-12-31)
+
+
+### Fixed
+
+* **docs:** use qwen4:35b-a3b as the local model example ([#400](https://github.com/bronz3beard/ai.tech-lead-stack/issues/400)) ([d363d3c](https://github.com/bronz3beard/ai.tech-lead-stack/commit/d363d3ce2c705059d9e1785d44d5695475661b24))
+
 ## [3.2.2](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v3.2.1...v3.2.2) (2026-12-30)
 
 
