@@ -11,6 +11,10 @@ The clone installer ([`install.sh`](../../install.sh)) runs `init` from its
 checkout for Claude Code, so both give the same setup. Only
 `install.sh --mcp-name <name>` generates one command file per skill instead.
 
+If the `tls` plugin from your claude.ai account (the Claude Desktop `/` menu)
+appears in Claude Code, switch it off there: `init` already gives the same
+commands.
+
 ## What gets installed, and where
 
 Outside your project, this integration writes only to your home directory, not

@@ -29,12 +29,13 @@ The **MCP Server** serves as the **Intelligence Layer** for your IDE.
 
 - **Skill Discovery**: Skills are not separate MCP tools. `list_skills` lists
   the entries of `.ai/agent-surfaces.json` that belong to the [packs](packs.md)
-  installed on this computer, leaving out skill traces. Each line gives the
-  skill's name, modes, cost, category, pack and audience (and its one-line
-  summary once the skill has one); no folder path is printed. The last line
-  names the command for each pack that is not installed:
-  ``More in packs: `init --design` / `--pm` / `--hr` ``. (When the index is
-  missing, it lists a scan of the skill and workflow folders, without `pm-`
+  turned on for this computer (by `init`, the `TLS_PACKS` setting or the
+  `add_pack` tool), leaving out skill traces. Each line gives the skill's name,
+  modes, cost, category, pack and audience (and its one-line summary once the
+  skill has one); no folder path is printed. When a pack is off, it ends by
+  saying you can just ask for it (`add_pack`), and by naming the command for
+  each: ``More in packs: `init --design` / `--pm` / `--hr` ``. (When the index
+  is missing, it lists a scan of the skill and workflow folders, without `pm-`
   entries.) `get_skills`, the one tool that loads a skill by name, returns any
   skill's content, whichever packs are installed, plus a dependency graph footer
   when the skill is in the graph and the text of the policies it declares.

@@ -94,6 +94,15 @@ npm run format:check && npm run lint
   the menu shows (public, or named by a launcher) needs a summary;
   `npm run generate:registry` refuses one without.
 
+### Add-ons for one vendor's apps
+
+Anything that works in one vendor's app only lives in
+[`integrations/`](integrations), in a folder named after the vendor, and is not
+part of the npm package. If you add, rename or remove a recruiting, product or
+design skill, run `node integrations/claude/scripts/generate-plugin.mjs` and
+commit the result: a test fails while
+[the Claude plugin](integrations/claude/README.md) is out of date.
+
 ## Docs
 
 - When a doc names a file of this repository, link it the first time each `##`

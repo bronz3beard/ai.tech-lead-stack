@@ -10,6 +10,11 @@ Requires Node.js 26 or later.
 
 ## Set it up
 
+Not a developer?
+[Easy setup, no terminal](https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/easy-setup.md)
+has a one-file download for Claude Desktop and steps for other apps. Everyone
+else:
+
 ```bash
 npx -y tech-lead-stack@latest init
 ```

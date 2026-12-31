@@ -10,6 +10,9 @@ as below. (Run in a project, `init` also copies the workflow files into that
 project's `.agents` folder.) `doctor` lists it as
 `Antigravity: hooks only; its MCP entry is added by hand`.
 
+No terminal? [Easy setup](../easy-setup.md#antigravity) has short steps that add
+the server through the app's own settings.
+
 ## The read guard
 
 `init --ide antigravity` adds one hook named `tls-read-guard` to

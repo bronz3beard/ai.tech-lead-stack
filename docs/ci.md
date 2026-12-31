@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-This repository uses **GitHub Actions** to validate (items 1-4 run in
+This repository uses **GitHub Actions** to validate (items 1-4 and 6 run in
 `.github/workflows/ci.yml` on pushes and pull requests to `main`):
 
 1. **Skill Integrity**: Ensures all `.md` files in `.ai/skills/`,
@@ -27,6 +27,10 @@ This repository uses **GitHub Actions** to validate (items 1-4 run in
    Dependabot's pull requests and the release pull request are let through,
    known by their author. The check runs the script from `main`, not from the
    pull request, so a pull request cannot change the check it must pass.
+6. **Desktop extension**: builds the Claude Desktop file once on Linux, as a
+   release does, then runs that file on Linux, macOS and Windows with Node 20,
+   22 and 24 ([`smoke.mjs`](../integrations/claude/extension/smoke.mjs)). The
+   app ships an older Node than this repository builds with.
 
 The pre-commit hook runs the skill check of item 1 on the staged files of the
 same three folders. Script permissions are checked by the hook, not CI:
@@ -189,6 +193,7 @@ tech-lead-stack/
 │   └── workflows/
 │       └── ci.yml (and the other workflows above)
 ├── docs/
+├── integrations/ (add-ons for one vendor's apps)
 ├── packages/
 │   └── core/ (the MCP server and the command line tool)
 ├── scripts/
