@@ -119,16 +119,15 @@ scripts themselves make no network calls on any tier.
 One run each on the synthetic fixture `loop-run-a` (three categories with
 signal), ollama 0.40.19, 2026-12-13. This is a run, not a benchmark.
 
-| Model                             | Class, mode        | Seconds per pass | Valid first try | Items                      |
-| --------------------------------- | ------------------ | ---------------- | --------------- | -------------------------- |
-| `gpt-oss:120b` (`--hidethinking`) | large, full        | 10, 12, 14       | 3 of 3          | 1, 3, 2                    |
-| `gemma4:31b` (`--think=false`)    | mid, full          | 6, 6, 3          | 3 of 3          | 1, 1, 0                    |
-| none                              | small, script-only | –                | –               | 1 rule item, no model text |
+| Model                          | Class, mode        | Seconds per pass | Valid first try | Items                      |
+| ------------------------------ | ------------------ | ---------------- | --------------- | -------------------------- |
+| `gemma4:31b` (`--think=false`) | mid, full          | 6, 6, 3          | 3 of 3          | 1, 1, 0                    |
+| none                           | small, script-only | –                | –               | 1 rule item, no model text |
 
-Before the skill showed the item shape, the same run was valid first try in 1 of
-3 passes on `gpt-oss:120b` and 2 of 3 on `gemma4:31b`: with no candidate in a
-category's digest to copy, both models guessed the field names.
+Before the skill showed the item shape, the same run was valid first try in 2 of
+3 passes on `gemma4:31b`: with no candidate in a category's digest to copy, the
+model guessed the field names.
 
 **Valid is not the same as correct.** The digest holds counts, not the review
-text, yet `gpt-oss:120b` named specific defects and CI commands that are not in
-it. That is why every item goes through your gate.
+text, yet a model named specific defects and CI commands that are not in it.
+That is why every item goes through your gate.

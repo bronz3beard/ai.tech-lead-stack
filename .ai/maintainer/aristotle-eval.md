@@ -73,7 +73,6 @@ conversations, level with the two cloud models tested on the same cases (43 and
 | `claude-sonnet-5-5`            | cloud | 43 of 45                     | 18 of 18                     | not timed            |
 | `inkling-2-mini`, thinking off | local | 34 of 45                     | 15 of 18                     | 4.5                  |
 | `qwen3.8:27b`, thinking off    | local | 33 of 45 (before the fix)    | 14 of 18                     | 6.3                  |
-| `gpt-oss:120b`, default        | local | 9 of 15 (one run, before)    | 4 of 6                       | 5.6                  |
 
 The rest of this section says how those numbers were produced, what else was
 measured, and what they do not prove.
@@ -83,17 +82,16 @@ measured, and what they do not prove.
 **Machine.** Apple M5 Max, 128 GB of memory, macOS 27.2.1, Ollama 0.40.19. Each
 model was loaded with a context of 131,072 tokens.
 
-**Models.** All four were already installed; none was fine-tuned.
+**Models.** All three were already installed; none was fine-tuned.
 
 | Model            | Parameters | Quantization | Size on disk |
 | :--------------- | :--------- | :----------- | :----------- |
 | `gemma4:31b`     | 31.7B      | nvfp4        | 19 GB        |
 | `inkling-2-mini` | 26.4B      | nvfp4        | 20 GB        |
 | `qwen3.8:27b`    | 27.8B      | nvfp4        | 18 GB        |
-| `gpt-oss:120b`   | 116.8B     | MXFP4        | 65 GB        |
 
-Loaded, each of the three smaller models took between 18 GB and 55 GB of memory
-as its context filled; `gpt-oss:120b` took 64 GB.
+Loaded, each of the three models took between 18 GB and 55 GB of memory as its
+context filled.
 
 **The harness.** The model was given the skill file, followed by a note that it
 had no tools. Every run used:
@@ -146,7 +144,7 @@ conversations. The default-thinking runs were made once (15 conversations).
 
 ### Results
 
-#### Round 1: every local model, the skill as it was
+#### Round 1: the local models, the skill as it was
 
 | Model            | Thinking | Passed   | Software | Other subjects | Minutes for 15 cases |
 | :--------------- | :------- | :------- | :------- | :------------- | :------------------- |
@@ -156,7 +154,6 @@ conversations. The default-thinking runs were made once (15 conversations).
 | `gemma4:31b`     | default  | 13 of 15 | 7 of 9   | 6 of 6         | 9.3                  |
 | `inkling-2-mini` | default  | 12 of 15 | 7 of 9   | 5 of 6         | 8.4                  |
 | `qwen3.8:27b`    | default  | 21 of 30 | 12 of 18 | 9 of 12        | 13.7 and 21.2        |
-| `gpt-oss:120b`   | default  | 9 of 15  | 5 of 9   | 4 of 6         | 5.6                  |
 
 The times include the judge's calls to the cloud.
 
@@ -221,9 +218,9 @@ Passes per case, three runs each:
 | AR-014 | 3            | 3                | 3                   | 3                  |
 | AR-015 | 3            | 3                | 3                   | 3                  |
 
-Gemma's one failure was a judge reading of AR-004. `qwen3.8:27b` and
-`gpt-oss:120b` were not run again: they trailed in round 1, and on a re-test of
-AR-005 alone with the new sentence Qwen still failed it three times in three.
+Gemma's one failure was a judge reading of AR-004. `qwen3.8:27b` was not run
+again: it trailed in round 1, and on a re-test of AR-005 alone with the new
+sentence it still failed three times in three.
 
 #### Thinking on or off
 
@@ -309,7 +306,6 @@ The short version and its eval option were removed.
 - **It did not confirm a wrong answer** in 11 attempts.
 - **It is the fastest:** about four minutes for fifteen conversations with
   thinking off.
-- **It is a third the size of `gpt-oss:120b`**, which scored lowest.
 
 ### What these numbers do not show
 

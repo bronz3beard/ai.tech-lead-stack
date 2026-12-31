@@ -61,21 +61,23 @@ This is the author's `ollama ls`, sorted into classes. A size marked "measured"
 was read from the model itself; the others come from the model's name. Confirm
 yours with `ollama show`.
 
-| Model                     | Size             | Class   | Source of the size            |
-| :------------------------ | :--------------- | :------ | :---------------------------- |
-| `qwen3.5:4b`              | about 4B         | `small` | name                          |
-| `gemma4:12b`              | about 12B        | `mid`   | name                          |
-| `inkling-2-mini`          | 26.4B            | `mid`   | measured                      |
-| `qwen3.8:27b`             | 27.8B            | `mid`   | measured                      |
-| `gemma4:31b`              | 31.7B            | `mid`   | measured                      |
-| `qwen3.6:35b-a3b`         | about 35B in all | `mid`   | name (a mixture of experts)   |
-| `gpt-oss:120b`            | 116.8B           | `large` | measured                      |
-| `nomic-embed-text:latest` | n/a              | none    | an embedding model, no skills |
+| Model                          | Size         | Class   | Source of the size              |
+| :----------------------------- | :----------- | :------ | :------------------------------ |
+| `qwen3.5:4b`                   | about 4B     | `small` | name                            |
+| `gemma4:12b`                   | about 12B    | `mid`   | name                            |
+| `inkling-2-mini`               | 26.4B        | `mid`   | measured                        |
+| `qwen3.8:27b`                  | 27.8B        | `mid`   | measured                        |
+| `gemma4:31b`                   | 31.7B        | `mid`   | measured                        |
+| `qwen3.6:35b-a3b`              | 35.5B in all | `large` | measured (a mixture of experts) |
+| `qwen4:35b-a3b`                | 57.2B in all | `large` | measured (a mixture of experts) |
+| `mistral-5-nano:95b-a7b-nvfp4` | 98.5B        | `large` | measured                        |
+| `nomic-embed-text:latest`      | n/a          | none    | an embedding model, no skills   |
 
 Consequences on that machine:
 
-- The only `large` model is `gpt-oss:120b`. The skills with a `large` floor
-  appear only when you serve it.
+- The everyday `large` model is `qwen4:35b-a3b`. Its name says 35B, but
+  `ollama show` counts 57.2B in all. The skills with a `large` floor appear only
+  when you serve a `large` model.
 - The only `small` model is `qwen3.5:4b`. Among the 51 skills in the graph, the
   30 `small` skills are the only ones whose floor it meets.
 - `gemma4:31b` with thinking off is the model the Aristotle test found best for

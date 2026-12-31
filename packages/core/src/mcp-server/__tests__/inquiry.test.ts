@@ -44,7 +44,7 @@ describe('record_inquiry_outcome', () => {
 
     const result = await handlers.handleRecordInquiryOutcome({
       projectName: 'shop',
-      model: 'gpt-oss:120b',
+      model: 'qwen4:35b-a3b',
       agent: 'cline',
       outcome: 'discovered',
     });
@@ -56,7 +56,7 @@ describe('record_inquiry_outcome', () => {
     expect([skill, project, model, agent]).toEqual([
       'aristotle-maieutic-engine',
       'shop',
-      'gpt-oss:120b',
+      'qwen4:35b-a3b',
       'cline',
     ]);
     expect(overrides).toMatchObject({

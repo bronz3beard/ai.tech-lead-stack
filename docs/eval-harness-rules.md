@@ -1439,14 +1439,13 @@ pinned in code (the Aristotle eval and `reflexion-eval.ts`). There is no
 
 **Model passes** on the top five places, with `ollama run` as documented:
 
-| Model          | First try (5 passes) | `merge`          | Retry with `--hidethinking` | `merge`          |
-| -------------- | -------------------- | ---------------- | --------------------------- | ---------------- |
-| `gpt-oss:120b` | 34 s                 | exit 1, 5 failed | 36 s                        | exit 0, 5 merged |
-| `gemma4:31b`   | 123 s                | exit 1, 5 failed | 139 s                       | exit 0, 5 merged |
+| Model        | First try (5 passes) | `merge`          | Retry with `--hidethinking` | `merge`          |
+| ------------ | -------------------- | ---------------- | --------------------------- | ---------------- |
+| `gemma4:31b` | 123 s                | exit 1, 5 failed | 139 s                       | exit 0, 5 merged |
 
-Both are thinking models: `ollama run` wrote `Thinking...` before the JSON, so
+It is a thinking model: `ollama run` wrote `Thinking...` before the JSON, so
 every first answer was not one JSON object and `merge` rejected it. The one
-retry (LR5) passed. For these two models, add `--hidethinking` to the documented
+retry (LR5) passed. For this model, add `--hidethinking` to the documented
 command.
 
 **Determinism and script-only mode.** Two `--model-class small` runs with the

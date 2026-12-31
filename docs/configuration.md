@@ -72,18 +72,18 @@ machine, and no API key or subscription is needed.
 1. Download the model and start the server. With Ollama:
 
    ```bash
-   ollama pull gpt-oss:120b
+   ollama pull qwen4:35b-a3b
    ollama serve          # or open the Ollama app
    ```
 
 2. Add three lines to your settings file: the `.env` at the top of the
    repository if you cloned it, or `~/.tech-lead-stack/.env` if you installed
    with `npx`. None of them is a secret. This example is Ollama serving
-   `gpt-oss:120b`:
+   `qwen4:35b-a3b`:
 
    ```bash
    LOCAL_MODEL_ENDPOINT="http://localhost:11434/v1"
-   LOCAL_MODEL_NAME="gpt-oss:120b"
+   LOCAL_MODEL_NAME="qwen4:35b-a3b"
    LOCAL_MODEL_CLASS="large"
    ```
 
@@ -102,7 +102,7 @@ machine, and no API key or subscription is needed.
 | :---------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `LOCAL_MODEL_ENDPOINT`        | The server's OpenAI-compatible address, ending in `/v1`. Ollama: `http://localhost:11434/v1`. LM Studio: `http://localhost:1234/v1`.                                                                                                                                                                                                                                                                                                                                             |
 | `LOCAL_MODEL_NAME`            | The model's exact name, tag included, as the server lists it (`ollama list`). It must match character for character: a name starting with `gpt`, `claude` or `gemini` that does not match is sent to that company's cloud API instead, and one with a `/` in it that does not match is refused when the part before the `/` is a model family (`gpt/local`) or a vendor the toolbox already knows (`openai/local`); any other vendor name is read as a vendor (`mistral/local`). |
-| `LOCAL_MODEL_CLASS`           | Optional. `small` (under 10B parameters, e.g. `qwen2.5-coder:7b`), `mid` (10B to 35B, e.g. `qwen2.5-coder:32b`) or `large` (over 35B, e.g. `gpt-oss:120b`, `llama3.1:70b`). Any other value, such as `medium`, is an error from `plan_pipeline`.                                                                                                                                                                                                                                 |
+| `LOCAL_MODEL_CLASS`           | Optional. `small` (under 10B parameters, e.g. `qwen2.5-coder:7b`), `mid` (10B to 35B, e.g. `qwen2.5-coder:32b`) or `large` (over 35B, e.g. `qwen4:35b-a3b`, which has 57B in all, or `llama3.1:70b`). Any other value, such as `medium`, is an error from `plan_pipeline`.                                                                                                                                                                                                       |
 | `LOCAL_MODEL_CONTEXT_TOKENS`  | Optional. How many tokens the model reads in one go, for example `64000`: the context size your server runs it with (Ollama: the `CONTEXT` column of `ollama ps`). A reflexion call whose input looks longer stops with an error; the input is never shortened. That is an estimate, about 4 characters per token: scripts such as Chinese need more, so set a lower number. Unset: nothing is refused, and one warning appears when an input is over 4,096 tokens.              |
 | `LOCAL_SKILL_CLASS_OVERRIDES` | Optional. Your own floor for chosen skills, as `skill=class` pairs: `pr-automator=small,planning-expert=mid`. It replaces the shipped `minModelClass` on this machine only, and does nothing while `LOCAL_MODEL_CLASS` is unset. A mistake is an error from `plan_pipeline`. See [Which skills fit your local model](local-model-fit.md#change-it-for-you-only-local_skill_class_overrides).                                                                                     |
 | `REFLEXION_MAX_WALLCLOCK_MS`  | Optional. Time limit in milliseconds for one local reflexion run. No limit when unset.                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -121,7 +121,7 @@ machine, and no API key or subscription is needed.
   [Which skills fit your local model](local-model-fit.md).
 
 Usage records say where a model ran. A name the local server would list
-(`name:tag`, such as `gpt-oss:120b`) and the configured `LOCAL_MODEL_NAME` are
+(`name:tag`, such as `qwen4:35b-a3b`) and the configured `LOCAL_MODEL_NAME` are
 recorded as `local`; every other known model as `cloud`.
 
 ### What they do not do
