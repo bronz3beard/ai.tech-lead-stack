@@ -43,6 +43,12 @@ so "the acquired skill" is this one: the sections below set out its workflow.
 evaluate the applicant against the requisition scorecard and capture
 evidence-backed interview notes.
 
+## Not connected
+
+If no tool can reach Ashby, say so first. Ask the user to paste the resume, the
+scorecard and their interview notes. Give the notes and scores as copy-ready text
+for them to enter. Never claim the candidate's stage was read or changed.
+
 ## 🎯 Verification Gates (Rubric Integrity)
 
 ### Phase 0: ATS Discovery (MANDATORY)

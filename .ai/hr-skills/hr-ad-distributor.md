@@ -43,6 +43,13 @@ so "the acquired skill" is this one: the sections below set out its workflow.
 parity-checked distribution manifest for the approved JD across LinkedIn and
 Ashby.
 
+## Not connected
+
+If no tool can reach Ashby or LinkedIn, say so first. Ask the user to paste the
+approved job description and any live listings. Then give one copy-ready post per
+channel, with the steps to publish it by hand. Never say a job was posted or is
+open: only the user can confirm that.
+
 ## 🎯 Verification Gates (Listing Parity)
 
 ### Phase 0: ATS Discovery (MANDATORY)

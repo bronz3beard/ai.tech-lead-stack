@@ -10,6 +10,14 @@ A skill's use is counted only when it loads through the toolbox's MCP server:
 when you pick a command (the editor asks the server for that prompt) or when an
 agent calls the `get_skills` tool.
 
+## With the Claude Desktop extension
+
+Nothing is collected unless you allow it on the extension's settings screen:
+
+- **Keep a list of the skills I use** turns on level 1.
+- **Usage server address** and **Usage server token** turn on level 2. Your team
+  gives you both. Leave them empty and nothing is sent.
+
 ## Level 1: the local usage log
 
 One line per skill use, kept in a file on your computer. Nothing is sent

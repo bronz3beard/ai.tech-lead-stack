@@ -718,3 +718,112 @@ test('a usage event is on disk when the server stops during the call', async (t)
     /planning-expert/
   );
 });
+
+// A person who is not a developer adds a pack by asking for it.
+test(
+  'add_pack records the pack and shows its commands at once',
+  LIMIT,
+  async (t) => {
+    const home = scratchFolder(t);
+    const notices = [];
+    const server = startServer(
+      t,
+      { HOME: home, TLS_PACKS: '' },
+      { onNotification: (message) => notices.push(message.method) }
+    );
+    await server.initialize();
+    const record = path.join(home, '.tech-lead-stack', 'installed.json');
+    const hrCommands = async () =>
+      (await server.request('prompts/list', {})).prompts.filter((p) =>
+        p.name.startsWith('hr-')
+      ).length;
+    const add = async (pack) =>
+      (
+        await server.request('tools/call', {
+          name: 'add_pack',
+          arguments: { pack },
+        })
+      ).content[0].text;
+    assert.equal(await hrCommands(), 0);
+
+    assert.match(await add('hr'), /Recruiting/);
+    assert.equal(await hrCommands(), 7);
+    assert.ok(notices.includes('notifications/prompts/list_changed'));
+    const saved = JSON.parse(fs.readFileSync(record, 'utf8'));
+    assert.deepEqual(saved.packs, ['developer', 'hr']);
+    // init treats a record with a version as already set up.
+    assert.equal(saved.version, null);
+    assert.equal(saved.surfaces, null);
+
+    assert.match(await add('hr'), /already/);
+    await Promise.all([add('pm'), add('design')]);
+    assert.deepEqual(JSON.parse(fs.readFileSync(record, 'utf8')).packs.sort(), [
+      'design',
+      'developer',
+      'hr',
+      'pm',
+    ]);
+    assert.deepEqual(fs.readdirSync(home), ['.tech-lead-stack']);
+  }
+);
+
+test('add_pack never overwrites a damaged install record', LIMIT, async (t) => {
+  const home = scratchFolder(t);
+  const record = path.join(home, '.tech-lead-stack', 'installed.json');
+  fs.mkdirSync(path.dirname(record), { recursive: true });
+  fs.writeFileSync(record, '{ not json');
+  const server = startServer(t, { HOME: home, TLS_PACKS: '' });
+  await server.initialize();
+  const answer = await server.request('tools/call', {
+    name: 'add_pack',
+    arguments: { pack: 'hr' },
+  });
+  assert.equal(answer.isError, true);
+  assert.equal(fs.readFileSync(record, 'utf8'), '{ not json');
+});
+
+test(
+  'the server tells the app what it is for and how to add a pack',
+  LIMIT,
+  async (t) => {
+    const server = startServer(t, { HOME: scratchFolder(t) });
+    const init = await server.request('initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'mcp-stdio-test', version: '1' },
+    });
+    assert.match(init.instructions ?? '', /list_skills[\s\S]*add_pack/);
+    assert.equal(init.capabilities.prompts.listChanged, true);
+  }
+);
+
+test('the first list of skills names a newer download', LIMIT, async (t) => {
+  const release = {
+    name: 'Claude Desktop download v999.0.0',
+    assets: [
+      {
+        name: 'tech-lead-stack.mcpb',
+        browser_download_url: 'https://example.com/tech-lead-stack.mcpb',
+      },
+    ],
+  };
+  const web = http.createServer((_request, response) =>
+    response.end(JSON.stringify(release))
+  );
+  await new Promise((done) => web.listen(0, '127.0.0.1', done));
+  t.after(() => web.close());
+  const server = startServer(t, {
+    HOME: scratchFolder(t),
+    TLS_UPDATE_URL: `http://127.0.0.1:${web.address().port}/`,
+  });
+  await server.initialize();
+  const list = async () => {
+    const answer = await server.request('tools/call', {
+      name: 'list_skills',
+      arguments: {},
+    });
+    return answer.content.map((part) => part.text).join('\n');
+  };
+  assert.match(await list(), /newer version \(999\.0\.0\)/);
+  assert.doesNotMatch(await list(), /newer version/);
+});

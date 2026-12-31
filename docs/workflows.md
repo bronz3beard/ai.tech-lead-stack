@@ -130,6 +130,10 @@ flowchart LR
 
 ## Human Resources (`.agents/hr-workflows/`)
 
+Most chats have no Ashby or LinkedIn tool. The recruiting skills then say so,
+ask you to paste what they need, and give you text to copy. They do not report a
+job as posted or a message as sent.
+
 | Workflow                       | Description                                       |
 | :----------------------------- | :------------------------------------------------ |
 | **hr-ad-distributor**          | Distributes job ads across channels.              |

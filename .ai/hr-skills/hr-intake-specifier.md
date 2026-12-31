@@ -42,6 +42,13 @@ so "the acquired skill" is this one: the sections below set out its workflow.
 **Phase 2: Intake Drafting**: Follow the acquired skill's workflow to translate
 the client kickoff call into a complete, deduplicated requisition intake brief.
 
+## Not connected
+
+If no tool can reach Ashby, say so first. Ask the user to paste their call notes
+and anything they know about the account's earlier roles. Write the brief from
+that, and mark what could not be checked, such as duplicate open roles. Never
+claim the account record was checked.
+
 ## 🎯 Verification Gates (Requirement Integrity)
 
 ### Phase 0: ATS Discovery (MANDATORY)

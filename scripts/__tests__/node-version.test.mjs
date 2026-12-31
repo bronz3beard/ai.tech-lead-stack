@@ -23,7 +23,12 @@ test('every workflow sets up that Node major', () => {
   const dir = '.github/workflows';
   const wrong = [];
   for (const name of fs.readdirSync(path.join(root, dir))) {
-    const text = read(path.join(dir, name));
+    // One exception: the desktop-extension job runs the built extension on the
+    // older Node that Claude Desktop ships.
+    const text = read(path.join(dir, name)).replaceAll(
+      'node-version: ${{ matrix.app_node }}',
+      ''
+    );
     for (const [, version] of text.matchAll(/node-version:\s*'?([^'\s]+)'?/g))
       if (version !== major) wrong.push(`${name}: ${version}`);
   }

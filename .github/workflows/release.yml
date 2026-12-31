@@ -125,6 +125,16 @@ jobs:
       - name: Smoke-test the npm package
         run: node scripts/smoke-npm-package.mjs "release-assets/tech-lead-stack-$VERSION.tgz"
 
+      # One-file installs for people without a terminal. Their names carry no
+      # version, so the download links in the docs stay the same.
+      - name: Build the Claude Desktop extension
+        run: |
+          node integrations/claude/extension/build.mjs release-assets/tech-lead-stack.mcpb
+          node integrations/claude/extension/smoke.mjs release-assets/tech-lead-stack.mcpb
+
+      - name: Build the Claude command menu
+        run: node integrations/claude/scripts/generate-plugin.mjs --zip release-assets/tls.zip
+
       - name: List release assets
         run: ls -l release-assets
 
@@ -161,6 +171,22 @@ jobs:
             gh release create "$TAG" release-assets/* \
               --verify-tag --title "$TAG" --notes-file release-notes.md "$PRERELEASE_FLAG"
           fi
+
+      # One fixed release always holds the newest files, so a download link never
+      # points at a version that is still building. Not for release candidates.
+      - name: Point the desktop download at this version
+        if: github.event_name == 'push' && env.PRERELEASE == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! gh release view desktop > /dev/null 2>&1; then
+            gh release create desktop --prerelease --target "$GITHUB_SHA" \
+              --title "Claude Desktop download" \
+              --notes "Always the newest Tech-Lead Stack files for Claude Desktop."
+          fi
+          gh release upload desktop release-assets/tech-lead-stack.mcpb release-assets/tls.zip --clobber
+          gh release edit desktop --title "Claude Desktop download v$VERSION"
 
   npm-publish:
     name: Stage on npm

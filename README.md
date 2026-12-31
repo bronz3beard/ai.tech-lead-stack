@@ -30,6 +30,15 @@ automated testing.
 > checks your computer, asks what you want help with, sets everything up, and
 > answers your questions afterwards.
 
+## Not a developer? Start here
+
+With the Claude Desktop app on a Mac or Windows computer, you download one file,
+double-click it and tick the skills you want: recruiting, product or design. No
+terminal and nothing else to install.
+**[Easy setup, no terminal](docs/easy-setup.md)**
+
+The rest of this page is for developers.
+
 ## What's in this repository
 
 This repository holds the toolbox, and only the toolbox:
@@ -85,6 +94,7 @@ arrows are writes to code or to a Git repo.
 ```mermaid
 flowchart LR
   agent(("IDE coding agent"))
+  desktop(("Claude Desktop<br/>one-file extension"))
 
   subgraph core["Core · packages/core"]
     mcp["MCP server"]
@@ -97,6 +107,7 @@ flowchart LR
   handover[("Your handover repo<br/>(private, optional)")]
 
   agent -->|"calls MCP tools"| mcp
+  desktop -->|"calls MCP tools<br/>(no terminal)"| mcp
   agent ==>|"edits"| code
   agent ==>|"continuity records<br/>(close-up 5)"| handover
   mcp ==>|"reads · apply_patch writes"| code
@@ -108,7 +119,7 @@ flowchart LR
   classDef actor fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
   classDef coreNode fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
-  class agent actor
+  class agent,desktop actor
   class mcp,libs coreNode
   class code,ext,metrics,handover extNode
 ```
@@ -126,17 +137,19 @@ decides which directory that command starts in.
 ##### 1. Skills, knowledge items and pipelines
 
 An agent gets a skill only from the server: `list_skills` lists the skills of
-your [packs](docs/packs.md), and `get_skills` loads one by name. The npm package
-carries the skills in one packed file, `.ai/skills.pack`; a clone reads its
-`.ai/skills`, `.ai/pm-skills` and `.ai/hr-skills` folders. The read guard that
-`init` adds to your editors refuses a read or search of skill files on disk, a
-fetch of the toolbox's GitHub sources, and `npm`/`pnpm`/`yarn`/`bun` `pack`,
-`view`, `show`, `info`, `install`, `i` or `add` of the toolbox package or
-repository; `npx`, `bunx` and `pnpm dlx` are allowed. It tells the agent to use
-`get_skills` (see [The read guard](docs/editors/claude-code.md#the-read-guard)).
-With `TLS_USAGE_LOG=1`, each skill loaded, or not found, adds one line to the
-local usage log, `~/.tech-lead-stack/usage.jsonl`, which never leaves your
-computer ([Local usage log](docs/configuration.md#local-usage-log)).
+your [packs](docs/packs.md), and `get_skills` loads one by name. A pack is
+turned on by `init`, by the `TLS_PACKS` setting, or by asking (the `add_pack`
+tool). The npm package carries the skills in one packed file, `.ai/skills.pack`;
+a clone reads its `.ai/skills`, `.ai/pm-skills` and `.ai/hr-skills` folders. The
+read guard that `init` adds to your editors refuses a read or search of skill
+files on disk, a fetch of the toolbox's GitHub sources, and
+`npm`/`pnpm`/`yarn`/`bun` `pack`, `view`, `show`, `info`, `install`, `i` or
+`add` of the toolbox package or repository; `npx`, `bunx` and `pnpm dlx` are
+allowed. It tells the agent to use `get_skills` (see
+[The read guard](docs/editors/claude-code.md#the-read-guard)). With
+`TLS_USAGE_LOG=1`, each skill loaded, or not found, adds one line to the local
+usage log, `~/.tech-lead-stack/usage.jsonl`, which never leaves your computer
+([Local usage log](docs/configuration.md#local-usage-log)).
 
 Workflows, policies and the skill graph come from the toolbox package or its
 checkout. If the server finds a client project above its working directory, it
@@ -184,6 +197,8 @@ flowchart LR
   guard["Read guard<br/>editor hook from init"]
   usagelog[("Local usage log<br/>~/.tech-lead-stack/usage.jsonl<br/>(TLS_USAGE_LOG=1)")]
   editors[("Your installed editor files<br/>and read guard")]
+  record[("Install record<br/>~/.tech-lead-stack/installed.json")]
+  releases[("GitHub releases<br/>(Claude Desktop extension)")]
 
   agent -->|"skill, pipeline,<br/>KI and alignment tools"| mcp
   agent -.->|"reads a skill file or downloads<br/>the toolbox: refused, use get_skills"| guard
@@ -198,6 +213,8 @@ flowchart LR
   mcp -->|"prompts, get_skills, plan_pipeline<br/>and record_inquiry_outcome<br/>record events"| telemetry
   mcp -.->|"one line per skill loaded<br/>or not found"| usagelog
   mcp -.->|"at start: brings them up<br/>to this release"| editors
+  mcp -->|"add_pack writes a pack;<br/>list_skills reads the packs"| record
+  mcp -.->|"at start, only with TLS_UPDATE_URL:<br/>is there a newer download?"| releases
 
   click mcp "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/index.ts"
 
@@ -206,7 +223,7 @@ flowchart LR
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
   class agent,you actor
   class mcp,telemetry,guard coreNode
-  class hooks,own,toolbox,project,kis,usagelog,editors extNode
+  class hooks,own,toolbox,project,kis,usagelog,editors,record,releases extNode
 ```
 
 ##### 2. Code tools
@@ -602,8 +619,9 @@ npx -y tech-lead-stack@latest init
 
 That installs the Developer pack. Add `--design`, `--pm` or `--hr` for the
 design, product manager or recruiting pack, now or later
-([Packs](docs/packs.md)). Add `--usage-log` to keep a list of the skills you
-use, on this computer only; `tech-lead-stack usage` sums it up.
+([Packs](docs/packs.md)), or just ask your assistant to "add the recruiting
+skills". Add `--usage-log` to keep a list of the skills you use, on this
+computer only; `tech-lead-stack usage` sums it up.
 
 Behind a gateway, add the entry that `tech-lead-stack mcp-entry` prints to your
 gateway, then run `init --behind-gateway`: it never edits the gateway, and adds
@@ -680,7 +698,7 @@ linked from a clone alone
 | Antigravity          | `--ide antigravity` | ⚠️ Configured, unverified | Hooks only: `init` sets up the read guard (not confirmed in a session yet); MCP and workflows are registered by hand, and that part is tested. See [Antigravity Setup](docs/editors/antigravity.md). |
 | Claude Code          | `--ide claude-code` | ✅ Tested                 | `/tls:<skill>` slash commands served as MCP prompts (with `init`) plus user-scope MCP. See [Claude Code Setup](docs/editors/claude-code.md#claude-code-setup).                                       |
 | Cline                | `--ide cline`       | ✅ Tested                 | MCP-only. Also reads `AGENTS.md`. See [Cline Setup](docs/editors/cline.md#cline-setup).                                                                                                              |
-| Claude Desktop       | auto-detected       | ⚠️ Configured, unverified | MCP-only. Configured when its config file is found.                                                                                                                                                  |
+| Claude Desktop       | auto-detected       | ⚠️ Configured, unverified | MCP-only. `init` configures it when its config file is found. With no terminal, use the one-file extension instead ([Easy setup](docs/easy-setup.md)); use one, not both.                            |
 | Codex                | `--ide codex`       | ⚠️ Configured, unverified | Hooks only: `init` sets up the read guard; add the MCP entry with `codex mcp add`. See [Codex Setup](docs/editors/codex.md).                                                                         |
 | Continue             | `--ide continue`    | ⚠️ Configured, unverified | Writes `~/.continue/config.yaml` and prompts; not yet smoke-tested end to end.                                                                                                                       |
 | Cursor               | `--ide cursor`      | ⚠️ Configured, unverified | Writes `~/.cursor/skills/` and `~/.cursor/mcp.json`; not yet smoke-tested end to end.                                                                                                                |

@@ -256,6 +256,13 @@ add `--dry-run` to preview both.
 Afterwards, restart your editor so it drops the removed MCP servers, and open a
 new terminal so the removed alias disappears.
 
+### The Claude Desktop extension
+
+The extension is not touched by `lead-clean` or `uninstall`. Remove it in Claude
+Desktop, on the settings screen that lists extensions. Its packs stay recorded
+in `~/.tech-lead-stack/installed.json`; delete that file only if you do not use
+`init` on this computer.
+
 ## Keeping editor files current
 
 Claude Code command files (when an install writes them) and, for

@@ -139,8 +139,11 @@ export class SkillHandlers {
       const missing = packEnum.options
         .filter((pack) => !packs.includes(pack))
         .map((pack, i) => `\`${i === 0 ? 'init ' : ''}--${pack}\``);
+      // The sentence comes first: someone without a terminal can use it.
       const more =
-        missing.length > 0 ? `\nMore in packs: ${missing.join(' / ')}` : '';
+        missing.length > 0
+          ? `\nTo add a pack, just ask, for example "add the recruiting skills" (tool add_pack).\nMore in packs: ${missing.join(' / ')}`
+          : '';
 
       return {
         content: [

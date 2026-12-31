@@ -117,8 +117,8 @@
     "test:gherkin": "node --require ./scripts/__tests__/temp-folder.cjs --test scripts/__tests__/validate-gherkin.test.mjs",
     "test:install": "node --require ./scripts/__tests__/temp-folder.cjs --test scripts/__tests__/install-*.test.mjs",
     "setup-browsers": "npx playwright install chromium",
-    "format": "npx prettier --write \".ai/skills/*.md\" \".ai/hooks/*.md\" \"scripts/*.{js,mjs}\" \"README.md\" \"docs/**/*.md\" \"packages/core/src/**/*.{ts,tsx,mjs,js}\"",
-    "format:check": "npx prettier --check \".ai/skills/*.md\" \".ai/hooks/*.md\" \"scripts/*.{js,mjs}\" \"README.md\" \"docs/**/*.md\" \"packages/core/src/**/*.{ts,tsx,mjs,js}\"",
+    "format": "npx prettier --write \".ai/skills/*.md\" \".ai/hooks/*.md\" \"scripts/*.{js,mjs}\" \"README.md\" \"docs/**/*.md\" \"packages/core/src/**/*.{ts,tsx,mjs,js}\" \"integrations/**/*.{mjs,json}\" \"integrations/*/README.md\"",
+    "format:check": "npx prettier --check \".ai/skills/*.md\" \".ai/hooks/*.md\" \"scripts/*.{js,mjs}\" \"README.md\" \"docs/**/*.md\" \"packages/core/src/**/*.{ts,tsx,mjs,js}\" \"integrations/**/*.{mjs,json}\" \"integrations/*/README.md\"",
     "lint": "npx markdownlint-cli \".ai/skills/*.md\" \".ai/hooks/*.md\"",
     "lint:fix": "npx markdownlint-cli --fix \".ai/skills/*.md\" \".ai/hooks/*.md\" && npm run format",
     "validate:skills": "bash scripts/validate-skills.sh",
@@ -141,7 +141,7 @@
     "eval:skill-loading": "node scripts/eval-skill-loading.mjs",
     "test:cleanup": "node --require ./scripts/__tests__/temp-folder.cjs --test scripts/__tests__/cleanup.test.mjs",
     "test:critic": "node --require ./scripts/__tests__/temp-folder.cjs --test scripts/__tests__/resolve-critic.test.mjs",
-    "test:scripts": "jest --config scripts/jest.config.cjs && node --require ./scripts/__tests__/temp-folder.cjs --test scripts/__tests__/*.test.mjs"
+    "test:scripts": "jest --config scripts/jest.config.cjs && node --require ./scripts/__tests__/temp-folder.cjs --test scripts/__tests__/*.test.mjs integrations/*/tests/*.test.mjs"
   },
   "dependencies": {
     "dotenv": "^18.0.10"
@@ -199,6 +199,9 @@
       "bash scripts/validate-scripts.sh"
     ],
     "scripts/*.{js,mjs}": [
+      "npx prettier --write"
+    ],
+    "integrations/**/*.{mjs,json}": [
       "npx prettier --write"
     ],
     ".ai/hooks/*.md": [
