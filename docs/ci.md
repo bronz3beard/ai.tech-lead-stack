@@ -39,6 +39,104 @@ Other workflows: `control-ladder.yml` (see
 [releasing](releasing.md)), `evaluator-calibration.yml` and
 `reflexion-issue-runner.yml`.
 
+## Skill quality evaluation
+
+The `skill-quality.yml` workflow gives every skill a second kind of feedback:
+whether its instructions are clear and complete enough for an agent to use. It
+is an improvement signal, not another pass/fail gate. A low score does not stop
+a pull request. It records the specific improvements in one reusable GitHub
+issue instead. A broken evaluation is different: if the evaluator cannot produce
+a complete, readable report, CI fails so that the problem is not hidden.
+
+This checks the written skills without calling an AI model. It is useful because
+the ordinary CI checks already verify that skill files have valid structure and
+that the repository's own rules hold. They do not measure whether an instruction
+is discoverable, whether it gives examples, or whether it explains how to handle
+failures. Those are exactly the kind of improvements that can linger without
+breaking a test. The evaluation makes them visible alongside the change and
+keeps a historical record of the remaining work.
+
+### What the workflow does
+
+The repository's skills are single Markdown files with frontmatter tailored to
+this project. The quality evaluator expects a standard skill folder containing
+`SKILL.md`. The workflow therefore makes temporary copies in `.tmp/` and gives
+each copy the standard fields it needs. It preserves the skill name,
+description, instructions, source location, maintainers, and useful category,
+domain, and phase tags. It does not rewrite or remove any of the custom routing
+fields in the source skills. The temporary copies are local working files and
+are not committed.
+
+```mermaid
+flowchart LR
+  source["Source skills<br/>single Markdown files"]
+  adapt["Temporary standard skills<br/>copies in .tmp, sources unchanged"]
+  evaluate["Offline quality evaluation<br/>no model calls or API key"]
+  report["JSON, Markdown, and badge reports<br/>workflow summary and artifacts"]
+  issue{"Skills below the<br/>improvement threshold?"}
+  record["Create or update one<br/>improvement issue on main"]
+  done["No issue needed<br/>the check still does not block"]
+
+  source --> adapt --> evaluate --> report --> issue
+  issue -->|yes, trusted main run| record
+  issue -->|no| done
+  issue -.->|pull request| summary["Show the result in CI<br/>without opening an issue"]
+```
+
+The evaluator runs its offline quality check with version `1.5.0` pinned and
+Python 3.13. It needs no API key and makes no model calls. The command uses a
+minimum score of `0` because that tells the evaluator to produce its report
+without failing on a low score. The repository then applies its own improvement
+threshold in
+[`scripts/process-skill-quality.mjs`](../scripts/process-skill-quality.mjs); the
+default is `70`, and a repository administrator can change it with the
+`SKILL_QUALITY_MIN_SCORE` Actions variable. Keeping these two thresholds
+separate prevents a tool setting from accidentally turning an informational
+report into a merge blocker.
+
+The report processor checks the evaluator version, the report-only setting, the
+skill count, the scores, the scan-completeness result, and the evaluator error
+count. Missing reports, incomplete scans, and evaluator errors fail the
+workflow. Scores below the improvement threshold do not.
+
+Pull requests run the evaluation with read-only repository permissions and
+publish the reports as workflow artifacts. They never create or update issues.
+Only a trusted run on `main`, including a manual run from `main`, can create or
+update the single **Skill quality improvements** issue. That job checks out
+`main` before reading the report processor, so pull-request code cannot supply
+the script that receives issue-write permission. The workflow uses the existing
+`enhancement` label and reopens a matching closed issue when new improvements
+need recording. It does not use `pull_request_target`, which would expose a
+write token to untrusted pull-request code.
+
+The README badge is a snapshot of the latest reviewed evaluation. Its message
+shows the lowest individual skill score and grade, plus the number of skills;
+the JSON report and CI summary show the collection average. The badge reads
+`.github/badges/skill-quality.json` through Shields. Updating that snapshot is a
+normal reviewed documentation change: this workflow does not push to `main` or
+publish to an external badge service. Fresh reports remain available from each
+workflow run.
+
+To run the same evaluation locally, install the pinned evaluator with `uv`, then
+run:
+
+```bash
+node scripts/prepare-skill-quality.mjs
+uv tool run --python 3.13 --from 'skillevaluator==1.5.0' \
+  skillevaluator quality-check .tmp/skill-quality/skills \
+  --min-score 0 --report json,markdown,badge \
+  --output-dir .tmp/skill-quality/reports
+node scripts/process-skill-quality.mjs
+```
+
+The processor writes `.tmp/skill-quality/summary.md` and
+`.tmp/skill-quality/improvement-issue.md`. Set `SKILL_QUALITY_MIN_SCORE` to use
+a different local improvement threshold. The full Tier 1 security evaluation is
+not part of this workflow: the temporary standard skill copies do not preserve
+all of the references needed for a reliable full security scan, so this check
+must not be described as complete security validation. The existing CodeQL and
+OpenSSF workflows remain the security checks.
+
 ## Text guards
 
 `test:scripts` also runs guards that scan the repository's text. Each has an
