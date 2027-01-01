@@ -1,0 +1,190 @@
+name: Skill quality
+
+# A low score records an improvement; it does not fail the pull request.
+# An evaluator error or an unusable report is a real CI failure.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Serialize push and manual runs on main so they cannot update the same
+  # issue at the same time. Pull requests remain isolated by number.
+  group: skill-quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evaluate:
+    name: Evaluate skill quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      needs_issue: ${{ steps.quality.outputs.needs_issue }}
+    steps:
+      - name: Check out the change being evaluated
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: pnpm
+
+      - name: Install the repository dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Set up Python and uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: '3.13'
+          enable-cache: true
+
+      - name: Install the pinned quality evaluator
+        run: uv tool install --python 3.13 'skillevaluator==1.5.0'
+
+      - name: Make temporary standard skill folders
+        run: node scripts/prepare-skill-quality.mjs
+
+      # Zero asks the evaluator to write a report without turning a low score
+      # into a failure. The repository applies its improvement threshold below.
+      - name: Evaluate skill quality without model calls
+        run: >-
+          uv tool run --python 3.13 --from 'skillevaluator==1.5.0'
+          skillevaluator quality-check .tmp/skill-quality/skills
+          --min-score 0 --report json,markdown,badge
+          --output-dir .tmp/skill-quality/reports
+
+      - name: Validate the report and prepare the summary
+        id: quality
+        env:
+          SKILL_QUALITY_MIN_SCORE: ${{ vars.SKILL_QUALITY_MIN_SCORE || '70' }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+        run: >-
+          node scripts/process-skill-quality.mjs
+          .tmp/skill-quality/reports/skillevaluator-quality.json
+          .tmp/skill-quality/summary.md
+          .tmp/skill-quality/improvement-issue.md
+
+      - name: Add the result to the workflow summary
+        run: cat .tmp/skill-quality/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          # The main-branch issue job uses this same artifact for both push and
+          # manual runs. Pull-request artifacts remain separate for debugging.
+          name: skill-quality-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}
+          path: |
+            .tmp/skill-quality/reports/
+            .tmp/skill-quality/summary.md
+            .tmp/skill-quality/improvement-issue.md
+          if-no-files-found: error
+          retention-days: 14
+
+  improvement-issue:
+    name: Record improvements when needed
+    # Only a trusted run on main can write. Pull requests evaluate their own
+    # code with a read-only token and never reach this job. Do not replace this
+    # with pull_request_target: that would run untrusted pull-request code with
+    # issue-write permission.
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main' &&
+      needs.evaluate.outputs.needs_issue == 'true'
+    needs: evaluate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out the trusted main-branch scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+
+      - name: Download the validated main-branch report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: skill-quality-main
+          path: .tmp/skill-quality
+
+      - name: Validate the downloaded report again
+        env:
+          SKILL_QUALITY_MIN_SCORE: ${{ vars.SKILL_QUALITY_MIN_SCORE || '70' }}
+        run: >-
+          node scripts/process-skill-quality.mjs
+          .tmp/skill-quality/reports/skillevaluator-quality.json
+          .tmp/skill-quality/summary.md
+          .tmp/skill-quality/improvement-issue.md
+
+      - name: Create or update one improvement issue
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          ISSUE_BODY_FILE: .tmp/skill-quality/improvement-issue.md
+        with:
+          script: |
+            const fs = require('node:fs');
+            const marker = '<!-- tech-lead-stack-skill-quality -->';
+            const title = 'Skill quality improvements';
+            const body = fs.readFileSync(process.env.ISSUE_BODY_FILE, 'utf8');
+            if (!body.includes(marker)) throw new Error('Issue body has no marker');
+
+            // Paginate instead of inspecting only the first 100 issues. A closed
+            // matching issue is reopened so later findings are not lost.
+            const matches = [];
+            for await (const response of github.paginate.iterator(
+              github.rest.issues.listForRepo,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                state: 'all',
+                per_page: 100,
+              }
+            )) {
+              matches.push(...response.data.filter(
+                (issue) => !issue.pull_request && issue.title === title && issue.body?.includes(marker)
+              ));
+            }
+            if (matches.length > 1) {
+              throw new Error(`Found ${matches.length} matching improvement issues; resolve the duplicates first`);
+            }
+            const existing = matches[0];
+
+            if (existing) {
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                state: 'open',
+                body,
+                labels: [...new Set([...existing.labels.map((label) => label.name), 'enhancement'])],
+              });
+              core.info(`Updated skill quality issue #${existing.number}`);
+            } else {
+              const created = await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ['enhancement'],
+              });
+              core.info(`Created skill quality issue #${created.data.number}`);
+            }

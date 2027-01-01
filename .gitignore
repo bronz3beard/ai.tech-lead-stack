@@ -81,3 +81,8 @@ packages/*/dist/
 # Local-only doc — untracked going forward, must never be re-committed
 /docs/IMPLEMENTATION_PLAYBOOK.md
 /docs/openssf-best-practices.md
+
+# Local only until the owner decides to publish it: the skill, its tools and evals
+*quantify-me*
+# Real people's histories for its eval. Keep this line also after publishing it
+cases.local.mjs
