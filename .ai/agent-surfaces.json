@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-29T16:10:30.487Z",
+  "generatedAt": "2027-01-02T00:04:05.606Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -11,12 +11,20 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Specialized audit for Web Accessibility (A11y).",
-      "audience": ["developer", "designer", "qa"],
+      "audience": [
+        "developer",
+        "designer",
+        "qa"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/accessibility-audit.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Finds accessibility problems",
       "mcpCallable": true,
@@ -31,12 +39,22 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Compare engineering metrics before and after AI entered the codebase, and explain the deltas visually.",
-      "audience": ["developer", "pm", "designer", "qa", "admin"],
+      "audience": [
+        "developer",
+        "pm",
+        "designer",
+        "qa",
+        "admin"
+      ],
       "category": "Reports and product",
       "pack": "developer",
       "workflowPath": ".agents/workflows/ai-impact-baseline.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "report",
       "summary": "Engineering numbers before and after AI arrived in a repo",
       "mcpCallable": true,
@@ -51,12 +69,21 @@
       "domain": "shared",
       "domainKey": "eng",
       "description": "Think a problem through with questions before any code is written.",
-      "audience": ["developer", "pm", "designer", "qa", "admin"],
+      "audience": [
+        "developer",
+        "pm",
+        "designer",
+        "qa",
+        "admin"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/aristotle.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Think a problem through with questions, on any subject",
       "mcpCallable": true,
@@ -71,12 +98,21 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "A Q&A workflow to chat with the Agent about the codebase.",
-      "audience": ["developer", "pm", "designer", "qa", "admin"],
+      "audience": [
+        "developer",
+        "pm",
+        "designer",
+        "qa",
+        "admin"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/ask.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Answers questions about the code; never changes it",
       "mcpCallable": true,
@@ -91,12 +127,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Technical Debt Audit",
-      "audience": ["developer", "pm"],
+      "audience": [
+        "developer",
+        "pm"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/audit-tech-debt.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Lists tech debt and how to pay it down",
       "mcpCallable": true,
@@ -111,12 +154,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Generate Changelog",
-      "audience": ["pm", "developer"],
+      "audience": [
+        "pm",
+        "developer"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/changelog.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Release notes from git history",
       "mcpCallable": true,
@@ -131,12 +181,18 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Clean Code Audit",
-      "audience": ["developer"],
+      "audience": [
+        "developer"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/clean-code-audit.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "SOLID, KISS, DRY review of code",
       "mcpCallable": true,
@@ -151,12 +207,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Pre-PR Quality Gatekeeper Code Review",
-      "audience": ["developer", "qa"],
+      "audience": [
+        "developer",
+        "qa"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/code-review.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "A quick check before you open a PR",
       "mcpCallable": true,
@@ -171,12 +234,20 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Feature Design Assistant",
-      "audience": ["pm", "designer", "developer"],
+      "audience": [
+        "pm",
+        "designer",
+        "developer"
+      ],
       "category": "Planning",
       "pack": "developer",
       "workflowPath": ".agents/workflows/design-requirements-to-architecture.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Turns a vague idea into a technical design",
       "mcpCallable": true,
@@ -191,12 +262,20 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "AI-augmented design review with a 2-iteration guard, sequential memory, and KI persistence.",
-      "audience": ["developer", "designer", "qa"],
+      "audience": [
+        "developer",
+        "designer",
+        "qa"
+      ],
       "category": "Design and UI",
       "pack": "design",
       "workflowPath": ".agents/workflows/design-system-review.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Checks a component against the design system; takes a PR link",
       "mcpCallable": true,
@@ -207,16 +286,23 @@
       "fetchName": "dev-team-orchestrator",
       "skill": "dev-team-orchestrator",
       "cost": "~4000 tokens",
-      "costTokens": 4103,
+      "costTokens": 4102,
       "domain": "eng",
       "domainKey": "eng",
       "description": "[DEV-TEAM · FULL · MCP] The flagship orchestration workflow for an agentic dev team",
-      "audience": ["pm", "developer"],
+      "audience": [
+        "pm",
+        "developer"
+      ],
       "category": "Building with a team of agents",
       "pack": "developer",
       "workflowPath": ".agents/workflows/dev-team.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "orchestrator",
       "summary": "You manage agents building a feature end to end",
       "mcpCallable": true,
@@ -227,7 +313,7 @@
       "fetchName": "dev-team-core",
       "skill": "dev-team-core",
       "cost": "~750 tokens",
-      "costTokens": 743,
+      "costTokens": 757,
       "domain": "eng",
       "domainKey": "eng",
       "description": "The rules the dev-team tiers share. Each tier skill loads it first with get_skills; it is never run on its own.",
@@ -236,9 +322,13 @@
       "pack": "developer",
       "workflowPath": null,
       "surface": "internal",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "policy",
-      "summary": null,
+      "summary": "Shared rules every dev-team tier loads first",
       "mcpCallable": true,
       "ideEligible": false
     },
@@ -251,12 +341,18 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "[DEV-TEAM · LOCAL] Orchestrator for fully offline, single-lane execution.",
-      "audience": ["developer"],
+      "audience": [
+        "developer"
+      ],
       "category": "Building with a team of agents",
       "pack": "developer",
       "workflowPath": ".agents/workflows/dev-team-local.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "orchestrator",
       "summary": "Fully offline, one lane, local models",
       "mcpCallable": true,
@@ -271,12 +367,18 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "[DEV-TEAM · SUB-MAX · NO API KEYS · CROSS-MODEL VERIFY] Subscription-tier ($100/mo) dev team orchestrator workflow (up to 2 lanes, reflexion-loop-sub-max, cross-model verify, visual fidelity gate)",
-      "audience": ["developer"],
+      "audience": [
+        "developer"
+      ],
       "category": "Building with a team of agents",
       "pack": "developer",
       "workflowPath": ".agents/workflows/dev-team-sub-max.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "orchestrator",
       "summary": "$100 subscription: up to two lanes at once",
       "mcpCallable": true,
@@ -291,12 +393,18 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "[DEV-TEAM · SUB-PRO · NO API KEYS · CROSS-MODEL VERIFY] Subscription-tier ($20/mo) dev pair orchestrator workflow (1 lane, no worktrees, builder/checker, cross-model verify, tier ceiling)",
-      "audience": ["developer"],
+      "audience": [
+        "developer"
+      ],
       "category": "Building with a team of agents",
       "pack": "developer",
       "workflowPath": ".agents/workflows/dev-team-sub-pro.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "orchestrator",
       "summary": "$20 subscription: one lane, builder and checker",
       "mcpCallable": true,
@@ -311,12 +419,18 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Find every place in any codebase where AI is used, and which evals and safety checks are missing there. A script discovers the stack, reads TypeScript and JavaScript in full, other languages by SDK rules and provider hosts, ranks the gaps by rules and gives the code or steps for each.",
-      "audience": ["developer"],
+      "audience": [
+        "developer"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/eval-harness.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "report",
       "summary": "Finds AI calls with no tests, evals or guards around them",
       "mcpCallable": true,
@@ -331,12 +445,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Three-Phase Feature Engine (Research -> Plan -> Implement)",
-      "audience": ["pm", "developer"],
+      "audience": [
+        "pm",
+        "developer"
+      ],
       "category": "Building with a team of agents",
       "pack": "developer",
       "workflowPath": ".agents/workflows/feature-orchestrator.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "orchestrator",
       "summary": "Research, then plan, then build one feature",
       "mcpCallable": true,
@@ -351,12 +472,18 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Prepare a handover to another local or cloud agent in your private handover repository; sends nothing",
-      "audience": ["developer"],
+      "audience": [
+        "developer"
+      ],
       "category": "Picking up work again",
       "pack": "developer",
       "workflowPath": ".agents/workflows/handover-prepare.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Writes a handover so another agent can carry on",
       "mcpCallable": true,
@@ -371,12 +498,18 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Receive a handover from another local or cloud agent, verify it against the repository, then resume",
-      "audience": ["developer"],
+      "audience": [
+        "developer"
+      ],
       "category": "Picking up work again",
       "pack": "developer",
       "workflowPath": ".agents/workflows/handover-resume.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Takes a handover, checks it against the repo, carries on",
       "mcpCallable": true,
@@ -387,7 +520,7 @@
       "fetchName": "handovers-guide",
       "skill": "handovers-guide",
       "cost": "~3300 tokens",
-      "costTokens": 3457,
+      "costTokens": 3472,
       "domain": "eng",
       "domainKey": "eng",
       "description": "How handovers work: the private handover repository, its one-time setup, the local-to-cloud and cloud-to-local flows, slice states, what the checks catch, and the commands only the human runs.",
@@ -396,9 +529,12 @@
       "pack": "developer",
       "workflowPath": null,
       "surface": "internal",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "policy",
-      "summary": null,
+      "summary": "How handovers work between local and cloud agents",
       "mcpCallable": true,
       "ideEligible": false
     },
@@ -411,12 +547,17 @@
       "domain": "hiring",
       "domainKey": "hr",
       "description": "Multi-Channel Job Ad Distributor",
-      "audience": ["hr"],
+      "audience": [
+        "hr"
+      ],
       "category": "Recruiting",
       "pack": "hr",
       "workflowPath": ".agents/hr-workflows/hr-ad-distributor.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Posts the job ad to LinkedIn and Ashby",
       "mcpCallable": true,
@@ -431,12 +572,17 @@
       "domain": "hiring",
       "domainKey": "hr",
       "description": "Passive Candidate Sourcer",
-      "audience": ["hr"],
+      "audience": [
+        "hr"
+      ],
       "category": "Recruiting",
       "pack": "hr",
       "workflowPath": ".agents/hr-workflows/hr-candidate-sourcer.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Finds and scores passive candidates",
       "mcpCallable": true,
@@ -451,12 +597,17 @@
       "domain": "hiring",
       "domainKey": "hr",
       "description": "Evidence-Traceable Endorsement Synthesizer",
-      "audience": ["hr"],
+      "audience": [
+        "hr"
+      ],
       "category": "Recruiting",
       "pack": "hr",
       "workflowPath": ".agents/hr-workflows/hr-endorsement-synthesizer.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "A top 3 to 5 shortlist with evidence",
       "mcpCallable": true,
@@ -471,12 +622,17 @@
       "domain": "hiring",
       "domainKey": "hr",
       "description": "Requisition Intake Brief Specifier",
-      "audience": ["hr"],
+      "audience": [
+        "hr"
+      ],
       "category": "Recruiting",
       "pack": "hr",
       "workflowPath": ".agents/hr-workflows/hr-intake-specifier.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "A role brief from a client kickoff call",
       "mcpCallable": true,
@@ -491,12 +647,17 @@
       "domain": "hiring",
       "domainKey": "hr",
       "description": "Structured Interview Evaluator",
-      "audience": ["hr"],
+      "audience": [
+        "hr"
+      ],
       "category": "Recruiting",
       "pack": "hr",
       "workflowPath": ".agents/hr-workflows/hr-interview-auditor.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Scores candidates against the role's scorecard",
       "mcpCallable": true,
@@ -511,12 +672,17 @@
       "domain": "hiring",
       "domainKey": "hr",
       "description": "Inclusive Job Description Drafter",
-      "audience": ["hr"],
+      "audience": [
+        "hr"
+      ],
       "category": "Recruiting",
       "pack": "hr",
       "workflowPath": ".agents/hr-workflows/hr-jd-drafter.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "An inclusive job description",
       "mcpCallable": true,
@@ -531,12 +697,17 @@
       "domain": "hiring",
       "domainKey": "hr",
       "description": "Client-Facing Pipeline Status Translator",
-      "audience": ["hr"],
+      "audience": [
+        "hr"
+      ],
       "category": "Recruiting",
       "pack": "hr",
       "workflowPath": ".agents/hr-workflows/hr-pipeline-translator.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Hiring status updates for the client",
       "mcpCallable": true,
@@ -551,12 +722,22 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Master Setup",
-      "audience": ["developer", "pm", "designer", "qa", "admin"],
+      "audience": [
+        "developer",
+        "pm",
+        "designer",
+        "qa",
+        "admin"
+      ],
       "category": "Setup",
       "pack": "developer",
       "workflowPath": ".agents/workflows/init.md",
       "surface": "internal",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "orchestrator",
       "summary": "Sets up the toolbox and checks your environment",
       "mcpCallable": true,
@@ -567,7 +748,7 @@
       "fetchName": "knowledge-manager",
       "skill": "knowledge-manager",
       "cost": "~850 tokens",
-      "costTokens": 910,
+      "costTokens": 925,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Manage project-specific knowledge items to maintain persistent context and architectural memory.",
@@ -576,9 +757,13 @@
       "pack": "developer",
       "workflowPath": null,
       "surface": "internal",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "policy",
-      "summary": null,
+      "summary": "Capture and retrieve project knowledge items (KIs)",
       "mcpCallable": true,
       "ideEligible": false
     },
@@ -591,12 +776,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Codebase Onboarding Intelligence",
-      "audience": ["developer", "admin"],
+      "audience": [
+        "developer",
+        "admin"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/onboard-dev.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "A ramp-up guide to a new repo",
       "mcpCallable": true,
@@ -607,7 +799,7 @@
       "fetchName": "operational-boundaries",
       "skill": "operational-boundaries",
       "cost": "~1750 tokens",
-      "costTokens": 1678,
+      "costTokens": 1695,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Global behavioral guardrails to prevent agent deviation and context hijacking, and the token-efficiency gates.",
@@ -616,9 +808,12 @@
       "pack": "developer",
       "workflowPath": null,
       "surface": "internal",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "policy",
-      "summary": null,
+      "summary": "Guardrails against agent deviation and context hijacking",
       "mcpCallable": true,
       "ideEligible": false
     },
@@ -631,12 +826,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Implementation & Bug Planning",
-      "audience": ["pm", "developer"],
+      "audience": [
+        "pm",
+        "developer"
+      ],
       "category": "Planning",
       "pack": "developer",
       "workflowPath": ".agents/workflows/plan.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "A full, step-by-step implementation plan",
       "mcpCallable": true,
@@ -651,12 +853,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Ultra-lean strategic planning. Optimized for speed, token efficiency, and rapid MVC delivery.",
-      "audience": ["pm", "developer"],
+      "audience": [
+        "pm",
+        "developer"
+      ],
       "category": "Planning",
       "pack": "developer",
       "workflowPath": ".agents/workflows/plan-quick.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "A short plan for small jobs",
       "mcpCallable": true,
@@ -671,12 +880,17 @@
       "domain": "product",
       "domainKey": "pm",
       "description": "Meeting Note Technical Action-Item Mapper",
-      "audience": ["pm"],
+      "audience": [
+        "pm"
+      ],
       "category": "Product managers",
       "pack": "pm",
       "workflowPath": ".agents/pm-workflows/pm-action-item-mapper.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Turns meeting notes into technical tasks",
       "mcpCallable": true,
@@ -691,12 +905,17 @@
       "domain": "product",
       "domainKey": "pm",
       "description": "Backlog Sufficiency & Logic Auditor",
-      "audience": ["pm"],
+      "audience": [
+        "pm"
+      ],
       "category": "Product managers",
       "pack": "pm",
       "workflowPath": ".agents/pm-workflows/pm-backlog-auditor.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Checks the backlog makes sense",
       "mcpCallable": true,
@@ -711,12 +930,17 @@
       "domain": "product",
       "domainKey": "pm",
       "description": "Pre-Meeting Development Context Summarizer",
-      "audience": ["pm"],
+      "audience": [
+        "pm"
+      ],
       "category": "Product managers",
       "pack": "pm",
       "workflowPath": ".agents/pm-workflows/pm-context-summarizer.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "A plain-English summary of recent work before a meeting",
       "mcpCallable": true,
@@ -731,12 +955,17 @@
       "domain": "product",
       "domainKey": "pm",
       "description": "Historical Complexity & Effort Estimator",
-      "audience": ["pm"],
+      "audience": [
+        "pm"
+      ],
       "category": "Product managers",
       "pack": "pm",
       "workflowPath": ".agents/pm-workflows/pm-effort-estimator.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Estimates effort from the repo's history",
       "mcpCallable": true,
@@ -751,12 +980,17 @@
       "domain": "product",
       "domainKey": "pm",
       "description": "Commit-to-Newsletter Content Summarizer",
-      "audience": ["pm"],
+      "audience": [
+        "pm"
+      ],
       "category": "Product managers",
       "pack": "pm",
       "workflowPath": ".agents/pm-workflows/pm-newsletter-generator.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Product highlights from recent code",
       "mcpCallable": true,
@@ -771,12 +1005,17 @@
       "domain": "product",
       "domainKey": "pm",
       "description": "Client-Facing Technical Progress Translator",
-      "audience": ["pm"],
+      "audience": [
+        "pm"
+      ],
       "category": "Product managers",
       "pack": "pm",
       "workflowPath": ".agents/pm-workflows/pm-progress-translator.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Client update from technical work",
       "mcpCallable": true,
@@ -791,12 +1030,17 @@
       "domain": "product",
       "domainKey": "pm",
       "description": "Code-Based Milestone Risk Detector",
-      "audience": ["pm"],
+      "audience": [
+        "pm"
+      ],
       "category": "Product managers",
       "pack": "pm",
       "workflowPath": ".agents/pm-workflows/pm-risk-detector.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Finds technical risks to a deadline",
       "mcpCallable": true,
@@ -811,12 +1055,17 @@
       "domain": "product",
       "domainKey": "pm",
       "description": "Technical User Story Detail Augmenter",
-      "audience": ["pm"],
+      "audience": [
+        "pm"
+      ],
       "category": "Product managers",
       "pack": "pm",
       "workflowPath": ".agents/pm-workflows/pm-story-augmenter.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Adds technical detail and edge cases to a user story",
       "mcpCallable": true,
@@ -831,12 +1080,17 @@
       "domain": "product",
       "domainKey": "pm",
       "description": "Auto-Draft Technical Task Specifier",
-      "audience": ["pm"],
+      "audience": [
+        "pm"
+      ],
       "category": "Product managers",
       "pack": "pm",
       "workflowPath": ".agents/pm-workflows/pm-task-specifier.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Drafts a technical spec for a new feature",
       "mcpCallable": true,
@@ -851,12 +1105,18 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "PR Automator (with Mandatory Dynamic Template Adherence, Commit History Review, Label Matching, & Draft Mode)",
-      "audience": ["developer"],
+      "audience": [
+        "developer"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/pr-automator.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Opens a pull request with a full description",
       "mcpCallable": true,
@@ -871,12 +1131,18 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Restore a project after a new session, model switch or interruption, from records not memory",
-      "audience": ["developer"],
+      "audience": [
+        "developer"
+      ],
       "category": "Picking up work again",
       "pack": "developer",
       "workflowPath": ".agents/workflows/project-resume.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Restarts work after a new session or model switch",
       "mcpCallable": true,
@@ -891,12 +1157,21 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Report project status from the continuity record and the real repository",
-      "audience": ["developer", "pm", "designer", "qa", "admin"],
+      "audience": [
+        "developer",
+        "pm",
+        "designer",
+        "qa",
+        "admin"
+      ],
       "category": "Picking up work again",
       "pack": "developer",
       "workflowPath": ".agents/workflows/project-status.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "report",
       "summary": "Where a project stands, from its records and the repo",
       "mcpCallable": true,
@@ -911,12 +1186,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Generate a QA handover + universal smoke-test criteria document and deliver it to ClickUp",
-      "audience": ["qa", "developer"],
+      "audience": [
+        "qa",
+        "developer"
+      ],
       "category": "Reports and product",
       "pack": "developer",
       "workflowPath": ".agents/workflows/qa-handover.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "A test handover document, sent to ClickUp",
       "mcpCallable": true,
@@ -931,12 +1213,18 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "[LOOP · DUAL-MODEL · API KEYS] ✨ Special feature — run the two-model self-correcting plan loop (Gemini drafts, Claude grades). Requires GEMINI_API_KEY + ANTHROPIC_API_KEY.",
-      "audience": ["developer"],
+      "audience": [
+        "developer"
+      ],
       "category": "Planning",
       "pack": "developer",
       "workflowPath": ".agents/workflows/reflexion-loop.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "One model writes a plan, another grades it; needs two API keys",
       "mcpCallable": true,
@@ -947,7 +1235,7 @@
       "fetchName": "reflexion-loop-core",
       "skill": "reflexion-loop-core",
       "cost": "~550 tokens",
-      "costTokens": 535,
+      "costTokens": 551,
       "domain": "eng",
       "domainKey": "eng",
       "description": "The rules the subscription loop tiers share. reflexion-loop-sub-max and reflexion-loop-sub-pro load it first with get_skills; it is never run on its own.",
@@ -956,9 +1244,13 @@
       "pack": "developer",
       "workflowPath": null,
       "surface": "internal",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "policy",
-      "summary": null,
+      "summary": "Shared rules the subscription loop tiers load first",
       "mcpCallable": true,
       "ideEligible": false
     },
@@ -971,12 +1263,18 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "[LOOP · LOCAL · SAME-MODEL] Fully offline model loop with same-model sequential self-critique, governed by a token and wall-clock budget.",
-      "audience": ["developer"],
+      "audience": [
+        "developer"
+      ],
       "category": "Planning",
       "pack": "developer",
       "workflowPath": ".agents/workflows/reflexion-loop-local.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Plan-and-grade loop, fully offline with one model",
       "mcpCallable": true,
@@ -991,12 +1289,18 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "[LOOP · SUB-MAX · NO API KEYS · CROSS-MODEL VERIFY] $100/mo tier context-isolated plan hardening loop with multi-vendor cross-model verification.",
-      "audience": ["developer"],
+      "audience": [
+        "developer"
+      ],
       "category": "Planning",
       "pack": "developer",
       "workflowPath": ".agents/workflows/reflexion-loop-sub-max.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Plan-and-grade loop on $100-a-month subscriptions; no API keys",
       "mcpCallable": true,
@@ -1011,12 +1315,18 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "[LOOP · SUB-PRO · NO API KEYS · CROSS-MODEL VERIFY] $20/mo tier context-isolated loop with single-pass cross-model plan check.",
-      "audience": ["developer"],
+      "audience": [
+        "developer"
+      ],
       "category": "Planning",
       "pack": "developer",
       "workflowPath": ".agents/workflows/reflexion-loop-sub-pro.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Plan-and-grade loop on $20-a-month subscriptions; no API keys",
       "mcpCallable": true,
@@ -1031,12 +1341,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Unified Feedback & Regression Fix",
-      "audience": ["developer", "qa"],
+      "audience": [
+        "developer",
+        "qa"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/regression-bug-fix.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Fixes bugs reported by QA or design review",
       "mcpCallable": true,
@@ -1051,12 +1368,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Propose-only retrospective on a finished run; you approve each proposal in your own terminal.",
-      "audience": ["developer", "admin"],
+      "audience": [
+        "developer",
+        "admin"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/retro.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Suggests improvements after a run; you approve each one",
       "mcpCallable": true,
@@ -1071,12 +1395,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "From a roadmap to user stories, slices and a range of delivery dates",
-      "audience": ["pm", "developer"],
+      "audience": [
+        "pm",
+        "developer"
+      ],
       "category": "Planning",
       "pack": "developer",
       "workflowPath": ".agents/workflows/roadmap-delivery-forecast.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "orchestrator",
       "summary": "From a roadmap to user stories, slices and delivery dates",
       "mcpCallable": true,
@@ -1091,12 +1422,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Security Audit",
-      "audience": ["developer", "admin"],
+      "audience": [
+        "developer",
+        "admin"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/security-audit.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Scans agent setups for prompt injection and data leaks",
       "mcpCallable": true,
@@ -1111,12 +1449,22 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Explain the codebase visually with diagrams, terminal mocks, annotated screenshots, or tiny static HTML.",
-      "audience": ["developer", "pm", "designer", "qa", "admin"],
+      "audience": [
+        "developer",
+        "pm",
+        "designer",
+        "qa",
+        "admin"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/show-it.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Explains code with a diagram, terminal mock or screenshot",
       "mcpCallable": true,
@@ -1131,12 +1479,18 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Interactive, explorable diagrams of the codebase using archify (optional, installed separately). Higher token cost; IDE only.",
-      "audience": ["developer"],
+      "audience": [
+        "developer"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/show-it-deep.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Clickable diagrams; needs the separate archify tool",
       "mcpCallable": true,
@@ -1147,16 +1501,24 @@
       "fetchName": "solutioning-facilitator",
       "skill": "solutioning-facilitator",
       "cost": "~4200 tokens",
-      "costTokens": 4191,
+      "costTokens": 4181,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Run a live, multi-role solutioning session on a user story, with a running ledger of options, concerns and decisions.",
-      "audience": ["pm", "designer", "qa", "developer"],
+      "audience": [
+        "pm",
+        "designer",
+        "qa",
+        "developer"
+      ],
       "category": "Planning",
       "pack": "developer",
       "workflowPath": ".agents/workflows/solutioning-facilitator.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Runs a team decision meeting with a running record",
       "mcpCallable": true,
@@ -1171,12 +1533,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Daily Standup Report",
-      "audience": ["developer", "pm", "qa"],
+      "audience": [
+        "developer",
+        "pm",
+        "qa"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/standup-daily-summary.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "report",
       "summary": "Standup report from your recent git work",
       "mcpCallable": true,
@@ -1191,12 +1560,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Product Strategy Audit",
-      "audience": ["developer", "pm"],
+      "audience": [
+        "developer",
+        "pm"
+      ],
       "category": "Reports and product",
       "pack": "developer",
       "workflowPath": ".agents/workflows/strategy-target-evaluation.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Checks a roadmap against business goals",
       "mcpCallable": true,
@@ -1211,12 +1587,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Export Tailwind v3.4 design tokens to Figma (Tokens Studio format)",
-      "audience": ["developer", "designer"],
+      "audience": [
+        "developer",
+        "designer"
+      ],
       "category": "Design and UI",
       "pack": "design",
       "workflowPath": ".agents/workflows/style-logic-exporter.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Exports Tailwind design tokens to Figma",
       "mcpCallable": true,
@@ -1231,12 +1614,20 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "AI-Powered UI Spec Generator",
-      "audience": ["pm", "designer", "developer"],
+      "audience": [
+        "pm",
+        "designer",
+        "developer"
+      ],
       "category": "Design and UI",
       "pack": "design",
       "workflowPath": ".agents/workflows/ui-spec-generator.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Builds a first, unstyled version of a screen from Shadcn parts",
       "mcpCallable": true,
@@ -1247,7 +1638,7 @@
       "fetchName": "user-story-template",
       "skill": "user-story-template",
       "cost": "~1100 tokens",
-      "costTokens": 1069,
+      "costTokens": 1087,
       "domain": "eng",
       "domainKey": "eng",
       "description": "The fixed, tracker-neutral template of a user story and its ten completeness rules. The facilitator renders the story from it, the slicer checks a story against it, and the check-story script applies the rules.",
@@ -1256,9 +1647,11 @@
       "pack": "developer",
       "workflowPath": null,
       "surface": "internal",
-      "modes": ["read-only"],
+      "modes": [
+        "read-only"
+      ],
       "kind": "policy",
-      "summary": null,
+      "summary": "Fixed template and ten completeness rules for a user story",
       "mcpCallable": false,
       "ideEligible": false
     },
@@ -1271,12 +1664,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Visual Smoke Test",
-      "audience": ["developer", "qa"],
+      "audience": [
+        "developer",
+        "qa"
+      ],
       "category": "Everyday engineering",
       "pack": "developer",
       "workflowPath": ".agents/workflows/verify-changes.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Screenshots and smoke-tests a change against the design",
       "mcpCallable": true,
@@ -1291,12 +1691,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Decompose user stories into one checked slice-set of vertical slices",
-      "audience": ["pm", "developer"],
+      "audience": [
+        "pm",
+        "developer"
+      ],
       "category": "Planning",
       "pack": "developer",
       "workflowPath": ".agents/workflows/vertical-slice.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "summary": "Splits user stories into small shippable pieces",
       "mcpCallable": true,
@@ -1307,7 +1714,7 @@
       "fetchName": "vertical-slice-template",
       "skill": "vertical-slice-template",
       "cost": "~1900 tokens",
-      "costTokens": 1877,
+      "costTokens": 1895,
       "domain": "eng",
       "domainKey": "eng",
       "description": "The fixed template of one vertical slice and the layout of a slice-set file. The slicer renders every slice from it and the check-slice script compares every slice against it.",
@@ -1316,9 +1723,11 @@
       "pack": "developer",
       "workflowPath": null,
       "surface": "internal",
-      "modes": ["read-only"],
+      "modes": [
+        "read-only"
+      ],
       "kind": "policy",
-      "summary": null,
+      "summary": "Fixed template for one vertical slice and the slice-set layout",
       "mcpCallable": false,
       "ideEligible": false
     },
@@ -1331,12 +1740,19 @@
       "domain": "eng",
       "domainKey": "eng",
       "description": "Weekly Leadership Status Report (Team-Wide)",
-      "audience": ["pm", "developer"],
+      "audience": [
+        "pm",
+        "developer"
+      ],
       "category": "Reports and product",
       "pack": "developer",
       "workflowPath": ".agents/workflows/weekly-leadership-report.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "report",
       "summary": "Weekly status report from git and ClickUp",
       "mcpCallable": true,
