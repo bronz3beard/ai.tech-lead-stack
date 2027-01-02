@@ -60,10 +60,10 @@ describe('a pack skill: listed with its pack, asked for with get_skills', () => 
   });
   afterAll(() => fs.rm(absent, { recursive: true, force: true }));
 
-  it('list_skills leaves it out while only the Developer pack is installed', async () => {
+  it('list_skills hides internal skills and optional packs, while get_skills still loads them', async () => {
     for (const root of [clone, absent]) {
       const { text } = (await serverAt(root).handleListSkills()).content[0];
-      expect(text).toContain('- user-story-template');
+      expect(text).not.toContain('- user-story-template');
       expect(text).not.toContain(PM);
       expect(text).not.toContain('- ui-spec-generator');
       expect(text).toMatch(
@@ -136,5 +136,15 @@ describe('a pack skill: listed with its pack, asked for with get_skills', () => 
       ...FOUR,
     });
     expect(template.isError).toBe(false);
+  });
+
+  it('get_skills loads an internal skill that list_skills hides', async () => {
+    const result = await serverAt(clone).handleGetSkill('get_skills', {
+      skillName: 'user-story-template',
+      ...FOUR,
+    });
+
+    expect(result.isError).toBe(false);
+    expect(result.content[0].text).toContain('name: user-story-template');
   });
 });

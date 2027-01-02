@@ -5,6 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import type { KiService } from 'knowledge-items';
 import type { FileSystemService } from '../skills/fs-service';
+import { Handlers } from '../../mcp-server/handlers';
 import { SkillHandlers } from '../../mcp-server/handlers/skills';
 import type { Telemetry } from '../../mcp-server/telemetry';
 import { recordUsage, setUsageEditor, usageWritesSettled } from '../usage-log';
@@ -117,12 +118,86 @@ describe('the local usage log', () => {
     );
   });
 
+  it('records one entry per skill in a multi-skill tool call', async () => {
+    const fsService = {
+      readSkill: async (name: string) =>
+        name === 'missing'
+          ? null
+          : {
+              content: `# ${name}`,
+              path: `${name}.md`,
+              fromToolbox: true,
+            },
+      readMaintainerSkill: async () => null,
+      loadGraph: async () => null,
+      loadGraphForSkill: async () => ({
+        nodes: [],
+        edges: [],
+        artifactFlow: [],
+      }),
+      findProjectRoot: async () => null,
+      getRepoRoot: () => home,
+    } as unknown as FileSystemService;
+    const telemetry = {
+      withAnalytics: (...args: unknown[]) => (args[5] as () => unknown)(),
+    } as unknown as Telemetry;
+    const handlers = new Handlers(
+      fsService,
+      telemetry,
+      {} as never,
+      {} as KiService
+    );
+    jest
+      .spyOn(handlers, 'evaluateHooks')
+      .mockImplementation(async (_tool, args) => ({
+        allowed: true,
+        found: {
+          resolvedName: args.skillName as string,
+          skill:
+            args.skillName === 'missing'
+              ? null
+              : {
+                  content: `# ${args.skillName}`,
+                  fromToolbox: true,
+                },
+        },
+      }));
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    setUsageEditor('my-editor');
+    process.env.TLS_USAGE_LOG = '1';
+    try {
+      await handlers.handleGetSkills({
+        names: ['first', 'missing', 'second'],
+        projectName: 'demo',
+        model: 'secret-model',
+        agent: 'secret-agent',
+      });
+      await usageWritesSettled();
+    } finally {
+      delete process.env.TLS_USAGE_LOG;
+    }
+
+    const written = await lines(
+      path.join(home, '.tech-lead-stack/usage.jsonl')
+    );
+    expect(
+      written.map((entry) => [entry.skill, entry.method, entry.outcome])
+    ).toEqual([
+      ['first', 'tools/call', 'loaded'],
+      ['missing', 'tools/call', 'not-found'],
+      ['second', 'tools/call', 'loaded'],
+    ]);
+    expect(JSON.stringify(written)).not.toContain('secret-model');
+    expect(JSON.stringify(written)).not.toContain('secret-agent');
+  });
+
   it('records each skill load with its method and the editor, never its arguments', async () => {
     const fsService = {
       readSkill: async (name: string) =>
         name === 'plan' ? { content: '# plan', path: 'plan.md' } : null,
       readMaintainerSkill: async () => null,
       loadGraph: async () => null,
+      loadGraphForSkill: async () => null,
       findProjectRoot: async () => null,
       getRepoRoot: () => home, // no surface index there: it says so on stderr
     } as unknown as FileSystemService;

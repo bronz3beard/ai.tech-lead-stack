@@ -139,6 +139,31 @@ describe('Telemetry', () => {
       );
     });
 
+    it('keeps source size separate from the final served payload size', async () => {
+      const telemetry = new Telemetry();
+
+      await telemetry.withAnalytics(
+        'planning-expert',
+        'test-project',
+        'claude-code',
+        'claude-code',
+        '~1000 tokens',
+        async () => 'x'.repeat(4000),
+        { sourceTokens: 100 }
+      );
+
+      expect(lastParams()).toEqual(
+        expect.objectContaining({ promptTokens: 1000 })
+      );
+      expect(lastParams().metadata).toEqual(
+        expect.objectContaining({
+          sourceTokens: 100,
+          runtimePayloadTokens: 1000,
+          skillCost: '~1000 tokens',
+        })
+      );
+    });
+
     it('groups calls under the agent-supplied session id when given', async () => {
       const telemetry = new Telemetry();
 

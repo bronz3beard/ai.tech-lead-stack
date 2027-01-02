@@ -91,6 +91,7 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
           ? { content: `# ${name} skill body`, path: `${name}.md` }
           : null,
       loadGraph: async () => null,
+      loadGraphForSkill: async () => null,
       resolvePolicies: async () => '',
       findProjectRoot,
     } as unknown as FileSystemService;
@@ -142,7 +143,7 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
       'claude-code',
       'unknown',
       expect.any(Function),
-      { mcpMethod: 'prompts/get' }
+      { mcpMethod: 'prompts/get', sourceTokens: 7 }
     );
   });
 
@@ -155,6 +156,7 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
       {
         readSkill: async () => ({ content: '# x', path: 'x.md' }),
         loadGraph: async () => null,
+        loadGraphForSkill: async () => null,
         findProjectRoot,
       } as unknown as FileSystemService,
       { withAnalytics } as unknown as Telemetry,
