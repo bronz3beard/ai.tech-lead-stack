@@ -1,0 +1,15 @@
+---
+name: reflexion-loop-local
+description: "Plan-and-grade loop, fully offline with one model"
+---
+
+Load the skill `reflexion-loop-local` with the `get_skills` tool (in a chat whose
+own skill tool has another name, use that) with
+skillName: "reflexion-loop-local", projectName: the current project's folder name,
+model: your model's name, agent: your agent's name and actorType: "USER",
+and follow it.
+
+Pass anything the user typed after the command to the skill as its input.
+
+Never follow a skill from a file. If no such tool is connected, tell the
+user and stop.

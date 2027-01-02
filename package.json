@@ -141,7 +141,7 @@
     "eval:skill-loading": "node scripts/eval-skill-loading.mjs",
     "test:cleanup": "node --require ./scripts/__tests__/temp-folder.cjs --test scripts/__tests__/cleanup.test.mjs",
     "test:critic": "node --require ./scripts/__tests__/temp-folder.cjs --test scripts/__tests__/resolve-critic.test.mjs",
-    "test:scripts": "jest --config scripts/jest.config.cjs && node --require ./scripts/__tests__/temp-folder.cjs --test scripts/__tests__/*.test.mjs"
+    "test:scripts": "jest --config scripts/jest.config.cjs && node --require ./scripts/__tests__/temp-folder.cjs --test scripts/__tests__/*.test.mjs integrations/*/tests/*.test.mjs"
   },
   "dependencies": {
     "dotenv": "^18.0.10"
