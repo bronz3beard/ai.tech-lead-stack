@@ -83,6 +83,7 @@ function buildGraph(skills: Skill[]) {
   const nodes = skills.map((s) => ({
     name: s.name,
     phase: s.phase,
+    ...(s.kind === 'orchestrator' ? { spans: s.spans || [] } : {}),
     kind: s.kind || 'skill',
     domain: s.domain,
     ownership: s.ownership,

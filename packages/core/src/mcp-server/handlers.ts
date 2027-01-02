@@ -6,6 +6,11 @@ import { chooseFolder } from '../lib/code-index/project.js';
 import { Telemetry } from './telemetry.js';
 import type { AskUser } from './ask-user.js';
 import type { ToolCall } from './tool-call.js';
+import {
+  badArguments,
+  readGetSkillArgs,
+  type TextToolResult,
+} from './handlers/get-skill-args.js';
 
 import { AlignmentHandlers } from './handlers/alignment.js';
 import { CodebaseHandlers } from './handlers/codebase.js';
@@ -124,11 +129,75 @@ export class Handlers {
     name: string,
     args: Record<string, unknown>,
     verdict?: GuardVerdict
-  ) {
+  ): Promise<TextToolResult> {
     return this.skillHandlers.handleGetSkill(name, args, {
       found: verdict?.found,
       warnings: verdict?.warnings,
     });
+  }
+
+  /**
+   * Load every requested skill in request order. A guard verdict belongs to one
+   * name, and that exact found text is what the loader serves; a refusal or a
+   * missing skill does not prevent the other names from being answered.
+   */
+  async handleGetSkills(
+    args: Record<string, unknown>,
+    signal?: AbortSignal
+  ): Promise<TextToolResult> {
+    const read = readGetSkillArgs(args);
+    if (read.error !== undefined) return badArguments(read.error);
+
+    const results: { result: TextToolResult; failed: boolean }[] = [];
+    let savedSharedContext = false;
+    for (const file of read.files) {
+      if (signal?.aborted) throw signal.reason;
+      const perSkillArgs = { ...args, skillName: file };
+      let result: TextToolResult;
+      let failed = false;
+      try {
+        const verdict = await this.evaluateHooks(
+          'get_skills',
+          perSkillArgs,
+          signal
+        );
+        if (signal?.aborted) throw signal.reason;
+        if (!verdict.allowed) {
+          result = (verdict.refusalPayload ??
+            badArguments(
+              `Skill "${file}" was refused by a guard.`
+            )) as TextToolResult;
+          failed = true;
+        } else {
+          result = await this.skillHandlers.handleGetSkill(
+            'get_skills',
+            perSkillArgs,
+            {
+              found: verdict.found,
+              warnings: verdict.warnings,
+              saveSharedContext: !savedSharedContext,
+              signal,
+            }
+          );
+          failed = result.isError === true;
+          if (!failed) savedSharedContext = true;
+        }
+      } catch (error) {
+        if (signal?.aborted) throw signal.reason;
+        result = badArguments(
+          `Skill "${file}" could not be loaded: ${error instanceof Error ? error.message : String(error)}`
+        );
+        failed = true;
+      }
+      if (signal?.aborted) throw signal.reason;
+      results.push({ result, failed });
+    }
+
+    if (results.length === 1) return results[0].result;
+    return {
+      content: results.flatMap(({ result }) => result.content),
+      isError: results.some(({ failed }) => failed),
+    };
   }
 
   async handleVerifyMissionAlignment(args: Record<string, unknown>) {

@@ -27,6 +27,8 @@ export interface TelemetryOverrides {
   kind?: TelemetryKind;
   /** Added to the row's metadata beside userName, skillCost and source. */
   metadata?: Record<string, unknown>;
+  /** Measured source-only size, kept separate from the served prompt size. */
+  sourceTokens?: number;
 }
 
 /** The editor (or gateway) on the other end, from the MCP handshake. */
@@ -140,6 +142,8 @@ export class Telemetry implements ITelemetry {
               ...(mcpClient ? { mcpClient } : {}),
               userName,
               skillCost: skillCost || 'unknown',
+              sourceTokens: overrides?.sourceTokens,
+              runtimePayloadTokens: promptTokens,
               source: 'mcp',
             },
             autonomy:

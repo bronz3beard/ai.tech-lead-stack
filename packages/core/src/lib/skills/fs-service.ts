@@ -75,6 +75,10 @@ export class FileSystemService {
   /** Updates the resolved client project root after async discovery at startup. */
   setClientProjectRoot(root: string | null): void {
     this.clientProjectRoot = root;
+    // A policy may have been read from the previous project root. Do not let
+    // that cached copy hide the new project's override (or its absence).
+    this.policyCache.clear();
+    this.graph = null;
   }
 
   /** The tech-lead-stack checkout root, after constructor self-healing. */
@@ -96,6 +100,15 @@ export class FileSystemService {
     if (!this.graph && this.clientProjectRoot)
       this.graph = await this.readGraph(this.clientProjectRoot);
     return this.graph ?? this.loadToolboxGraph();
+  }
+
+  /**
+   * Select the graph by the skill's origin, not by whichever graph happens to
+   * be loaded first. A project graph describes project skills; a toolbox skill
+   * always uses the toolbox graph, even when both graphs contain the same name.
+   */
+  async loadGraphForSkill(fromToolbox: boolean): Promise<any> {
+    return fromToolbox ? this.loadToolboxGraph() : this.loadGraph();
   }
 
   /**
@@ -245,9 +258,19 @@ export class FileSystemService {
   }
 
   /**
-   * Given an array of policy names (from skill frontmatter), resolves and concatenates their contents.
+   * Given an array of policy names (from skill frontmatter), resolves and
+   * concatenates their contents. Client policies are read before toolbox
+   * policies, so a client copy overrides a toolbox copy of the same name.
+   *
+   * `strict` defaults to true: a missing policy is an explicit load error,
+   * rather than a skill being served without rules it declared. Set
+   * `strict: false` only for a caller that deliberately wants warning-only
+   * compatibility behavior.
    */
-  async resolvePolicies(policyNames: string[] | undefined): Promise<string> {
+  async resolvePolicies(
+    policyNames: string[] | undefined,
+    options: { strict?: boolean } = {}
+  ): Promise<string> {
     if (
       !policyNames ||
       !Array.isArray(policyNames) ||
@@ -258,16 +281,23 @@ export class FileSystemService {
 
     const uniquePolicies = [...new Set(policyNames)];
     const contents: string[] = [];
+    const missing: string[] = [];
 
     for (const name of uniquePolicies) {
       const text = await this.readPolicy(name);
       if (text) {
         contents.push(text.trim());
       } else {
-        console.error(
-          `[FileSystemService] Warning: Policy '${name}' not found.`
-        );
+        missing.push(name);
       }
+    }
+
+    if (missing.length > 0) {
+      const message = `Policy${missing.length === 1 ? '' : 's'} not found: ${missing
+        .map((name) => `'${name}'`)
+        .join(', ')}.`;
+      if (options.strict !== false) throw new Error(message);
+      console.error(`[FileSystemService] Warning: ${message}`);
     }
 
     return contents.join('\n\n');
