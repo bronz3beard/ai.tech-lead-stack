@@ -36,8 +36,138 @@ on staged `scripts/*` files.
 Other workflows: `control-ladder.yml` (see
 [the control ladder](control-ladder.md)), `codeql.yml` and `scorecard.yml`
 (security scans), `release-please.yml` and `release.yml` (see
-[releasing](releasing.md)), `evaluator-calibration.yml` and
-`reflexion-issue-runner.yml`.
+[releasing](releasing.md)), `evaluator-calibration.yml`,
+`reflexion-issue-runner.yml` and `skill-quality.yml` (see below).
+
+## Skill quality evaluation
+
+The `skill-quality.yml` workflow gives every skill a second kind of feedback:
+whether its instructions are clear and complete enough for an agent to use. It
+is an improvement signal, not another pass/fail gate. A low score does not stop
+a pull request. It records the specific improvements in one reusable GitHub
+issue instead. A broken evaluation is different: if the evaluator cannot produce
+a complete, readable report, CI fails so that the problem is not hidden.
+
+This checks the written skills without calling an AI model. It is useful because
+the ordinary CI checks already verify that skill files have valid structure and
+that the repository's own rules hold. They do not measure whether an instruction
+is discoverable, whether it gives examples, or whether it explains how to handle
+failures. Those are exactly the kind of improvements that can linger without
+breaking a test. The evaluation makes them visible alongside the change and
+keeps a historical record of the remaining work.
+
+### What the workflow does
+
+The repository's skills are single Markdown files with frontmatter tailored to
+this project. Every source file also starts with `tls-guard` comment lines
+inside its frontmatter; those are agent instructions, not YAML data, so the
+workflow drops them in the temporary copy. The quality evaluator expects a
+standard skill folder containing `SKILL.md`. The workflow therefore makes
+temporary copies in `.tmp/skill-quality/` (gitignored) and gives each copy the
+standard fields it needs. It preserves the skill name, description,
+instructions, source location, maintainers, and useful category, domain, and
+phase tags. It does not rewrite or remove any of the custom routing fields in
+the source skills, and it never moves source Markdown into references. The
+temporary copies are local working files and are not committed.
+
+```mermaid
+flowchart LR
+  source["Source skills<br/>single Markdown files"]
+  adapt["Temporary standard skills<br/>copies in .tmp, sources unchanged"]
+  evaluate["Offline quality evaluation<br/>no model calls or API key"]
+  report["JSON, Markdown, and badge reports<br/>workflow summary and artifacts"]
+  issue{"Medium findings or skills below<br/>the improvement threshold?"}
+  record["Create or update one<br/>improvement issue on main"]
+  badge["Publish the Collection Average<br/>badge JSON on main"]
+  done["No issue needed<br/>the check still does not block"]
+
+  source --> adapt --> evaluate --> report --> issue
+  issue -->|yes, trusted main run| record
+  issue -->|no| done
+  report --> badge
+  issue -.->|pull request| summary["Show the result in CI<br/>without opening an issue"]
+```
+
+The evaluator runs its offline quality check with version `1.5.0` pinned and
+Python 3.13. It needs no API key and makes no model calls. The command uses a
+minimum score of `0` because that tells the evaluator to produce its report
+without failing on a low score. The repository then applies its own improvement
+threshold in
+[`scripts/process-skill-quality.mjs`](../scripts/process-skill-quality.mjs); the
+default is `70`, and a repository administrator can change it with the
+`SKILL_QUALITY_MIN_SCORE` Actions variable. Keeping these two thresholds
+separate prevents a tool setting from accidentally turning an informational
+report into a merge blocker.
+
+The report processor checks the evaluator version, the report-only setting, the
+skill count, the scores, the scan-completeness result, and the evaluator error
+count. Missing reports, incomplete scans, and evaluator errors fail the
+workflow. Scores below the improvement threshold do not.
+
+### Collection Average
+
+The headline number is the **Collection Average**: the arithmetic mean of the
+per-skill `overall_score` values across every evaluated skill, written as an
+explicit percentage with the skill count, for example `79.0% (67 skills)`.
+
+```
+Collection Average = sum(per-skill overall_score) / number of evaluated skills
+```
+
+The evaluator's report also carries a separate `quality.overall_score` field.
+This workflow does **not** use that field for the badge or call it an average;
+[`scripts/process-skill-quality.mjs`](../scripts/process-skill-quality.mjs)
+computes the mean itself from the per-skill scores so the definition is explicit
+and covered by tests. The README badge reads the tracked
+`.github/badges/skill-quality.json` endpoint through Shields and is labelled
+"skill quality collection average".
+
+### Issues and badge publishing
+
+Pull requests run the evaluation with read-only repository permissions and
+publish the reports as workflow artifacts. They never create or update issues
+and never hold write permission.
+
+Only a trusted run on `main` (a push to `main` or a manual dispatch from `main`)
+can create or update the single **Skill quality improvements** issue, and only
+when there is something actionable: at least one medium-severity finding or at
+least one skill below the improvement threshold. The issue lists each medium
+finding with its skill, check, message and suggestion, plus grouped low-severity
+counts per skill. If there are no actionable findings, no new issue is created.
+The workflow uses the existing `enhancement` label and reopens a matching closed
+issue when new improvements need recording. It does not use
+`pull_request_target`, which would expose a write token to untrusted
+pull-request code.
+
+On the same trusted main runs, a separate `publish-badge` job checks out trusted
+`main`, holds `contents:write` only for that job, regenerates the badge JSON
+from the validated report, and commits and pushes it when it changed. This
+refreshes the README endpoint after merge. Main runs are serialized through the
+workflow's concurrency group so two runs cannot publish or update the same issue
+at once.
+
+To run the same evaluation locally, install the pinned evaluator with `uv`, then
+run:
+
+```bash
+node scripts/prepare-skill-quality.mjs
+uv tool run --python 3.13 --from 'skillevaluator==1.5.0' \
+  skillevaluator quality-check .tmp/skill-quality/skills \
+  --min-score 0 --report json,markdown,badge \
+  --output-dir .tmp/skill-quality/reports
+node scripts/process-skill-quality.mjs
+```
+
+The processor writes `.tmp/skill-quality/summary.md`,
+`.tmp/skill-quality/improvement-issue.md` and `.tmp/skill-quality/badge.json`.
+Set `SKILL_QUALITY_MIN_SCORE` to use a different local improvement threshold.
+The full Tier 1 security evaluation is not part of this workflow: the temporary
+standard skill copies do not preserve all of the references needed for a
+reliable full security scan, so this check must not be described as complete
+security validation. Source-quality scores are kept separate from runtime
+payload budgets (the `cost` fields in skill frontmatter); this workflow reads
+only the quality scores. The existing CodeQL and OpenSSF workflows remain the
+security checks.
 
 ## Text guards
 

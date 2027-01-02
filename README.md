@@ -13,6 +13,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/tech-lead-stack)](https://www.npmjs.com/package/tech-lead-stack)
 [![Minified size (gzip)](https://img.shields.io/bundlephobia/minzip/tech-lead-stack)](https://bundlephobia.com/package/tech-lead-stack)
 [![Agent surfaces](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbronz3beard%2Fai.tech-lead-stack%2Fmain%2F.github%2Fbadges%2Fagent-surfaces.json)](docs/skills.md)
+[![Skill quality Collection Average](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbronz3beard%2Fai.tech-lead-stack%2Fmain%2F.github%2Fbadges%2Fskill-quality.json)](docs/ci.md#skill-quality-evaluation)
 [![MCP server](https://img.shields.io/badge/MCP-server-8A2BE2)](docs/running-the-mcp-server.md)
 [![AI setup prompt](https://img.shields.io/badge/AI%20setup-prompt-blueviolet)](docs/agent-setup.md)
 [![Editors](https://img.shields.io/badge/editors-Claude%20Code%20%7C%20Cursor%20%7C%20Antigravity%20%7C%20Cline%20%7C%20Continue%20%7C%20Gemini-blue)](#supported-editors--agents)
@@ -763,23 +764,23 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 
 **Reference**
 
-| Document                                                       | What it covers                                                                                                              |
-| :------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
-| [Available skills](docs/skills.md)                             | The engineering and design skills by lifecycle phase, with the estimated context footprint. Generated from the skill files. |
-| [Workflow catalogue](docs/workflows.md)                        | All engineering, product management and HR workflows.                                                                       |
-| [Usage metrics](docs/usage-metrics.md)                         | Counting the skills you use at three levels, each off until you turn it on.                                                 |
-| [Knowledge items](docs/knowledge-items.md)                     | Notes agents save and read back in later sessions, kept in one folder for every project (`KI_HOME`).                        |
-| [The Aristotle skill](.ai/skills/aristotle-maieutic-engine.md) | The Socratic tutor for any subject: its rules, hint ladder and templates. "Maieutic" is said "may-YOO-tik".                 |
-| [Which skills fit your local model](docs/local-model-fit.md)   | What each skill's `minModelClass` floor means, which skills need a bigger model, and how to change a floor.                 |
-| [Visual explanations](docs/visual-explanations.md)             | `show-it` and `show-it-deep`: which to use, what each costs, and setting up archify.                                        |
-| [Handovers and resuming work](docs/handovers.md)               | Switching between local and cloud agents or models mid-slice, and the private handover repository.                          |
-| [Handovers Q&A](docs/handovers-faq.md)                         | Why and when to use handovers, what travels, how records are checked, and what can go wrong.                                |
-| [Methodology](docs/methodology.md)                             | The four pillars, skill handoffs, policies, execution targets, analytics and the Reflexion loop.                            |
-| [Architecture](docs/architecture.md)                           | How RTK and the MCP server fit together, and how skills are discovered.                                                     |
-| [CI/CD](docs/ci.md)                                            | What CI validates, and a fix for the "profile locked" browser error.                                                        |
-| [The control ladder](docs/control-ladder.md)                   | The rungs file: how a rung is proposed, activated and retired, and what CI enforces.                                        |
-| [Retro](docs/retro.md)                                         | The propose-only retrospective: what it reads, the modes, and the approval gate in your terminal.                           |
-| [Resources](docs/resources.md)                                 | Methodology sources, tooling and editor documentation.                                                                      |
+| Document                                                       | What it covers                                                                                                                 |
+| :------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
+| [Available skills](docs/skills.md)                             | The engineering and design skills by lifecycle phase, with the estimated context footprint. Generated from the skill files.    |
+| [Workflow catalogue](docs/workflows.md)                        | All engineering, product management and HR workflows.                                                                          |
+| [Usage metrics](docs/usage-metrics.md)                         | Counting the skills you use at three levels, each off until you turn it on.                                                    |
+| [Knowledge items](docs/knowledge-items.md)                     | Notes agents save and read back in later sessions, kept in one folder for every project (`KI_HOME`).                           |
+| [The Aristotle skill](.ai/skills/aristotle-maieutic-engine.md) | The Socratic tutor for any subject: its rules, hint ladder and templates. "Maieutic" is said "may-YOO-tik".                    |
+| [Which skills fit your local model](docs/local-model-fit.md)   | What each skill's `minModelClass` floor means, which skills need a bigger model, and how to change a floor.                    |
+| [Visual explanations](docs/visual-explanations.md)             | `show-it` and `show-it-deep`: which to use, what each costs, and setting up archify.                                           |
+| [Handovers and resuming work](docs/handovers.md)               | Switching between local and cloud agents or models mid-slice, and the private handover repository.                             |
+| [Handovers Q&A](docs/handovers-faq.md)                         | Why and when to use handovers, what travels, how records are checked, and what can go wrong.                                   |
+| [Methodology](docs/methodology.md)                             | The four pillars, skill handoffs, policies, execution targets, analytics and the Reflexion loop.                               |
+| [Architecture](docs/architecture.md)                           | How RTK and the MCP server fit together, and how skills are discovered.                                                        |
+| [CI/CD](docs/ci.md)                                            | What CI validates, the non-blocking skill quality Collection Average report, and a fix for the "profile locked" browser error. |
+| [The control ladder](docs/control-ladder.md)                   | The rungs file: how a rung is proposed, activated and retired, and what CI enforces.                                           |
+| [Retro](docs/retro.md)                                         | The propose-only retrospective: what it reads, the modes, and the approval gate in your terminal.                              |
+| [Resources](docs/resources.md)                                 | Methodology sources, tooling and editor documentation.                                                                         |
 
 **Guides, designs and decisions**
 
