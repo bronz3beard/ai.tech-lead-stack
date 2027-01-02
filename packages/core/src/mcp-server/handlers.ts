@@ -148,10 +148,14 @@ export class Handlers {
     const read = readGetSkillArgs(args);
     if (read.error !== undefined) return badArguments(read.error);
 
+    // The SDK aborts the request when its connection closes. A single skill
+    // that already started must finish and record its usage event; a
+    // multi-skill call stops before starting another skill.
+    const multiple = read.files.length > 1;
     const results: { result: TextToolResult; failed: boolean }[] = [];
     let savedSharedContext = false;
     for (const file of read.files) {
-      if (signal?.aborted) throw signal.reason;
+      if (multiple && signal?.aborted) throw signal.reason;
       const perSkillArgs = { ...args, skillName: file };
       let result: TextToolResult;
       let failed = false;
@@ -161,7 +165,7 @@ export class Handlers {
           perSkillArgs,
           signal
         );
-        if (signal?.aborted) throw signal.reason;
+        if (multiple && signal?.aborted) throw signal.reason;
         if (!verdict.allowed) {
           result = (verdict.refusalPayload ??
             badArguments(
@@ -176,20 +180,20 @@ export class Handlers {
               found: verdict.found,
               warnings: verdict.warnings,
               saveSharedContext: !savedSharedContext,
-              signal,
+              signal: multiple ? signal : undefined,
             }
           );
           failed = result.isError === true;
           if (!failed) savedSharedContext = true;
         }
       } catch (error) {
-        if (signal?.aborted) throw signal.reason;
+        if (multiple && signal?.aborted) throw signal.reason;
         result = badArguments(
           `Skill "${file}" could not be loaded: ${error instanceof Error ? error.message : String(error)}`
         );
         failed = true;
       }
-      if (signal?.aborted) throw signal.reason;
+      if (multiple && signal?.aborted) throw signal.reason;
       results.push({ result, failed });
     }
 

@@ -26,6 +26,10 @@ describe('check-agent-setup', () => {
     assert.deepEqual(findProblems(prompt, facts), []);
   });
 
+  test('finds tools registered outside the server entry point', () => {
+    assert.ok(facts.tools.includes('get_skills'));
+  });
+
   test('reads every ALLOWED list', () => {
     const allowed = parseAllowed(prompt);
     assert.ok(allowed['Toolbox tools'].includes('get_skills'));
