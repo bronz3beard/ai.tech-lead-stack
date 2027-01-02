@@ -3,6 +3,8 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: handovers-guide). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: handovers-guide
+summary: How handovers work between local and cloud agents
+
 description: >
   How handovers work: the private handover repository, its one-time setup, the
   local-to-cloud and cloud-to-local flows, slice states, what the checks catch,

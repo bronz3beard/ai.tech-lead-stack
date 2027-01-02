@@ -6,7 +6,7 @@ name: project-status
 summary: Where a project stands, from its records and the repo
 description: >
   Accurate project status from records and evidence, never from conversation
-  memory. Reads the work item's continuity record in your private handover
+  memory. Reads the work item's continuity record in the private handover
   repository, compares it with the real repository, and cross-checks ClickUp and
   the dev-team lane files when they exist. Reports goal, milestone, current
   slice, completed and remaining work, evidence freshness, blockers, open human

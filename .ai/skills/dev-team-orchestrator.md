@@ -6,10 +6,9 @@ name: dev-team-orchestrator
 summary: You manage agents building a feature end to end
 description: >
   [DEV-TEAM · FULL · MCP] The flagship orchestration skill: an agent-agnostic
-  "dev team" you manage as a technical product manager. Sizes the crew to the
-  task, runs multiple task lanes in parallel without collision, interviews the
-  human only at gates, and drafts an issue for your repo when the team
-  struggles.
+  "dev team" managed as a technical product manager. Sizes the crew to the task,
+  runs multiple task lanes in parallel without collision, interviews the human
+  only at gates, and drafts an issue for the repo when the team struggles.
 cost: ~4000 tokens
 modes: [read-only, write, mcp]
 surface: public

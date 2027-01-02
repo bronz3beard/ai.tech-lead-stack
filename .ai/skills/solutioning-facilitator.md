@@ -5,13 +5,12 @@
 name: solutioning-facilitator
 summary: Runs a team decision meeting with a running record
 description: >
-  Facilitates a live, multi-role "solutioning" session (PM, Design, QA,
-  Frontend, Backend) for when a team discovers mid-flight that a feature is
-  missing something and needs to propose, compare, and converge on a fix. Runs
-  inside a code-connected agent (an IDE or CLI agent), anchors the session on a
-  real user story/task, and keeps a precise, always-current running memory of
-  every option, objection, spike, and decision so nothing is lost or
-  re-litigated.
+  Runs a live, multi-role solutioning session (PM, Design, QA, Frontend,
+  Backend) when a team finds mid-flight that a feature is missing something and
+  needs to propose, compare, and converge on a fix. Runs inside a code-connected
+  agent (an IDE or CLI agent), anchors the session on a real user story or task,
+  and keeps a running record of every option, objection, spike, and decision so
+  nothing is lost or re-litigated.
 cost: ~4200 tokens
 modes: [read-only, mcp]
 surface: public

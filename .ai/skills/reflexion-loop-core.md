@@ -3,6 +3,8 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: reflexion-loop-core). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: reflexion-loop-core
+summary: Shared rules the subscription loop tiers load first
+
 description: >
   The rules the subscription loop tiers share. reflexion-loop-sub-max and
   reflexion-loop-sub-pro load it first with get_skills; it is never run on its
