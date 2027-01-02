@@ -1,0 +1,8 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mistral-vibe",
+  "version": "3.2.2",
+  "description": "Tech-Lead Stack toolbox skills for Mistral Vibe. Each slash command loads its skill through the toolbox MCP server's get_skills tool.",
+  "license": "MIT",
+  "keywords": ["tech-lead-stack", "skills", "mcp"]
+}
