@@ -79,6 +79,7 @@ import { agentRepoRoot } from './git-context.js';
 import { finishWork, track } from './in-progress.js';
 import { setClientRoots, setMcpClient, Telemetry } from './telemetry.js';
 import { type ToolCall, toolCall } from './tool-call.js';
+import { GET_SKILLS_TOOL, runGetSkillsToolCall } from './get-skills-tool.js';
 
 // Initialize Services
 const telemetry = new Telemetry();
@@ -217,73 +218,6 @@ const LIST_SKILLS_TOOL: Tool = {
   description:
     'MANDATORY START: Lists ALL available Tech-Lead Stack architecture skills and workflows.',
   inputSchema: { type: 'object', properties: {} },
-};
-
-/**
- * Allows the system to read the instructions for one or more specific skills.
- * This teaches the system exactly how to perform a specialized task or workflow.
- */
-const GET_SKILLS_TOOL: Tool = {
-  name: 'get_skills',
-  description: 'Reads the content of one or more skill markdown files.',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      skillName: { type: 'string' },
-      mode: {
-        type: 'string',
-        description: "'auto' | 'interview' (default 'interview')",
-      },
-      budget: {
-        type: 'object',
-        properties: {
-          maxCostUsd: { type: 'number' },
-          maxTotalTokens: { type: 'number' },
-        },
-      },
-      projectName: { type: 'string' },
-      model: { type: 'string' },
-      agent: { type: 'string' },
-      loopRunId: {
-        type: 'string',
-        description: 'Optional: ID of the loop run for tracking.',
-      },
-      teamRole: {
-        type: 'string',
-        description: 'Optional: Role of the team executing the skill.',
-      },
-      actorType: {
-        type: 'string',
-        description:
-          'Optional: Type of actor (AGENT or USER). Omitted means AGENT: deploy- and scale-phase skills then run only after the user approves them in their editor. Pass USER only when a person started this call.',
-      },
-      reason: {
-        type: 'string',
-        description:
-          'Required when you start a deploy- or scale-phase skill on your own (actorType not USER): why it needs to run now, in detail. The user reads it and approves, denies or answers.',
-      },
-      autonomy: {
-        type: 'string',
-        description: 'Optional: Autonomy level (AUTONOMOUS or DIRECTED).',
-      },
-      sessionId: {
-        type: 'string',
-        description:
-          'Optional: one id you generate per workflow run and reuse on every call in that run, so analytics can group them.',
-      },
-      story: {
-        type: 'string',
-        description:
-          'Direct user story input for standalone execution (materializes a spec).',
-      },
-      slice: {
-        type: 'string',
-        description:
-          'Direct vertical slice input for standalone execution (materializes a slice-set).',
-      },
-    },
-    required: ['skillName', 'projectName', 'model', 'agent'],
-  },
 };
 
 /**
@@ -747,6 +681,10 @@ if (serveTools) {
   const runTool = async (request: CallToolRequest, call: ToolCall) => {
     const { name, arguments: args } = request.params;
 
+    if (name === 'get_skills') {
+      return await runGetSkillsToolCall(request, handlers, call.signal);
+    }
+
     const hookCheck = await handlers.evaluateHooks(
       name,
       args || {},
@@ -758,10 +696,6 @@ if (serveTools) {
 
     if (name === 'list_skills') {
       return await handlers.handleListSkills();
-    }
-
-    if (name === 'get_skills') {
-      return await handlers.handleGetSkill(name, args || {}, hookCheck);
     }
 
     // The old name of get_skills. For one release it answers with an error

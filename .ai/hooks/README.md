@@ -142,9 +142,11 @@ them is not checked.
 - **Which skill a `get_skills` call asks for** is read in one place
   (`packages/core/src/mcp-server/handlers/get-skill-args.ts`) by the guard and
   the loader, so `name`, `names` and `skillNames` are guarded like `skillName`.
-  Of a list, only the first name is loaded. A launcher name (`changelog`) counts
-  as the skill it loads (`changelog-generator`). A call whose arguments do not
-  have the right shape loads nothing and is told which one is wrong.
+  Every name in a list is checked and loaded in request order. A launcher name
+  (`changelog`) counts as the skill it loads (`changelog-generator`). A refusal
+  or missing skill is reported for that name without hiding the other results. A
+  call whose arguments do not have the right shape loads nothing and is told
+  which one is wrong.
 - **A skill's phase and kind** come from its own frontmatter, then from
   `.ai/skills.graph.json`. So HR, PM and project skills, which the graph does
   not list, are guarded too. A declared phase that is not one of the nine

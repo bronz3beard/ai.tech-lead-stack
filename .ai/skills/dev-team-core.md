@@ -3,6 +3,8 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: dev-team-core). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: dev-team-core
+summary: Shared rules every dev-team tier loads first
+
 description: >
   The rules the dev-team tiers share. Each tier skill loads it first with
   get_skills; it is never run on its own.

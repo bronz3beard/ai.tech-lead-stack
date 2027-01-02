@@ -3,6 +3,8 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: user-story-template). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: user-story-template
+summary: Fixed template and ten completeness rules for a user story
+
 description: >
   The fixed, tracker-neutral template of a user story and its ten completeness
   rules. The facilitator renders the story from it, the slicer checks a story

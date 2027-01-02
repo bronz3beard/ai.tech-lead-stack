@@ -359,7 +359,7 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
         path: '/test.md',
         fromToolbox: true,
       });
-      mockFsService.loadGraph.mockResolvedValue({
+      mockFsService.loadGraphForSkill.mockResolvedValue({
         nodes: [
           {
             name: 'test-skill',
@@ -451,7 +451,7 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
         path: '/test.md',
         fromToolbox: true,
       });
-      mockFsService.loadGraph.mockResolvedValue({ nodes: [] });
+      mockFsService.loadGraphForSkill.mockResolvedValue({ nodes: [] });
       mockFsService.resolvePolicies.mockResolvedValue(
         '> **Methodology Alignment**: test pillars'
       );
@@ -556,8 +556,18 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
         ) as jest.Mocked<AlignmentService>;
         mockFsService.loadGraph.mockResolvedValue({
           nodes: [
-            { name: 'quick-plan', phase: 'plan', minModelClass: 'mid' },
-            { name: 'light-plan', phase: 'plan', minModelClass: 'small' },
+            {
+              name: 'quick-plan',
+              phase: 'plan',
+              minModelClass: 'mid',
+              targets: ['local'],
+            },
+            {
+              name: 'light-plan',
+              phase: 'plan',
+              minModelClass: 'small',
+              targets: ['local'],
+            },
           ],
           edges: [],
           artifactFlow: [],

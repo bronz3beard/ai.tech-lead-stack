@@ -240,8 +240,8 @@ export class HookHandlers {
 
     // A project's graph speaks for its own skills only: an old copy could drop
     // a toolbox skill, or what it reads, and leave the plan check nothing to do.
-    const graph = skill?.fromToolbox
-      ? await this.fsService.loadToolboxGraph()
+    const graph = skill
+      ? await this.fsService.loadGraphForSkill(skill.fromToolbox)
       : await this.fsService.loadGraph();
     // The generated graph names nodes by `name`; `id` is kept for older graphs.
     const node = graph?.nodes?.find(

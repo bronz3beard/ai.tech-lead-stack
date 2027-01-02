@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: knowledge-manager). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: knowledge-manager
+summary: Capture and retrieve project knowledge items (KIs)
 description: >
   Manage project-specific knowledge items to maintain persistent context and
   architectural memory.

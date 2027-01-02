@@ -3,6 +3,8 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: operational-boundaries). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: operational-boundaries
+summary: Guardrails against agent deviation and context hijacking
+
 description: >
   Global behavioral guardrails to prevent agent deviation and context hijacking,
   and the token-efficiency gates.

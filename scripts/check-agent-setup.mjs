@@ -62,12 +62,15 @@ export function parseAllowed(prompt) {
 
 /** What actually exists, read from the code. */
 export function gatherFacts() {
-  const indexSource = read('packages/core/src/mcp-server/index.ts');
+  const serverSources = [
+    'packages/core/src/mcp-server/index.ts',
+    'packages/core/src/mcp-server/get-skills-tool.ts',
+  ].map((file) => read(file));
   const tierSource = read('packages/core/src/lib/ai/tier-policy.ts');
   const surfaces = JSON.parse(read('.ai/agent-surfaces.json')).entries;
   return {
-    tools: [...indexSource.matchAll(/^\s*name: '([a-z_]+)'/gm)].map(
-      (m) => m[1]
+    tools: serverSources.flatMap((source) =>
+      [...source.matchAll(/^\s*name: '([a-z_]+)'/gm)].map((m) => m[1])
     ),
     usage:
       read('packages/core/src/cli/main.ts').match(

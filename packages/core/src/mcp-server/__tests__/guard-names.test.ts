@@ -6,9 +6,9 @@
  * skills, launcher names and `.ai/hooks`.
  */
 import * as fs from 'fs/promises';
+import { KiService } from 'knowledge-items';
 import * as os from 'os';
 import * as path from 'path';
-import { KiService } from 'knowledge-items';
 import { AlignmentService } from '../../lib/skills/alignment-service';
 import { FileSystemService } from '../../lib/skills/fs-service';
 import { Handlers } from '../handlers';
@@ -106,13 +106,32 @@ describe('the approval guard on get_skills', () => {
     expect(await isAllowed({ ...none, name: 'pr-automator' })).toBe(false);
   });
 
-  it('loads the first name of a list and never the second', async () => {
+  it('guards every name in a list independently', async () => {
+    const handlers = newHandlers();
     const args = { names: ['code-review-checklist', 'pr-automator'] };
-    expect(await isAllowed(args)).toBe(true);
-    const { isError, text } = await load(args);
-    expect(isError).toBe(false);
-    expect(text).toContain('name: code-review-checklist');
-    expect(text).not.toContain('name: pr-automator');
+    const first = await handlers.handleGetSkills(args);
+    expect(first.isError).toBe(true);
+    expect(first.content.map((block) => block.text).join('\n')).toContain(
+      'name: code-review-checklist'
+    );
+    expect(first.content.map((block) => block.text).join('\n')).toContain(
+      'pr-automator'
+    );
+    expect(first.content.map((block) => block.text).join('\n')).not.toContain(
+      'name: pr-automator'
+    );
+
+    const second = await handlers.handleGetSkills({
+      names: ['pr-automator', 'code-review-checklist'],
+      actorType: 'USER',
+    });
+    expect(second.isError).toBe(false);
+    expect(second.content.map((block) => block.text).join('\n')).toContain(
+      'name: pr-automator'
+    );
+    expect(second.content.map((block) => block.text).join('\n')).toContain(
+      'name: code-review-checklist'
+    );
   });
 
   it.each([

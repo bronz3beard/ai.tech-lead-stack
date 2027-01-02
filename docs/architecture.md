@@ -35,9 +35,11 @@ The **MCP Server** serves as the **Intelligence Layer** for your IDE.
   names the command for each pack that is not installed:
   ``More in packs: `init --design` / `--pm` / `--hr` ``. (When the index is
   missing, it lists a scan of the skill and workflow folders, without `pm-`
-  entries.) `get_skills`, the one tool that loads a skill by name, returns any
-  skill's content, whichever packs are installed, plus a dependency graph footer
-  when the skill is in the graph and the text of the policies it declares.
+  entries.) `get_skills`, the one tool that loads skills by name, returns any
+  requested skill's content, whichever packs are installed, plus a dependency
+  graph footer when the skill is in the graph and the text of the policies it
+  declares. Pass `names` (or its alias `skillNames`) to load several skills in
+  request order; each name gets its own guard check and result.
 - **Slash commands**: The same editor-eligible entries are MCP prompts. An
   editor that lists prompts shows them as slash commands (`/tls:<skill>` in
   Claude Code). A prompt returns the skill alone (the launcher only says to load

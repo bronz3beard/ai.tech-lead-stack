@@ -13,9 +13,60 @@ import { withoutNulls } from './without-nulls.js';
 
 const pipelineArgs = z.object({
   intent: z.string().min(1),
+  // withoutNulls treats null as omitted. With LOCAL_MODEL_CLASS set, omitted,
+  // null and [] all default to local; an explicit non-empty array is an
+  // explicit selection. Without that setting, an omitted/empty value disables
+  // target filtering.
   targets: z.array(z.string()).optional(),
   domain: z.string().optional(),
 });
+
+// ADR 0002 defines all nine phases. `phase` is direct pipeline membership;
+// `spans` describes an orchestrator's coverage and does not duplicate it into
+// every phase it spans.
+const phases = [
+  'intent',
+  'specify',
+  'plan',
+  'build',
+  'maintain',
+  'review',
+  'scale',
+  'deploy',
+  'polish',
+] as const;
+
+type PipelineNode = {
+  name: string;
+  phase?: string;
+  spans?: string[];
+  kind?: string;
+  domain?: string;
+  targets?: string[];
+  minModelClass?: string;
+};
+
+function matchesTargets(
+  node: PipelineNode,
+  requested: string[] | undefined,
+  localModel: boolean
+): boolean {
+  // An omitted, null or empty targets argument means "local" for a configured
+  // local model. This keeps API/subscription-only skills out of local plans;
+  // an explicit array remains an explicit selection.
+  const effective =
+    localModel && (!requested || requested.length === 0)
+      ? ['local']
+      : requested;
+  if (!effective || effective.length === 0) return true;
+  // A node with no targets is not implicitly available everywhere. Skills in
+  // the generated registry always declare targets; this guard keeps older or
+  // hand-written graphs from bypassing an explicit filter.
+  return Boolean(
+    node.targets?.length &&
+    effective.some((target) => node.targets?.includes(target))
+  );
+}
 
 export class PipelineHandlers {
   constructor(
@@ -50,7 +101,7 @@ export class PipelineHandlers {
       classOverrides = parseClassOverrides(process.env[CLASS_OVERRIDES_ENV]);
       assertKnownSkills(
         classOverrides,
-        graph.nodes.map((n: any) => n.name)
+        graph.nodes.map((node: PipelineNode) => node.name)
       );
     } catch (error) {
       return {
@@ -64,23 +115,15 @@ export class PipelineHandlers {
       };
     }
 
-    const phases = ['intent', 'specify', 'plan', 'build', 'review', 'deploy'];
     const chain: string[] = [];
 
     let excludedDueToModelClass = false;
     for (const phase of phases) {
-      const candidates = graph.nodes.filter((n: any) => {
-        if (n.phase !== phase) return false;
-        if (domain && n.domain && n.domain !== domain) return false;
-        if (
-          targets &&
-          targets.length > 0 &&
-          n.targets &&
-          n.targets.length > 0
-        ) {
-          if (!targets.some((t: string) => n.targets.includes(t))) return false;
-        }
-        const floor = classOverrides.get(n.name) ?? n.minModelClass;
+      const candidates = (graph.nodes as PipelineNode[]).filter((node) => {
+        if (node.phase !== phase) return false;
+        if (domain && node.domain && node.domain !== domain) return false;
+        if (!matchesTargets(node, targets, Boolean(localClass))) return false;
+        const floor = classOverrides.get(node.name) ?? node.minModelClass;
         if (!fitsLocalClass(floor, localClass)) {
           excludedDueToModelClass = true;
           return false;
@@ -89,9 +132,10 @@ export class PipelineHandlers {
       });
 
       if (candidates.length > 0) {
-        const skills = candidates.map((c: any) => c.name).join(', ');
-        const flow = graph.artifactFlow?.find((f: any) =>
-          f.emittedBy?.includes(phase)
+        const skills = candidates.map((candidate) => candidate.name).join(', ');
+        const flow = graph.artifactFlow?.find(
+          (artifact: { emittedBy?: string[] }) =>
+            artifact.emittedBy?.includes(phase)
         );
         const emitted = flow ? flow.type : 'none';
         chain.push(`Phase ${phase}: [${skills}] -> emits [${emitted}]`);

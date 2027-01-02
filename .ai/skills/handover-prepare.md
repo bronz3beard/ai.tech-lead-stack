@@ -5,11 +5,11 @@
 name: handover-prepare
 summary: Writes a handover so another agent can carry on
 description: >
-  Prepare a durable handover so another agent or model, local or cloud, can
+  Prepares a durable handover so another agent or model, local or cloud, can
   continue the work. Brings the work item's continuity record up to date (slice
   states with exact positions, evidence, decisions, human feedback, questions,
   blockers, risks, next action and the TLS skills to load), scans changed files
-  for anything that must not leave the machine, writes the handover into your
+  for anything that must not leave the machine, writes the handover into the
   local clone of the private handover repository, and produces a transfer
   review. Sends nothing: the human pushes.
 cost: ~1900 tokens

@@ -13,7 +13,11 @@ import { isSkillTrace } from '../../lib/trace-utils.js';
 import { recordUsage, type SkillUse } from '../../lib/usage-log.js';
 import { repoName } from '../git-context.js';
 import { Telemetry } from '../telemetry.js';
-import { badArguments, readGetSkillArgs } from './get-skill-args.js';
+import {
+  badArguments,
+  readGetSkillArgs,
+  type TextToolResult,
+} from './get-skill-args.js';
 
 /** The note an upgrade left for the user, added to one answer and no more. */
 async function upgradeSuffix(): Promise<string> {
@@ -43,6 +47,7 @@ export type SurfaceEntry = {
   /** The `/` menu heading and line (R-4); see lib/skills/menu-line.ts. */
   category?: string | null;
   summary?: string | null;
+  surface?: 'public' | 'internal';
 };
 
 /**
@@ -56,6 +61,10 @@ export type SkillLoadVia = {
   found?: FoundSkill;
   /** What `warn` guards say, shown above the skill. */
   warnings?: string[];
+  /** Save the request's shared story/slice once, after this skill is ready. */
+  saveSharedContext?: boolean;
+  /** Cancel the load when the caller cancels the tool call. */
+  signal?: AbortSignal;
 };
 
 /** A skill's text, and the name it is filed under. */
@@ -121,7 +130,10 @@ export class SkillHandlers {
       const packs: string[] = await readInstalledPacks();
       const listed = index
         .filter(
-          (e) => !isSkillTrace(undefined, e.fetchName) && packs.includes(e.pack)
+          (e) =>
+            !isSkillTrace(undefined, e.fetchName) &&
+            packs.includes(e.pack) &&
+            e.surface !== 'internal'
         )
         .map((e) => {
           const modes =
@@ -180,12 +192,19 @@ export class SkillHandlers {
       skillFiles.map(async (s) => {
         const skill = await this.fsService.readSkill(s);
         if (skill) {
-          let modes: unknown;
+          let data: Record<string, unknown> | undefined;
           try {
-            modes = parseFrontmatter(skill.content).data?.modes;
+            data = parseFrontmatter(skill.content).data;
           } catch {
             // Still listed: loading the skill says what is wrong with it.
           }
+          // Without the generated index, frontmatter is the only visibility
+          // signal available. Internal support skills stay loadable by name,
+          // but are not advertised as a general-purpose skill choice.
+          if (data?.surface === 'internal' || data?.internal === true) {
+            return null;
+          }
+          const modes = data?.modes;
           if (Array.isArray(modes) && modes.length > 0) {
             return `- ${s} [modes: ${modes.join(', ')}]`;
           }
@@ -193,12 +212,15 @@ export class SkillHandlers {
         return `- ${s}`;
       })
     );
+    const visibleSkills = formattedSkills.filter(
+      (entry): entry is string => entry !== null
+    );
 
     return {
       content: [
         {
           type: 'text',
-          text: `Available skills:\n${formattedSkills.join('\n')}${await upgradeSuffix()}`,
+          text: `Available skills:\n${visibleSkills.join('\n')}${await upgradeSuffix()}`,
         },
       ],
       isError: false,
@@ -235,7 +257,7 @@ export class SkillHandlers {
     name: string,
     args: Record<string, unknown>,
     via: SkillLoadVia = {}
-  ) {
+  ): Promise<TextToolResult> {
     const started = Date.now();
     // Not awaited: the local usage log (off by default) never delays the reply.
     const logUse = (use: Pick<SkillUse, 'skill' | 'outcome' | 'project'>) =>
@@ -246,12 +268,14 @@ export class SkillHandlers {
       });
     const read = readGetSkillArgs(args);
     if (read.error !== undefined) return badArguments(read.error);
+    if (via.signal?.aborted) throw via.signal.reason;
     const safeSkillName = read.file;
     const given = read.data;
     const { projectName, model, agent } = given;
 
     const { skill, resolvedName } =
       via.found ?? (await this.findSkill(safeSkillName));
+    if (via.signal?.aborted) throw via.signal.reason;
     const resolutionNotice =
       resolvedName === safeSkillName
         ? ''
@@ -302,34 +326,39 @@ export class SkillHandlers {
       // Items are optional: a store that refuses the save (a bad KI_HOME, a
       // damaged item) skips saving, with one line. Nobody can tell whether the
       // agent or the user wrote the text, so it is saved without an approval.
-      // The same text again keeps an approval that a person gave it.
-      try {
-        if (given.story) {
-          await this.kiService.upsertKnowledgeItem({
-            slug: 'feature-spec',
-            summary: 'Direct user story input',
-            projectName: actualProjectName,
-            artifacts: [{ name: 'spec.md', content: given.story }],
-          });
-        }
+      // The same text again keeps an approval that a person gave it. This runs
+      // inside the analytics callback below, after every loader step succeeds,
+      // so a failed load does not persist the request's shared context.
+      const saveContext = async () => {
+        try {
+          if (via.saveSharedContext !== false && given.story) {
+            await this.kiService.upsertKnowledgeItem({
+              slug: 'feature-spec',
+              summary: 'Direct user story input',
+              projectName: actualProjectName,
+              artifacts: [{ name: 'spec.md', content: given.story }],
+            });
+          }
 
-        if (given.slice) {
-          await this.kiService.upsertKnowledgeItem({
-            slug: 'atomic-batches',
-            summary: 'Direct vertical slice input',
-            projectName: actualProjectName,
-            artifacts: [{ name: 'slice.md', content: given.slice }],
-          });
+          if (via.saveSharedContext !== false && given.slice) {
+            await this.kiService.upsertKnowledgeItem({
+              slug: 'atomic-batches',
+              summary: 'Direct vertical slice input',
+              projectName: actualProjectName,
+              artifacts: [{ name: 'slice.md', content: given.slice }],
+            });
+          }
+        } catch (error) {
+          if (!(error instanceof KiError)) throw error;
+          console.error(
+            `[tls] knowledge items: ${error.message} The story or slice was used but not saved as an item.`
+          );
         }
-      } catch (error) {
-        if (!(error instanceof KiError)) throw error;
-        console.error(
-          `[tls] knowledge items: ${error.message} The story or slice was used but not saved as an item.`
-        );
-      }
+      };
 
       let fileContent = rawContent;
-      const graph = await this.fsService.loadGraph();
+      const graph = await this.fsService.loadGraphForSkill(skill.fromToolbox);
+      if (via.signal?.aborted) throw via.signal.reason;
       if (graph && graph.nodes) {
         const node = graph.nodes.find((n: any) => n.name === resolvedName);
         if (node) {
@@ -366,9 +395,24 @@ export class SkillHandlers {
 
       const parsed = parseFrontmatter(rawContent);
       if (Array.isArray(parsed.data?.policies)) {
-        const policyText = await this.fsService.resolvePolicies(
-          parsed.data.policies
-        );
+        let policyText: string;
+        try {
+          policyText = await this.fsService.resolvePolicies(
+            parsed.data.policies
+          );
+        } catch (error) {
+          if (via.signal?.aborted) throw via.signal.reason;
+          const reason = error instanceof Error ? error.message : String(error);
+          logUse({
+            skill: resolvedName,
+            outcome: 'not-found',
+            project: actualProjectName,
+          });
+          return badArguments(
+            `Skill "${resolvedName}" could not be loaded: ${reason} Ask the project maintainer to add the policy or correct the skill's policies list.`
+          );
+        }
+        if (via.signal?.aborted) throw via.signal.reason;
         if (policyText) {
           fileContent += `\n\n---\n## Injected policies\n${policyText}`;
         }
@@ -408,16 +452,29 @@ export class SkillHandlers {
         }
       }
 
+      const servedContent =
+        guardWarnings +
+        resolutionNotice +
+        fileContent +
+        (await upgradeSuffix());
+      if (via.signal?.aborted) throw via.signal.reason;
+      const loadServedContent = async () => {
+        await saveContext();
+        return servedContent;
+      };
       const trackedContent = shouldSkipAnalytics
-        ? fileContent
+        ? await loadServedContent()
         : await this.telemetry.withAnalytics(
             resolvedName,
             actualProjectName,
             model,
             agent,
             skillCost,
-            async () => fileContent,
-            overrides
+            loadServedContent,
+            {
+              ...overrides,
+              sourceTokens: Math.ceil(Buffer.byteLength(rawContent) / 4),
+            }
           );
       if (!shouldSkipAnalytics)
         logUse({
@@ -427,16 +484,7 @@ export class SkillHandlers {
         });
 
       return {
-        content: [
-          {
-            type: 'text',
-            text:
-              guardWarnings +
-              resolutionNotice +
-              trackedContent +
-              (await upgradeSuffix()),
-          },
-        ],
+        content: [{ type: 'text', text: trackedContent }],
         isError: false,
       };
     }

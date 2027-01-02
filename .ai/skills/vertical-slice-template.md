@@ -3,6 +3,8 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: vertical-slice-template). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: vertical-slice-template
+summary: Fixed template for one vertical slice and the slice-set layout
+
 description: >
   The fixed template of one vertical slice and the layout of a slice-set file.
   The slicer renders every slice from it and the check-slice script compares

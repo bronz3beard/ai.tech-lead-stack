@@ -94,7 +94,56 @@ describe('MCP Server', () => {
         'test-agent',
         'unknown',
         expect.any(Function),
-        {}
+        { sourceTokens: expect.any(Number) }
+      );
+    });
+
+    it('measures the complete text served to the caller', async () => {
+      mockFsService.readSkill.mockResolvedValue({
+        content: 'Skill Content',
+        path: 'mock/path.md',
+        fromToolbox: true,
+      });
+      mockTelemetry.withAnalytics.mockImplementation(
+        async (
+          _skillName,
+          _projectName,
+          _model,
+          _agent,
+          _skillCost,
+          getServedContent
+        ) => {
+          const served = await getServedContent();
+          expect(served).toContain('Skill Content');
+          expect(served).toContain('[guard warning]');
+          return served;
+        }
+      );
+
+      const result = await handlers.handleGetSkill(
+        'get_skills',
+        { skillName: 'test-skill', projectName: 'p', model: 'm', agent: 'a' },
+        {
+          allowed: true,
+          found: {
+            resolvedName: 'test-skill',
+            skill: { content: 'Skill Content', fromToolbox: true },
+          },
+          warnings: ['check the plan'],
+        }
+      );
+
+      expect(result.content[0].text).toContain(
+        '[guard warning] check the plan'
+      );
+      expect(mockTelemetry.withAnalytics).toHaveBeenCalledWith(
+        'test-skill',
+        'p',
+        'm',
+        'a',
+        'unknown',
+        expect.any(Function),
+        { sourceTokens: expect.any(Number) }
       );
     });
 
@@ -133,7 +182,7 @@ describe('MCP Server', () => {
         undefined,
         'unknown',
         expect.any(Function),
-        {}
+        { sourceTokens: expect.any(Number) }
       );
     });
 
@@ -160,15 +209,16 @@ describe('MCP Server', () => {
           loopRunId: 'mission-123',
           teamRole: 'architect',
           autonomy: 'AUTONOMOUS',
+          sourceTokens: expect.any(Number),
         }
       );
     });
 
     it.each([
       // A launcher's USER is kept only as a claim (the metrics server marks it unverified).
-      ['USER', { claimedUser: true }],
-      ['HUMAN', {}],
-      ['AGENT', {}],
+      ['USER', { claimedUser: true, sourceTokens: expect.any(Number) }],
+      ['HUMAN', { sourceTokens: expect.any(Number) }],
+      ['AGENT', { sourceTokens: expect.any(Number) }],
     ])(
       'never takes the actor (%s) or loopPhase from tool arguments',
       async (actorType, expected) => {
@@ -224,6 +274,7 @@ describe('MCP Server', () => {
         expect.any(Function),
         {
           teamRole: 'qa',
+          sourceTokens: expect.any(Number),
         }
       );
     });
