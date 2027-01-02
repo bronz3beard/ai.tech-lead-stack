@@ -15,7 +15,7 @@
 [![Agent surfaces](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbronz3beard%2Fai.tech-lead-stack%2Fmain%2F.github%2Fbadges%2Fagent-surfaces.json)](docs/skills.md)
 [![MCP server](https://img.shields.io/badge/MCP-server-8A2BE2)](docs/running-the-mcp-server.md)
 [![AI setup prompt](https://img.shields.io/badge/AI%20setup-prompt-blueviolet)](docs/agent-setup.md)
-[![Editors](https://img.shields.io/badge/editors-Claude%20Code%20%7C%20Cursor%20%7C%20Antigravity%20%7C%20Cline%20%7C%20Continue%20%7C%20Gemini-blue)](#supported-editors--agents)
+[![Editors](https://img.shields.io/badge/editors-Claude%20Code%20%7C%20Cursor%20%7C%20Antigravity%20%7C%20Cline%20%7C%20Continue%20%7C%20Gemini%20%7C%20Mistral%20Vibe-blue)](#supported-editors--agents)
 [![Last commit](https://img.shields.io/github/last-commit/bronz3beard/ai.tech-lead-stack)](https://github.com/bronz3beard/ai.tech-lead-stack/commits/main)
 [![Discussions](https://img.shields.io/github/discussions/bronz3beard/ai.tech-lead-stack)](https://github.com/bronz3beard/ai.tech-lead-stack/discussions)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
@@ -685,6 +685,7 @@ linked from a clone alone
 | Continue             | `--ide continue`    | ⚠️ Configured, unverified | Writes `~/.continue/config.yaml` and prompts; not yet smoke-tested end to end.                                                                                                                       |
 | Cursor               | `--ide cursor`      | ⚠️ Configured, unverified | Writes `~/.cursor/skills/` and `~/.cursor/mcp.json`; not yet smoke-tested end to end.                                                                                                                |
 | Gemini CLI / Desktop | `--ide gemini`      | ⚠️ Configured, unverified | MCP-only. Merges into `~/.gemini/settings.json`. Gemini CLI also lists MCP prompts; not tested here. See [Gemini Setup](docs/editors/gemini.md#gemini-cli--gemini-desktop-setup).                    |
+| Mistral Vibe         | manual              | ⚠️ Configured, unverified | MCP via `vibe mcp add` plus a plugin with `/mistral-vibe:<skill>` slash commands. See [Mistral Vibe Setup](integrations/mistral-vibe/README.md).                                                     |
 
 A clone install is removed with `lead-clean --global --apply`, an npm install
 with `npx -y tech-lead-stack@latest uninstall --apply`. Only `uninstall` takes

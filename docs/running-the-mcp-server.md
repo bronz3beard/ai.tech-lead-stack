@@ -58,6 +58,14 @@ background runs and index builds are stopped. A reflexion run can be resumed
 from its last saved step, an index build goes on at the next `code_search`, and
 a usage event that was not sent yet is on disk and goes out with a later one.
 
+**Mistral Vibe** registers the same artifact with
+`vibe mcp add tls --transport stdio --command node --arg <clone>/packages/core/dist/mcp-server.mjs`,
+or a `[[mcp_servers]]` block in `~/.vibe/config.toml`. Vibe exposes the tools as
+`tls_<tool_name>` to the agent but does not list MCP prompts as slash commands;
+for the `/mistral-vibe:<skill>` menu, install the plugin in
+[`integrations/mistral-vibe/`](../integrations/mistral-vibe/README.md). See
+[Mistral Vibe Setup](../integrations/mistral-vibe/README.md) for the full steps.
+
 ---
 
 **Path B — Through a gateway** Instead of pointing your IDE at the stack
